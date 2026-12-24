@@ -50,6 +50,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `node tool/serve.js 8321`. The address options are listed in `lib/app/hook.dart`. Never
   publish a build made with the hook. The owner plays at the plain address, so test only with
   options in it: such a page has its own save. Never clear the storage of the plain page.
+- iPhone, only on the Mac: `flutter build ios --release --no-codesign`, sign a copy outside the repo
+  with the team's wildcard development profile, then `xcrun devicectl device install app`. For
+  TestFlight: `flutter build ipa --release --no-codesign`, texts in `docs/testflight.md`. The Apple
+  team is not in the project, and its ID is never committed. Upload only after the owner says yes.
 - Android builds started by Claude on the Windows PC can fail with "Unable to establish loopback
   connection". Set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<project>/build/tmp` for that
   command and create the folder first.
