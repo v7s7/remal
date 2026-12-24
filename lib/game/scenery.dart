@@ -120,7 +120,7 @@ class Scenery {
 
   /// Fills a shape with an endlessly repeating painting. The shaders are made
   /// once; only the canvas moves.
-  void _fill(Canvas c, Path shape, String name, double scale, double x, double y, {TileMode down = TileMode.mirror, ColorFilter? tint}) {
+  void _fill(Canvas c, Path shape, String name, double scale, double x, double y, {TileMode down = TileMode.mirror, Color? haze}) {
     final area = shape.getBounds();
     final shader = _tiles.putIfAbsent('$name ${down.name}', () => ImageShader(art[name], TileMode.mirror, down, _same, filterQuality: FilterQuality.medium));
     c.save();
@@ -129,11 +129,11 @@ class Scenery {
     c.scale(scale);
     c.drawRect(
       Rect.fromLTRB((area.left - x) / scale, (area.top - y) / scale, (area.right - x) / scale, (area.bottom - y) / scale),
-      Paint()
-        ..shader = shader
-        ..colorFilter = tint,
+      Paint()..shader = shader,
     );
     c.restore();
+    // laid over it, because a tinted painting needs an extra canvas every time
+    if (haze != null) c.drawPath(shape, Paint()..color = haze);
   }
 
   /// Clear pixels around every scenery picture, see tool/art/build.js.
@@ -200,7 +200,7 @@ class Scenery {
       path
         ..lineTo(w + 12, h)
         ..close();
-      _fill(c, path, _t.sand, 0.36, off, baseY - l.rise - 26, tint: ColorFilter.mode(_t.hazeColor.withValues(alpha: l.haze), BlendMode.srcATop));
+      _fill(c, path, _t.sand, 0.36, off, baseY - l.rise - 26, haze: _t.hazeColor.withValues(alpha: l.haze));
       c.drawPath(
         path,
         Paint()

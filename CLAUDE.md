@@ -98,6 +98,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - A screen that shows panels over the game uses `StackFit.expand`. Without it the game shrinks
   to the size of the panel.
 - Slow phones get fewer effects, not a lower resolution.
+- Drawing for slow phones: no `BlendMode.multiply`, `screen` or `overlay` in the run (they copy the
+  whole screen; `modulate` and `plus` are cheap), and no colour filter on gradients or tiled
+  paintings.
 - Never give `drawImageRect` or `RawImage` a colour filter directly: Android's renderer then draws
   a thin frame along the picture's edge. Scenery has 8 clear pixels around it, and `_tinted` cuts
   half of them off. Menus tint a whole layer (`Pic`).

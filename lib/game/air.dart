@@ -24,7 +24,8 @@ class Air {
   static const _late = [Color(0xFFF2B9A6), Color(0xFFF6C9AE), Color(0xFFB4BDDC)];
 
   /// One soft round spot, used in all sizes.
-  static final Shader _soft = Gradient.radial(Offset.zero, 1, const [Color(0xFFFFFFFF), Color(0x80FFFFFF), Color(0x00FFFFFF)], const [0, 0.42, 1]);
+  /// One for every colour: a colour filter would need an extra canvas each time.
+  static final Map<int, Shader> _soft = {};
   final Paint _spot = Paint();
 
   void spot(Canvas c, double x, double y, double rx, double ry, Color color, {BlendMode blend = BlendMode.srcOver}) {
@@ -35,8 +36,7 @@ class Air {
       Offset.zero,
       1,
       _spot
-        ..shader = _soft
-        ..colorFilter = ColorFilter.mode(color.withValues(alpha: 1), BlendMode.modulate)
+        ..shader = _soft.putIfAbsent(color.toARGB32() & 0xFFFFFF, () => Gradient.radial(Offset.zero, 1, [color.withValues(alpha: 1), color.withValues(alpha: 0x80 / 0xFF), color.withValues(alpha: 0)], const [0, 0.42, 1]))
         ..color = Color.fromRGBO(255, 255, 255, color.a)
         ..blendMode = blend,
     );
@@ -136,7 +136,9 @@ class Air {
       c.drawRect(
         Rect.fromLTWH(-20, -20, w + 40, h + 40),
         Paint()
-          ..blendMode = BlendMode.multiply
+          // the same as multiply on a full picture, but phones do not have to
+          // copy the whole screen for it
+          ..blendMode = BlendMode.modulate
           ..color = Color.lerp(const Color(0xFFFFFFFF), _late[world], late)!,
       );
     }
