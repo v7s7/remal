@@ -1,0 +1,22 @@
+# Output
+renders/
+
+# Dependencies and builds
+node_modules/
+dist/
+__pycache__/
+.venv/
+
+# Secrets and personal settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Blender backups
+*.blend[0-9]*
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini
