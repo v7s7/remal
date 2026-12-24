@@ -94,7 +94,8 @@ class Creature {
 
   /// Rocking of the whole body, in radians.
   static double rock(Enemy e) => switch (e.def.motion) {
-        Motion.bound => 0.05 * math.cos(math.pi * ((e.step / 0.62 + e.seed) % 1)),
+        // nose up on the way up, nose down on the way down, level on the ground
+        Motion.bound => 0.05 * _wave(e.step / 0.62 + e.seed),
         Motion.stomp => 0.03 * _wave(e.step / (e.def.isBoss ? 1.9 : 1.24)),
         Motion.run => -0.05 + 0.02 * _wave(e.step / 0.36),
         Motion.walk => 0.02 * _wave(e.step / 1.0 + e.seed),

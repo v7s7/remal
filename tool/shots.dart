@@ -1,5 +1,5 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps)
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/balance.dart';
@@ -89,6 +89,75 @@ void main() {
         await p.close();
       });
     }
+  }
+
+  // moments where a picture or a place changes at once: nothing may jump
+  if (_set == 'jumps') {
+    Future<Player> start(WidgetTester t, {int era = 0, int arm = 1}) async {
+      final p = await Player.open(t, setup: (p) => p
+        ..wins.fillRange(0, 3, 1)
+        ..era = era
+        ..grant(arm: arm)
+        ..levels[Upgrade.weapon] = 30);
+      p.app.newRun(seed: 5);
+      await p.run(0.4);
+      final sim = p.app.sim!;
+      sim.choose(sim.offer.first);
+      sim.spawnIn = 999;
+      await p.run(4, until: () => sim.phase == Phase.running);
+      return p;
+    }
+
+    Future<void> film(Player p, String name, int n, {double every = 1 / 60}) async {
+      for (var i = 0; i < n; i++) {
+        await p.shot('jump_${name}_${i.toString().padLeft(2, '0')}');
+        await p.run(every);
+      }
+      await p.close();
+    }
+
+    testWidgets('second wind', (t) async {
+      final p = await start(t), sim = p.app.sim!;
+      sim.secondWinds = 1;
+      sim.foes.add(Enemy(enemies['hyena']!, 330, 0, 900, 900, 901, 0.2));
+      sim.foes.add(Enemy(enemies['ibex']!, 420, 0, 900, 900, 902, 0.2));
+      await p.run(20, until: () => sim.secondWinds == 0);
+      await film(p, 'wind', 12, every: 1 / 30);
+    });
+    testWidgets('killed in the air', (t) async {
+      final p = await start(t), sim = p.app.sim!;
+      final e = Enemy(enemies['hyena']!, 480, 0, 1, 9, 901, 0.2);
+      sim.foes.add(e);
+      await p.run(3, until: () => Sim.lift(e) > 14.5);
+      final (x, y) = sim.headOf(e);
+      sim.shots.add(Shot(x - 25, y, 1500, 0, 0));
+      await film(p, 'leap', 12, every: 1 / 22);
+    });
+    testWidgets('a bird falls', (t) async {
+      final p = await start(t), sim = p.app.sim!;
+      final e = Enemy(enemies['kite']!, 480, 60, 1, 9, 901, 0.2);
+      sim.foes.add(e);
+      await p.run(0.2);
+      final (x, y) = sim.headOf(e);
+      sim.shots.add(Shot(x - 25, y, 1500, 0, 0));
+      await film(p, 'bird', 12, every: 1 / 22);
+    });
+    testWidgets('a boulder hits him', (t) async {
+      final p = await start(t), sim = p.app.sim!;
+      sim.foes.add(Enemy(enemies['golem']!, 640, 0, 9000, 9000, 901, 0.2)..act = 0.05);
+      await p.run(20, until: () => sim.stun > 0);
+      await film(p, 'rock', 12, every: 1 / 30);
+    });
+    testWidgets('victory', (t) async {
+      final p = await start(t), sim = p.app.sim!;
+      final b = Enemy(enemies['golem']!, 600, 0, 1, 9, 901, 0.2);
+      sim.foes.add(b);
+      final (x, y) = sim.headOf(b);
+      sim.shots.add(Shot(x - 25, y, 1500, 0, 0));
+      await p.run(5, until: () => p.game.ended);
+      await p.run(0.5);
+      await film(p, 'win', 12);
+    });
   }
 
   if (_set == 'home') {

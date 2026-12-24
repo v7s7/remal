@@ -155,14 +155,14 @@ class Effects {
     }
   }
 
-  /// Pieces of a boulder.
+  /// Pieces of a boulder. It often breaks in the air, so its dust has no flat bottom.
   void stones(double x, double y, int n) {
     for (var i = 0; i < (light ? n ~/ 2 : n); i++) {
       final a = _v(0, 2 * math.pi), v = _v(40, 190);
       add(Bit(x + _v(-8, 8), y + _v(-8, 8), math.cos(a) * v, math.sin(a) * v + 60, _v(0.4, 0.9), _v(2, 6), color: i.isEven ? const Color(0xFF9C978F) : const Color(0xFF6D665F), gravity: 480));
     }
     for (var i = 0; i < 3; i++) {
-      add(Bit(x + _v(-10, 10), y + _v(-10, 10), _v(-20, 20), _v(0, 20), _v(0.4, 0.7), _v(16, 24), pic: 'fx_dust', grow: 40, alpha: 0.7));
+      add(Bit(x + _v(-10, 10), y + _v(-10, 10), _v(-20, 20), _v(0, 20), _v(0.4, 0.7), _v(16, 24), pic: i.isEven ? 'fx_smoke0' : 'fx_smoke1', grow: 40, alpha: 0.7));
     }
   }
 
@@ -195,6 +195,15 @@ class Effects {
       }
       b.x += b.vx * dt + (b.grounded ? scrolled : 0);
       b.y += b.vy * dt;
+      // what falls stays on top of the ground and bounces once or twice
+      if (b.gravity > 0 && b.vy < 0 && b.grounded) {
+        final floor = _ground(b.x) + b.size * 0.5;
+        if (b.y < floor) {
+          b.y = floor;
+          b.vy *= -0.35;
+          b.vx *= 0.6;
+        }
+      }
       b.size += b.grow * dt;
       b.rot += b.spin * dt;
     }
@@ -275,8 +284,8 @@ class Effects {
       c.translate(sx(w.x), sy(w.y));
       c.scale(pop);
       final fade = ((1.05 - w.t) / 0.3).clamp(0.0, 1.0);
-      if (fade < 1) c.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, fade));
       final at = Offset(-fill.width / 2, -fill.height / 2);
+      if (fade < 1) c.saveLayer((at & fill.size).inflate(w.size * 0.3), Paint()..color = Color.fromRGBO(0, 0, 0, fade));
       stroke.paint(c, at);
       fill.paint(c, at);
       if (fade < 1) c.restore();

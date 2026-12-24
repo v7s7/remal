@@ -4,7 +4,9 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/balance.dart';
+import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
+import 'package:rimal2/game/creature.dart';
 import 'package:rimal2/game/hero.dart';
 import 'package:rimal2/game/spring.dart';
 
@@ -101,6 +103,21 @@ void main() {
           robe = math.max(robe, changed(first, now, 20, 48));
         }
         expect(robe, greaterThan(100), reason: 'robe of ${heroes[hero].id}');
+      }
+    }
+  });
+
+  test('no enemy snaps while it runs, leaps or flies', () {
+    for (final d in enemies.values) {
+      final e = Enemy(d, 500, d.flies ? 60 : 0, 9, 9, 1, 0.37);
+      var rock = Creature.rock(e), lift = Sim.lift(e);
+      for (var i = 0; i < 400; i++) {
+        e.step += 1 / 60;
+        final r = Creature.rock(e), l = Sim.lift(e);
+        expect((r - rock).abs(), lessThan(0.02), reason: '${d.id} turns at ${e.step}');
+        expect((l - lift).abs(), lessThan(2), reason: '${d.id} rises at ${e.step}');
+        rock = r;
+        lift = l;
       }
     }
   });
