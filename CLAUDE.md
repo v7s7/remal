@@ -13,6 +13,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Write down decisions about style, fonts and colours here, because chats do not sync.
 - Use Flutter **3.50.4** exactly. Other Flutter apps on these computers use other versions, so
   keep this one in its own folder and never upgrade a shared one.
+- On the Mac it is in `~/Developer/flutter-3.50.4/flutter`. Use its `bin/flutter` and `bin/dart`
+  for every command in this file. Plain `flutter` there is an older version that cannot run the
+  game.
 
 ## Files
 
