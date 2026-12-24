@@ -348,6 +348,8 @@ class S {
   String continueDaily(int m) => _t('Continue: $daily ${metres(m)}', 'متابعة: $daily ${metres(m)}');
   String nextGoal(int m) => _t('Goal: ${metres(m)}', 'الهدف: ${metres(m)}');
   String dailyBest(int m) => _t('Your best today: ${metres(m)}', 'أفضل نتيجة لك اليوم: ${metres(m)}');
+  String moreStars(int n, int gold) => _t('${n == 1 ? '1 more star' : '$n more stars'} here for the star prize: +$gold gold', 'بقيت ${count(n, 'نجمة واحدة', 'نجمتان', 'نجوم', 'نجمة', 'نجمة')} هنا لجائزة النجوم: +$gold ذهب');
+  String starPrizeWaits(int gold) => _t('Your star prize waits on the map: +$gold gold', 'جائزة النجوم تنتظرك في الخريطة: +$gold ذهب');
   String nextStar(int m) => _t('${metres(m)} more to the next star', 'بقي ${metres(m)} للنجمة التالية');
   String get share => _t('Share', 'شارك');
   String get shareTitle => _t('Show your friends', 'أرِ أصدقاءك');

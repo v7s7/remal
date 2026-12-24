@@ -169,6 +169,10 @@ class RunGame extends Game {
   RunResult? _result;
   bool _reported = false, _rockTold = false, _down = false;
   double coinPulse = 0;
+
+  /// 1 at a new headshot in a row, falling to 0: the counter jumps.
+  double streakPulse = 0;
+  int _streakSeen = 0;
   final List<_Body> _bodies = [];
   final List<_Stuck> _stuck = [];
   final List<_Flight> _flights = [];
@@ -277,6 +281,9 @@ class RunGame extends Game {
     _rise.move(dt);
     _zoom += (_zoomTo - _zoom) * (1 - math.exp(-5 * dt));
     coinPulse = math.max(0, coinPulse - dt * 6);
+    if (sim.streak > _streakSeen) streakPulse = 1;
+    _streakSeen = sim.streak;
+    streakPulse = math.max(0, streakPulse - dt * 5);
     final walking = sim.phase == Phase.running && !held && !lesson && sim.stun <= 0;
     _walk = (_walk + (walking ? dt : -dt) * 6).clamp(0.0, 1.0);
     _phase = sim.scroll / (2 * HeroPainter.stride);
@@ -291,7 +298,7 @@ class RunGame extends Game {
     }
     _refreshHud();
     // paused and everything at rest: nothing to draw until he goes on
-    if (held && _walk == 0 && _tremble == 0 && coinPulse == 0 && (_zoom - _zoomTo).abs() < 1e-3 && [_camera, _recoil, _rise].every((s) => s.at == 0 && s.speed == 0)) pauseEngine();
+    if (held && _walk == 0 && _tremble == 0 && coinPulse == 0 && streakPulse == 0 && (_zoom - _zoomTo).abs() < 1e-3 && [_camera, _recoil, _rise].every((s) => s.at == 0 && s.speed == 0)) pauseEngine();
   }
 
   /// Shakes the ground: 1 is a small knock, 10 a falling giant.
@@ -344,7 +351,7 @@ class RunGame extends Game {
   void _refreshHud() {
     final b = sim.boss;
     final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
-        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), lesson, held, (coinPulse * 5).ceil());
+        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), lesson, held, (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil());
     if (now != _hash) {
       _hash = now;
       tick.value++;
@@ -684,6 +691,7 @@ class RunGame extends Game {
     }
     c.restore();
 
+    _drawFlags(c);
     for (final b in _bodies) {
       _drawBody(c, b);
     }
@@ -964,6 +972,58 @@ class RunGame extends Game {
     );
     for (final (ax, ay, a) in b.arrows) {
       _arrow(c, ax, -ay, a, sink: 0.7);
+    }
+    c.restore();
+  }
+
+  /// Flags in the sand that he walks toward: the three goals of the Daily
+  /// Challenge, and the farthest he ever came on this road.
+  void _drawFlags(Canvas c) {
+    if (!sim.endless) return;
+    for (final m in daily?.goals ?? const <int>[]) {
+      _flag(c, m, goal: true);
+    }
+    if (sim.loadout.bestRoad > 20) _flag(c, sim.loadout.bestRoad, goal: false);
+  }
+
+  void _flag(Canvas c, int metres, {required bool goal}) {
+    final x = heroX + metres * unitsPerMetre - sim.scroll, px = sx(x);
+    if (px < -70 || px > w + 70) return;
+    const ink = Color(0xFF3A1D0E);
+    final wave = math.sin(_t * 3.1 + metres), flap = math.sin(_t * 6.3 + metres * 0.7);
+    _shadow(c, x, 26);
+    c.save();
+    c.translate(px, sy(sim.groundAt(x)) + 3);
+    final pole = RRect.fromLTRBR(-2.6, -96, 2.6, 0, const Radius.circular(2.6));
+    c.drawRRect(pole.inflate(2.2), Paint()..color = ink);
+    c.drawRRect(pole, Paint()..color = const Color(0xFFA9733C));
+    c.drawRect(const Rect.fromLTRB(0.4, -94, 2.6, -2), Paint()..color = const Color(0xFF7A4B22));
+    // the cloth flies ahead of him, and its end moves more than where it is tied
+    final cloth = Path()
+      ..moveTo(2, -92)
+      ..quadraticBezierTo(24, -96 + 4 * wave, 47, -88 + 3.2 * flap)
+      ..lineTo(35, -77 + 2.4 * flap)
+      ..lineTo(47, -66 + 3.2 * flap)
+      ..quadraticBezierTo(24, -70 + 4 * wave, 2, -64)
+      ..close();
+    c.drawPath(
+        cloth,
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4.6
+          ..strokeJoin = StrokeJoin.round);
+    c.drawPath(cloth, Paint()..color = goal ? const Color(0xFFFFC94A) : const Color(0xFFD9432B));
+    c.save();
+    c.clipPath(cloth);
+    c.drawRect(Rect.fromLTRB(0, -73 + 3 * wave, 50, -58), Paint()..color = goal ? const Color(0x59B86A10) : const Color(0x597E1C12));
+    c.restore();
+    c.drawPath(star8(Offset(17, -78 + 2.2 * wave), 7.4, 0.4), Paint()..color = goal ? ink : const Color(0xFFFFF4DC));
+    if (goal) {
+      _image(c, 'ic_star', const Rect.fromLTWH(-14, -122, 28, 28));
+    } else {
+      c.drawCircle(const Offset(0, -98), 5.6, Paint()..color = ink);
+      c.drawCircle(const Offset(0, -98), 3.4, Paint()..color = const Color(0xFFFFC94A));
     }
     c.restore();
   }

@@ -1,5 +1,5 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps, levels, first)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back)
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/art_data.g.dart';
@@ -702,6 +702,69 @@ void main() {
         await p.shot('size_${name}_cards');
         await p.run(30, until: () => p.app.sim!.kills > 1 && p.app.sim!.foes.isNotEmpty);
         await p.shot('size_${name}_run');
+        await p.close();
+      });
+    }
+  }
+
+  // what calls him back: the flag at his best, the headshots in a row, the
+  // sign on today's challenge and the star prize on the result
+  if (_set == 'back') {
+    for (final lang in ['ar', 'en']) {
+      testWidgets('flag and streak $lang', (t) async {
+        final p = await Player.open(t, bot: 0.8, now: DateTime(2026, 12, 25), setup: (p) {
+          rich(p);
+          p
+            ..lang = lang
+            ..endless = true
+            ..road = 60;
+        });
+        await p.shot('back_home_$lang');
+        p.app.newRun(seed: 4);
+        await p.run(1);
+        final sim = p.app.sim!;
+        for (final (i, m) in [18, 50, 62].indexed) {
+          await p.run(90, until: () => sim.metres >= m);
+          sim.streak = 7 + 3 * i;
+          await p.run(0.06);
+          await p.shot('back_flag${i}_$lang');
+        }
+        await p.close();
+      });
+    }
+    testWidgets('the goals of the daily challenge', (t) async {
+      final p = await Player.open(t, bot: 0.8, now: DateTime(2026, 12, 24), setup: (p) {
+        rich(p);
+        p.lang = 'ar';
+      });
+      p.app.newDaily();
+      await p.run(1);
+      final sim = p.app.sim!, goal = p.app.dailyToday.goals[0];
+      await p.run(400, until: () => sim.metres >= goal - 45);
+      sim.streak = 4;
+      await p.run(0.06);
+      await p.shot('back_daily0');
+      await p.run(400, until: () => sim.metres >= goal - 8);
+      await p.shot('back_daily1');
+      await p.close();
+    });
+    for (final lang in ['ar', 'en']) {
+      testWidgets('star prize on the result $lang', (t) async {
+        final p = await Player.open(t, bot: 0.9, setup: (p) {
+          rich(p);
+          p
+            ..lang = lang
+            ..stars[0] = 3
+            ..stars[1] = 3
+            ..stars[2] = 2;
+        });
+        p.app.playLevel(0);
+        await p.run(1);
+        final sim = p.app.sim!;
+        await p.run(300, until: () => p.game.ended);
+        await p.run(5);
+        debugPrint('star hint $lang: ${sim.phase}, stars in world ${p.app.profile.starsIn(0)}');
+        await p.shot('back_result_$lang');
         await p.close();
       });
     }

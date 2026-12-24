@@ -37,7 +37,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`), then look in `renders/shots`.
+  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`), then look in `renders/shots`.
+  `back` shows what calls a player back: the flag at his best distance, the headshots in a row, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
   `motion` saves 24 pictures, 1/30 s apart, around a bow shot and a gun shot.
 - Several pictures on one sheet: `node tool/sheets/shotsheet.js name 3 660 home_ar home_en …`.
@@ -160,6 +161,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   painting: when he is repainted, draw the lines again. The rules know nothing about it, so his
   head stays where a headshot is counted, a foot is always on the sand, and the boulder comes up
   behind his head to the place `sim.rockAt` throws it from. `test/golem_test.dart` checks that.
+- Headshots in a row are counted on the screen from the second one (`_Streak` in `run_screen.dart`):
+  the count, what it adds to the gold of a kill, and a bar to the golden chest at every tenth. The
+  Daily Challenge pays no gold, so there it only counts.
+- A flag stands in the sand at the best distance on the Endless Road (red) and at the three goals of
+  the Daily Challenge (gold, with a star). `_drawFlags` in `run_game.dart` draws it in code.
+- The Daily Challenge button on Home has the red sign until today's road has been walked. After a won
+  level the result names the star prize of its world when at most three stars are missing.
 - Panels close through `Shown`, screens change through `StarDoor`. Show and hide new panels the
   same way.
 - `game.calm` follows the phone's "reduce motion" setting: no shaking, zoom or slow motion.
@@ -169,7 +177,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `art/raw/foes` and `art/raw/mountain`. `tool/art/heroes.js` cuts the heroes and paints
   outfits.
 - Only the pictures of the chosen hero are loaded for a run (`Art.fight`).
-- The sound effects are temporary and made by `tool/sfx/make.js`.
+- 17 sound effects are real CC0 recordings by Kenney, cut and mixed by `tool/sfx/real.js` (needs
+  ffmpeg; the list is in `assets/sfx/CREDITS.md`). The other 13 (bow, musket, wind, the long thuds)
+  are still made by `tool/sfx/make.js`. Loudness is set for a phone speaker: only what is above about
+  300 Hz counts, and a dull thud gets its bright part lifted.
 - In a browser the pictures load 12 at a time and each is asked for three times: on a weak
   connection requests get lost when hundreds start together. When one still fails, the loading
   screen says so and offers "Try again". The bar never stands still for ever.
