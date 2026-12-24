@@ -80,6 +80,8 @@ void main() {
           p.wears.remove(Slot.boots);
           p.gearStep[6] = 5;
           p.newGear.add(8);
+          p.felled.addAll({'scorpion': 212, 'hyena': 64, 'kite': 31, 'locust': 18, 'ibex': 9, 'big_ibex': 1, 'golem': 2, 'corsair': 44, 'marine': 12});
+          p.bookTaken.addAll({'scorpion': 2, 'hyena': 1});
         });
         await p.shot('home_$lang');
         await t.tap(find.text(p.app.s.map).last);
@@ -99,6 +101,22 @@ void main() {
         await t.tap(find.bySemanticsLabel(p.app.s.gearName(16)).last);
         await p.run(0.3);
         await p.shot('gear_closed_$lang');
+        await t.tap(find.text(p.app.s.enemiesHere).last);
+        await p.run(0.5);
+        await p.shot('book_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.enemyName('golem')).last);
+        await p.run(0.5);
+        await p.shot('book_boss_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.enemyName('vulture')).last);
+        await p.run(0.5);
+        await p.shot('book_closed_$lang');
+        await t.tap(find.text(p.app.s.showLevel).last);
+        await p.run(0.8);
+        await t.tap(find.bySemanticsLabel(p.app.s.previousWorld).last);
+        await p.run(0.3);
+        await t.tap(find.bySemanticsLabel(p.app.s.previousWorld).last);
+        await p.run(0.5);
+        await p.shot('map_prize_$lang');
         await p.close();
       });
     }

@@ -424,6 +424,12 @@ class RunGame extends Game {
         case Ev.falcon || Ev.net:
           _flights.add(_Flight(e.foe!, net: e.type == Ev.net));
           app.sfx.play('whoosh', volume: 0.7);
+        case Ev.angry:
+          fx.word(app.s.angry, e.x, e.y + 16, size: 26, color: const Color(0xFFFF6A3D));
+          fx.dust(e.x, sim.groundAt(e.x), 1);
+          app.sfx.play('boss', volume: 0.8);
+          app.buzz(2);
+          _shake(5);
         case Ev.windUp:
           if (!_rockTold) _say(Shout.head, app.s.shootRock);
           _rockTold = true;
@@ -770,7 +776,7 @@ class RunGame extends Game {
     c.scale(1 - 0.9 * lean + 0.6 * press, 1 + 0.55 * lean - press);
     final boulder = d.throws && sim.phase == Phase.running ? _boulderOf(e) : null;
     if (boulder != null && d.id == 'chief') _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
-    _creature(d.id).draw(c, e.step, e.seed, flash: (e.flash / hitFlash).clamp(0, 1), tint: e.strong ? _strongTint : null);
+    _creature(d.id).draw(c, e.step, e.seed, flash: (e.flash / hitFlash).clamp(0, 1), tint: e.strong || e.angry ? _strongTint : null);
     if (e.shield > 0) _shield(c, e);
     if (boulder != null && d.id != 'chief') _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
     for (final (ax, ay, a) in _inFoe[e.uid] ?? const <(double, double, double)>[]) {

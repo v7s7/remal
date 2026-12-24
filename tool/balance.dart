@@ -66,6 +66,10 @@ String _whole(double skill) {
       seed += 31;
       final s = runToEnd(level != null ? Sim.level(level, loadout: load, seed: seed, ease: p.ease(level.index)) : Sim(era: eras[0], loadout: load, seed: seed, endless: true), Bot(skill, seed * 7 + 13), 1500);
       p.payRun(s);
+      for (var w = 0; w < eras.length; w++) {
+        p.takeStars(w);
+      }
+      p.felled.keys.forEach(p.takeBook);
       p.advance(MissionKind.kills, s.kills);
       p.advance(MissionKind.headshots, s.headshots);
       p.advance(MissionKind.streak, s.bestStreak);

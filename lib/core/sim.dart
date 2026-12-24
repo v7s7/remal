@@ -33,6 +33,9 @@ enum Ev {
   charge,
   clang,
   shieldBreak,
+
+  /// A boss gets angry.
+  angry,
   fresh,
   lap,
   win,
@@ -76,8 +79,8 @@ class Enemy {
   double rush = 0;
   bool get warning => rush > chargeRun;
 
-  /// A strong one of the endless road.
-  bool strong = false;
+  /// A strong one of the endless road, and a boss with little health left.
+  bool strong = false, angry = false;
 
   /// 0-1 while a giant lifts a boulder over his head.
   double get lifting => def.throws && act < windUp ? 1 - act / windUp : 0;
@@ -94,6 +97,7 @@ class Enemy {
         if (maxShield > 0) 'sh': [shield, maxShield],
         if (rush > 0) 'r': rush,
         if (strong) 'big': true,
+        if (angry) 'an': true,
       };
 
   static Enemy fromJson(Map<String, dynamic> j) => Enemy(enemies[j['d']]!, _d(j['x']), _d(j['a']), _d(j['h']), _d(j['m']), j['u'] as int, _d(j['s']))
@@ -105,7 +109,8 @@ class Enemy {
     ..shield = _d((j['sh'] as List?)?[0] ?? 0)
     ..maxShield = _d((j['sh'] as List?)?[1] ?? 0)
     ..rush = _d(j['r'] ?? 0)
-    ..strong = j['big'] as bool? ?? false;
+    ..strong = j['big'] as bool? ?? false
+    ..angry = j['an'] as bool? ?? false;
 }
 
 double _d(Object? v) => (v as num).toDouble();
@@ -232,6 +237,9 @@ class Sim {
   int level = 1, kills = 0, headshots = 0, streak = 0, bestStreak = 0, bossKills = 0, secondWinds = 0;
   int _uid = 1;
   bool bossOut = false, passedBest = false;
+
+  /// How many of each he beat in this run, for the enemy book.
+  final Map<String, int> felled = {};
   final Map<Power, int> powers = {};
   List<Power> offer = [];
   final List<Enemy> foes = [];
@@ -585,11 +593,16 @@ class Sim {
   void _bossActs(double dt) {
     final b = boss;
     if (b == null || b.net > 0 || b.x > stageW - 40) return;
-    final before = b.act;
+    if (!b.angry && b.hp <= b.maxHp * angryAt) {
+      b.angry = true;
+      b.act = math.min(b.act, 1.5);
+      events.add(SimEvent(Ev.angry, x: b.x, y: enemyBase(b) + b.def.h, id: b.def.id, foe: b));
+    }
+    final before = b.act, pace = b.angry ? angryPace : 1.0;
     b.act -= dt;
     if (!b.def.throws) {
       if (b.act > 0) return;
-      b.act = callEvery * lapGap(lap);
+      b.act = callEvery * lapGap(lap) * pace;
       if (foes.length > 7) return;
       events.add(SimEvent(Ev.call, x: b.x, id: b.def.id));
       _add(enemies[era.weak]!, spawnX);
@@ -602,7 +615,7 @@ class Sim {
     }
     if (before >= windUp && b.act < windUp) events.add(SimEvent(Ev.windUp, x: b.x, y: enemyBase(b) + b.def.h, id: b.def.id));
     if (b.act > 0) return;
-    b.act = throwEvery * lapGap(lap);
+    b.act = throwEvery * lapGap(lap) * pace;
     final (x, y) = rockAt(b);
     final ty = groundAt(heroX) + 45;
     rocks.add(Rock(x, y, (heroX + 8 - x) / rockFlight, (ty - y) / rockFlight + rockGravity * rockFlight / 2));
@@ -803,6 +816,7 @@ class Sim {
     if (e.hp > 0) return;
     e.dead = true;
     kills++;
+    felled[e.def.id] = (felled[e.def.id] ?? 0) + 1;
     final earned = daily != null ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul * (e.strong ? strongGold : 1)).round()).toDouble();
     gold += earned;
     xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold)) * (1 + loadout.worn.xp);
@@ -852,7 +866,7 @@ class Sim {
         'foes': [for (final e in foes) e.toJson()],
         'chests': [for (final c in chests) [c.x, c.t, c.golden]],
         'arm': loadout.arm, 'hero': loadout.hero, 'outfit': loadout.outfit,
-        'endless': endless, 'daily': daily, 'stage': stage?.index, 'ease': ease, 'closest': closest, 'more': _more, 'fresh': _freshSeen, 'giant': _giantOut, 'came': _came, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn,
+        'endless': endless, 'daily': daily, 'stage': stage?.index, 'ease': ease, 'closest': closest, 'more': _more, 'fresh': _freshSeen, 'giant': _giantOut, 'came': _came, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn, 'felled': felled,
       };
 
   /// Puts a saved run back, ready for the 3-second countdown.
@@ -889,6 +903,7 @@ class Sim {
       .._came = j['came'] as int? ?? 0
       .._uid = j['uid'] as int
       ..offer = [for (final n in j['offer'] as List) _power(n as String)];
+    s.felled.addAll((j['felled'] as Map? ?? const {}).cast<String, int>());
     for (final e in (j['powers'] as Map).entries) {
       s.powers[_power(e.key as String)] = e.value as int;
     }

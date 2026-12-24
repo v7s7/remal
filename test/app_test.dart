@@ -491,6 +491,12 @@ void main() {
               await t.tap(find.bySemanticsLabel(p.app.s.gearName(i)).last);
               await p.run(0.05);
             }
+            await t.tap(find.text(p.app.s.enemiesHere).last);
+            await p.run(0.05);
+            for (final id in enemies.keys) {
+              await t.tap(find.bySemanticsLabel(p.app.s.enemyName(id)).last);
+              await p.run(0.05);
+            }
             await t.tap(find.text(p.app.s.heroesTab).last);
             await p.run(0.05);
             for (var i = 0; i < heroes.length; i++) {

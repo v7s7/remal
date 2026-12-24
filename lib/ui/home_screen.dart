@@ -268,22 +268,25 @@ class _DailyButton extends StatelessWidget {
 }
 
 class _SideButton extends StatelessWidget {
-  const _SideButton({required this.pic, required this.text, required this.onTap, this.badge = false});
+  const _SideButton({required this.pic, required this.text, required this.onTap, this.badge = false, this.height = 54});
 
   final String pic, text;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+
+  /// Something waits there for him.
   final bool badge;
+  final double height;
 
   @override
   Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
         Chunky(
-          height: 54,
+          height: height,
           width: double.infinity,
           colors: Look.amber,
           pad: const EdgeInsets.symmetric(horizontal: 8),
           onTap: onTap,
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Pic(pic, width: 36, height: 36),
+            Pic(pic, width: height * 0.67, height: height * 0.67),
             const SizedBox(width: 6),
             Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: 20))),
           ]),
@@ -297,7 +300,7 @@ class _SideButton extends StatelessWidget {
               height: 27,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: Look.red[1], shape: BoxShape.circle, border: Border.all(color: Look.cream, width: 2.4), boxShadow: const [BoxShadow(color: Color(0x66200C04), blurRadius: 3, offset: Offset(0, 2))]),
-              child: Text('1', style: lalezar(16, color: Look.cream).copyWith(height: 1)),
+              child: Text('!', style: lalezar(18, color: Look.cream).copyWith(height: 1)),
             ),
           ),
       ]);
@@ -480,13 +483,7 @@ class _PlayColumn extends StatelessWidget {
       if (road)
         Pill(child: Words(s.bestRoad(p.road), size: 15, weight: 600, color: Look.cream))
       else
-        Chunky(
-          height: 44,
-          width: double.infinity,
-          colors: Look.amber,
-          onTap: open ? onMap : null,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [const Pic('ic_map', width: 29, height: 29), const SizedBox(width: 8), InkWords(s.map, size: 20)]),
-        ),
+        _SideButton(height: 44, pic: 'ic_map', text: s.map, badge: open && p.starsWait, onTap: open ? onMap : null),
     ]);
   }
 }

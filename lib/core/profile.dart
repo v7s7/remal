@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'balance.dart';
+import 'book.dart';
 import 'daily.dart';
 import 'gear.dart';
 import 'levels.dart';
@@ -118,6 +119,7 @@ class Profile {
 
   /// Every level opens the next one.
   bool levelOpen(int i) => i == 0 || stars[i - 1] > 0;
+
   /// How strong the enemies of a level are for him: a little weaker after every
   /// loss in a row, until he wins it.
   double ease(int i) => i == lostAt ? math.max(easeLeast, 1 - easeStep * losses) : 1;
@@ -135,6 +137,40 @@ class Profile {
     stage = i;
     era = allLevels[i].world;
     endless = false;
+  }
+
+  // ---- prizes for stars, and the enemy book ----
+
+  /// How many star prizes of every world he has taken.
+  List<int> starTaken = List.filled(eras.length, 0);
+  bool starReady(int world) => starTaken[world] < starGoals.length && starsIn(world) >= starGoals[starTaken[world]];
+
+  bool get starsWait => [for (var w = 0; w < eras.length; w++) w].any(starReady);
+
+  /// Takes the next prize of a world. Returns its gold and material, or null.
+  (int, int)? takeStars(int world) {
+    if (!starReady(world)) return null;
+    final prize = starPrize(world, starTaken[world]++);
+    gold += prize.$1;
+    stuff[world] += prize.$2;
+    return prize;
+  }
+
+  /// How many of each enemy he has beaten, and the prizes he took for it.
+  final Map<String, int> felled = {}, bookTaken = {};
+  int beaten(String id) => felled[id] ?? 0;
+  int bookStep(String id) => bookTaken[id] ?? 0;
+  bool met(String id) => beaten(id) > 0 || stars[firstMet(id)] > 0;
+  bool bookReady(String id) => bookStep(id) < 3 && beaten(id) >= bookGoals(id)[bookStep(id)];
+  bool get bookWaits => felled.keys.any(bookReady);
+
+  /// Takes the next prize of a page. Returns its gold, or 0.
+  int takeBook(String id) {
+    if (!bookReady(id)) return 0;
+    final n = bookStep(id), pay = bookGold(id, n);
+    bookTaken[id] = n + 1;
+    gold += pay;
+    return pay;
   }
 
   // ---- gear ----
@@ -281,6 +317,7 @@ class Profile {
   /// Something new that his gold could buy now, for the mark on the button.
   bool get canCollect =>
       newGear.isNotEmpty ||
+      bookWaits ||
       wears.values.any(canImprove) ||
       [for (var i = 0; i < weapons.length; i++) if (!ownsArm(i) && weapons[i].price > 0) weapons[i].price, for (var i = 0; i < heroes.length; i++) if (!ownsHero(i) && heroes[i].price > 0) heroes[i].price].any((p) => gold >= p);
 
@@ -414,6 +451,7 @@ class Profile {
     allHeads += s.headshots;
     allBosses += s.bossKills;
     longestStreak = math.max(longestStreak, s.bestStreak);
+    s.felled.forEach((id, n) => felled[id] = beaten(id) + n);
   }
 
   /// Pays a finished run. Returns the bonus on top of the gold it collected.
@@ -468,6 +506,9 @@ class Profile {
     stuff.fillRange(0, stuff.length, 0);
     wears.clear();
     newGear.clear();
+    starTaken = List.filled(eras.length, 0);
+    felled.clear();
+    bookTaken.clear();
     era = stage = losses = 0;
     lostAt = -1;
     endless = false;
@@ -487,6 +528,7 @@ class Profile {
         'v': 3, 'rng': _rng.state, 'gold': gold,
         'levels': {for (final u in Upgrade.values) u.name: level(u)},
         'stars': stars, 'stage': stage, 'lost': [lostAt, losses], 'gear': gearStep, 'wears': [...wears.values], 'stuff': stuff, 'newGear': [...newGear],
+        'starTaken': starTaken, 'felled': felled, 'bookTaken': bookTaken,
         'best': best, 'wins': wins, 'era': era, 'road': road, 'endless': endless,
         'arm': arm, 'hero': hero, 'outfits': outfits,
         'arms': [..._boughtArms], 'heroes': [..._boughtHeroes], 'clothes': [..._boughtOutfits],
@@ -523,6 +565,10 @@ class Profile {
     into(stuff, j['stuff']);
     stage = (j['stage'] as int).clamp(0, allLevels.length - 1);
     if (!levelOpen(stage)) stage = nextLevel;
+    if (j['starTaken'] is List) into(starTaken, j['starTaken']);
+    for (final (to, from) in [(felled, j['felled']), (bookTaken, j['bookTaken'])]) {
+      if (from is Map) to.addAll({for (final e in from.entries) if (enemies.containsKey(e.key)) e.key as String: e.value as int});
+    }
     final lost = (j['lost'] as List?)?.cast<int>() ?? const [-1, 0];
     lostAt = lost[0];
     losses = lost[1];

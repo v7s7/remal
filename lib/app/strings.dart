@@ -166,8 +166,16 @@ class S {
         'brute' => _t('Many hits, or a few to the head', 'يحتاج إصابات كثيرة، أو قليلة في الرأس'),
         'jackal' => _t('They come in groups', 'تأتي في جماعات'),
         'wolf' => _t('Very fast', 'سريع جدًا'),
+        'golem' || 'chief' => _t('Shoot the boulders out of the air', 'أصب الصخور وهي في الهواء'),
+        'captain' => _t('He calls his men again and again', 'ينادي رجاله مرة بعد مرة'),
         _ => '',
       };
+
+  /// Bosses have a line of their own in the enemy book.
+  String meetIn(int level) => _t('Meet it in ${levelIn(level)}', 'تلقاه في ${levelIn(level)}');
+  String beatMore(int n) => _t('Beat $n more', 'اهزم $n بعد');
+  String get angry => _t('He is angry!', 'لقد غضب!');
+  String easier(int p) => _t('Next try: enemies $p% weaker', 'المحاولة القادمة: الأعداء أضعف $p%');
 
   // ---- levels ----
 
@@ -186,7 +194,7 @@ class S {
   String get closest => _t('Closest', 'أقرب عدو');
   String almost(int p) => _t('Only $p% was left!', 'بقي $p% فقط!');
   String get levelBonus => _t('Level bonus', 'مكافأة المرحلة');
-  String get newEnemy => _t('NEW', 'جديد');
+  String newEnemy(String id) => _t('New: ${enemyName(id)}', 'جديد: ${enemyName(id)}');
 
   // ---- gear ----
 
@@ -205,7 +213,7 @@ class S {
         _ => _t('Mountain Guard', 'حارس الجبل'),
       };
   String gearName(int i) => _t(
-      '${setName(gear[i].world)} ${slotName(gear[i].slot)}',
+      '${setName(gear[i].world)} ${slotName(gear[i].slot).toLowerCase()}',
       '${switch (gear[i].slot) { Slot.quiver => 'جعبة', Slot.boots => 'حذاء', Slot.guard => 'واقي', Slot.skin => 'قِربة', Slot.glass => 'منظار', Slot.vest => 'صديرية' }} ${setName(gear[i].world)}');
   String gearText(Slot s, double v) {
     final p = '${(v * 100).round()}%';

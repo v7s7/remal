@@ -233,6 +233,9 @@ const double throwEvery = 6.5, windUp = 0.9, rockFlight = 2.0, rockGravity = 260
 /// The captain calls two of his men this often.
 const double callEvery = 8;
 
+/// With half of its health gone a boss gets angry: it throws or calls sooner.
+const double angryAt = 0.5, angryPace = 0.6;
+
 /// Push-back of a normal hit, as a share of the full shove.
 const double shoveMul = 0.2;
 

@@ -151,9 +151,9 @@ class GearTab extends StatelessWidget {
         Expanded(
           child: Row(children: [
             SizedBox(
-              width: 82,
+              width: 90,
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(s.setName(w), size: 17, big: true)),
+                FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Words(s.setName(w), size: 17, big: true))),
                 const SizedBox(height: 2),
                 Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
                   Pic(stuffPic(w), width: 25, height: 25),

@@ -124,6 +124,10 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                 const SizedBox(height: 9),
                 Words(near, size: 17, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center),
               ],
+              if (!r.won && stage != null && app.profile.ease(stage.index) < 1) ...[
+                const SizedBox(height: 5),
+                Words(s.easier(((1 - app.profile.ease(stage.index)) * 100).round()), size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center),
+              ],
               if (r.opened.isEmpty || stage == null) const SizedBox(height: 9),
               if (r.opened.isEmpty || stage == null) Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),

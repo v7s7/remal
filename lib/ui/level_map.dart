@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
 import '../core/balance.dart';
+import '../core/book.dart';
 import '../core/gear.dart';
 import '../core/levels.dart';
 import 'kit.dart';
@@ -109,14 +110,7 @@ class _LevelMapState extends State<LevelMap> {
                         PositionedDirectional(
                           start: 9,
                           top: 8,
-                          child: Pill(
-                            pad: const EdgeInsets.fromLTRB(9, 3, 11, 3),
-                            child: Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
-                              const StarMark(true, size: 21),
-                              const SizedBox(width: 6),
-                              InkWords('${p.starsIn(_world)}/${levelsPerWorld * 3}', size: 18),
-                            ]),
-                          ),
+                          child: _StarPrize(_world),
                         ),
                         for (final by in const [-1, 1])
                           if (_world + by >= 0 && _world + by < eras.length)
@@ -151,6 +145,52 @@ class _LevelMapState extends State<LevelMap> {
         ),
       ),
     ]);
+  }
+}
+
+/// His stars in this world, and the next prize for them. When it is his, it
+/// becomes a button.
+class _StarPrize extends StatelessWidget {
+  const _StarPrize(this.world);
+
+  final int world;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), p = app.profile, n = p.starTaken[world], ready = p.starReady(world), all = n >= starGoals.length;
+    final row = Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
+      const StarMark(true, size: 21),
+      const SizedBox(width: 5),
+      InkWords(all ? '${p.starsIn(world)}/${levelsPerWorld * 3}' : '${math.min(p.starsIn(world), starGoals[n])}/${starGoals[n]}', size: 18),
+      if (!all) ...[
+        const SizedBox(width: 9),
+        SignIcon(Sign.next, size: 12, color: ready ? Look.cream : const Color(0xFFD8B98A)),
+        const SizedBox(width: 8),
+        GoldText(starPrize(world, n).$1, size: 17),
+        const SizedBox(width: 8),
+        Pic(stuffPic(world), width: 24, height: 24),
+        const SizedBox(width: 2),
+        InkWords('${starPrize(world, n).$2}', size: 17),
+      ],
+    ]);
+    if (!ready) return Pill(pad: const EdgeInsets.fromLTRB(9, 4, 12, 4), child: row);
+    return Chunky(
+      height: 40,
+      radius: 13,
+      pulse: true,
+      quiet: true,
+      colors: Look.green,
+      label: app.s.claim,
+      pad: const EdgeInsets.symmetric(horizontal: 10),
+      onTap: () {
+        if (p.takeStars(world) == null) return;
+        app.sfx.play('coins');
+        app.sfx.play('levelup', volume: 0.7);
+        app.buzz(3);
+        app.changed();
+      },
+      child: row,
+    );
   }
 }
 
@@ -266,7 +306,7 @@ class _Details extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s, l = allLevels[index], open = p.levelOpen(index), stars = p.stars[index], piece = gearFrom(index);
-    final who = {if (l.boss != null) l.boss!, if (l.giant != null) l.giant!, if (l.fresh != null) l.fresh!, ...l.foes.keys}.toList();
+    final who = {if (l.boss != null) l.boss!, if (l.giant != null) l.giant!, if (l.fresh != null) l.fresh!, ...l.foes.keys}.toList(), special = l.boss ?? l.giant ?? l.fresh;
     Widget goal(int i, String text) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(children: [
@@ -289,23 +329,17 @@ class _Details extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(color: const Color(0x2E93522A), borderRadius: BorderRadius.circular(12)),
           padding: const EdgeInsets.fromLTRB(6, 5, 6, 4),
-          child: Row(children: [
-            for (final id in who.take(6))
-              Expanded(
-                child: Column(children: [
-                  Expanded(child: Pic(enemies[id]!.art, tint: open ? null : const Color(0xB33A1D0E))),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Words(
-                      id == l.fresh ? s.newEnemy : (id == l.boss || id == l.giant ? s.enemyName(id) : ' '),
-                      size: 12.5,
-                      weight: 700,
-                      color: const Color(0xFFB02B17),
-                    ),
-                  ),
-                ]),
-              ),
+          child: Column(children: [
+            Expanded(
+              child: Row(children: [
+                for (final (i, id) in who.take(6).indexed) ...[
+                  if (i > 0) const SizedBox(width: 4),
+                  // the special one is bigger than the others
+                  Expanded(flex: id == special ? 8 : 5, child: Pic(enemies[id]!.art, tint: open ? null : const Color(0xB33A1D0E))),
+                ],
+              ]),
+            ),
+            if (special != null) FittedBox(fit: BoxFit.scaleDown, child: Words(l.fresh != null ? s.newEnemy(special) : s.enemyName(special), size: 14, weight: 700, color: const Color(0xFFB02B17))),
           ]),
         ),
       ),
