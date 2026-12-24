@@ -299,6 +299,9 @@ const Map<String, EnemyDef> enemies = {
       hp: 235, speed: 10.5, gold: 100, head: (0.44, 0.24), headR: 13, box: (0.16, 0.18, 0.86, 1)),
 };
 
+/// Seconds an enemy lights up after a hit.
+const double hitFlash = 0.12;
+
 /// Height of the rolling ground above its base line at a point of the map.
 double hill(double worldX) => 9 * math.sin(worldX * 0.0071) + 5 * math.sin(worldX * 0.0173 + 1.3);
 

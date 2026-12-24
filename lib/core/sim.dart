@@ -502,7 +502,7 @@ class Sim {
           e.net = e.def.isBoss ? netHoldBoss : netHold;
         } else {
           final hurt = falconHit * weaponMul(loadout.weapon);
-          e.flash = 0.09;
+          e.flash = hitFlash;
           e.slow = 0.5;
           events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: hurt, id: 'falcon', foe: e));
           _hurt(e, hurt);
@@ -626,7 +626,7 @@ class Sim {
       e.stingDps = damage * thornShare * power(Power.thorns);
     }
     e.slow = 0.12;
-    e.flash = 0.09;
+    e.flash = hitFlash;
     final heavy = 1 + 1.3 * power(Power.heavy);
     e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy;
     events.add(SimEvent(Ev.hit, x: x, y: y, value: dmg, head: head, crit: crit, id: e.def.id, foe: e));
@@ -634,7 +634,7 @@ class Sim {
       events.add(SimEvent(Ev.splash, x: x, y: y));
       for (final o in foes) {
         if (o == e || o.dead || (o.x - x).abs() > splashRange + o.def.w / 2 || (enemyBase(o) + o.def.h / 2 - y).abs() > splashRange + o.def.h / 2) continue;
-        o.flash = 0.09;
+        o.flash = hitFlash;
         _hurt(o, damage * arm.splash);
       }
     }

@@ -97,12 +97,15 @@ class HeroPainter {
   // ---- whole figures, standing on (0, 0) ----
 
   /// At full draw, for the menus.
-  /// [t] is the time, for the wind in his clothes.
+  /// [t] is the time, for his breath and the wind in his clothes.
   void stand(Canvas c, {double t = 0}) {
     c.save();
     c.translate(0, -waistY);
     final whole = arm.isBow ? 'bow' : 'gun', pose = arm.isBow ? 'draw4' : 'musket1';
-    _flex(whole, cols: 14, rows: 24).draw(c, (x, y) => (_wind(x, y, t) + 1.1 * math.sin(t * 1.6755 + y * 0.06) * smooth((y - 8) / 28) * (1 - smooth((y - 36) / 6)), 0));
+    _flex(whole, cols: 14, rows: 24).draw(c, (x, y) => (_wind(x, y, t) + _sway(y, t), -_breath(y, t)));
+    // the weapon goes up and down with his hands
+    final (back, front) = handsOf(hero, pose);
+    c.translate(0, -_breath((front.$2 + back.$2) / 2, t));
     _hold(c, whole, pose);
     c.restore();
   }
@@ -211,8 +214,17 @@ class HeroPainter {
         return _Key((h[0], h[1]), (h[6], h[7]), handsOf(hero, pose).$2, axisOf(hero, pose));
       });
 
-  /// Loose ends of the headcloth in the wind.
-  static double _wind(double x, double y, double t) => x > -8 || y < -22 ? 0 : 1.5 * smooth((-8 - x) / 9) * smooth((y + 22) / 10) * math.sin(t * 5 + y * 0.16);
+  /// How far his breath lifts a place: chest, arms and head, never his legs.
+  static double _breath(double y, double t) => y > 6 ? 0 : 0.55 * smooth((6 - y) / 28) * (1 - math.cos(t * 1.6535));
+
+  /// The robe of a standing hero moves a little between sash and hem. The hem is
+  /// at 40 and his legs begin there, so nothing may move from 36 on.
+  static double _sway(double y, double t) => y < 8 || y > 36 ? 0 : 1.1 * smooth((y - 8) / 14) * (1 - smooth((y - 24) / 12)) * math.sin(t * 1.6755 + y * 0.06);
+
+  /// The loose end of the falconer's headcloth in the wind. Nobody else has one:
+  /// on the others this place shows an elbow, the quiver and a leg.
+  double _wind(double x, double y, double t) =>
+      hero != falconer || x > -8 || y < -20 || y > 8 ? 0 : 1.5 * smooth((-8 - x) / 6) * smooth((y + 20) / 12) * (1 - smooth((y - 3) / 5)) * math.sin(t * 5 + y * 0.16);
 
   /// The upper body with the weapon. [twang] shakes the string after a shot and
   /// [t] is the time, for the wind.

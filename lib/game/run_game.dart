@@ -714,7 +714,7 @@ class RunGame extends Game {
     c.scale(1 - 0.9 * lean, 1 + 0.55 * lean);
     final boulder = d.throws && sim.phase == Phase.running ? _boulderOf(e) : null;
     if (boulder != null && d.id == 'chief') _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
-    _creature(d.id).draw(c, e.step, e.seed, tint: e.flash > 0 ? const ColorFilter.mode(Color(0x99FFFFFF), BlendMode.srcATop) : null);
+    _creature(d.id).draw(c, e.step, e.seed, flash: (e.flash / hitFlash).clamp(0, 1));
     if (boulder != null && d.id != 'chief') _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
     for (final (ax, ay, a) in _inFoe[e.uid] ?? const <(double, double, double)>[]) {
       _arrow(c, ax, -ay, a, sink: 0.7);
@@ -816,7 +816,6 @@ class RunGame extends Game {
     // down, up a little once more, and still
     final after = ((b.t - time) / 0.22).clamp(0.0, 1.0), e = t * t * (1.9 - 0.9 * t) - (d.isBoss ? 0.03 : 0.055) * math.sin(math.pi * after);
     final g = sim.groundAt(b.x);
-    const dim = ColorFilter.mode(Color(0x4D5A3520), BlendMode.srcATop);
     c.save();
     if (_human(d)) {
       _shadow(c, b.x + d.h * 0.4 * e, d.w * 0.7 + d.h * 0.4 * e);
@@ -831,8 +830,16 @@ class RunGame extends Game {
       c.scale(1, math.cos(math.pi * e));
       c.translate(0, d.h / 2);
     }
-    final tint = b.t < 0.06 ? const ColorFilter.mode(Color(0xCCFFFFFF), BlendMode.srcATop) : (b.t > 0.1 ? dim : null);
-    _creature(d.id).draw(c, b.step, b.seed, tint: tint, still: b.t > 0.3);
+    // lights up once, then slowly turns darker while the limbs come to rest
+    final dim = 0.3 * smooth((b.t - 0.08) / 0.32);
+    _creature(d.id).draw(
+      c,
+      b.step,
+      b.seed,
+      flash: (1 - b.t / hitFlash).clamp(0, 1),
+      bend: 1 - smooth(b.t / 0.3),
+      tint: dim > 0 ? ColorFilter.mode(const Color(0xFF5A3520).withValues(alpha: dim), BlendMode.srcATop) : null,
+    );
     for (final (ax, ay, a) in b.arrows) {
       _arrow(c, ax, -ay, a, sink: 0.7);
     }

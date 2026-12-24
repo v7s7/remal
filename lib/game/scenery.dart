@@ -120,9 +120,9 @@ class Scenery {
 
   /// Fills a shape with an endlessly repeating painting. The shaders are made
   /// once; only the canvas moves.
-  void _fill(Canvas c, Path shape, String name, double scale, double x, double y, {TileMode down = TileMode.mirror, Color? haze}) {
+  void _fill(Canvas c, Path shape, String name, double scale, double x, double y, {TileMode along = TileMode.repeated, Color? haze}) {
     final area = shape.getBounds();
-    final shader = _tiles.putIfAbsent('$name ${down.name}', () => ImageShader(art[name], TileMode.mirror, down, _same, filterQuality: FilterQuality.medium));
+    final shader = _tiles.putIfAbsent(name, () => ImageShader(art[name], along, TileMode.clamp, _same, filterQuality: FilterQuality.medium));
     c.save();
     c.clipPath(shape);
     c.translate(x, y);
@@ -177,7 +177,7 @@ class Scenery {
     final img = art[_t.painting], horizonY = baseY - _t.horizonUp;
     final scale = math.max(w * 1.2 / img.width, horizonY / (_t.horizon * img.height));
     final shift = scroll / walkSpeed * 1.6;
-    _fill(c, Path()..addRect(Rect.fromLTWH(0, 0, w, baseY + 30)), _t.painting, scale, shift - w * 0.1, horizonY - _t.horizon * img.height * scale, down: TileMode.clamp);
+    _fill(c, Path()..addRect(Rect.fromLTWH(0, 0, w, baseY + 30)), _t.painting, scale, shift - w * 0.1, horizonY - _t.horizon * img.height * scale, along: TileMode.mirror);
     // the painting repeats as in a mirror, and so does the sun in it
     final wide = img.width * scale, left = shift - w * 0.1;
     for (final x in [_t.sun.dx * wide, -_t.sun.dx * wide]) {
@@ -224,7 +224,8 @@ class Scenery {
     path
       ..lineTo(w + 8, h + 8)
       ..close();
-    _fill(c, path, _t.sand, 0.52, scroll, baseY - 20);
+    // on a tall screen the painting is larger, so it always reaches the bottom
+    _fill(c, path, _t.sand, math.max(0.52, (h + 28 - baseY) / art[_t.sand].height), scroll, baseY - 20);
     c.save();
     c.clipPath(path);
     // sunlit edge
