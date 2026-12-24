@@ -455,10 +455,19 @@ class _CardsState extends State<_Cards> {
   bool _awake = false;
   Power? _picked;
 
+  /// The card under his finger, which finger, and where it came down.
+  Power? _pressed;
+  int _finger = 0;
+  Offset _from = Offset.zero;
+
+  /// A tap in a hurry slides a little and still counts. Farther than this, in
+  /// screen points, it is the thumb that aims.
+  static const _slide = 48.0;
+
   /// Kept, because the cards are still fading out when the choice is gone.
   late final List<(Power, int)> _offer = [for (final p in widget.game.sim.offer) (p, widget.game.sim.power(p))];
   late final int _level = widget.game.sim.level;
-  late final Timer _wake = Timer(const Duration(milliseconds: 380), () => setState(() => _awake = true));
+  late final Timer _wake = Timer(const Duration(milliseconds: 300), () => setState(() => _awake = true));
   Timer? _go;
 
   @override
@@ -480,10 +489,24 @@ class _CardsState extends State<_Cards> {
     app.sfx.play('pick', volume: 0.8);
     app.buzz(1);
     setState(() => _picked = p);
-    _go = Timer(const Duration(milliseconds: 260), () {
+    _go = Timer(const Duration(milliseconds: 220), () {
       widget.game.sim.choose(p);
       app.saveRun();
     });
+  }
+
+  void _down(Power p, PointerDownEvent e) {
+    if (!_awake || _picked != null || _pressed != null) return;
+    _finger = e.pointer;
+    _from = e.position;
+    setState(() => _pressed = p);
+  }
+
+  void _up(PointerEvent e, {bool meant = true}) {
+    final p = _pressed;
+    if (p == null || e.pointer != _finger) return;
+    setState(() => _pressed = null);
+    if (meant && (e.position - _from).distance < _slide) _pick(p);
   }
 
   @override
@@ -504,13 +527,25 @@ class _CardsState extends State<_Cards> {
                   delay: 0.12 * i,
                   rise: 60,
                   child: AnimatedScale(
-                    scale: _picked == null ? 1 : (_picked == p ? 1.12 : 0.84),
-                    duration: const Duration(milliseconds: 230),
-                    curve: Curves.easeOutBack,
+                    // it gives way under the finger at once, so he sees the touch
+                    scale: _picked == null ? (_pressed == p ? 0.95 : 1) : (_picked == p ? 1.12 : 0.84),
+                    duration: Duration(milliseconds: _picked == null ? 80 : 220),
+                    curve: _picked == null ? Curves.easeOut : Curves.easeOutBack,
                     child: AnimatedOpacity(
                       opacity: _picked == null || _picked == p ? 1 : 0.35,
                       duration: const Duration(milliseconds: 160),
-                      child: Semantics(button: true, child: GestureDetector(onTap: () => _pick(p), child: _Card(power: p, has: has))),
+                      // not a tap recognizer: that one drops a tap whose finger moved a few points
+                      child: Semantics(
+                        button: true,
+                        onTap: () => _pick(p),
+                        child: Listener(
+                          behavior: HitTestBehavior.opaque,
+                          onPointerDown: (e) => _down(p, e),
+                          onPointerUp: _up,
+                          onPointerCancel: (e) => _up(e, meant: false),
+                          child: _Card(power: p, has: has),
+                        ),
+                      ),
                     ),
                   ),
                 ),

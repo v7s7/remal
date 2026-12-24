@@ -358,8 +358,13 @@ class Sim {
     _checkLevel();
   }
 
+  /// The road of a level is walked and nobody is left on it: only the treasure
+  /// lies there, and the level is won when he has it.
+  bool get roundOver => stage != null && stage!.boss == null && time >= stage!.length && foes.isEmpty;
+
   void _checkLevel() {
-    if (phase != Phase.running || xp < xpNeed) return;
+    // a new power would be of no use when the round is over
+    if (phase != Phase.running || xp < xpNeed || roundOver) return;
     xp -= xpNeed;
     xpNeed = nextLevelXp(xpNeed);
     level++;

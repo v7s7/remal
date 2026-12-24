@@ -37,7 +37,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`), then look in `renders/shots`.
+  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`), then look in `renders/shots`.
+  `door` shows the star door half open and the three power cards.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
   `motion` saves 24 pictures, 1/30 s apart, around a bow shot and a gun shot.
@@ -176,6 +177,14 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   level the result names the star prize of its world when at most three stars are missing.
 - Panels close through `Shown`, screens change through `StarDoor`. Show and hide new panels the
   same way.
+- The iPhone's renderer keeps no picture of a layer: it draws everything on the screen again in every
+  frame. So the frame of a `Panel` is painted once into a picture (`_PanelPainter` in `kit.dart`), and
+  `StarDoor` holds the old screen still as one picture while the next opens over it (`_Still`).
+- The three power cards take the finger themselves (`_Cards` in `run_screen.dart`), not through a tap
+  recognizer: that one drops a tap whose finger moved 18 points, which a thumb in a hurry does. A
+  touch counts when it begins 0.3 s after the cards came and slides less than 48 points.
+- No power cards when the round is over (`Sim.roundOver`): the road of a level is walked and nobody is
+  left on it.
 - `game.calm` follows the phone's "reduce motion" setting: no shaking, zoom or slow motion.
 - Pictures of gear, materials and jumping animals were made with ChatGPT, on a green screen, and are
   in `art/raw/gear` and `art/raw/foes`. Every animal wears a brown leather mask with gold studs.
