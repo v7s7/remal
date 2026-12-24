@@ -118,6 +118,19 @@
       });
     })();
   </script>
+  <script>
+    // A browser draws the game on one thread, and the time for a frame grows with
+    // the number of pixels: on an M1 Mac 9 ms for 1.3 million, 15 ms for 2.8 and
+    // 35 ms for 4.7, which is half the speed. So the picture gets at most this
+    // many, fixed when the page opens. The game reads the screen's density here.
+    (function () {
+      var own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || Object.getOwnPropertyDescriptor(Window.prototype, 'devicePixelRatio');
+      if (!own || !own.get) return;
+      var real = own.get.call(window), most = matchMedia('(pointer: coarse)').matches ? 1.6e6 : 2e6;
+      var fit = Math.max(1, Math.min(real, Math.sqrt(most / (innerWidth * innerHeight))));
+      if (fit < real) try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: function () { return fit; } }); } catch (e) {}
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
