@@ -207,14 +207,16 @@ class _Hud extends StatelessWidget {
         top: top + 6,
         child: IgnorePointer(
           child: Column(children: [
-            Row(textDirection: TextDirection.ltr, children: [
+            // it fills the way he reads: from the right in Arabic, from the
+            // left in English, toward who waits at the end
+            Row(textDirection: s.ar ? TextDirection.ltr : TextDirection.rtl, children: [
               Expanded(
                 child: Stack(clipBehavior: Clip.none, children: [
-                  InkBar(value: sim.progress, height: 16, colors: Look.amber, fromRight: true, mark: sim.endless || level != null ? null : sim.loadout.best),
+                  InkBar(value: sim.progress, height: 16, colors: Look.amber, fromRight: s.ar, mark: sim.endless || level != null ? null : sim.loadout.best),
                   if (waits != null)
-                    Positioned(left: -20, top: -10, child: Pic(enemies[waits]!.art, height: 35))
+                    Positioned(left: s.ar ? -20 : null, right: s.ar ? null : -20, top: -10, child: Pic(enemies[waits]!.art, height: 35))
                   else
-                    const Positioned(left: -17, top: -9, child: Pic('ic_star', width: 34, height: 34)),
+                    Positioned(left: s.ar ? -17 : null, right: s.ar ? null : -17, top: -9, child: const Pic('ic_star', width: 34, height: 34)),
                 ]),
               ),
               const SizedBox(width: 6),
@@ -224,9 +226,9 @@ class _Hud extends StatelessWidget {
               Padding(padding: const EdgeInsets.only(top: 1), child: InkWords(s.bestRoad(sim.loadout.bestRoad), size: 13, color: Look.gold, width: 3.2))
             else if (!sim.endless && level == null && sim.loadout.best > 0.02 && sim.loadout.best < 0.995 && boss == null)
               Padding(
-                padding: const EdgeInsets.only(right: 56),
+                padding: EdgeInsets.only(right: s.ar ? 56 : 0, left: s.ar ? 0 : 56),
                 child: Align(
-                  alignment: Alignment(1 - 2 * sim.loadout.best, 0),
+                  alignment: Alignment((1 - 2 * sim.loadout.best) * (s.ar ? 1 : -1), 0),
                   child: InkWords(s.bestMark, size: 13, color: Look.gold, width: 3.2),
                 ),
               ),

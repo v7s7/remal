@@ -10,6 +10,7 @@ import '../core/levels.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
 import 'sfx.dart';
+import 'share.dart';
 import 'store.dart';
 import 'strings.dart';
 
@@ -41,7 +42,7 @@ class RunResult {
 
 /// The one object that knows the player's progress and which screen is open.
 class App extends ChangeNotifier {
-  App({required this.store, required this.profile, required this.sfx, DateTime Function()? clock, this.botSkill}) : _clock = clock ?? DateTime.now {
+  App({required this.store, required this.profile, required this.sfx, DateTime Function()? clock, this.botSkill, this.share = sharePicture}) : _clock = clock ?? DateTime.now {
     sfx.enabled = profile.sound;
     saved = store.loadRun(profile);
     _newDay();
@@ -54,6 +55,9 @@ class App extends ChangeNotifier {
 
   /// Test hook: a bot plays when this is set.
   final double? botSkill;
+
+  /// Hands a result to the phone's share sheet. Tests put their own here.
+  final Sharer share;
 
   /// The run being played, or null on the home screen.
   Sim? sim;
@@ -200,16 +204,25 @@ class App extends ChangeNotifier {
   List<(String, String)> _openedBy(int era) => [
         if (era + 1 < eras.length) ('ic_journey', s.eraName(era + 1)),
         if (era == 0) ('ic_road', s.road),
-        if (era == 0) ('ic_weapon', s.weaponName(firstGun)),
+        if (era == 0) ('wp_$firstGun', s.weaponName(firstGun)),
         ('ic_medal', s.hardLevels),
         for (final (i, h) in heroes.indexed)
           if (h.afterEra == era) ('ic_medal', s.heroName(i)),
       ];
 
-  /// Copies the result of a daily challenge, as a message for friends.
-  Future<void> copyDaily(Daily d, int metres) {
-    final got = d.stars(metres), date = DateTime.fromMillisecondsSinceEpoch(d.day * 86400000, isUtc: true);
-    return Clipboard.setData(ClipboardData(text: s.dailyMessage('${date.day}/${date.month}', metres, '★' * got + '☆' * (3 - got))));
+  /// The words that go with a result he shows his friends: how far he came,
+  /// and where they can try it.
+  String shareText(RunResult r) {
+    final d = r.daily, metres = r.sim.metres;
+    if (d == null) return '${s.roadMessage(metres)}\n$gameLink';
+    final got = d.stars(metres);
+    return '${s.dailyMessage(dayText(d.day), metres, '★' * got + '☆' * (3 - got))}\n$gameLink';
+  }
+
+  /// A day of the daily challenge as "24/12".
+  static String dayText(int day) {
+    final date = DateTime.fromMillisecondsSinceEpoch(day * 86400000, isUtc: true);
+    return '${date.day}/${date.month}';
   }
 
   /// The same kind of run once more, from the results.

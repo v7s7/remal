@@ -6,10 +6,12 @@ import 'package:flutter/widgets.dart';
 import '../app/app.dart';
 import '../core/balance.dart';
 import '../core/levels.dart';
+import '../core/sim.dart';
 import '../game/air.dart';
 import 'collection.dart';
 import 'kit.dart';
 import 'level_map.dart';
+import 'numbers.dart';
 import 'sheets.dart';
 
 /// The place after the last world: the endless road.
@@ -178,7 +180,13 @@ class _Upgrades extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), p = app.profile, s = app.s;
+    final app = AppScope.of(context), p = app.profile, s = app.s, now = p.loadout(p.era);
+    // what the row is about, and the hero with one more level of it
+    (Stat, Loadout) next(Upgrade u) => switch (u) {
+          Upgrade.weapon => (Stat.damage, now.having(weapon: now.weapon + 1)),
+          Upgrade.rate => (Stat.speed, now.having(rate: now.rate + 1)),
+          Upgrade.income => (Stat.gold, now.having(income: now.income + 1)),
+        };
     return Panel(
       pad: const EdgeInsets.fromLTRB(20, 14, 18, 14),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -192,8 +200,24 @@ class _Upgrades extends StatelessWidget {
               Expanded(
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(s.upgradeName(u), size: 21, big: true)),
-                  Words('${s.level} ${p.level(u)}', size: 14, weight: 600, color: Look.brown),
-                  if (u == Upgrade.weapon) Padding(padding: const EdgeInsets.only(top: 4), child: _FiveBars(p.level(u))),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Words('${s.level} ${p.level(u)}', size: 13.5, weight: 600, color: Look.brown),
+                      if (u == Upgrade.weapon) ...[const SizedBox(width: 7), _FiveBars(p.level(u))],
+                    ]),
+                  ),
+                  // the number he has now; it jumps when he buys a level
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Words(statName(s, next(u).$1), size: 13.5, weight: 600, color: Look.brown),
+                      const SizedBox(width: 5),
+                      PopIn(key: ValueKey(p.level(u)), from: 1.6, child: Change(next(u).$1, now, null, size: 16.5)),
+                    ]),
+                  ),
                 ]),
               ),
               const SizedBox(width: 8),
@@ -201,12 +225,21 @@ class _Upgrades extends StatelessWidget {
                 label: s.upgradeName(u),
                 child: Chunky(
                   width: 98,
-                  height: 46,
+                  height: 52,
                   quiet: true,
                   colors: Look.green,
                   pad: const EdgeInsets.symmetric(horizontal: 7),
                   onTap: p.canBuy(u) ? () => onBuy(u) : null,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: p.maxed(u) ? InkWords(s.max, size: 19) : GoldText(p.cost(u), size: 21)),
+                  // what one more level adds, over what it costs
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: p.maxed(u)
+                        ? InkWords(s.max, size: 19)
+                        : Column(mainAxisSize: MainAxisSize.min, children: [
+                            InkWords(gainText(s, next(u).$1, now.stat(next(u).$1), next(u).$2.stat(next(u).$1)), size: 16, width: 3.2, color: const Color(0xFFEFFFC4)),
+                            GoldText(p.cost(u), size: 19),
+                          ]),
+                  ),
                 ),
               ),
             ]),
@@ -229,7 +262,7 @@ class _FiveBars extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 0; i < 5; i++)
         Container(
-          width: 15,
+          width: 11,
           height: 8,
           margin: const EdgeInsetsDirectional.only(end: 3),
           decoration: BoxDecoration(

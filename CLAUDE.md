@@ -26,9 +26,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 | Folder | What it is |
 |---|---|
 | `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 30 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `bot.dart` (test players). No Flutter imports. |
-| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`. |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results. `kit.dart` holds the look and the screen transitions. |
-| `lib/app` | Words in both languages, sound, saving, app state. |
+| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet). |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results, `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `numbers.dart` the numbers of upgrades and gear. |
+| `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
 | `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. |
@@ -37,7 +37,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`), then look in `renders/shots`.
+  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`), then look in `renders/shots`.
+  `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
   `motion` saves 24 pictures, 1/30 s apart, around a bow shot and a gun shot.
 - Several pictures on one sheet: `node tool/sheets/shotsheet.js name 3 660 home_ar home_en …`.
   `strip.js` does the same for numbered pictures, `contact.js` for `assets/images`. They need
@@ -144,6 +145,21 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Movement has no jumps: hands, aim and feet blend between pictures, and
   `test/motion_test.dart` checks it at the highest fire rate for every hero and weapon. Bows
   faster than 3.3 shots a second skip the reach to the quiver.
+- Every number a screen shows about strength comes from `Loadout` (`damage`, `fireRate`, `headMul`,
+  `goldMul`) through `lib/ui/numbers.dart`, the same code the run uses. Never write a second formula
+  for a screen. Damage is shown ten times as large, so a new player starts at 10.
+- A button that buys something says what it adds ("+5") next to the price. The bag shows the six
+  totals of the hero as he is, and next to them what the thing the player looks at would change
+  ("42 › 48"). Weapon level and fire rate from Home count for every weapon, and the bag says so.
+- A result of the Endless Road or the Daily Challenge can be sent as a picture with words and a
+  link (`share_plus`). The link is `gameLink` in `lib/app/share.dart`: now the page for testers,
+  to become the store link at release. Sharing never pays gold or anything else.
+- The way bar in a run follows the language: in Arabic it fills from the right.
+- The sand giant is a puppet (`lib/game/golem.dart`). His one painting is cut into arms, legs,
+  head, body and the arch on his back when it loads, along lines given as fractions of the
+  painting: when he is repainted, draw the lines again. The rules know nothing about it, so his
+  head stays where a headshot is counted, a foot is always on the sand, and the boulder comes up
+  behind his head to the place `sim.rockAt` throws it from. `test/golem_test.dart` checks that.
 - Panels close through `Shown`, screens change through `StarDoor`. Show and hide new panels the
   same way.
 - `game.calm` follows the phone's "reduce motion" setting: no shaking, zoom or slow motion.
