@@ -1,10 +1,12 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, end, sizes)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion)
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
+import 'package:rimal2/game/art.dart';
+import 'package:rimal2/game/hero.dart';
 import 'package:rimal2/ui/kit.dart';
 
 import '../test/support/harness.dart';
@@ -13,15 +15,16 @@ const _set = String.fromEnvironment('SET', defaultValue: 'run');
 
 void main() {
   if (_set == 'run') {
-    for (final era in [0, 1]) {
+    for (final era in [0, 1, 2]) {
       testWidgets('run $era', (t) async {
         final p = await Player.open(t, bot: 0.75, setup: (p) {
-          p.lang = era == 0 ? 'ar' : 'en';
-          p.wins[0] = era;
+          p.lang = era == 1 ? 'en' : 'ar';
+          p.wins.fillRange(0, era, 1);
           p.era = era;
           p.best[era] = 0.62;
-          p.levels[Upgrade.weapon] = 5;
-          p.levels[Upgrade.rate] = 3;
+          p.grant(arm: [1, 4, 6][era], hero: [0, 2, 4][era], outfit: [0, 1, 0][era]);
+          p.levels[Upgrade.weapon] = 5 + era;
+          p.levels[Upgrade.rate] = 3 + era;
         });
         p.app.newRun(seed: 21);
         await p.run(0.2);
@@ -53,13 +56,39 @@ void main() {
   void rich(Profile p) {
     p.gold = 1250;
     p.wins[0] = 1;
-    p.best = [1, 0.38];
+    p.wins[1] = 1;
+    p.best = [1, 1, 0.38];
+    p.road = 412;
     p.levels[Upgrade.weapon] = 9;
     p.levels[Upgrade.rate] = 12;
     p.levels[Upgrade.income] = 3;
     p.giftDay = dayNumber(DateTime(2026, 12, 23));
     p.giftStreak = 3;
     p.missions = [Mission(MissionKind.kills, 1, 14), Mission(MissionKind.streak, 0, 3), Mission(MissionKind.bosses, 0)];
+  }
+
+  // frame by frame around one shot
+  if (_set == 'motion') {
+    for (final (name, arm, era, hero) in [('bow', 2, 0, 0), ('gun', 6, 2, 4)]) {
+      testWidgets('motion $name', (t) async {
+        final p = await Player.open(t, ratio: 2, bot: 0.9, setup: (p) {
+          p.wins.fillRange(0, 3, 1);
+          p.era = era;
+          p.grant(arm: arm, hero: hero);
+          p.levels[Upgrade.weapon] = 6;
+          p.levels[Upgrade.rate] = 4;
+        });
+        p.app.newRun(seed: 21);
+        await p.run(0.2);
+        final sim = p.app.sim!;
+        await p.run(60, until: () => sim.time > sim.era.length * 0.55 && sim.foes.any((e) => e.x < 640 && e.def.w > 60) && sim.sinceShot < 0.02);
+        for (var i = 0; i < 24; i++) {
+          await p.shot('motion_${name}_${i.toString().padLeft(2, '0')}');
+          await p.run(1 / 30);
+        }
+        await p.close();
+      });
+    }
   }
 
   if (_set == 'home') {
@@ -78,6 +107,27 @@ void main() {
           p.era = 1;
         });
         await p.shot('home_$lang');
+        for (var i = 2; i < 4; i++) {
+          await t.tap(find.bySemanticsLabel(p.app.s.nextWorld).first);
+          await p.run(0.5);
+          await p.shot('home_world${i}_$lang');
+        }
+        await t.tap(find.text(p.app.s.collection).last);
+        await p.run(0.8);
+        await p.shot('heroes_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.heroName(3)).last);
+        await p.run(0.3);
+        await p.shot('heroes_closed_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.heroName(1)).last);
+        await p.run(0.3);
+        await p.shot('heroes_price_$lang');
+        await t.tap(find.text(p.app.s.weaponsTab).last);
+        await p.run(0.3);
+        await t.tap(find.bySemanticsLabel(p.app.s.weaponName(6)).last);
+        await p.run(0.3);
+        await p.shot('weapons_$lang');
+        await t.tap(find.bySemanticsLabel('X').last);
+        await p.run(0.3);
         for (final (i, name) in [p.app.s.missions, p.app.s.gift].indexed) {
           await t.tap(find.text(name).last);
           await p.run(0.6);
@@ -92,9 +142,43 @@ void main() {
         await t.tapAt(const Offset(60, 200));
         await p.run(0.3);
         // buying weapon level 10 shows the new bow
-        await t.tap(find.byType(Chunky).at(0));
+        await t.tap(find.byWidgetPredicate((w) => w is Chunky && w.colors == Look.green).first);
         await p.run(1.2);
         await p.shot('reveal_$lang');
+        await p.close();
+      });
+    }
+  }
+
+  if (_set == 'daily') {
+    for (final lang in ['ar', 'en']) {
+      testWidgets('daily challenge $lang', (t) async {
+        final p = await Player.open(t, bot: 0.8, now: DateTime(2026, 12, lang == 'ar' ? 24 : 27), setup: (p) {
+          rich(p);
+          p
+            ..lang = lang
+            ..allStars = 17
+            ..allKills = 1346
+            ..allHeads = 402
+            ..allBosses = 21
+            ..longestStreak = 14;
+        });
+        await t.tap(find.text(p.app.s.daily).last);
+        await p.run(0.8);
+        await p.shot('daily_$lang');
+        await t.tap(find.text(p.app.s.play).last);
+        for (var i = 0; i < 3; i++) {
+          await p.run(0.15);
+          await p.shot('daily_door${i}_$lang');
+        }
+        await p.run(0.6);
+        final sim = p.app.sim!;
+        await p.run(300, until: () => sim.metres > p.app.dailyToday.goals[0]);
+        await p.run(0.5);
+        await p.shot('daily_star_$lang');
+        await p.run(900, until: () => p.game.ended);
+        await p.run(4.5);
+        await p.shot('daily_result_$lang');
         await p.close();
       });
     }
@@ -135,22 +219,22 @@ void main() {
       await p.close();
     });
     testWidgets('bodies', (t) async {
-      for (final era in [0, 1]) {
+      for (final era in [0, 1, 2]) {
         final p = await Player.open(t, setup: (p) => p
           ..lang = 'en'
-          ..wins[0] = 1
+          ..wins.fillRange(0, era, 1)
           ..era = era
           ..levels[Upgrade.weapon] = 15);
         p.app.newRun(seed: 5);
         await p.run(0.5);
         final sim = p.app.sim!;
         sim.choose(sim.offer.first);
-        sim.powers[Power.burn] = 1;
+        sim.powers[Power.thorns] = 1;
         sim.spawnIn = 999;
         final e = eras[era];
         for (final (i, id) in [e.weak, e.medium, e.tank, e.flyer, e.boss].indexed) {
           final d = enemies[id]!, x = 250.0 + i * 135;
-          sim.foes.add(Enemy(d, x, d.flies ? 60 : 0, d.isBoss ? 500 : 9, 500, 100 + i, 0.3)..burn = 2);
+          sim.foes.add(Enemy(d, x, d.flies ? 60 : 0, d.isBoss ? 500 : 9, 500, 100 + i, 0.3)..sting = 2);
         }
         await p.run(0.4);
         await p.shot('foes$era');
@@ -166,6 +250,71 @@ void main() {
         await p.shot('bodies$era');
         await p.close();
       }
+    });
+  }
+
+  if (_set == 'road') {
+    testWidgets('helpers, boulders and the next world', (t) async {
+      final p = await Player.open(t, bot: 0.8, setup: (p) => p
+        ..wins[0] = 1
+        ..grant(arm: 7, hero: falconer)
+        ..endless = true
+        ..road = 60
+        ..levels[Upgrade.weapon] = 16
+        ..levels[Upgrade.rate] = 9);
+      p.app.newRun(seed: 4);
+      await p.run(0.4);
+      final sim = p.app.sim!;
+      Future<void> after(String name, Ev type, List<double> times, double most) async {
+        sim.events.clear();
+        var seen = false;
+        await p.run(most, until: () {
+          seen = seen || p.heard.contains(type);
+          return seen;
+        });
+        for (final (i, s) in times.indexed) {
+          await p.run(s);
+          await p.shot('road_$name$i');
+        }
+        p.heard.clear();
+      }
+
+      p.listen();
+      await after('falcon', Ev.falcon, [0.2, 0.22, 0.4], 60);
+      await after('windup', Ev.windUp, [0.4, 0.4], 200);
+      await after('rock', Ev.rock, [0.3, 0.9], 60);
+      await after('lap', Ev.lap, [0.3, 0.7, 1.6], 200);
+      await p.close();
+    });
+    testWidgets('the net, a landing boulder and the golden chest', (t) async {
+      final p = await Player.open(t, setup: (p) => p..grant(arm: 3, hero: nokhatha, outfit: 2));
+      p.app.newRun(seed: 4);
+      await p.run(0.4);
+      final sim = p.app.sim!;
+      sim.choose(sim.offer.first);
+      sim.spawnIn = 99;
+      sim.foes.add(Enemy(enemies['wolf']!, 330, 0, 500, 500, 900, 0.2));
+      sim.foes.add(Enemy(enemies['golem']!, 640, 0, 500, 500, 901, 0.2)..act = 1.2);
+      sim.helpIn = 0;
+      sim.chests.add(Chest(500, 1, golden: true));
+      for (final (i, s) in [0.12, 0.3, 0.25, 0.3, 0.35, 1.5, 0.35, 0.3].indexed) {
+        await p.run(s);
+        await p.shot('road_net$i');
+      }
+      await p.close();
+    });
+  }
+
+  if (_set == 'heroes') {
+    testWidgets('every hero in every pose', (t) async {
+      late Art art;
+      final p = await Player.open(t, ratio: 2);
+      art = (t.widget(find.byType(ArtScope)) as ArtScope).art;
+      for (var page = 0; page < 3; page++) {
+        await t.pumpWidget(RepaintBoundary(key: Player.key, child: ColoredBox(color: const Color(0xFFD9BE94), child: CustomPaint(size: Size.infinite, painter: _Poses(art, page)))));
+        await p.shot('poses$page');
+      }
+      await p.close();
     });
   }
 
@@ -190,4 +339,40 @@ void main() {
       });
     }
   }
+}
+
+/// Five heroes by all the moments of a shot, aiming at three heights.
+class _Poses extends CustomPainter {
+  const _Poses(this.art, this.page);
+
+  final Art art;
+  final int page;
+
+  @override
+  void paint(Canvas c, Size s) {
+    const bow = [0.0, 0.08, 0.15, 0.30, 0.36, 0.46, 0.58, 0.70, 1.0], gun = [0.0, 0.07, 0.18, 0.30, 0.48, 0.9];
+    const k = 0.58;
+    for (var h = 0; h < heroes.length; h++) {
+      for (var i = 0; i < bow.length + gun.length + 1; i++) {
+        final isBow = i < bow.length, m = HeroPainter(art, hero: h, outfit: page, arm: isBow ? (h + page) % 4 : 4 + (h + page) % 4, small: true);
+        c.save();
+        c.translate(24 + i * 53.5, 70 + h * 76.0);
+        c.scale(k);
+        c.translate(0, -waistY + 26);
+        if (i == bow.length + gun.length) {
+          c.translate(0, waistY);
+          m.win(c);
+        } else {
+          final arms = isBow ? Arms.bow(bow[i]) : Arms.gun(gun[i - bow.length], 1);
+          m.legs(c, i / 8, 1, (x) => 0.1 * x);
+          c.rotate(m.turn(arms, [0.0, 0.5, -0.4][page]));
+          m.body(c, arms, t: i * 0.2);
+        }
+        c.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Poses old) => true;
 }

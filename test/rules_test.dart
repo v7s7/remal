@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/bot.dart';
+import 'package:rimal2/core/daily.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 
@@ -36,7 +37,7 @@ List<SimEvent> shootAt(Sim s, double x, double y) {
   }
   s.reload = 0.9999;
   final all = <SimEvent>[];
-  for (var i = 0; i < 40; i++) {
+  for (var i = 0; i < 120; i++) {
     s.step(1 / 240);
     all.addAll(s.events);
     s.events.clear();
@@ -64,7 +65,7 @@ void main() {
     });
 
     test('every fire-rate level and Quick Hands still helps at the top', () {
-      for (final era in [0, 1]) {
+      for (final era in [0, 1, 2]) {
         var last = 0.0;
         for (var l = 0; l <= maxRateLevel; l++) {
           final r = plain(era: era, loadout: Loadout(rate: l)).fireRate;
@@ -77,9 +78,9 @@ void main() {
       }
     });
 
-    test('piercing goes through, marksman and burning work', () {
+    test('piercing goes through, marksman and thorns work', () {
       final s = plain();
-      s.powers.addAll({Power.pierce: 1, Power.marksman: 1, Power.burn: 1});
+      s.powers.addAll({Power.pierce: 1, Power.marksman: 1, Power.thorns: 1});
       final a = put(s, 'marine', 380), b = put(s, 'marine', 460);
       final (hx, hy) = s.headOf(a);
       shootAt(s, hx, hy);
@@ -147,7 +148,7 @@ void main() {
     expect(s.time, t);
   });
 
-  test('Eagle Eye is never offered when the aim line is off', () {
+  test('Falcon Sight is never offered when the aim line is off', () {
     for (var i = 0; i < 300; i++) {
       expect(Sim(era: eras[0], loadout: const Loadout(aimLine: false), seed: i).offer, isNot(contains(Power.eagle)));
     }
@@ -183,7 +184,7 @@ void main() {
   });
 
   group('balance', () {
-    for (final era in [0, 1]) {
+    for (final (era, least, need) in [(0, 0.45, 5), (1, 0.45, 5), (2, 0.36, 8)]) {
       test('era ${era + 1}: upgrades are needed, and they work', () {
         (double, double) play(Loadout l, double skill) {
           var d = 0.0, w = 0;
@@ -198,43 +199,332 @@ void main() {
 
         final (beginner, freshWins) = play(const Loadout(), 0);
         final (sharp, _) = play(const Loadout(), 0.8);
-        final (_, laterWins) = play(const Loadout(weapon: 5, rate: 5), 0.4);
-        expect(beginner, inInclusiveRange(0.45, 0.62));
+        final (_, laterWins) = play(Loadout(weapon: need, rate: need), 0.4);
+        expect(beginner, inInclusiveRange(least, 0.65));
         expect(freshWins, lessThan(0.05));
         expect(sharp, greaterThan(beginner));
         expect(laterWins, greaterThan(0.6));
       });
     }
 
-    test('chests follow their odds', () {
-      final tiers = [0, 0, 0];
-      final s = plain();
-      for (var i = 0; i < 6000; i++) {
-        s.chests.add(Chest(400, 0.001));
-        s.step(1 / 600);
-        for (final e in s.events) {
-          if (e.type == Ev.chestOpen) tiers[int.parse(e.id)]++;
-        }
-        s.events.clear();
-        s.time = 1;
-        s.reload = 0;
+  });
+
+  test('treasure is never left to chance: every tenth enemy, and ten heads in a row', () {
+    for (var seed = 1; seed < 6; seed++) {
+      final s = started(seed: seed);
+      s.powers.clear();
+      s.xpNeed = 1e9;
+      s.spawnIn = 9999;
+      for (var i = 1; i <= 40; i++) {
+        final e = put(s, 'marine', 420, hp: 0.1);
+        shootAt(s, e.x, s.groundAt(e.x) + 25);
+        expect(s.kills, i);
+        expect(s.chests.length, i % chestEvery == 0 ? 1 : 0, reason: 'enemy $i');
+        if (s.chests.isEmpty) continue;
+        final gold = s.gold;
+        s.chests.single.t = 0.001;
+        s.freeze = 0;
+        s.step(1 / 60);
+        expect(s.gold - gold, chestGold);
       }
-      expect(tiers[0] / 6000, closeTo(0.68, 0.03));
-      expect(tiers[1] / 6000, closeTo(0.26, 0.03));
-      expect(tiers[2] / 6000, closeTo(0.06, 0.015));
+    }
+    final s = plain();
+    s.streak = 9;
+    final e = put(s, 'marine', 420);
+    final (x, y) = s.headOf(e);
+    shootAt(s, x, y);
+    expect(s.streak, 10);
+    expect(s.chests.single.golden, isTrue);
+  });
+
+  group('weapons', () {
+    test('every hero hits what he aims at with every weapon', () {
+      for (var arm = 0; arm < weapons.length; arm++) {
+        for (var hero = 0; hero < heroes.length; hero++) {
+          for (final x in [260.0, 420.0, 700.0]) {
+            final s = plain(loadout: Loadout(arm: arm, hero: hero)), e = put(s, 'marine', x);
+            s.helpIn = 99;
+            final (hx, hy) = s.headOf(e);
+            final hit = shootAt(s, hx, hy).firstWhere((v) => v.type == Ev.hit);
+            expect(hit.head, isTrue, reason: 'weapon $arm, hero $hero, $x');
+          }
+        }
+      }
+    });
+
+    test('they differ: head damage, piercing, three balls, blast', () {
+      double lost(int arm, {bool head = false, int foe = 0}) {
+        final s = plain(loadout: Loadout(arm: arm));
+        final foes = [put(s, 'marine', 380), put(s, 'marine', 440)];
+        final (x, y) = head ? s.headOf(foes[0]) : (foes[0].x, s.groundAt(380) + 25);
+        shootAt(s, x, y);
+        for (var i = 0; i < 30; i++) {
+          s.reload = 0;
+          s.step(1 / 240);
+        }
+        return 100 - foes[foe].hp;
+      }
+
+      expect(lost(0), closeTo(1, 1e-9));
+      expect(lost(0, foe: 1), 0);
+      expect(lost(2, head: true), closeTo(0.95 * 2.6, 1e-9));
+      expect(lost(3, foe: 1), closeTo(1.6, 1e-9));
+      expect(lost(5, foe: 1), closeTo(3, 1e-9));
+      expect(lost(6), closeTo(0.68 * 3, 1e-9));
+      expect(lost(7, foe: 1), closeTo(0.75, 1e-9));
+    });
+
+    test('the outer balls of a scatter gun never break a headshot streak', () {
+      final s = plain(loadout: const Loadout(arm: 6)), e = put(s, 'marine', 420);
+      s.streak = 3;
+      final (x, y) = s.headOf(e);
+      shootAt(s, x, y);
+      for (var i = 0; i < 20; i++) {
+        s.reload = 0;
+        s.step(1 / 240);
+      }
+      expect(s.streak, 4);
+    });
+  });
+
+  group('heroes', () {
+    test('the falcon strikes birds first and hurts by itself', () {
+      final s = plain(loadout: const Loadout(hero: falconer));
+      final near = put(s, 'marine', 400), bird = put(s, 'crow', 600);
+      s.helpIn = 0;
+      s.aim = aimMax;
+      for (var i = 0; i < 40; i++) {
+        s.reload = 0;
+        s.step(1 / 60);
+      }
+      expect(near.hp, 100);
+      expect(bird.hp, closeTo(100 - falconHit, 1e-9));
+      expect(s.helpIn, greaterThan(6));
+    });
+
+    test('the net holds the closest enemy, and his gold grows', () {
+      final s = plain(loadout: const Loadout(hero: nokhatha)), e = put(s, 'marine', 330);
+      s.helpIn = 0;
+      s.aim = aimMax;
+      for (var i = 0; i < 30; i++) {
+        s.reload = 0;
+        s.step(1 / 60);
+      }
+      expect(e.net, greaterThan(1));
+      final x = e.x;
+      s.reload = 0;
+      s.step(1 / 60);
+      expect(e.x, x);
+      expect(s.goldMul, closeTo(1.15, 1e-9));
+    });
+
+    test('the guard starts with a Second Wind, the knight hits heads harder', () {
+      expect(Sim(era: eras[0], loadout: const Loadout(hero: guard), seed: 1).secondWinds, 1);
+      final s = plain(loadout: const Loadout(hero: knight)), e = put(s, 'marine', 420);
+      final (x, y) = s.headOf(e);
+      shootAt(s, x, y);
+      expect(e.hp, closeTo(100 - 2.6, 1e-9));
+    });
+  });
+
+  group('bosses', () {
+    test('a giant warns, throws, and the boulder makes the hero dizzy', () {
+      final s = plain();
+      put(s, 'golem', 700, hp: 999).act = 1;
+      s.aim = aimMin;
+      final heard = <Ev>[];
+      for (var i = 0; i < 60 * 5; i++) {
+        s.reload = 0;
+        s.step(1 / 60);
+        heard.addAll([for (final e in s.events) if (e.type == Ev.windUp || e.type == Ev.rock || e.type == Ev.rockLand) e.type]);
+        s.events.clear();
+        if (heard.length == 3) break;
+      }
+      expect(heard, [Ev.windUp, Ev.rock, Ev.rockLand]);
+      expect(s.phase, Phase.running, reason: 'a boulder never ends the run');
+      expect(s.stun, greaterThan(1));
+      final fired = s.fired;
+      for (var i = 0; i < 60; i++) {
+        s.step(1 / 60);
+      }
+      expect(s.fired, fired);
+    });
+
+    test('a flying boulder can be shot down for gold', () {
+      final s = plain();
+      s.rocks.add(Rock(420, s.groundAt(420) + 120, 0, 0));
+      for (var i = 0; i < 2; i++) {
+        s.rocks.single
+          ..vy = 0
+          ..y = s.groundAt(420) + 120;
+        final (x, y) = (s.rocks.single.x, s.rocks.single.y);
+        for (var k = 0; k < 6; k++) {
+          final (mx, my) = s.muzzle(s.aim);
+          s.aim = math.atan2(y - my, x - mx);
+        }
+        s.reload = 0.9999;
+        for (var k = 0; k < 60; k++) {
+          s.step(1 / 240);
+        }
+      }
+      expect(s.rocks, isEmpty);
+      expect(s.gold, 3);
+      expect(s.events.any((e) => e.type == Ev.rockBreak), isTrue);
+    });
+
+    test('the captain calls two of his men', () {
+      final s = plain(era: 1);
+      put(s, 'captain', 600, hp: 999).act = 0.01;
+      s.reload = 0;
+      s.step(1 / 60);
+      expect([for (final e in s.foes) e.def.id], ['captain', 'corsair', 'corsair']);
+    });
+  });
+
+  group('the endless road', () {
+    test('beating a boss leads to the next world, with tougher enemies', () {
+      final s = Sim(era: eras[0], loadout: const Loadout(), seed: 1, endless: true);
+      s.choose(s.offer.first);
+      for (var lap = 1; lap <= 4; lap++) {
+        s.powers.clear();
+        s.foes.clear();
+        s.spawnIn = 999;
+        s.xp = 0;
+        final b = put(s, s.era.boss, 420, hp: 0.5);
+        s.bossOut = true;
+        final (x, y) = s.headOf(b);
+        shootAt(s, x, y);
+        expect(s.lap, lap);
+        expect(s.era.id, lap % 3);
+        expect(s.phase, anyOf(Phase.running, Phase.choosing));
+        if (s.phase == Phase.choosing) s.choose(s.offer.first);
+      }
+      s.foes.clear();
+      s.spawnIn = 0;
+      s.freeze = 0;
+      s.step(1 / 60);
+      expect(s.foes.first.maxHp, greaterThan(s.foes.first.def.hp * s.era.hpMul * 4));
+    });
+
+    test('it always ends, and pays by the metre', () {
+      for (var seed = 1; seed < 12; seed++) {
+        final s = playRun(era: 0, seed: seed, loadout: const Loadout(weapon: 12, rate: 8, arm: 7), skill: 0.6, endless: true, maxTime: 1200);
+        expect(s.phase, Phase.lost);
+        final p = Profile();
+        p.wins[0] = 1;
+        expect(p.payRun(s), roadBonus(s.metres));
+        expect(p.road, s.metres);
+        expect(p.best, everyElement(0));
+      }
+    });
+  });
+
+  group('daily challenge', () {
+    Sim play(int day, {double skill = 0.6, double most = 900}) => runToEnd(Daily(day).start(), Bot(skill, 9), most);
+
+    test('is the same for everybody, and another one the next day', () {
+      final a = play(20446), b = play(20446);
+      expect([a.metres, a.kills, a.headshots], [b.metres, b.kills, b.headshots]);
+      expect(Daily(20446).seed, isNot(Daily(20447).seed));
+      expect(Daily(20446).hero, isNot(Daily(20447).hero));
+    });
+
+    test('takes nothing from his own progress: no gold on the way, no gold cards', () {
+      for (var day = 1; day <= Daily.kinds; day++) {
+        final s = Daily(day).start(), bot = Bot(0.8, 3);
+        for (var t = 0.0; t < 200 && s.phase != Phase.lost; t += 1 / 60) {
+          expect(s.offer, isNot(contains(Power.trade)));
+          bot.play(s, 1 / 60);
+          s.step(1 / 60);
+          expect(s.events.where((e) => e.type == Ev.chestDrop), isEmpty);
+          s.events.clear();
+        }
+        expect(s.gold, 0);
+        expect(s.kills, greaterThan(3));
+      }
+    });
+
+    test('every star is paid once a day, and yesterday is over', () {
+      final p = Profile()..gold = 0, d = Daily(100), s = d.start()..scroll = (d.goals[1] + 5) * unitsPerMetre;
+      expect(p.payRun(s), dailyReward(1, 1) + dailyReward(2, 1));
+      expect([p.gold, p.starsOn(100), p.bestOn(100), p.road], [90, 2, d.goals[1] + 5, 0]);
+      expect(p.payRun(s), 0);
+      s.scroll = (d.goals[2] + 1) * unitsPerMetre;
+      expect(p.payRun(s), dailyReward(3, 1));
+      expect(p.payRun(Daily(99).start()..scroll = 9e4), 0);
+      expect([p.starsOn(100), p.starsOn(101), p.bestOn(101), p.allStars], [3, 0, 0, 3]);
+      final again = Profile.fromJson((jsonDecode(jsonEncode(p.toJson())) as Map).cast<String, dynamic>());
+      expect([again.starsOn(100), again.bestOn(100), again.allStars], [3, d.goals[2] + 1, 3]);
+      expect(p.payRun(Daily(101).start()..scroll = 9e4), greaterThan(0));
+    });
+
+    test('a saved challenge goes on as the same challenge', () {
+      final s = play(7, most: 60), d = Daily(7);
+      final again = Sim.fromJson((jsonDecode(jsonEncode(s.toJson())) as Map).cast<String, dynamic>(), d.loadout(best: 0, aimLine: true));
+      expect([again.daily, again.endless, again.loadout.hero, again.loadout.arm, again.metres], [7, true, d.hero, d.arm, s.metres]);
+    });
+
+    test('the goals rise, and good players can reach them', () {
+      for (var day = 1000; day < 1000 + Daily.kinds; day++) {
+        final g = Daily(day).goals;
+        expect(g[0] < g[1] && g[1] < g[2], isTrue);
+        final runs = [for (var i = 0; i < 6; i++) runToEnd(Daily(day + i * Daily.kinds).start(), Bot(0.8, i), 1500).metres]..sort();
+        expect(runs[3], greaterThanOrEqualTo(g[0]), reason: 'day $day');
+        expect(runs.last, greaterThanOrEqualTo(g[1]), reason: 'day $day');
+      }
     });
   });
 
   group('profile', () {
-    test('upgrade prices and the new look every five levels', () {
+    test('upgrade prices and a new bow every five levels', () {
       final p = Profile()..gold = 100000;
       expect([for (var i = 0; i < 4; i++) upgradeCost(i)], [5, 8, 12, 19]);
       final looks = [for (var i = 0; i < 16; i++) p.buy(Upgrade.weapon)];
-      expect([for (var i = 0; i < 16; i++) if (looks[i]) i + 1], [5, 10, 15]);
+      expect({for (var i = 0; i < 16; i++) if (looks[i] != null) i + 1: looks[i]}, {5: 1, 10: 2, 15: 3});
+      expect([nextBowLevel(0), nextBowLevel(9), nextBowLevel(15)], [5, 10, null]);
       for (var i = 0; i < 20; i++) {
         p.buy(Upgrade.rate);
       }
       expect(p.level(Upgrade.rate), 12);
+    });
+
+    test('buying: the price is paid once, and nothing can be used before it is his', () {
+      final p = Profile()..gold = 299;
+      expect(p.buyHero(falconer), isFalse);
+      p.useHero(falconer);
+      expect(p.hero, 0);
+      expect(p.buyOutfit(falconer, 1), isFalse, reason: 'the hero comes first');
+      p.gold = 1000;
+      expect(p.buyHero(falconer) && !p.buyHero(falconer), isTrue);
+      expect(p.buyOutfit(falconer, 1) && !p.buyOutfit(falconer, 1), isTrue);
+      expect(p.gold, 1000 - 300 - 150);
+      p.useHero(falconer, 1);
+      expect([p.hero, p.outfits[falconer], p.outfits[0]], [falconer, 1, 0]);
+      p.useArm(3);
+      expect(p.arm, 0);
+      expect(p.buyArm(3) || p.buyArm(firstGun) || p.buyHero(guard), isFalse, reason: 'these are earned, not bought');
+      p.gold = 600;
+      expect(p.canCollect, isTrue);
+      expect(p.buyArm(5), isTrue);
+      expect([p.gold, p.canCollect], [0, false]);
+    });
+
+    test('progress from the first version is kept', () {
+      final p = Profile(seed: 4)
+        ..gold = 77
+        ..levels[Upgrade.weapon] = 11;
+      p.wins[0] = 1;
+      final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
+      j['v'] = 1;
+      j['best'] = [1, 0.4];
+      j['wins'] = [1, 0];
+      j['era'] = 1;
+      for (final k in ['road', 'endless', 'arm', 'hero', 'outfits', 'arms', 'heroes', 'clothes']) {
+        j.remove(k);
+      }
+      final q = Profile.fromJson(j);
+      expect([q.gold, q.era, q.best, q.erasUnlocked, q.arm, q.hero], [77, 1, [1, 0.4, 0], 2, 0, 0]);
+      expect([for (var i = 0; i < weapons.length; i++) if (q.ownsArm(i)) i], [0, 1, 2, 4, 5, 6], reason: 'his musket looks stay his');
     });
 
     test('daily gift grows, restarts after a missed day, and pays once a day', () {
@@ -271,19 +561,28 @@ void main() {
       p.best[1] = 0.41;
       p.era = 1;
       p.claimGift(50);
+      p.grant(arm: 6, hero: knight, outfit: 2);
+      p.road = 120;
+      p.endless = true;
       final q = Profile.fromJson(jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>);
       expect(jsonEncode(q.toJson()), jsonEncode(p.toJson()));
+      expect([q.arm, q.hero, q.outfits[knight], q.road, q.endless], [6, knight, 2, 120, true]);
       q.reset();
       expect([q.gold, q.era, q.erasUnlocked, q.lang, q.sound, q.giftStreak], [0, 0, 1, 'en', false, 1]);
+      expect([q.arm, q.hero, q.road, q.endless, q.ownsArm(6), q.ownsHero(knight)], [0, 0, 0, false, false, false]);
     });
 
-    test('winning Era I opens Era II and pays the bonus', () {
+    test('winning the first world opens the next, the road and the musket, and pays the bonus', () {
       final p = Profile(), s = plain();
       s.gold = 50;
       s.phase = Phase.won;
       expect(p.payRun(s), 25);
       expect(p.gold, 75);
       expect(p.erasUnlocked, 2);
+      expect(p.roadOpen && p.ownsArm(firstGun), isTrue);
+      expect(p.ownsHero(guard), isFalse);
+      p.wins = [1, 1, 1];
+      expect(p.ownsHero(guard), isTrue);
     });
   });
 }

@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
 import '../core/balance.dart';
 import 'app.dart';
 
 /// Test hook, only in builds made with `--dart-define=HOOK=true`. It reads the
 /// address of the web page, so a bot or a screenshot can start anywhere:
 /// `?bot=0.6&era=1&seed=3&lang=en&gold=900&weapon=5&rate=3&screen=run&tutorial=1`
+/// `?era=2&hero=3&outfit=1&arm=6&road=1&screen=collection`; `dev=1` cannot lose.
+/// `screen` can also be a sheet (`daily`, `missions`, `gift`, `settings`) or
+/// `today`, which starts the daily challenge.
 const hookOn = bool.fromEnvironment('HOOK');
 
 Map<String, String> get hook => hookOn ? Uri.base.queryParameters : const {};
@@ -19,10 +24,21 @@ void applyHook(App app) {
     p.levels[u] = number(u.name) ?? p.level(u);
   }
   final era = number('era') ?? p.era;
-  if (era > 0) p.wins[0] = 1;
+  for (var i = 0; i < era; i++) {
+    p.wins[i] = math.max(1, p.wins[i]);
+  }
   p.era = era;
+  if (h['road'] == '1') {
+    p.wins[0] = math.max(1, p.wins[0]);
+    p.endless = true;
+  }
+  final arm = number('arm'), hero = number('hero');
+  if (arm != null) p.grant(arm: arm);
+  if (hero != null) p.grant(hero: hero, outfit: number('outfit') ?? 0);
+  if (h.containsKey('dev')) p.dev = h['dev'] == '1';
   final best = number('best');
   if (best != null) p.best[era] = best / 100;
   if (h.containsKey('tutorial')) p.tutorialDone = h['tutorial'] != '1';
+  if (h['screen'] == 'today') app.newDaily();
   if (h['screen'] == 'run') app.newRun(seed: number('seed') ?? 1);
 }

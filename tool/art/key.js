@@ -2,7 +2,8 @@
 // tint from edges, and separates the picture into its connected objects.
 const sharp = require('sharp');
 
-/** warm: how green a colour may stay compared with its red (0.80 sand .. 1 olive plants). */
+/** warm: how green a colour may stay compared with its red (0.80 sand .. 1 olive plants).
+ *  'edge' keeps green clothes and only cleans the edges. */
 async function key(file, { warm = 0.9, crop = null } = {}) {
   let im = sharp(file).removeAlpha();
   if (crop) im = im.extract(crop);
@@ -14,17 +15,29 @@ async function key(file, { warm = 0.9, crop = null } = {}) {
     if (g > 190 && r < 70 && b < 70) { br += r; bg += g; bb += b; n++; }
   }
   br /= n; bg /= n; bb /= n;
-  const span = bg - Math.max(br, bb);
+  const span = bg - Math.max(br, bb), edge = warm === 'edge', w = edge ? 0.95 : warm;
+  let close = null;
+  if (edge) {
+    // pixels less than 4 away from the green screen
+    close = new Uint8Array(N);
+    for (let i = 0; i < N; i++) {
+      if (data[i * 3 + 1] - Math.max(data[i * 3], data[i * 3 + 2]) < 0.5 * span) continue;
+      const x = i % W, y = (i / W) | 0;
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) close[Y * W + X] = 1; }
+    }
+  }
   for (let i = 0; i < N; i++) {
     const r = data[i * 3], g = data[i * 3 + 1], b = data[i * 3 + 2];
     let a = 1 - Math.min(1, Math.max(0, (g - Math.max(r, b) - 0.10 * span) / (0.72 * span)));
     if (a < 0.07) a = 0; if (a > 0.96) a = 1;
     let R = r, G = g, B = b;
+    if (edge && !close[i] && g - Math.max(r, b) < 0.45 * span) { out[i * 4] = r; out[i * 4 + 1] = g; out[i * 4 + 2] = b; out[i * 4 + 3] = 255; continue; } // green cloth or leaves
     if (a > 0 && a < 1) { R = (r - (1 - a) * br) / a; G = (g - (1 - a) * bg) / a; B = (b - (1 - a) * bb) / a; }
     R = Math.max(0, Math.min(255, R)); B = Math.max(0, Math.min(255, B));
     // a warm colour never has more green than this; bluish colours are capped by their blue instead
-    const cap = R >= B ? Math.max(R * warm, (R + B) / 2) : Math.max(B * 1.0, (R + B) / 2);
-    G = Math.max(0, Math.min(255, Math.min(G, cap)));
+    const cap = R >= B ? Math.max(R * w, (R + B) / 2) : Math.max(B * 1.0, (R + B) / 2);
+    G = Math.min(G, cap);
+    G = Math.max(0, Math.min(255, G));
     out[i * 4] = R; out[i * 4 + 1] = G; out[i * 4 + 2] = B; out[i * 4 + 3] = Math.round(a * 255);
   }
   return label({ out, W, H });

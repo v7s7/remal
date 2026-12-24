@@ -1,18 +1,24 @@
-import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
 import '../core/balance.dart';
+import '../game/air.dart';
+import 'collection.dart';
 import 'kit.dart';
 import 'sheets.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.sheet});
+/// The place after the last world: the endless road.
+final int roadPage = eras.length;
 
-  /// Test hook: opens with this sheet.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, this.sheet, this.collection = false});
+
+  /// Test hook: opens with this sheet, or with the collection.
   final SheetKind? sheet;
+  final bool collection;
 
   @override
   State<HomeScreen> createState() => HomeScreenState();
@@ -21,82 +27,93 @@ class HomeScreen extends StatefulWidget {
 class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 1900))..repeat(reverse: true);
   late SheetKind? _sheet = widget.sheet;
+  late bool _collection = widget.collection;
 
-  /// Look of the weapon being revealed, or null.
+  /// The new weapon being shown, or null.
   int? _reveal;
-  Timer? _revealTimer;
+
+  /// The world he is looking at, which may still be closed.
+  int? _page;
 
   @override
   void dispose() {
     _breath.dispose();
-    _revealTimer?.cancel();
     super.dispose();
   }
 
   /// Closes what is open. Returns false when nothing was.
   bool back() {
-    if (_reveal != null) {
-      _endReveal();
-      return true;
-    }
-    if (_sheet == null) return false;
-    setState(() => _sheet = null);
+    if (_reveal == null && !_collection && _sheet == null) return false;
+    setState(() {
+      if (_reveal != null) {
+        _reveal = null;
+      } else {
+        _sheet = null;
+        _collection = false;
+      }
+    });
     return true;
-  }
-
-  void _endReveal() {
-    _revealTimer?.cancel();
-    setState(() => _reveal = null);
   }
 
   void _buy(App app, Upgrade u) {
     final p = app.profile;
     if (!p.canBuy(u)) return;
-    final newLook = p.buy(u);
+    final weapon = p.buy(u);
     app.sfx.play(switch (u) { Upgrade.weapon => 'upgrade_weapon', Upgrade.rate => 'upgrade_rate', Upgrade.income => 'upgrade_income' });
-    app.buzz(newLook ? 3 : 1);
+    app.buzz(weapon == null ? 1 : 3);
     app.changed();
-    if (newLook) {
-      app.sfx.play('levelup');
-      setState(() => _reveal = weaponLook(p.level(Upgrade.weapon)));
-      _revealTimer = Timer(const Duration(seconds: 5), _endReveal);
-    }
+    if (weapon == null) return;
+    app.sfx.play('levelup');
+    setState(() => _reveal = weapon);
+  }
+
+  void _look(App app, int page) {
+    final p = app.profile;
+    setState(() => _page = page);
+    if (page == roadPage ? !p.roadOpen : page >= p.erasUnlocked) return;
+    p.endless = page == roadPage;
+    if (page < roadPage) p.era = page;
+    app.changed();
   }
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), stage = Stage.of(context), safe = stage.safe, size = stage.size;
-    final era = eras[app.profile.era], kind = era.weapon == Weapon.bow ? 'bow' : 'musket', look = weaponLook(app.profile.level(Upgrade.weapon));
+    final p = app.profile, page = _page ?? (p.endless ? roadPage : p.era), open = page == roadPage ? p.roadOpen : page < p.erasUnlocked;
     final left = safe.left + 18, right = safe.right + 18, middle = (left + 312 + size.width - right - 236) / 2;
-    final foot = size.height * 0.075 + safe.bottom * 0.5, tall = math.min(size.height * 0.72, 380.0);
+    final foot = safe.bottom + 72, tall = math.min(size.height - foot - safe.top - 74, 330.0);
     // expand: what opens on top must never decide how big the screen is
     // the logo takes the room that the panel and the buttons below it leave
     final logo = (size.height - safe.vertical - 14 - 54 - 10 - 240 - 9).clamp(76.0, 165.0);
     return PopScope(
-      canPop: _sheet == null && _reveal == null,
+      canPop: _sheet == null && _reveal == null && !_collection,
       child: Stack(fit: StackFit.expand, children: [
-      const Positioned.fill(child: Pic('bg_home', fit: BoxFit.cover, align: Alignment(0.3, 1))),
-      const Positioned.fill(child: _Motes()),
+      const Positioned.fill(child: Pic('bg_home', fit: BoxFit.cover, align: _EveningPainter.align)),
+      const Positioned.fill(child: _Evening()),
       // the hero at full draw, breathing
       Positioned(
-        left: middle - tall * 0.28 - tall * 0.05,
-        bottom: foot - 9,
-        child: CustomPaint(size: Size(tall * 0.56, 24), painter: const _GroundShadow()),
-      ),
-      Positioned(
-        left: middle - tall / 2,
-        width: tall,
+        left: middle - tall * 0.36,
         bottom: foot,
-        height: tall,
         child: AnimatedBuilder(
           animation: _breath,
           builder: (context, child) {
             final k = Curves.easeInOut.transform(_breath.value);
             return Transform(alignment: Alignment.bottomCenter, transform: Matrix4.diagonal3Values(1 - 0.004 * k, 1 + 0.013 * k, 1), child: child);
           },
-          child: Pic('home_${kind}_$look', align: Alignment.bottomCenter),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _collection = true),
+            child: HeroView(hero: p.hero, outfit: p.outfits[p.hero], arm: p.arm, height: tall),
+          ),
         ),
       ),
+      Positioned(
+        left: middle - 116,
+        width: 232,
+        bottom: safe.bottom + 14,
+        child: _SideButton(pic: 'ic_clothes', text: app.s.collection, badge: p.canCollect, onTap: () => setState(() => _collection = true)),
+      ),
+      Positioned(left: middle - 116, width: 232, top: safe.top + 12, child: Center(child: _DailyButton(onTap: () => setState(() => _sheet = SheetKind.daily)))),
       Positioned(left: left + (312 - logo * Logo.shape) / 2, top: safe.top + 5, child: Logo(height: logo)),
       Positioned(left: left, top: safe.top + logo + 9, width: 312, child: _Upgrades(onBuy: (u) => _buy(app, u))),
       Positioned(
@@ -113,7 +130,7 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
         right: right,
         top: safe.top + 14,
         child: Row(textDirection: TextDirection.ltr, children: [
-          Pill(pad: const EdgeInsets.fromLTRB(8, 4, 14, 4), child: GoldText(app.profile.gold, size: 24)),
+          Pill(pad: const EdgeInsets.fromLTRB(8, 4, 14, 4), child: CountingGold(app.profile.gold, size: 24)),
           const SizedBox(width: 10),
           Chunky(
             label: app.s.settings,
@@ -127,10 +144,21 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
           ),
         ]),
       ),
-      Positioned(right: right, top: safe.top + 76, width: 236, child: const _EraChooser()),
-      Positioned(right: right, bottom: safe.bottom + 12, width: 236, child: const _PlayColumn()),
-      if (_sheet != null) SideSheet(kind: _sheet!, onClose: () => setState(() => _sheet = null)),
-      if (_reveal != null) _Reveal(kind: kind, weapon: era.weapon, look: _reveal!, onClose: _endReveal),
+      Positioned(right: right, top: safe.top + 74, width: 236, child: _PlaceChooser(page: page, open: open, onPage: (i) => _look(app, i))),
+      Positioned(right: right, bottom: safe.bottom + 12, width: 236, child: _PlayColumn(page: page, open: open)),
+      Shown(_sheet == null ? null : SideSheet(kind: _sheet!, onClose: () => setState(() => _sheet = null))),
+      Shown(!_collection ? null : Collection(onClose: () => setState(() => _collection = false))),
+      Shown(_reveal == null
+          ? null
+          : _Reveal(
+              arm: _reveal!,
+              onClose: () => setState(() => _reveal = null),
+              onUse: () {
+                p.useArm(_reveal!);
+                app.changed();
+                setState(() => _reveal = null);
+              },
+            )),
     ]));
   }
 }
@@ -153,7 +181,7 @@ class _Upgrades extends StatelessWidget {
           SizedBox(
             height: 66,
             child: Row(children: [
-              Pic(switch (u) { Upgrade.weapon => 'ic_weapon', Upgrade.rate => 'ic_rate', Upgrade.income => 'ic_luck' }, width: 50, height: 50),
+              Pic(switch (u) { Upgrade.weapon => 'ic_weapon', Upgrade.rate => 'ic_rate', Upgrade.income => 'ic_gold' }, width: 50, height: 50),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -183,7 +211,7 @@ class _Upgrades extends StatelessWidget {
   }
 }
 
-/// Five small bars that fill up toward the next look of the weapon.
+/// Five small bars that fill up toward the next bow.
 class _FiveBars extends StatelessWidget {
   const _FiveBars(this.level);
 
@@ -191,7 +219,7 @@ class _FiveBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final full = level >= 15 ? 5 : level % 5;
+    final full = nextBowLevel(level) == null ? 5 : level % 5;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 0; i < 5; i++)
         Container(
@@ -205,6 +233,31 @@ class _FiveBars extends StatelessWidget {
           ),
         ),
     ]);
+  }
+}
+
+/// The daily challenge with the stars he has today.
+class _DailyButton extends StatelessWidget {
+  const _DailyButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), got = app.profile.starsOn(app.today);
+    return Chunky(
+      height: 50,
+      width: 218,
+      radius: 16,
+      colors: Look.teal,
+      pad: const EdgeInsets.symmetric(horizontal: 10),
+      onTap: onTap,
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(app.s.daily, size: 20))),
+        const SizedBox(width: 8),
+        for (var i = 0; i < 3; i++) Padding(padding: const EdgeInsets.symmetric(horizontal: 1), child: StarMark(i < got, size: 21)),
+      ]),
+    );
   }
 }
 
@@ -244,89 +297,137 @@ class _SideButton extends StatelessWidget {
       ]);
 }
 
-// ---- eras and play ----
+// ---- worlds and play ----
 
-class _EraChooser extends StatelessWidget {
-  const _EraChooser();
+/// One world at a time, as a painted card with arrows.
+class _PlaceChooser extends StatelessWidget {
+  const _PlaceChooser({required this.page, required this.open, required this.onPage});
+
+  final int page;
+  final bool open;
+  final void Function(int) onPage;
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), p = app.profile, s = app.s;
-    return Column(children: [
-      for (final e in eras)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Builder(builder: (context) {
-            final open = e.id < p.erasUnlocked, chosen = e.id == p.era;
-            return Semantics(
-              button: true,
-              selected: chosen,
-              child: GestureDetector(
-                onTap: () {
-                  app.tap();
-                  if (!open || chosen) return;
-                  p.era = e.id;
-                  app.changed();
-                },
-                child: Container(
-                  height: 70,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Look.ink, width: 3),
-                    boxShadow: [
-                      if (chosen) const BoxShadow(color: Color(0xCCFFC94A), blurRadius: 10, spreadRadius: 2),
-                      const BoxShadow(color: Color(0x77200C04), blurRadius: 5, offset: Offset(0, 4)),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(13),
-                    child: Stack(fit: StackFit.expand, children: [
-                      Pic(e.id == 0 ? 'bg_desert' : 'bg_coast', fit: BoxFit.cover, align: const Alignment(0.6, 0.35)),
-                      PositionedDirectional(end: 4, bottom: -8, child: Opacity(opacity: open ? 1 : 0.55, child: Pic('en_${e.boss}', height: 72, tint: open ? null : const Color(0xCC3A1D0E)))),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [Color.fromRGBO(50, 18, 10, open ? 0.72 : 0.85), Color.fromRGBO(50, 18, 10, open ? 0 : 0.6)]),
-                          border: chosen ? Border.all(color: Look.gold, width: 3) : null,
-                          borderRadius: BorderRadius.circular(13),
-                        ),
+    final app = AppScope.of(context), p = app.profile, s = app.s, road = page == roadPage, pages = eras.length + 1;
+    final last = road ? 0 : page;
+    void go(int by) {
+      final next = (page + by).clamp(0, pages - 1);
+      if (next != page) onPage(next);
+    }
+
+    Widget arrow(int by) => PositionedDirectional(
+          start: by < 0 ? -7 : null,
+          end: by > 0 ? -7 : null,
+          top: 0,
+          bottom: 14,
+          child: Center(
+            child: Chunky(
+              width: 36,
+              height: 44,
+              radius: 13,
+              pad: EdgeInsets.zero,
+              colors: Look.amber,
+              label: by < 0 ? s.previousWorld : s.nextWorld,
+              onTap: () => go(by),
+              child: SignIcon((by > 0) == s.ar ? Sign.back : Sign.next, size: 21),
+            ),
+          ),
+        );
+    final String name = road ? s.road : s.eraName(page);
+    final String? closed = open ? null : s.beatToOpen(eras[road ? 0 : page - 1].boss);
+    return GestureDetector(
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (v.abs() > 60) go((v < 0) == s.ar ? -1 : 1);
+      },
+      child: SizedBox(
+        height: 152,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(
+            bottom: 16,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), border: Border.all(color: Look.ink, width: 3)),
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), boxShadow: const [BoxShadow(color: Color(0x77200C04), blurRadius: 5, offset: Offset(0, 4))]),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  child: Stack(key: ValueKey(page), fit: StackFit.expand, children: [
+                    Pic(const ['bg_desert', 'bg_coast', 'bg_mountain'][last], fit: BoxFit.cover, align: const Alignment(0.5, 0.3)),
+                    PositionedDirectional(
+                      end: road ? 10 : 22,
+                      bottom: road ? 34 : -10,
+                      child: Opacity(opacity: open ? 1 : 0.75, child: road ? const Pic('ic_road', height: 62) : Pic('en_${eras[page].boss}', height: 118, tint: open ? null : const Color(0xCC3A1D0E))),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [Color.fromRGBO(50, 18, 10, open ? 0.74 : 0.86), Color.fromRGBO(50, 18, 10, open ? 0 : 0.45)]),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 13),
-                        child: Row(children: [
-                          if (!open) const Padding(padding: EdgeInsetsDirectional.only(end: 9), child: SignIcon(Sign.lock, size: 25)),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Words(s.eraNumber(e.id), size: 13, weight: 600, color: Look.gold),
-                                if (open)
-                                  FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: InkWords(s.eraName(e.id), size: 21, width: 4))
-                                else
-                                  Words(s.locked, size: 13.5, weight: 600, color: Look.cream, lines: 2),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: open ? 56 : 30),
-                        ]),
-                      ),
-                    ]),
-                  ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(35, 8, 84, 8),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Words(road ? s.roadText : s.eraNumber(page), size: 13, weight: 600, color: Look.gold, lines: 2),
+                        FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: InkWords(name, size: 22, width: 4)),
+                        if (closed != null) ...[
+                          const SizedBox(height: 3),
+                          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            const SignIcon(Sign.lock, size: 21),
+                            const SizedBox(width: 6),
+                            Expanded(child: Words(closed, size: 13, weight: 600, color: Look.cream, lines: 3)),
+                          ]),
+                        ] else if (!road && p.wins[page] > 0)
+                          const Padding(padding: EdgeInsets.only(top: 3), child: Pic('ic_medal', width: 27, height: 27)),
+                      ]),
+                    ),
+                  ]),
                 ),
               ),
-            );
-          }),
-        ),
-    ]);
+            ),
+          ),
+          if (page > 0) arrow(-1),
+          if (page < pages - 1) arrow(1),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var i = 0; i < pages; i++) Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: CustomPaint(size: const Size(12, 12), painter: _Dot(i == page))),
+            ]),
+          ),
+        ]),
+      ),
+    );
   }
 }
 
+class _Dot extends CustomPainter {
+  const _Dot(this.on);
+
+  final bool on;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final at = s.center(Offset.zero);
+    c.drawPath(star8(at, on ? 7.4 : 5), Paint()..color = Look.ink);
+    c.drawPath(star8(at, on ? 5.2 : 3), Paint()..color = on ? Look.gold : const Color(0xFFD9BE8F));
+  }
+
+  @override
+  bool shouldRepaint(_Dot old) => old.on != on;
+}
+
 class _PlayColumn extends StatelessWidget {
-  const _PlayColumn();
+  const _PlayColumn({required this.page, required this.open});
+
+  final int page;
+  final bool open;
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), p = app.profile, s = app.s, run = app.saved;
+    final app = AppScope.of(context), p = app.profile, s = app.s, run = app.saved, road = page == roadPage;
     return Column(children: [
       if (run != null) ...[
         Chunky(
@@ -335,7 +436,7 @@ class _PlayColumn extends StatelessWidget {
           colors: Look.teal,
           pad: const EdgeInsets.symmetric(horizontal: 9),
           onTap: app.continueRun,
-          child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.continueRun(run.era.id, (run.progress * 100).floor()), size: 18)),
+          child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(run.daily != null ? s.continueDaily(run.metres) : run.endless ? s.continueRoad(run.metres) : s.continueRun(run.era.id, (run.progress * 100).floor()), size: 18)),
         ),
         const SizedBox(height: 8),
       ],
@@ -343,109 +444,117 @@ class _PlayColumn extends StatelessWidget {
         height: run == null ? 88 : 74,
         width: double.infinity,
         radius: 20,
-        pulse: true,
-        onTap: app.newRun,
+        pulse: open,
+        onTap: open ? app.newRun : null,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (run == null) ...[const SignIcon(Sign.play, size: 32), const SizedBox(width: 12)],
+          if (run == null) ...[SignIcon(open ? Sign.play : Sign.lock, size: 32), const SizedBox(width: 12)],
           Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(run == null ? s.play : s.newRun, size: run == null ? 44 : 33))),
         ]),
       ),
       const SizedBox(height: 6),
-      Pill(child: Words(s.best((p.best[p.era] * 100).floor()), size: 15, weight: 600, color: Look.cream)),
+      Pill(child: Words(road ? s.bestRoad(p.road) : s.best((p.best[page] * 100).floor()), size: 15, weight: 600, color: Look.cream)),
     ]);
   }
 }
 
-// ---- weapon reveal ----
+// ---- a new weapon ----
 
 class _Reveal extends StatelessWidget {
-  const _Reveal({required this.kind, required this.weapon, required this.look, required this.onClose});
+  const _Reveal({required this.arm, required this.onClose, required this.onUse});
 
-  final String kind;
-  final Weapon weapon;
-  final int look;
-  final VoidCallback onClose;
+  final int arm;
+  final VoidCallback onClose, onUse;
 
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context).s, h = Stage.of(context).size.height;
+    final app = AppScope.of(context), s = app.s, h = Stage.of(context).size.height, p = app.profile;
     return Stack(alignment: Alignment.center, children: [
       Shade(onTap: onClose, alpha: 0.78),
+      const IgnorePointer(child: OverflowBox(maxWidth: 700, maxHeight: 700, child: Rays(size: 640))),
       IgnorePointer(
-        child: Stack(alignment: Alignment.center, children: [
-          const Rays(size: 640),
-          Positioned(
-            top: h * 0.12,
-            bottom: h * 0.24,
-            left: 0,
-            right: 0,
-            child: PopIn(
-              from: 0.2,
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, textDirection: TextDirection.ltr, children: [
-                Pic('home_${kind}_$look', height: h * 0.6),
-                const SizedBox(width: 26),
-                Transform.rotate(angle: weapon == Weapon.bow ? 0.28 : -0.35, child: weapon == Weapon.bow ? Pic('wp_${kind}_$look', height: h * 0.56) : Pic('wp_${kind}_$look', width: 270)),
-              ]),
-            ),
-          ),
-          Positioned(top: h * 0.05, child: PopIn(delay: 0.3, child: InkWords(s.newLook, size: 40, gradient: const [Color(0xFFFFEFA8), Color(0xFFF29A1F)]))),
-          Positioned(bottom: h * 0.08, child: PopIn(delay: 0.4, rise: 20, child: Ribbon(s.weaponName(weapon, look), size: 30))),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          PopIn(delay: 0.3, child: InkWords(s.newWeapon, size: 38, gradient: const [Color(0xFFFFEFA8), Color(0xFFF29A1F)])),
+          const SizedBox(height: 8),
+          PopIn(from: 0.2, child: HeroView(hero: p.hero, outfit: p.outfits[p.hero], arm: arm, height: h * 0.42)),
+          const SizedBox(height: 10),
+          PopIn(delay: 0.4, rise: 20, child: Ribbon(s.weaponName(arm), size: 27)),
+          const SizedBox(height: 8),
+          PopIn(delay: 0.4, child: Words(s.weaponText(arm), size: 17, weight: 600, color: Look.cream)),
+          const SizedBox(height: 66),
         ]),
+      ),
+      Positioned(
+        bottom: Stage.of(context).safe.bottom + h * 0.045,
+        child: PopIn(
+          delay: 0.5,
+          child: Row(children: [
+            Chunky(width: 190, height: 54, pulse: true, onTap: onUse, child: FittedBox(child: InkWords(s.useIt, size: 25))),
+            const SizedBox(width: 14),
+            Chunky(width: 190, height: 54, colors: Look.teal, onTap: onClose, child: FittedBox(child: InkWords(s.keepMine, size: 21))),
+          ]),
+        ),
       ),
     ]);
   }
 }
 
-class _GroundShadow extends CustomPainter {
-  const _GroundShadow();
+/// The evening light behind the hero: slow beams, birds, sand and dust.
+class _Evening extends StatefulWidget {
+  const _Evening();
 
   @override
-  void paint(Canvas c, Size s) => c.drawOval(
-        Offset.zero & s,
-        Paint()
-          ..color = const Color(0x8C200A06)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
-      );
-
-  @override
-  bool shouldRepaint(_GroundShadow old) => false;
+  State<_Evening> createState() => _EveningState();
 }
 
-/// Dust floating in the evening light.
-class _Motes extends StatefulWidget {
-  const _Motes();
+class _EveningState extends State<_Evening> with SingleTickerProviderStateMixin {
+  final ValueNotifier<double> _t = ValueNotifier(0);
+  late final Ticker _ticker = createTicker((d) => _t.value = d.inMicroseconds / 1e6);
 
   @override
-  State<_Motes> createState() => _MotesState();
-}
-
-class _MotesState extends State<_Motes> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 40))..repeat();
+  void initState() {
+    super.initState();
+    _ticker.start();
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _ticker.dispose();
+    _t.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _MotePainter(_c))));
+  Widget build(BuildContext context) => IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _EveningPainter(_t))));
 }
 
-class _MotePainter extends CustomPainter {
-  _MotePainter(this.t) : super(repaint: t);
+class _EveningPainter extends CustomPainter {
+  _EveningPainter(this.time) : super(repaint: time);
 
-  final Animation<double> t;
+  final ValueNotifier<double> time;
+  final Air _air = Air(0);
+
+  /// Size of the painting, and where the sun is in it.
+  static const _picture = Size(1672, 929), _sun = Offset(0.68, 0.405);
+
+  /// The painting fills the screen like this, see [HomeScreenState.build].
+  static const align = Alignment(0.3, 1);
 
   @override
   void paint(Canvas c, Size s) {
+    final t = time.value, k = math.max(s.width / _picture.width, s.height / _picture.height), full = _picture * k;
+    final at = align.inscribe(full, Offset.zero & s).topLeft + Offset(_sun.dx * full.width, _sun.dy * full.height);
+    _air
+      ..rays(c, at, t, 1.5, reach: 620, n: 8)
+      ..spot(c, at.dx, at.dy, 150, 130, const Color(0xFFFFB45A).withValues(alpha: 0.28 + 0.06 * math.sin(t * 0.8)), blend: BlendMode.plus)
+      ..birds(c, s.width, at.dy + 20, t)
+      ..sand(c, s.width, s.height - 60, t, 0.22);
     for (var i = 0; i < 26; i++) {
       final a = (math.sin(i * 91.7) * 4375.5).abs() % 1, b = (math.sin(i * 47.3) * 9437.1).abs() % 1, turns = 1 + (i % 3);
-      final x = ((a + t.value * turns) % 1) * (s.width + 40) - 20, y = s.height * (0.25 + 0.7 * b) + 14 * math.sin(2 * math.pi * (t.value * 5 + a));
+      final x = ((a + t / 40 * turns) % 1) * (s.width + 40) - 20, y = s.height * (0.25 + 0.7 * b) + 14 * math.sin(2 * math.pi * (t / 8 + a));
       c.drawCircle(Offset(x, y), 1 + 1.7 * b, Paint()..color = const Color(0xFFFFE2A0).withValues(alpha: 0.18 + 0.35 * a));
     }
   }
 
   @override
-  bool shouldRepaint(_MotePainter old) => false;
+  bool shouldRepaint(_EveningPainter old) => false;
 }

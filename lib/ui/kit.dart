@@ -6,6 +6,9 @@ import 'package:flutter/widgets.dart';
 import '../app/app.dart';
 import '../core/balance.dart';
 import '../game/art.dart';
+import '../game/shapes.dart';
+
+export '../game/shapes.dart';
 
 /// Colours used everywhere. Written down in CLAUDE.md too.
 abstract final class Look {
@@ -108,9 +111,6 @@ class Pic extends StatelessWidget {
 
 // ---- text ----
 
-/// Numbers and Latin words always run left to right, also in Arabic.
-TextDirection flow(String text) => RegExp(r'[\u0600-\u06FF]').hasMatch(text) ? TextDirection.rtl : TextDirection.ltr;
-
 TextStyle rubik(double size, {Color color = Look.ink, int weight = 500}) => TextStyle(
       fontFamily: 'Rubik',
       fontSize: size,
@@ -193,16 +193,6 @@ class InkWords extends StatelessWidget {
 }
 
 // ---- shapes ----
-
-/// The eight-pointed star of Arabic geometry: two squares laid over each other.
-Path star8(Offset at, double r, [double turn = 0]) {
-  final p = Path();
-  for (var i = 0; i < 16; i++) {
-    final a = turn + i * math.pi / 8, k = i.isEven ? r : r * 0.765, q = at + Offset(math.cos(a), math.sin(a)) * k;
-    i == 0 ? p.moveTo(q.dx, q.dy) : p.lineTo(q.dx, q.dy);
-  }
-  return p..close();
-}
 
 class _PanelPainter extends CustomPainter {
   const _PanelPainter(this.radius, this.leather);
@@ -439,6 +429,7 @@ class _ChunkyState extends State<Chunky> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final on = widget.onTap != null, down = _down ? 3.5 : 0.0;
     return Semantics(
+      container: true,
       button: true,
       enabled: on,
       label: widget.label,
@@ -455,7 +446,11 @@ class _ChunkyState extends State<Chunky> with SingleTickerProviderStateMixin {
                 widget.onTap!();
               }
             : null,
-        child: AnimatedBuilder(
+        child: AnimatedScale(
+          scale: _down ? 0.95 : 1,
+          duration: Duration(milliseconds: _down ? 60 : 260),
+          curve: _down ? Curves.easeOut : Curves.easeOutBack,
+          child: AnimatedBuilder(
           animation: _glow,
           builder: (context, child) => CustomPaint(painter: _ButtonPainter(on ? widget.colors : Look.grey, down, widget.radius, widget.pulse ? 0.35 + 0.65 * _glow.value : 0), child: child),
           child: SizedBox(
@@ -467,12 +462,13 @@ class _ChunkyState extends State<Chunky> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
+        ),
       ),
     );
   }
 }
 
-enum Sign { pause, gear, lock, check, close, play }
+enum Sign { pause, gear, lock, check, close, play, next, back }
 
 /// Simple drawn signs, so no icon font is needed.
 class SignIcon extends StatelessWidget {
@@ -530,6 +526,12 @@ class _SignPainter extends CustomPainter {
           ..moveTo(4.5, 12.5)
           ..lineTo(10, 18)
           ..lineTo(19.5, 6.5);
+      case Sign.next || Sign.back:
+        final d = sign == Sign.next ? 1 : -1;
+        stroke = Path()
+          ..moveTo(12.0 - 4 * d, 5)
+          ..lineTo(12.0 + 4 * d, 12)
+          ..lineTo(12.0 - 4 * d, 19);
       case Sign.close:
         stroke = Path()
           ..moveTo(6, 6)
@@ -576,6 +578,50 @@ class GoldText extends StatelessWidget {
       );
 }
 
+/// One star of the daily challenge, won or still open.
+class StarMark extends StatelessWidget {
+  const StarMark(this.on, {super.key, this.size = 24});
+
+  final bool on;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _StarMarkPainter(on));
+}
+
+class _StarMarkPainter extends CustomPainter {
+  const _StarMarkPainter(this.on);
+
+  final bool on;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final at = s.center(Offset.zero), r = s.width / 2;
+    c.drawPath(star8(at, r), Paint()..color = Look.ink);
+    c.drawPath(star8(at, r * 0.8), Paint()..color = on ? const Color(0xFFF29A1F) : const Color(0xFF8A6440));
+    if (on) c.drawPath(star8(at - Offset(0, r * 0.06), r * 0.6), Paint()..color = const Color(0xFFFFDF7A));
+  }
+
+  @override
+  bool shouldRepaint(_StarMarkPainter old) => old.on != on;
+}
+
+/// [GoldText] that counts to its new amount.
+class CountingGold extends StatelessWidget {
+  const CountingGold(this.amount, {super.key, this.size = 20});
+
+  final int amount;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<int>(
+        tween: IntTween(begin: amount, end: amount),
+        duration: const Duration(milliseconds: 520),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => GoldText(v, size: size),
+      );
+}
+
 String thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
 
 /// Dark rounded pill behind numbers.
@@ -603,7 +649,12 @@ class InkBar extends StatelessWidget {
   final double? mark;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size(double.infinity, height), painter: _BarPainter(value.clamp(0, 1), colors, fromRight, mark));
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(end: value.clamp(0, 1).toDouble()),
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => CustomPaint(size: Size(double.infinity, height), painter: _BarPainter(v, colors, fromRight, mark)),
+      );
 }
 
 class _BarPainter extends CustomPainter {
@@ -775,6 +826,100 @@ class PopIn extends StatelessWidget {
         },
         child: child,
       );
+}
+
+/// Whatever opens over a screen: when [child] becomes null it fades away
+/// instead of vanishing. While it leaves, taps go to the screen below.
+class Shown extends StatelessWidget {
+  const Shown(this.child, {super.key});
+
+  final Widget? child;
+
+  static Widget _expand(Widget? now, List<Widget> before) => Stack(fit: StackFit.expand, children: [...before, ?now]);
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: Duration.zero,
+        reverseDuration: const Duration(milliseconds: 170),
+        layoutBuilder: _expand,
+        transitionBuilder: (child, a) => AnimatedBuilder(
+          animation: a,
+          child: child,
+          builder: (context, child) => IgnorePointer(
+            ignoring: a.status == AnimationStatus.reverse,
+            child: Opacity(opacity: a.value, child: Transform.scale(scale: 0.95 + 0.05 * a.value, child: child)),
+          ),
+        ),
+        child: child ?? const SizedBox.shrink(key: ValueKey('nothing')),
+      );
+}
+
+/// The next screen opens inside a growing eight-pointed star.
+class StarDoor extends StatelessWidget {
+  const StarDoor({super.key, required this.child});
+
+  final Widget child;
+
+  static Widget _expand(Widget? now, List<Widget> before) => Stack(fit: StackFit.expand, children: [...before, ?now]);
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 620),
+        layoutBuilder: _expand,
+        transitionBuilder: (child, a) => AnimatedBuilder(
+          animation: a,
+          child: child,
+          builder: (context, child) {
+            // the old screen stays whole underneath until it is covered
+            final leaving = a.status == AnimationStatus.reverse, t = leaving || a.isCompleted ? 1.0 : Curves.easeInOutCubic.transform(a.value);
+            return CustomPaint(
+              foregroundPainter: _StarEdge(t),
+              child: ClipPath(clipper: _StarClip(t), clipBehavior: t < 1 ? Clip.antiAlias : Clip.none, child: IgnorePointer(ignoring: leaving, child: child)),
+            );
+          },
+        ),
+        child: child,
+      );
+}
+
+/// The star that covers the whole screen when [t] is 1.
+Path _door(Size s, double t) => star8(s.center(Offset.zero), 0.72 * math.sqrt(s.width * s.width + s.height * s.height) * t, 0.5 * (1 - t));
+
+class _StarClip extends CustomClipper<Path> {
+  const _StarClip(this.t);
+
+  final double t;
+
+  @override
+  Path getClip(Size size) => t >= 1 ? (Path()..addRect(Offset.zero & size)) : _door(size, t);
+
+  @override
+  bool shouldReclip(_StarClip old) => old.t != t;
+}
+
+class _StarEdge extends CustomPainter {
+  const _StarEdge(this.t);
+
+  final double t;
+
+  @override
+  void paint(Canvas c, Size s) {
+    if (t <= 0 || t >= 1) return;
+    final path = _door(s, t);
+    for (final (width, color) in const [(15.0, Look.ink), (7.0, Look.gold)]) {
+      c.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..strokeJoin = StrokeJoin.round
+          ..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StarEdge old) => old.t != t;
 }
 
 /// Dark glass behind sheets. Tapping it calls [onTap].

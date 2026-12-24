@@ -19,6 +19,15 @@ enum Ev {
   secondWind,
   newBest,
   stuck,
+  splash,
+  falcon,
+  net,
+  windUp,
+  rock,
+  rockBreak,
+  rockLand,
+  call,
+  lap,
   win,
   lose,
 }
@@ -48,7 +57,13 @@ class Enemy {
 
   /// Middle of the picture; [alt] is how high it flies.
   double x, alt, hp, maxHp;
-  double slow = 0, burn = 0, burnDps = 0, shove = 0, step = 0, flash = 0;
+  double slow = 0, sting = 0, stingDps = 0, shove = 0, step = 0, flash = 0;
+
+  /// Seconds he still hangs in the net, and a boss's time to his next attack.
+  double net = 0, act = 4;
+
+  /// 0-1 while a giant lifts a boulder over his head.
+  double get lifting => def.throws && act < windUp ? 1 - act / windUp : 0;
   bool dead = false;
 
   double get left => x - def.w / 2;
@@ -58,51 +73,94 @@ class Enemy {
 
   Map<String, dynamic> toJson() => {
         'd': def.id, 'x': x, 'a': alt, 'h': hp, 'm': maxHp, 'u': uid, 's': seed,
-        'b': burn, 'bd': burnDps, 'st': step,
+        'b': sting, 'bd': stingDps, 'st': step, 'n': net, 'ac': act,
       };
 
   static Enemy fromJson(Map<String, dynamic> j) => Enemy(enemies[j['d']]!, _d(j['x']), _d(j['a']), _d(j['h']), _d(j['m']), j['u'] as int, _d(j['s']))
-    ..burn = _d(j['b'])
-    ..burnDps = _d(j['bd'])
-    ..step = _d(j['st']);
+    ..sting = _d(j['b'])
+    ..stingDps = _d(j['bd'])
+    ..step = _d(j['st'])
+    ..net = _d(j['n'] ?? 0)
+    ..act = _d(j['ac'] ?? 4);
 }
 
 double _d(Object? v) => (v as num).toDouble();
 
 class Shot {
-  Shot(this.x, this.y, this.vx, this.vy, this.pierce);
+  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false});
 
   double x, y, vx, vy;
   int pierce;
+
+  /// One of the outer balls of a scatter gun: it hurts, but it neither makes
+  /// nor breaks a headshot streak.
+  final bool side;
   final Set<int> hit = {};
   bool gone = false;
 }
 
 class Chest {
-  Chest(this.x, this.t);
+  Chest(this.x, this.t, {this.golden = false});
 
   double x, t;
+  final bool golden;
+}
+
+/// A boulder on its way to the hero.
+class Rock {
+  Rock(this.x, this.y, this.vx, this.vy);
+
+  double x, y, vx, vy, hp = rockHp, t = 0;
+}
+
+/// Something his falcon or net will do in a moment.
+class _Soon {
+  _Soon(this.t, this.uid, this.net);
+
+  double t;
+  final int uid;
+  final bool net;
 }
 
 /// Everything one run needs to know about the player's permanent progress.
 class Loadout {
-  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.aimLine = true, this.invincible = false});
+  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0});
 
+  /// Upgrade levels.
   final int weapon, rate, income;
 
-  /// Best distance so far in this era, 0-1.
+  /// Best distance so far in this era, 0-1, and in metres on the endless road.
   final double best;
+  final int bestRoad;
   final bool aimLine, invincible;
+
+  /// Places in [weapons], [heroes] and the hero's outfits.
+  final int arm, hero, outfit;
+
+  Loadout wearing({required int arm, required int hero, required int outfit}) =>
+      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit);
 }
 
 /// The rules of one run. It knows nothing about pictures, sound or screens, so
 /// a bot can play thousands of runs in a test.
 class Sim {
-  Sim({required this.era, required this.loadout, required int seed}) : rng = Rng(seed) {
+  Sim({required this.era, required this.loadout, required int seed, this.endless = false, this.daily, int? first})
+      : rng = Rng(seed),
+        _first = first ?? era.id {
+    if (loadout.hero == guard) secondWinds = 1;
     _offer();
   }
 
-  final EraDef era;
+  /// Changes on the endless road.
+  EraDef era;
+  final bool endless;
+
+  /// The day of the daily challenge, or null for every other run. It earns no
+  /// gold on the way, only stars: his own strength plays no part in it.
+  final int? daily;
+
+  /// The world an endless road began in.
+  final int _first;
   final Loadout loadout;
   final Rng rng;
 
@@ -113,6 +171,12 @@ class Sim {
   double reload = 0;
   double sinceShot = 9;
   double spawnIn = 0.8, freeze = 0;
+
+  /// Seconds he is still dizzy from a boulder, and until his falcon or net.
+  double stun = 0, helpIn = 3;
+
+  /// Bosses beaten on the endless road.
+  int lap = 0;
   double gold = 0, xp = 0, xpNeed = firstLevelXp;
   int fired = 0, landed = 0;
   int level = 1, kills = 0, headshots = 0, streak = 0, bestStreak = 0, bossKills = 0, secondWinds = 0;
@@ -123,6 +187,8 @@ class Sim {
   final List<Enemy> foes = [];
   final List<Shot> shots = [];
   final List<Chest> chests = [];
+  final List<Rock> rocks = [];
+  final List<_Soon> _soon = [];
   final List<SimEvent> events = [];
 
   int power(Power p) => powers[p] ?? 0;
@@ -130,9 +196,11 @@ class Sim {
 
   /// 0-1 for screens: a won run counts as the whole way.
   double get distance => phase == Phase.won ? 1 : progress;
-  double get damage => era.damage * weaponMul(loadout.weapon);
-  double get fireRate => math.min(era.fireCap, era.fireRate * rateMul(loadout.rate) * (1 + 0.18 * power(Power.quick)));
-  double get goldMul => incomeMul(loadout.income) * (1 + 0.3 * power(Power.luck));
+  int get metres => scroll ~/ unitsPerMetre;
+  WeaponDef get arm => weapons[loadout.arm];
+  double get damage => arm.damage * weaponMul(loadout.weapon);
+  double get fireRate => math.min(arm.cap, arm.rate * rateMul(loadout.rate) * (1 + 0.18 * power(Power.quick))) * (loadout.hero == guard ? guardRate : 1);
+  double get goldMul => incomeMul(loadout.income) * (1 + 0.3 * power(Power.trade)) * (loadout.hero == nokhatha ? 1 + nokhathaGold : 1);
   double get streakMul => math.min(2, 1 + 0.1 * streak);
   Enemy? get boss {
     for (final e in foes) {
@@ -158,7 +226,7 @@ class Sim {
 
   /// Where a shot starts for an aim, in stage units with y up from the ground line.
   (double, double) muzzle(double a) {
-    final (mx, my) = era.muzzle;
+    final (mx, my) = muzzleOf(loadout.hero, arm);
     final c = math.cos(a), s = math.sin(a);
     return (heroX + mx * c - my * s, groundAt(heroX) + waistY + mx * s + my * c);
   }
@@ -170,7 +238,7 @@ class Sim {
   void _offer() {
     final pool = [
       for (final p in Power.values)
-        if (power(p) < p.max && (p != Power.eagle || loadout.aimLine)) p,
+        if (power(p) < p.max && (p != Power.eagle || loadout.aimLine) && (p != Power.trade || daily == null)) p,
     ];
     offer = [];
     while (offer.length < 3 && pool.isNotEmpty) {
@@ -222,8 +290,14 @@ class Sim {
     _spawn(dt);
     _moveShots(dt);
     _moveFoes(dt);
+    if (phase == Phase.running) {
+      _bossActs(dt);
+      _moveRocks(dt);
+      _help(dt);
+    }
     _moveChests(dt);
-    if (!passedBest && loadout.best > 0.02 && progress > loadout.best) {
+    final beaten = endless ? loadout.bestRoad > 20 && metres > loadout.bestRoad : loadout.best > 0.02 && progress > loadout.best;
+    if (!passedBest && beaten) {
       passedBest = true;
       events.add(const SimEvent(Ev.newBest));
     }
@@ -240,10 +314,14 @@ class Sim {
 
   void _reload(double dt) {
     final before = reload;
-    reload += fireRate * dt;
     sinceShot += dt;
+    if (stun > 0) {
+      stun -= dt;
+      return;
+    }
+    reload += fireRate * dt;
     bool passed(double t) => before < t && reload >= t;
-    if (era.weapon == Weapon.bow) {
+    if (arm.isBow) {
       if (passed(0.20)) events.add(const SimEvent(Ev.quiver));
       if (passed(0.45)) events.add(const SimEvent(Ev.nock));
     } else {
@@ -259,13 +337,16 @@ class Sim {
 
   void _fire() {
     sinceShot = 0;
-    final n = 1 + power(Power.twin);
+    final n = 1 + power(Power.twin), w = arm;
     fired += n;
     final (x, y) = muzzle(aim);
     for (var i = 0; i < n; i++) {
       // the first shot always goes exactly where he aims, extras fan out
-      final a = aim + (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * 0.085;
-      shots.add(Shot(x, y, math.cos(a) * era.projectileSpeed, math.sin(a) * era.projectileSpeed, power(Power.pierce)));
+      final mid = aim + (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * 0.085;
+      for (var k = 0; k < w.pellets; k++) {
+        final a = mid + (k == 0 ? 0 : (k.isOdd ? 1 : -1) * ((k + 1) ~/ 2) * pelletSpread);
+        shots.add(Shot(x, y, math.cos(a) * w.speed, math.sin(a) * w.speed, w.pierce + power(Power.pierce), side: k > 0));
+      }
     }
     events.add(SimEvent(Ev.shot, x: x, y: y, angle: aim));
   }
@@ -273,13 +354,13 @@ class Sim {
   // ---- enemies ----
 
   void _add(EnemyDef def, double x) {
-    final hp = def.hp * era.hpMul;
+    final hp = def.hp * era.hpMul * math.pow(lapHp, lap);
     foes.add(Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, _uid++, rng.next()));
   }
 
   void _spawn(double dt) {
     final p = time / era.length;
-    if (!bossOut && p >= 0.8 && bossKills == 0) {
+    if (!bossOut && p >= 0.8) {
       bossOut = true;
       _add(enemies[era.boss]!, spawnX + 30);
       events.add(SimEvent(Ev.boss, id: era.boss));
@@ -311,9 +392,13 @@ class Sim {
         e.slow -= dt;
         v *= 0.3;
       }
+      if (e.net > 0) {
+        e.net -= dt;
+        v = 0;
+      }
       if (e.flash > 0) e.flash -= dt;
       final stepBefore = e.step;
-      e.step += dt * (e.slow > 0 ? 0.3 : 1);
+      e.step += dt * (e.net > 0 ? 0.15 : (e.slow > 0 ? 0.3 : 1));
       if (e.def.motion == Motion.stomp && (stepBefore / stompEvery(e)).floor() != (e.step / stompEvery(e)).floor()) {
         events.add(SimEvent(Ev.stomp, x: e.x, y: groundAt(e.x), value: e.def.isBoss ? 1 : 0.45));
       }
@@ -328,9 +413,9 @@ class Sim {
         final target = 34 + (e.def.h < 42 ? 4 : 0) + (120 + 55 * e.seed) * near * near;
         e.alt += (target - e.alt) * math.min(1, dt * 1.6);
       }
-      if (e.burn > 0) {
-        e.burn -= dt;
-        _hurt(e, e.burnDps * dt);
+      if (e.sting > 0) {
+        e.sting -= dt;
+        _hurt(e, e.stingDps * dt);
       }
     }
     foes.removeWhere((e) => e.dead);
@@ -354,6 +439,94 @@ class Sim {
       events.add(SimEvent(Ev.lose, id: e.def.id));
       return;
     }
+  }
+
+  // ---- bosses ----
+
+  void _bossActs(double dt) {
+    final b = boss;
+    if (b == null || b.net > 0 || b.x > stageW - 40) return;
+    final before = b.act;
+    b.act -= dt;
+    if (!b.def.throws) {
+      if (b.act > 0) return;
+      b.act = callEvery;
+      if (foes.length > 7) return;
+      events.add(SimEvent(Ev.call, x: b.x, id: b.def.id));
+      _add(enemies[era.weak]!, spawnX);
+      _add(enemies[era.weak]!, spawnX + 70);
+      return;
+    }
+    if (b.front < heroX + 210) {
+      b.act = math.max(b.act, windUp + 0.1); // too close to throw
+      return;
+    }
+    if (before >= windUp && b.act < windUp) events.add(SimEvent(Ev.windUp, x: b.x, y: enemyBase(b) + b.def.h, id: b.def.id));
+    if (b.act > 0) return;
+    b.act = throwEvery;
+    final (x, y) = rockAt(b);
+    final ty = groundAt(heroX) + 45;
+    rocks.add(Rock(x, y, (heroX + 8 - x) / rockFlight, (ty - y) / rockFlight + rockGravity * rockFlight / 2));
+    events.add(SimEvent(Ev.rock, x: x, y: y, id: b.def.id));
+  }
+
+  /// Where a giant holds his boulder.
+  (double, double) rockAt(Enemy b) => (b.x - b.def.w * 0.02, enemyBase(b) + b.def.h * (b.def.id == 'golem' ? 1.02 : 0.95));
+
+  void _moveRocks(double dt) {
+    for (final r in rocks) {
+      r.t += dt;
+      r.vy -= rockGravity * dt;
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+      if (r.x > heroX + 14 && r.y > groundAt(r.x)) continue;
+      r.hp = 0;
+      if (!loadout.invincible) {
+        stun = stunTime;
+        reload = 0;
+      }
+      events.add(SimEvent(Ev.rockLand, x: r.x, y: r.y));
+    }
+    rocks.removeWhere((r) => r.hp <= 0);
+  }
+
+  // ---- his falcon and his net ----
+
+  void _help(double dt) {
+    for (final h in _soon) {
+      h.t -= dt;
+      if (h.t > 0) continue;
+      for (final e in foes) {
+        if (e.uid != h.uid || e.dead) continue;
+        if (h.net) {
+          e.net = e.def.isBoss ? netHoldBoss : netHold;
+        } else {
+          final hurt = falconHit * weaponMul(loadout.weapon);
+          e.flash = 0.09;
+          e.slow = 0.5;
+          events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: hurt, id: 'falcon', foe: e));
+          _hurt(e, hurt);
+        }
+      }
+      if (phase != Phase.running) return;
+    }
+    _soon.removeWhere((h) => h.t <= 0);
+    foes.removeWhere((e) => e.dead);
+    if (loadout.hero != falconer && loadout.hero != nokhatha) return;
+    helpIn -= dt;
+    if (helpIn > 0) return;
+    final net = loadout.hero == nokhatha;
+    Enemy? best;
+    for (final e in foes) {
+      if (e.x > stageW - 60 || (net && (e.front > heroX + netRange || e.net > 0))) continue;
+      // the falcon likes birds best, then whoever is closest
+      bool first(Enemy a, Enemy b) => !net && a.def.flies != b.def.flies ? a.def.flies : a.front < b.front;
+      if (best == null || first(e, best)) best = e;
+    }
+    if (best == null) return;
+    helpIn = net ? netEvery : falconEvery;
+    _soon.add(_Soon(net ? netFlight : falconFlight, best.uid, net));
+    events.add(SimEvent(net ? Ev.net : Ev.falcon, x: best.x, y: enemyBase(best) + best.def.h * 0.6, foe: best));
   }
 
   static double stompEvery(Enemy e) => e.def.isBoss ? 0.95 : 0.62;
@@ -388,6 +561,19 @@ class Sim {
   }
 
   void _sweep(Shot s, double nx, double ny) {
+    for (final r in rocks) {
+      if (r.hp <= 0 || _circle(s.x, s.y, nx, ny, r.x, r.y, rockR) == null) continue;
+      r.hp -= arm.pellets > 1 ? 0.7 : (arm.damage > 1.4 ? 2 : 1);
+      s.gone = true;
+      if (r.hp > 0) {
+        events.add(SimEvent(Ev.hit, x: r.x, y: r.y, id: 'rock'));
+      } else {
+        final earned = daily != null ? 0.0 : (3 * goldMul).roundToDouble();
+        gold += earned;
+        events.add(SimEvent(Ev.rockBreak, x: r.x, y: r.y, value: earned));
+      }
+      return;
+    }
     final found = <(double, Enemy, bool)>[];
     for (final e in foes) {
       if (e.dead || s.hit.contains(e.uid) || e.left > nx + 5) continue;
@@ -422,51 +608,72 @@ class Sim {
     landed++;
     var dmg = damage;
     if (head) {
-      dmg *= 2 + 0.5 * power(Power.marksman);
-      headshots++;
-      streak++;
-      bestStreak = math.max(bestStreak, streak);
-      if (streak % 5 == 0) events.add(SimEvent(Ev.streak, value: streak.toDouble(), x: x, y: y));
-    } else {
+      dmg *= 2 + 0.5 * power(Power.marksman) + arm.head + (loadout.hero == knight ? knightHead : 0);
+      if (!s.side) {
+        headshots++;
+        streak++;
+        bestStreak = math.max(bestStreak, streak);
+        if (streak % 5 == 0) events.add(SimEvent(Ev.streak, value: streak.toDouble(), x: x, y: y));
+        if (streak % streakForTreasure == 0 && daily == null) _drop(e.x, golden: true);
+      }
+    } else if (!s.side) {
       streak = 0;
     }
     final crit = rng.chance(0.15 * power(Power.crit));
     if (crit) dmg *= 2.2;
-    if (power(Power.burn) > 0) {
-      e.burn = 3;
-      e.burnDps = damage * burnShare * power(Power.burn);
+    if (power(Power.thorns) > 0) {
+      e.sting = 3;
+      e.stingDps = damage * thornShare * power(Power.thorns);
     }
     e.slow = 0.12;
     e.flash = 0.09;
     final heavy = 1 + 1.3 * power(Power.heavy);
     e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy;
     events.add(SimEvent(Ev.hit, x: x, y: y, value: dmg, head: head, crit: crit, id: e.def.id, foe: e));
+    if (arm.splash > 0) {
+      events.add(SimEvent(Ev.splash, x: x, y: y));
+      for (final o in foes) {
+        if (o == e || o.dead || (o.x - x).abs() > splashRange + o.def.w / 2 || (enemyBase(o) + o.def.h / 2 - y).abs() > splashRange + o.def.h / 2) continue;
+        o.flash = 0.09;
+        _hurt(o, damage * arm.splash);
+      }
+    }
     _hurt(e, dmg, head: head);
   }
 
+  void _drop(double x, {bool golden = false}) {
+    chests.add(Chest(x, 1, golden: golden));
+    events.add(SimEvent(Ev.chestDrop, x: x, y: groundAt(x), head: golden));
+  }
+
   void _hurt(Enemy e, double dmg, {bool head = false}) {
-    if (e.dead) return;
+    if (e.dead || phase != Phase.running) return;
     e.hp -= dmg;
     if (e.hp > 0) return;
     e.dead = true;
     kills++;
-    final earned = math.max(1, (e.def.gold * goldMul * streakMul).round()).toDouble();
+    final earned = daily != null ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul).round()).toDouble();
     gold += earned;
     xp += e.def.isBoss ? bossXp : e.def.gold;
     events.add(SimEvent(Ev.kill, x: e.x, y: enemyBase(e), value: earned, id: e.def.id, head: head, foe: e));
     if (e.def.isBoss) {
       bossKills++;
       bossOut = false;
+      if (endless) {
+        lap++;
+        era = eras[(_first + lap) % eras.length];
+        time = era.length * lapStart;
+        spawnIn = 3.5;
+        rocks.clear();
+        events.add(SimEvent(Ev.lap, id: e.def.id, x: e.x, value: lap.toDouble()));
+        return;
+      }
       phase = Phase.won;
       events.add(SimEvent(Ev.win, id: e.def.id, x: e.x));
       return;
     }
-    freeze = head ? 0.05 : 0.025;
-    final drop = e.def.flies ? 0.05 : (e.def.rank == Rank.tank ? 0.08 : 0.03);
-    if (rng.chance(drop)) {
-      chests.add(Chest(e.x, 1));
-      events.add(SimEvent(Ev.chestDrop, x: e.x, y: groundAt(e.x)));
-    }
+    freeze = head ? 0.07 : 0.035;
+    if (kills % chestEvery == 0 && daily == null) _drop(e.x);
   }
 
   void _moveChests(double dt) {
@@ -474,11 +681,9 @@ class Sim {
       c.x += walkSpeed * dt;
       c.t -= dt;
       if (c.t <= 0) {
-        final r = rng.next();
-        final (lo, hi, tier) = r < 0.68 ? (8.0, 16.0, 0) : (r < 0.94 ? (25.0, 40.0, 1) : (80.0, 130.0, 2));
-        final amount = (rng.range(lo, hi) * goldMul).roundToDouble();
+        final amount = ((c.golden ? treasureGold : chestGold) * goldMul).roundToDouble();
         gold += amount;
-        events.add(SimEvent(Ev.chestOpen, x: c.x, y: groundAt(c.x), value: amount, id: '$tier'));
+        events.add(SimEvent(Ev.chestOpen, x: c.x, y: groundAt(c.x), value: amount, head: c.golden));
       }
     }
     chests.removeWhere((c) => c.t <= 0);
@@ -494,12 +699,17 @@ class Sim {
         'offer': [for (final p in offer) p.name],
         'powers': {for (final e in powers.entries) e.key.name: e.value},
         'foes': [for (final e in foes) e.toJson()],
-        'chests': [for (final c in chests) [c.x, c.t]],
+        'chests': [for (final c in chests) [c.x, c.t, c.golden]],
+        'arm': loadout.arm, 'hero': loadout.hero, 'outfit': loadout.outfit,
+        'endless': endless, 'daily': daily, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn,
       };
 
   /// Puts a saved run back, ready for the 3-second countdown.
   static Sim fromJson(Map<String, dynamic> j, Loadout loadout) {
-    final s = Sim(era: eras[j['era'] as int], loadout: loadout, seed: 1);
+    // he goes on with the hero and the weapon he left with; runs from the first
+    // version had a musket on the coast and a bow in the desert
+    final worn = loadout.wearing(arm: j['arm'] as int? ?? (j['era'] == 1 ? firstGun : 0), hero: j['hero'] as int? ?? 0, outfit: j['outfit'] as int? ?? 0);
+    final s = Sim(era: eras[j['era'] as int], loadout: worn, seed: 1, endless: j['endless'] as bool? ?? false, daily: j['daily'] as int?, first: j['first'] as int? ?? 0);
     s.rng.state = j['rng'] as int;
     s
       ..time = _d(j['time'])
@@ -518,13 +728,16 @@ class Sim {
       ..bossOut = j['bossOut'] as bool
       ..passedBest = j['passedBest'] as bool
       ..secondWinds = j['winds'] as int
+      ..lap = j['lap'] as int? ?? 0
+      ..bossKills = j['bossKills'] as int? ?? 0
+      ..helpIn = _d(j['help'] ?? 3)
       .._uid = j['uid'] as int
-      ..offer = [for (final n in j['offer'] as List) Power.values.byName(n as String)];
+      ..offer = [for (final n in j['offer'] as List) _power(n as String)];
     for (final e in (j['powers'] as Map).entries) {
-      s.powers[Power.values.byName(e.key as String)] = e.value as int;
+      s.powers[_power(e.key as String)] = e.value as int;
     }
     s.foes.addAll([for (final e in j['foes'] as List) Enemy.fromJson((e as Map).cast<String, dynamic>())]);
-    s.chests.addAll([for (final c in j['chests'] as List) Chest(_d((c as List)[0]), _d(c[1]))]);
+    s.chests.addAll([for (final c in j['chests'] as List) Chest(_d((c as List)[0]), _d(c[1]), golden: c.length > 2 && c[2] as bool)]);
     if (j['choosing'] as bool && s.offer.isNotEmpty) {
       s.phase = Phase.choosing;
     } else {
@@ -534,6 +747,9 @@ class Sim {
     return s;
   }
 }
+
+/// Two powers had other names in the first version.
+Power _power(String name) => switch (name) { 'luck' => Power.trade, 'burn' => Power.thorns, _ => Power.values.byName(name) };
 
 /// First time a moving point touches a circle, 0-1 along the move.
 double? _circle(double x0, double y0, double x1, double y1, double cx, double cy, double r) {

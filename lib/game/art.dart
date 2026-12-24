@@ -1,42 +1,92 @@
 import 'dart:ui' as ui;
 
-import 'package:flame/cache.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../core/art_data.g.dart';
+import '../core/balance.dart';
 
-/// All pictures, loaded once at the start so nothing pops in later.
-class Art {
-  Art._(this._images);
+/// The pictures. Scenery, enemies and icons load once behind the logo. The
+/// heroes come in 15 outfits, so only those that are needed are kept.
+class Art extends ChangeNotifier {
+  Art._();
 
-  final Images _images;
+  final Map<String, ui.Image> _images = {};
+  final Map<String, Future<void>> _coming = {};
 
-  static const _fx = ['arrow', 'ball', 'dust', 'flame0', 'flame1', 'flame2', 'flame3', 'hand', 'muzzle', 'smoke0', 'smoke1', 'spark'];
+  /// Tests load every picture once and keep them all.
+  bool _keepAll = false;
+
   static const _icons = [
-    'burn', 'chest', 'chest_open', 'coin', 'crit', 'eagle', 'gift', 'heavy', 'luck', 'marksman', 'pierce', 'quick', 'rate',
-    'sandstorm', 'scroll', 'twin', 'weapon', 'wind', //
+    'bow', 'chest', 'chest_open', 'clothes', 'coin', 'crit', 'eagle', 'gift', 'glove', 'gold', 'heavy', 'journey', 'lock', 'marksman', 'medal', //
+    'net', 'pierce', 'quick', 'rate', 'road', 'sandstorm', 'scroll', 'shield', 'spyglass', 'tent', 'thorns', 'trade', 'twin', 'weapon', 'wind',
   ];
 
-  static List<String> get names => [
-        'bg_home', 'bg_desert', 'bg_coast', 'sand_desert', 'sand_coast', //
+  /// What the game always needs.
+  static List<String> get basics => [
+        for (final k in const ['desert', 'coast', 'mountain']) ...['bg_$k', 'sand_$k'],
+        'bg_home',
         for (final k in spriteSize.keys)
-          if (!k.startsWith('fx_')) k,
-        for (final f in _fx) 'fx_$f',
+          if (!k.startsWith('h_')) k,
         for (final i in _icons) 'ic_$i',
-        for (final k in heroPart.keys)
-          if (k.startsWith('low')) 'hero_$k' else for (var t = 0; t < 4; t++) 'hero_${k}_$t',
-        for (final w in ['bow', 'musket'])
-          for (var t = 0; t < 4; t++) ...['home_${w}_$t', 'wp_${w}_$t'],
+        for (final w in weapons) ...['wp_${w.id}', if (w.isBow) 'wb_${w.id}'],
       ];
 
-  static Future<Art> load({void Function(double)? onProgress}) async {
-    final images = Images(prefix: 'assets/images/'), all = names;
+  static String heroPic(int hero, int outfit, String pose) => 'h_${heroes[hero].id}_${outfit}_$pose';
+
+  /// The two large pictures for the menus.
+  static List<String> show(int hero, int outfit) => [heroPic(hero, outfit, 'bow'), heroPic(hero, outfit, 'gun')];
+
+  /// Everything a hero needs in a run.
+  static List<String> fight(int hero, int outfit) => [
+        for (final p in const ['low1', 'draw1', 'draw2', 'draw3', 'draw4', 'musket1', 'musket2', 'musket3', 'win', 'hit', 'fall', 'down']) heroPic(hero, outfit, p),
+      ];
+
+  static List<String> get allHeroes => [
+        for (var h = 0; h < heroes.length; h++)
+          for (var o = 0; o < outfitPrices.length; o++) ...[...show(h, o), ...fight(h, o)],
+      ];
+
+  static Future<Art> load({void Function(double)? onProgress, Iterable<String> extra = const [], bool everything = false}) async {
+    final art = Art._().._keepAll = everything, all = [...basics, if (everything) ...allHeroes else ...extra];
     var done = 0;
-    await Future.wait([
-      for (final n in all)
-        images.load('$n.webp').then((_) => onProgress?.call(++done / all.length)),
-    ]);
-    return Art._(images);
+    await Future.wait([for (final n in all) art._get(n).then((_) => onProgress?.call(++done / all.length))]);
+    return art;
   }
 
-  ui.Image operator [](String name) => _images.fromCache('$name.webp');
+  Future<void> _get(String name) {
+    if (_images.containsKey(name)) return Future.value();
+    return _coming.putIfAbsent(name, () async {
+      try {
+        final buffer = await rootBundle.loadBuffer('assets/images/$name.webp'), codec = await ui.instantiateImageCodecFromBuffer(buffer);
+        _images[name] = (await codec.getNextFrame()).image;
+        codec.dispose();
+      } finally {
+        _coming.remove(name);
+      }
+    });
+  }
+
+  /// Loads what is still missing and tells the screens.
+  Future<void> need(Iterable<String> names) async {
+    if (hasAll(names)) return;
+    await Future.wait([for (final n in names) _get(n)]);
+    notifyListeners();
+  }
+
+  bool has(String name) => _images.containsKey(name);
+  bool hasAll(Iterable<String> names) => names.every(has);
+
+  /// Frees the hero pictures that nobody wears now.
+  void keepHeroes(Iterable<String> names) {
+    if (_keepAll) return;
+    final keep = names.toSet();
+    _images.removeWhere((name, image) {
+      if (!name.startsWith('h_') || keep.contains(name)) return false;
+      image.dispose();
+      return true;
+    });
+  }
+
+  ui.Image operator [](String name) => _images[name] ?? (throw StateError('The picture $name is not loaded'));
 }

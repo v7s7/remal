@@ -20,6 +20,13 @@ class Bot {
       s.choose(s.offer[_rng.below(s.offer.length)]);
       return;
     }
+    if (s.rocks.isNotEmpty && skill > 0.15) {
+      // a boulder in the air comes first: aim where it will be
+      final r = s.rocks.first;
+      final (mx, my) = s.muzzle(s.aim);
+      final t = (r.x - mx) / (s.arm.speed - r.vx);
+      if (t > 0) return _turn(s, math.atan2(r.y + r.vy * t - 130 * t * t - my, r.x + r.vx * t - mx), dt);
+    }
     if (s.foes.isEmpty) return;
     _retarget -= dt;
     Enemy? t;
@@ -36,7 +43,10 @@ class Bot {
     var (x, y) = s.headOf(t);
     if (!_goHead) y = s.enemyBase(t) + t.def.h * 0.5;
     final (mx, my) = s.muzzle(s.aim);
-    final want = math.atan2(y - my, x - mx);
+    _turn(s, math.atan2(y - my, x - mx), dt);
+  }
+
+  void _turn(Sim s, double want, double dt) {
     // unsteady thumb: about 7 degrees off for a beginner, 0.5 for an expert
     final spread = (7 * math.pow(0.0714, skill)) * math.pi / 180;
     _wobble += -_wobble * 2.5 * dt + (_rng.next() - 0.5) * 3.46 * spread * math.sqrt(5 * dt);
@@ -46,8 +56,10 @@ class Bot {
 }
 
 /// Plays one whole run without drawing anything.
-Sim playRun({required int era, required int seed, Loadout loadout = const Loadout(), double skill = 0.5, double dt = 1 / 60, double maxTime = 400}) {
-  final s = Sim(era: eras[era], loadout: loadout, seed: seed), bot = Bot(skill, seed * 7 + 13);
+Sim playRun({required int era, required int seed, Loadout loadout = const Loadout(), double skill = 0.5, double dt = 1 / 60, double maxTime = 400, bool endless = false}) =>
+    runToEnd(Sim(era: eras[era], loadout: loadout, seed: seed, endless: endless), Bot(skill, seed * 7 + 13), maxTime, dt);
+
+Sim runToEnd(Sim s, Bot bot, double maxTime, [double dt = 1 / 60]) {
   for (var t = 0.0; t < maxTime && s.phase != Phase.won && s.phase != Phase.lost; t += dt) {
     bot.play(s, dt);
     s.step(dt);

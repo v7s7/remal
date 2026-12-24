@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
+import 'air.dart';
 import 'art.dart';
 
 /// Random-looking but fixed number 0-1 for a place on the map.
@@ -27,6 +28,7 @@ class _Layer {
 class _Theme {
   const _Theme({
     required this.painting,
+    required this.sun,
     required this.sand,
     required this.horizon,
     required this.horizonUp,
@@ -40,6 +42,9 @@ class _Theme {
 
   final String painting, sand;
 
+  /// Where the light comes from in the painting, as shares of its size.
+  final Offset sun;
+
   /// Where the horizon is in the painting (share of its height) and how far
   /// above the ground line it goes.
   final double horizon, horizonUp;
@@ -51,6 +56,7 @@ class _Theme {
 const _themes = [
   _Theme(
     painting: 'bg_desert',
+    sun: Offset(0.29, 0.50),
     sand: 'sand_desert',
     horizon: 0.565,
     horizonUp: 112,
@@ -66,6 +72,7 @@ const _themes = [
   ),
   _Theme(
     painting: 'bg_coast',
+    sun: Offset(0.345, 0.597),
     sand: 'sand_coast',
     horizon: 0.607,
     horizonUp: 128,
@@ -79,13 +86,32 @@ const _themes = [
     near: ['prop_c_crates', 'prop_c_rocks', 'prop_c_nets', 'prop_c_pearls', 'prop_c_rocks', 'prop_c_palm'],
     front: ['prop_c_rocks', 'prop_c_nets'],
   ),
+  _Theme(
+    painting: 'bg_mountain',
+    sun: Offset(0.30, 0.48),
+    sand: 'sand_mountain',
+    horizon: 0.525,
+    horizonUp: 122,
+    hazeColor: Color(0xFFBFB9D2),
+    dark: Color(0xFF453446),
+    rim: Color(0xFFFFEBC8),
+    layers: [
+      _Layer(speed: 7, rise: 34, size: 0.52, haze: 0.52, spacing: 340, wave: 13, props: ['prop_m_tower', 'prop_m_juniper', 'prop_m_house', 'prop_m_juniper', 'prop_m_wall']),
+      _Layer(speed: 15, rise: 12, size: 0.82, haze: 0.26, spacing: 420, wave: 11, props: ['prop_m_juniper', 'prop_m_house', 'prop_m_tree', 'prop_m_wall', 'prop_m_tower']),
+    ],
+    near: ['prop_m_rocks', 'prop_m_bush', 'prop_m_hives', 'prop_m_bush', 'prop_m_wall', 'prop_m_juniper'],
+    front: ['prop_m_bush', 'prop_m_rocks'],
+  ),
 ];
 
 /// The painted world behind and under the fight.
 class Scenery {
-  Scenery(this.art, int era) : _t = _themes[era];
+  Scenery(this.art, int era)
+      : _t = _themes[era],
+        air = Air(era);
 
   final Art art;
+  final Air air;
   final _Theme _t;
   final Paint _p = Paint()..filterQuality = FilterQuality.medium;
 
@@ -134,12 +160,21 @@ class Scenery {
 
   static double _ridge(double x, double wave, double seed) => wave * math.sin(x * 0.0083 + seed) + wave * 0.55 * math.sin(x * 0.0197 + seed * 2.7);
 
-  void behind(Canvas c, double w, double h, double baseY, double scroll) {
+  /// [t] is the time, for everything that moves in the air, and [sun] how much
+  /// the sun shines through.
+  void behind(Canvas c, double w, double h, double baseY, double scroll, double t, {double sun = 1}) {
     // the painting, sliding very slowly
     final img = art[_t.painting], horizonY = baseY - _t.horizonUp;
     final scale = math.max(w * 1.2 / img.width, horizonY / (_t.horizon * img.height));
     final shift = scroll / walkSpeed * 1.6;
     _fill(c, Path()..addRect(Rect.fromLTWH(0, 0, w, baseY + 30)), _t.painting, scale, shift - w * 0.1, horizonY - _t.horizon * img.height * scale, down: TileMode.clamp);
+    // the painting repeats as in a mirror, and so does the sun in it
+    final wide = img.width * scale, left = shift - w * 0.1;
+    for (final x in [_t.sun.dx * wide, -_t.sun.dx * wide]) {
+      final near = left + x + 2 * wide * ((w / 2 - left - x) / (2 * wide)).round();
+      air.sunlight(c, w, Offset(near, horizonY + (_t.sun.dy - _t.horizon) * img.height * scale), horizonY, t, power: sun);
+    }
+    air.far(c, w, horizonY, t);
 
     for (final (n, l) in _t.layers.indexed) {
       final off = scroll * l.speed / walkSpeed, seed = 3.1 + n * 7.7;

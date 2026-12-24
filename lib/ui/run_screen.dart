@@ -111,7 +111,9 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final stage = Stage.of(context), sim = game.sim, app = game.app;
-    game.safe = stage.safe;
+    game
+      ..safe = stage.safe
+      ..calm = MediaQuery.disableAnimationsOf(context);
     // expand: a panel on top must never decide how big the game is
     // PopScope tells Android that the game handles Back itself
     return PopScope(
@@ -139,11 +141,14 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 Positioned(key: const ValueKey('lesson'), left: 0, right: 0, top: stage.safe.top + 84, child: IgnorePointer(child: PopIn(child: InkWords(app.s.tutorial, size: 29)))),
               // the key keeps a message alive while things around it come and go
               Positioned(key: const ValueKey('banner'), left: 0, right: 0, top: stage.size.height * 0.24, child: IgnorePointer(child: _BannerView(game))),
-              if (sim.phase == Phase.choosing && !game.held) _Cards(key: ValueKey(sim.level * 100 + sim.powers.values.fold<int>(0, (a, b) => a + b)), game: game),
+              Positioned.fill(
+                key: const ValueKey('cards'),
+                child: Shown(sim.phase == Phase.choosing && !game.held ? _Cards(key: ValueKey(sim.level * 100 + sim.powers.values.fold<int>(0, (a, b) => a + b)), game: game) : null),
+              ),
             ]),
           ),
         ),
-      if (game.held) _PausePanel(game: game, onResume: resume),
+      Shown(game.held ? _PausePanel(game: game, onResume: resume) : null),
       if (_result != null) Results(result: _result!),
     ]));
   }
@@ -197,15 +202,17 @@ class _Hud extends StatelessWidget {
             Row(textDirection: TextDirection.ltr, children: [
               Expanded(
                 child: Stack(clipBehavior: Clip.none, children: [
-                  InkBar(value: sim.progress, height: 16, colors: Look.amber, fromRight: true, mark: sim.loadout.best),
+                  InkBar(value: sim.progress, height: 16, colors: Look.amber, fromRight: true, mark: sim.endless ? null : sim.loadout.best),
                   // the boss waits at the end of the way
                   Positioned(left: -20, top: -10, child: Pic('en_${sim.era.boss}', height: 35)),
                 ]),
               ),
               const SizedBox(width: 6),
-              SizedBox(width: 50, child: InkWords('${(sim.progress * 100).floor()}%', size: 20)),
+              SizedBox(width: sim.endless ? 72 : 50, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(sim.endless ? s.metres(sim.metres) : '${(sim.progress * 100).floor()}%', size: 20))),
             ]),
-            if (sim.loadout.best > 0.02 && sim.loadout.best < 0.995 && boss == null)
+            if (sim.endless && sim.loadout.bestRoad > 20 && !sim.passedBest && boss == null)
+              Padding(padding: const EdgeInsets.only(top: 1), child: InkWords(s.bestRoad(sim.loadout.bestRoad), size: 13, color: Look.gold, width: 3.2))
+            else if (!sim.endless && sim.loadout.best > 0.02 && sim.loadout.best < 0.995 && boss == null)
               Padding(
                 padding: const EdgeInsets.only(right: 56),
                 child: Align(
@@ -230,10 +237,19 @@ class _Hud extends StatelessWidget {
         top: top,
         child: IgnorePointer(
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Transform.scale(
-              scale: 1 + 0.12 * game.coinPulse,
-              child: Pill(pad: const EdgeInsets.fromLTRB(8, 3, 14, 3), child: GoldText(sim.gold.round(), size: 23)),
-            ),
+            if (game.daily case final d?)
+              Pill(
+                pad: const EdgeInsets.fromLTRB(9, 4, 9, 4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [for (var i = 0; i < 3; i++) Padding(padding: const EdgeInsets.symmetric(horizontal: 1.5), child: StarMark(i < game.stars, size: 25))]),
+                  if (game.stars < 3) InkWords(s.nextGoal(d.goals[game.stars]), size: 15),
+                ]),
+              )
+            else
+              Transform.scale(
+                scale: 1 + 0.12 * game.coinPulse,
+                child: Pill(pad: const EdgeInsets.fromLTRB(8, 3, 14, 3), child: GoldText(sim.gold.round(), size: 23)),
+              ),
             const SizedBox(height: 5),
             Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < sim.secondWinds; i++) const Padding(padding: EdgeInsets.only(right: 5), child: Pic('ic_wind', width: 28, height: 28)),
@@ -331,7 +347,8 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
       Shout.streak => (38.0, const [Color(0xFFFFF0A0), Color(0xFFFF8A2B)]),
       Shout.best => (42.0, const [Color(0xFFFFF7C2), Color(0xFFF5B93A)]),
       Shout.wind => (48.0, const [Color(0xFFFFFFFF), Color(0xFF7FD7E8)]),
-      Shout.jackpot => (56.0, const [Color(0xFFFFF7C2), Color(0xFFF29A1F)]),
+      Shout.world => (54.0, const [Color(0xFFFFF7C2), Color(0xFF7DBB38)]),
+      Shout.treasure => (56.0, const [Color(0xFFFFF7C2), Color(0xFFF29A1F)]),
       Shout.mission => (30.0, const [Color(0xFFE6FFC2), Color(0xFF7DBB38)]),
       Shout.head => (32.0, null),
     };
@@ -344,7 +361,7 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
       },
       child: Column(children: [
         InkWords(b.text, size: size, gradient: paint),
-        if (b.under.isNotEmpty) InkWords(b.under, size: b.shout == Shout.jackpot ? 36 : 22),
+        if (b.under.isNotEmpty) InkWords(b.under, size: b.shout == Shout.treasure ? 36 : 22),
       ]),
     );
   }
@@ -367,6 +384,10 @@ class _CardsState extends State<_Cards> {
   /// A thumb that is still sliding must not pick a card by accident.
   bool _awake = false;
   Power? _picked;
+
+  /// Kept, because the cards are still fading out when the choice is gone.
+  late final List<(Power, int)> _offer = [for (final p in widget.game.sim.offer) (p, widget.game.sim.power(p))];
+  late final int _level = widget.game.sim.level;
   late final Timer _wake = Timer(const Duration(milliseconds: 380), () => setState(() => _awake = true));
   Timer? _go;
 
@@ -397,28 +418,29 @@ class _CardsState extends State<_Cards> {
 
   @override
   Widget build(BuildContext context) {
-    final sim = widget.game.sim, s = widget.game.app.s, h = Stage.of(context).size.height;
+    final s = widget.game.app.s, h = Stage.of(context).size.height;
     return Stack(children: [
       const Shade(alpha: 0.62),
       Positioned.fill(
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          PopIn(child: InkWords(sim.level == 1 ? s.chooseTitle : s.levelUp(sim.level), size: 38, gradient: const [Color(0xFFFFF7C2), Color(0xFFF5B93A)])),
-          if (sim.level > 1) InkWords(s.chooseTitle, size: 20),
+          PopIn(child: InkWords(_level == 1 ? s.chooseTitle : s.levelUp(_level), size: 38, gradient: const [Color(0xFFFFF7C2), Color(0xFFF5B93A)])),
+          if (_level > 1) InkWords(s.chooseTitle, size: 20),
           SizedBox(height: h * 0.035),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (final (i, p) in sim.offer.indexed)
+            for (final (i, (p, has)) in _offer.indexed)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 9),
                 child: PopIn(
                   delay: 0.12 * i,
                   rise: 60,
                   child: AnimatedScale(
-                    scale: _picked == null ? 1 : (_picked == p ? 1.1 : 0.86),
-                    duration: const Duration(milliseconds: 160),
+                    scale: _picked == null ? 1 : (_picked == p ? 1.12 : 0.84),
+                    duration: const Duration(milliseconds: 230),
+                    curve: Curves.easeOutBack,
                     child: AnimatedOpacity(
                       opacity: _picked == null || _picked == p ? 1 : 0.35,
                       duration: const Duration(milliseconds: 160),
-                      child: Semantics(button: true, child: GestureDetector(onTap: () => _pick(p), child: _Card(power: p, has: sim.power(p)))),
+                      child: Semantics(button: true, child: GestureDetector(onTap: () => _pick(p), child: _Card(power: p, has: has))),
                     ),
                   ),
                 ),

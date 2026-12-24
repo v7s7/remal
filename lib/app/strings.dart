@@ -23,7 +23,7 @@ class S {
     return '$n $hundred';
   }
 
-  String get version => _t('Rimal 2 v7', 'رمال 2 الإصدار 7');
+  String get version => _t('Rimal 2 v8', 'رمال 2 الإصدار 8');
   String get play => _t('PLAY', 'العب');
   String get newRun => _t('NEW RUN', 'جولة جديدة');
   String get resume => _t('Resume', 'متابعة');
@@ -34,16 +34,27 @@ class S {
   String get upgrades => _t('Upgrades', 'التطويرات');
   String get level => _t('Lv', 'مستوى');
   String get max => _t('MAX', 'الأقصى');
-  String get locked => _t('Beat the Sand Golem to open', 'اهزم عملاق الرمال لتفتحها');
+
+  /// How a world opens: by beating the boss of the one before.
+  String beatToOpen(String boss) => _t('Beat the ${enemyName(boss)} to open', 'اهزم ${enemyName(boss)} لتفتحها');
   String best(int p) => _t('Best: $p%', 'أفضل مسافة: $p%');
   String get bestMark => _t('BEST', 'الأفضل');
+  String bestRoad(int m) => _t('Best: ${metres(m)}', 'أفضل مسافة: ${metres(m)}');
+  String metres(int m) => _t('$m m', '$m م');
   String continueRun(int era, int p) => _t('Continue: ${eraName(era)} $p%', 'متابعة: ${eraName(era)} $p%');
+  String continueRoad(int m) => _t('Continue: $road ${metres(m)}', 'متابعة: $road ${metres(m)}');
 
   String eraName(int e) => switch (e) {
         0 => _t('Desert Raids', 'غارات الصحراء'),
-        _ => _t('The Pearl Coast', 'ساحل اللؤلؤ'),
+        1 => _t('The Pearl Coast', 'ساحل اللؤلؤ'),
+        _ => _t('Sarawat Heights', 'قمم السروات'),
       };
-  String eraNumber(int e) => _t('Era ${e == 0 ? 'I' : 'II'}', e == 0 ? 'العصر الأول' : 'العصر الثاني');
+  String eraNumber(int e) => _t('Era ${const ['I', 'II', 'III'][e]}', const ['العصر الأول', 'العصر الثاني', 'العصر الثالث'][e]);
+  String get nextWorld => _t('Next world', 'العالم التالي');
+  String get previousWorld => _t('Previous world', 'العالم السابق');
+  String get road => _t('Endless Road', 'الطريق بلا نهاية');
+  String get roadText => _t('How far can you go?', 'إلى أين تصل؟');
+  String get tougher => _t('The enemies get tougher', 'الأعداء صاروا أقوى');
 
   String upgradeName(Upgrade u) => switch (u) {
         Upgrade.weapon => _t('Weapon', 'السلاح'),
@@ -51,10 +62,65 @@ class S {
         Upgrade.income => _t('Income', 'الدخل'),
       };
 
-  String weaponName(Weapon w, int look) => w == Weapon.bow
-      ? [_t('Hunting bow', 'قوس الصيد'), _t('Recurve bow', 'القوس المعقوف'), _t('Horn composite bow', 'قوس القرون المركّب'), _t('Royal gilded bow', 'القوس الملكي المذهّب')][look]
-      : [_t('Matchlock', 'بندقية الفتيل'), _t('Long musket', 'البندقية الطويلة'), _t('Silver-inlaid musket', 'البندقية المطعّمة بالفضة'), _t('Golden musket', 'البندقية الذهبية')][look];
-  String get newLook => _t('NEW WEAPON!', 'سلاح جديد!');
+  // ---- heroes and weapons ----
+
+  String get collection => _t('Heroes & weapons', 'الأبطال والأسلحة');
+  String get heroesTab => _t('Heroes', 'الأبطال');
+  String get weaponsTab => _t('Weapons', 'الأسلحة');
+  String get outfits => _t('Outfits', 'الأزياء');
+  String get use => _t('Use', 'استخدم');
+  String get using => _t('In use', 'مستخدم');
+  String get buyFor => _t('Buy', 'شراء');
+  String get notEnough => _t('Not enough gold', 'الذهب لا يكفي');
+  String get unlockHeroFirst => _t('Get this hero first', 'احصل على البطل أولًا');
+  String get damage => _t('Damage', 'الضرر');
+  String get speed => _t('Speed', 'السرعة');
+
+  String weaponName(int i) => [
+        _t('Hunting bow', 'قوس الصيد'),
+        _t('Recurve bow', 'القوس المعقوف'),
+        _t('Horn bow', 'قوس القرون المركّب'),
+        _t('Royal bow', 'القوس الملكي'),
+        _t('Matchlock', 'بندقية الفتيل'),
+        _t('Long musket', 'البندقية الطويلة'),
+        _t('Silver scatter musket', 'البندقية الفضية'),
+        _t('Ornate musket', 'البندقية المزخرفة'),
+      ][i];
+
+  String weaponText(int i) => [
+        _t('Steady and easy to aim', 'متوازن وسهل التصويب'),
+        _t('Shoots fast, hits softer', 'رمي سريع وضربة أخف'),
+        _t('Headshots hurt much more', 'إصابة الرأس أقوى بكثير'),
+        _t('Slow and strong, and goes through one enemy', 'بطيء وقوي، ويخترق عدوًّا'),
+        _t('One strong ball at a time', 'كرة قوية في كل طلقة'),
+        _t('Very strong, very slow, and goes through one enemy', 'قوية جدًّا وبطيئة، وتخترق عدوًّا'),
+        _t('Three balls at once, best up close', 'ثلاث كرات معًا، والأفضل عن قرب'),
+        _t('Also hurts everyone next to the target', 'تصيب أيضًا من حول الهدف'),
+      ][i];
+
+  String get newWeapon => _t('NEW WEAPON!', 'سلاح جديد!');
+  String get useIt => _t('Use it', 'استخدمه');
+  String get keepMine => _t('Keep mine', 'أُبقي سلاحي');
+  String atWeaponLevel(int l) => _t('Comes with weapon level $l', 'يأتي مع مستوى السلاح $l');
+  String afterBoss(String boss) => _t('Beat the ${enemyName(boss)}', 'اهزم ${enemyName(boss)}');
+
+  String heroName(int i) => [
+        _t('The Archer', 'الرامي'),
+        _t('The Falconer', 'الصقّار'),
+        _t('The Nokhatha', 'النوخذة'),
+        _t('The Tower Guard', 'حارس البرج'),
+        _t('The Knight', 'الفارس'),
+      ][i];
+
+  String heroText(int i) => [
+        _t('Calm and balanced', 'هادئ ومتوازن'),
+        _t('His falcon strikes an enemy every 7 seconds', 'صقره ينقضّ على عدو كل 7 ثوانٍ'),
+        _t('His net holds a near enemy every 9 seconds, and he earns +15% gold', 'شبكته تمسك عدوًّا قريبًا كل 9 ثوانٍ، ويكسب +15% ذهبًا'),
+        _t('Starts with one Second Wind, but shoots 8% slower', 'يبدأ بنَفَس ثانٍ، لكن رميه أبطأ بنسبة 8%'),
+        _t('His headshots do +0.6× damage', 'إصابته للرأس أقوى بمقدار 0.6×'),
+      ][i];
+
+  String get opened => _t('Now open', 'فُتح لك');
 
   String enemyName(String id) => switch (id) {
         'golem' => _t('Sand Golem', 'عملاق الرمال'),
@@ -65,10 +131,18 @@ class S {
         'kite' => _t('Kite', 'الحدأة'),
         'corsair' => _t('Corsair', 'القرصان'),
         'marine' => _t('Marine', 'البحّار'),
-        'brute' => _t('Brute', 'الجبّار'),
+        'brute' => _t('Clubman', 'صاحب الهراوة'),
+        'jackal' => _t('Jackal', 'ابن آوى'),
+        'wolf' => _t('Wolf', 'الذئب'),
+        'bear' => _t('Bear', 'الدب'),
+        'vulture' => _t('Vulture', 'النسر'),
+        'chief' => _t('Bandit Chief', 'زعيم قطّاع الطرق'),
         _ => _t('Crow', 'الغراب'),
       };
   String get bossGoal => _t('Defeat it to win the era', 'اهزمه لتفوز بالعصر');
+  String get bossOnRoad => _t('Defeat it to go on', 'اهزمه لتُكمل الطريق');
+  String get shootRock => _t('Shoot the boulder!', 'أصب الصخرة قبل أن تصل!');
+  String get callMen => _t('To me, men!', 'إليّ يا رجال!');
 
   String get chooseTitle => _t('Choose a power', 'اختر قوة');
   String levelUp(int l) => _t('Power level $l', 'مستوى القوة $l');
@@ -76,34 +150,35 @@ class S {
   String powerName(Power p) => switch (p) {
         Power.twin => _t('Twin Shot', 'الرمية المزدوجة'),
         Power.pierce => _t('Piercing', 'الاختراق'),
-        Power.burn => _t('Burning Tips', 'رؤوس مشتعلة'),
-        Power.crit => _t('Keen Eye', 'العين الثاقبة'),
+        Power.thorns => _t('Thorn Tips', 'رؤوس شائكة'),
+        Power.crit => _t('Weak Spot', 'نقطة الضعف'),
         Power.marksman => _t('Marksman', 'القنّاص'),
         Power.quick => _t('Quick Hands', 'الأيدي السريعة'),
         Power.sandstorm => _t('Sandstorm', 'العاصفة الرملية'),
         Power.heavy => _t('Heavy Shot', 'الضربة الثقيلة'),
-        Power.luck => _t("Merchant's Luck", 'حظ التاجر'),
-        Power.eagle => _t('Eagle Eye', 'عين الصقر'),
+        Power.trade => _t('Good Trade', 'التجارة الرابحة'),
+        Power.eagle => _t('Falcon Sight', 'بصر الصقر'),
         Power.wind => _t('Second Wind', 'النَّفَس الثاني'),
       };
 
   String powerText(Power p) => switch (p) {
         Power.twin => _t('One more shot each time, fanned out', 'رمية إضافية كل مرة، تنتشر كالمروحة'),
         Power.pierce => _t('Shots pass through one more enemy', 'تخترق الرمية عدوًّا إضافيًّا'),
-        Power.burn => _t('Sets enemies on fire for 3 seconds', 'تشعل النار في العدو 3 ثوانٍ'),
-        Power.crit => _t('+15% chance of a huge hit', '+15% فرصة ضربة هائلة'),
+        Power.thorns => _t('Acacia thorns hurt for 3 more seconds', 'شوك السَّمُر يؤلم العدو 3 ثوانٍ إضافية'),
+        Power.crit => _t('15% more of your hits are huge', '15% إضافية من إصاباتك ضربات هائلة'),
         Power.marksman => _t('Headshots do +0.5× damage', 'إصابة الرأس أقوى بمقدار 0.5×'),
         Power.quick => _t('Shoot 18% faster', 'رمي أسرع بنسبة 18%'),
         Power.sandstorm => _t('Enemies are 12% slower', 'الأعداء أبطأ بنسبة 12%'),
         Power.heavy => _t('Hits push enemies far back', 'الإصابة تدفع العدو بعيدًا'),
-        Power.luck => _t('+30% gold', '+30% ذهب'),
+        Power.trade => _t('+30% gold', '+30% ذهب'),
         Power.eagle => _t('Aim line is 75% longer', 'خط التصويب أطول بنسبة 75%'),
         Power.wind => _t('Survive being overrun once', 'تنجو مرة واحدة إذا وصل إليك العدو'),
       };
 
   String streak(int n) => _t('$n× HEADSHOT STREAK!', '$n رؤوس متتالية!');
   String get newBest => _t('NEW BEST!', 'رقم قياسي جديد!');
-  String get jackpot => _t('JACKPOT!', 'الكنز الأكبر!');
+  String get treasure => _t('SKILL TREASURE!', 'كنز المهارة!');
+  String get chestRule => _t('Every 10th enemy drops a chest. 10 headshots in a row bring a golden one.', 'كل عاشر عدو يترك صندوقًا، و10 إصابات رأس متتالية تأتي بصندوق ذهبي.');
   String get secondWind => _t('SECOND WIND!', 'النَّفَس الثاني!');
   String get aim => _t('Aim!', 'صوّب!');
 
@@ -116,12 +191,14 @@ class S {
 
   String get victory => _t('Victory!', 'النصر!');
   String get winBonus => _t('Victory bonus', 'مكافأة النصر');
+  String get roadBonus => _t('Road bonus', 'مكافأة الطريق');
   String get lossBonus => _t('Consolation', 'جائزة ترضية');
   String get distance => _t('Distance', 'المسافة');
-  String get kills => _t('Kills', 'القتلى');
+  String get kills => _t('Defeated', 'المهزومون');
   String get headshots => _t('Headshots', 'إصابات الرأس');
   String get bestStreak => _t('Best streak', 'أفضل سلسلة');
   String shortOfBest(int p) => _t('Only $p% short of your best!', 'كنت على بُعد $p% فقط من أفضل نتيجة!');
+  String metresShort(int m) => _t('Only ${metres(m)} short of your best!', 'كنت على بُعد ${metres(m)} فقط من أفضل نتيجة!');
   String bossLeft(String id, int p) => _t('The ${enemyName(id)} had only $p% health left!', 'لم يبقَ لدى ${enemyName(id)} سوى $p% من صحته!');
   String canAfford(Upgrade u, int l) => _t('You can afford ${upgradeName(u)} Lv $l now!', 'يمكنك الآن شراء ${upgradeName(u)} مستوى $l!');
   String moreGold(int n, Upgrade u, int l) => _t('Only $n more gold for ${upgradeName(u)} Lv $l', 'بقي $n ذهب فقط لشراء ${upgradeName(u)} مستوى $l');
@@ -135,6 +212,25 @@ class S {
         MissionKind.bosses => _t(n == 1 ? 'Defeat a boss' : 'Defeat $n bosses', 'اهزم ${count(n, 'زعيمًا واحدًا', 'زعيمين', 'زعماء', 'زعيمًا', 'زعيم')}'),
         MissionKind.power => _t('Reach power level $n', 'صِل إلى مستوى القوة $n'),
       };
+
+  // ---- daily challenge ----
+
+  String get daily => _t('Daily challenge', 'تحدي اليوم');
+  String get dailyRule => _t('Today everyone gets the same hero, weapon and enemies. Only skill decides.', 'اليوم للجميع البطل نفسه والسلاح نفسه والأعداء أنفسهم، والمهارة وحدها تحسم.');
+  String get starGold => _t('Gold for new stars', 'ذهب النجوم الجديدة');
+  String get starWon => _t('A NEW STAR!', 'نجمة جديدة!');
+  String continueDaily(int m) => _t('Continue: $daily ${metres(m)}', 'متابعة: $daily ${metres(m)}');
+  String nextGoal(int m) => _t('Goal: ${metres(m)}', 'الهدف: ${metres(m)}');
+  String dailyBest(int m) => _t('Your best today: ${metres(m)}', 'أفضل نتيجة لك اليوم: ${metres(m)}');
+  String nextStar(int m) => _t('${metres(m)} more to the next star', 'بقي ${metres(m)} للنجمة التالية');
+  String get copyResult => _t('Copy for friends', 'انسخ لأصدقائك');
+  String get copied => _t('Copied!', 'نُسخت!');
+  String get tryAgain => _t('Try again', 'حاول مجددًا');
+  String dailyMessage(String date, int m, String stars) => ar ? 'رمال 2 | تحدي اليوم $date\n$stars  قطعت ${count(m, 'مترًا واحدًا', 'مترين', 'أمتار', 'مترًا', 'متر')} 🏹\nهل تتخطاني؟' : 'Rimal 2 | Daily challenge $date\n$stars  I made it $m metres 🏹\nCan you beat me?';
+  String get records => _t('My records', 'أرقامي');
+  String get roadShort => _t('Longest road', 'أطول طريق');
+  String get starsLabel => _t('Stars', 'النجوم');
+  String get bossesLabel => _t('Bosses beaten', 'الزعماء المهزومون');
 
   String get giftTitle => _t('Daily caravan', 'قافلة اليوم');
   String day(int n) => _t('Day $n', 'اليوم $n');

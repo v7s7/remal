@@ -5,8 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/app/strings.dart';
 import 'package:rimal2/core/balance.dart';
+import 'package:rimal2/core/daily.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
+import 'package:rimal2/ui/collection.dart';
 import 'package:rimal2/ui/home_screen.dart';
 import 'package:rimal2/ui/kit.dart';
 
@@ -165,7 +167,7 @@ void main() {
 
   testWidgets('numbers keep their signs in place inside Arabic text', (t) async {
     const s = S(true);
-    for (final text in [s.best(11), s.continueRun(0, 11), s.shortOfBest(11), s.devGold, for (final p in Power.values) s.powerText(p)]) {
+    for (final text in [s.best(11), s.bestRoad(412), s.metresShort(7), s.continueRun(0, 11), s.continueRoad(88), s.shortOfBest(11), s.atWeaponLevel(15), s.chestRule, s.devGold, for (final p in Power.values) s.powerText(p), for (var i = 0; i < heroes.length; i++) s.heroText(i), for (var i = 0; i < weapons.length; i++) s.weaponText(i)]) {
       final m = RegExp(r'[+-]?\d[\d.,]*[%×]?').firstMatch(text);
       if (m == null) continue;
       final line = TextPainter(text: TextSpan(text: text, style: rubik(16)), textDirection: flow(text))..layout();
@@ -203,7 +205,7 @@ void main() {
       ..lang = 'en'
       ..gold = 100
       ..levels[Upgrade.weapon] = 4);
-    await t.tap(find.descendant(of: find.byType(Chunky).at(0), matching: find.text('29')).last);
+    await t.tap(find.text('29').last);
     await p.run(1);
     expect(p.app.profile.level(Upgrade.weapon), 5);
     expect(find.text('Recurve bow'), findsWidgets);
@@ -211,6 +213,7 @@ void main() {
     expect(await t.binding.handlePopRoute(), isTrue);
     await p.run(0.3);
     expect(find.text('Recurve bow'), findsNothing);
+    expect(p.app.profile.arm, 0, reason: 'Back keeps his old weapon');
     await t.tap(find.text('Daily gift').last);
     await p.run(0.5);
     await t.tap(find.text('Claim').last);
@@ -223,12 +226,195 @@ void main() {
     await p.close();
   });
 
-  for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 8), (1, 'ar', 8), (1, 'en', 0)]) {
+  testWidgets('a new weapon can be used at once', (t) async {
+    final p = await Player.open(t, setup: (p) => p
+      ..lang = 'en'
+      ..gold = 100
+      ..levels[Upgrade.weapon] = 4);
+    await t.tap(find.text('29').last);
+    await p.run(1);
+    await t.tap(find.text('Use it').last);
+    await p.run(0.3);
+    expect(p.app.profile.arm, 1);
+    expect(p.app.store.loadProfile()!.arm, 1);
+    expect(find.text('Recurve bow'), findsNothing);
+    await p.close();
+  });
+
+  testWidgets('heroes, outfits and weapons: look, buy, wear, and take them into a run', (t) async {
+    final p = await Player.open(t, setup: (p) => p
+      ..lang = 'en'
+      ..gold = 1100);
+    Finder card(String name) => find.bySemanticsLabel(name).last;
+    await t.tap(find.text('Heroes & weapons').last);
+    await p.run(0.5);
+    expect(find.text('In use'), findsWidgets);
+    // not his yet: its outfits can be looked at, but the hero comes first
+    await t.tap(card('The Falconer'));
+    await p.run(0.2);
+    await t.tap(card('Outfits 2'));
+    await p.run(0.2);
+    expect(find.text('Get this hero first'), findsOneWidget);
+    await t.tap(card('Outfits 1'));
+    await p.run(0.2);
+    await t.tap(find.text('Buy').last);
+    await p.run(0.4);
+    expect([p.app.profile.gold, p.app.profile.hero], [800, falconer]);
+    await t.tap(card('Outfits 2'));
+    await p.run(0.2);
+    await t.tap(find.text('Buy').last);
+    await p.run(0.4);
+    expect([p.app.profile.gold, p.app.profile.outfits[falconer]], [650, 1]);
+    // earned, not sold
+    await t.tap(card('The Tower Guard'));
+    await p.run(0.2);
+    expect(find.text('Buy'), findsNothing);
+    // too expensive
+    await t.tap(card('The Knight'));
+    await p.run(0.2);
+    await t.tap(find.text('Not enough gold').last);
+    await p.run(0.2);
+    expect(p.app.profile.gold, 650);
+    await t.tap(find.text('Weapons').last);
+    await p.run(0.2);
+    expect((t.widget(find.byType(HeroView).last) as HeroView).hero, falconer, reason: 'weapons are shown in the hands of his own hero');
+    await t.tap(card(p.app.s.weaponName(5)));
+    await p.run(0.2);
+    await t.tap(find.text('Buy').last);
+    await p.run(0.4);
+    expect([p.app.profile.gold, p.app.profile.arm], [50, 5]);
+    await t.tap(card('Hunting bow'));
+    await p.run(0.2);
+    await t.tap(find.text('Use').last);
+    await p.run(0.2);
+    expect(p.app.profile.arm, 0);
+    expect(await t.binding.handlePopRoute(), isTrue);
+    await p.run(0.4);
+    expect(find.byType(Collection), findsNothing);
+    await t.tap(find.text('PLAY').last);
+    await p.run(0.5);
+    final l = p.app.sim!.loadout;
+    expect([l.hero, l.outfit, l.arm], [falconer, 1, 0]);
+    // he goes on with what he left with, also after a change at home
+    p.app.sim!.choose(p.app.sim!.offer.first);
+    await p.run(1);
+    p.app.leaveRun();
+    await p.run(0.5);
+    p.app.profile.useHero(0);
+    p.app.continueRun();
+    await p.run(0.5);
+    expect([p.app.sim!.loadout.hero, p.app.sim!.loadout.outfit], [falconer, 1]);
+    await p.close();
+  });
+
+  testWidgets('worlds: a closed one can be seen but not played, the road opens after the first', (t) async {
+    final p = await Player.open(t, setup: (p) => p.lang = 'en');
+    await t.tap(find.bySemanticsLabel('Next world').last);
+    await p.run(0.5);
+    expect(find.text(p.app.s.beatToOpen('golem')), findsWidgets);
+    await t.tap(find.text('PLAY').last);
+    await p.run(0.4);
+    expect(p.app.sim, isNull);
+    expect(p.app.profile.era, 0);
+    p.app.profile.wins[0] = 1;
+    p.app.changed();
+    await p.run(0.2);
+    await t.tap(find.bySemanticsLabel('Next world').last);
+    await p.run(0.5);
+    await t.tap(find.bySemanticsLabel('Next world').last);
+    await p.run(0.5);
+    expect(find.text('Endless Road'), findsWidgets);
+    expect(p.app.profile.endless, isTrue);
+    await t.tap(find.text('PLAY').last);
+    await p.run(0.5);
+    expect(p.app.sim!.endless, isTrue);
+    p.app.sim!.choose(p.app.sim!.offer.first);
+    await p.run(5);
+    p.app.leaveRun();
+    await p.run(0.5);
+    await t.tap(find.textContaining('Continue: Endless Road').last);
+    await p.run(0.5);
+    expect(p.app.sim!.endless, isTrue);
+    p.app.leaveRun();
+    await p.run(0.5);
+    await t.tap(find.bySemanticsLabel('Previous world').last);
+    await p.run(0.5);
+    await t.tap(find.bySemanticsLabel('Previous world').last);
+    await p.run(0.5);
+    expect([p.app.profile.endless, p.app.profile.era], [false, 1]);
+    await p.close();
+  });
+
+  testWidgets('daily challenge: play, stars, copy, try again, go on later', (t) async {
+    String? copied;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final p = await Player.open(t, setup: (p) => p.lang = 'en'), d = p.app.dailyToday;
+    await t.tap(find.text('Daily challenge').last);
+    await p.run(0.6);
+    expect(find.text('+${dailyReward(3, 1)}'), findsWidgets, reason: 'he sees what every star brings');
+    await t.tap(find.text('PLAY').last);
+    await p.run(1);
+    final sim = p.app.sim!;
+    expect([sim.daily, sim.loadout.hero, sim.loadout.arm], [d.day, d.hero, d.arm]);
+    expect(p.app.profile.hero, 0, reason: 'only borrowed');
+    sim.choose(sim.offer.first);
+    await p.run(1);
+    sim.scroll = d.goals[0] * unitsPerMetre - 5;
+    await p.run(1);
+    expect(p.game.stars, 1);
+    // go home and come back
+    p.app.leaveRun();
+    await p.run(1);
+    await t.tap(find.textContaining('Continue: Daily').last);
+    await p.run(4);
+    final again = p.app.sim!;
+    expect([again.daily, again.phase], [d.day, Phase.running]);
+    again.foes.add(Enemy(enemies['hyena']!, heroX + 30, 0, 9, 9, 900, 0.1));
+    await p.run(6, until: () => find.text('Copy for friends').evaluate().isNotEmpty);
+    await p.run(1.5);
+    expect([p.app.profile.gold, p.app.profile.starsOn(d.day)], [dailyReward(1, 1), 1]);
+    await t.tap(find.text('Copy for friends').last);
+    await p.run(0.2);
+    expect(copied, allOf(contains('24/12'), contains('★☆☆'), contains('${again.metres} metres')));
+    expect(find.text('Copied!'), findsWidgets);
+    await t.tap(find.text('Try again').last);
+    await p.run(1);
+    expect(p.app.sim, isNot(same(again)));
+    expect(p.app.sim!.daily, d.day);
+    await p.close();
+  });
+
+  testWidgets('a bot on the endless road: new worlds, a loss, and metres in the results', (t) async {
+    final p = await Player.open(t, ratio: 1, bot: 0.8, setup: (p) => p
+      ..lang = 'en'
+      ..wins[0] = 1
+      ..grant(arm: 2, hero: nokhatha)
+      ..endless = true
+      ..levels[Upgrade.rate] = 3);
+    p.app.newRun(seed: 6);
+    await p.run(0.2);
+    final sim = p.app.sim!;
+    expect(await p.run(600, until: () => p.game.ended), isTrue);
+    expect(sim.lap, greaterThan(0));
+    await p.run(6);
+    p.expectFullGame();
+    expect(p.app.profile.road, sim.metres);
+    expect(find.text('${sim.metres} m'), findsWidgets);
+    expect(p.app.profile.best, [0, 0, 0]);
+    await p.close();
+  });
+
+  for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 8), (1, 'ar', 8), (1, 'en', 0), (2, 'en', 10), (2, 'ar', 0)]) {
     testWidgets('a bot plays a whole run: era ${era + 1}, $lang, upgrades $level', (t) async {
       final p = await Player.open(t, ratio: 1, bot: 0.8, setup: (p) => p
         ..lang = lang
-        ..wins[0] = era
+        ..wins.fillRange(0, era, 1)
         ..era = era
+        ..grant(arm: [0, firstGun, 7][era], hero: [0, falconer, knight][era])
         ..levels[Upgrade.weapon] = level
         ..levels[Upgrade.rate] = level);
       final gold = p.app.profile.gold;
@@ -261,14 +447,30 @@ void main() {
           p.missions = [Mission(MissionKind.streak, 4), Mission(MissionKind.kills, 5), Mission(MissionKind.bosses, 4)];
         });
         // the logo, the upgrades and the buttons below stay clear of each other
-        final logo = t.getRect(find.byType(Logo)), gift = t.getRect(find.text(p.app.s.gift).last), coin = t.getRect(find.byType(Chunky).at(0));
+        final logo = t.getRect(find.byType(Logo)), gift = t.getRect(find.text(p.app.s.gift).last), coin = t.getRect(find.byWidgetPredicate((w) => w is Chunky && w.colors == Look.green).first);
         expect(logo.overlaps(coin) || logo.overlaps(gift) || coin.overlaps(gift), isFalse);
         expect((Offset.zero & size).contains(logo.topLeft) && (Offset.zero & size).contains(logo.bottomRight), isTrue);
-        for (final name in [p.app.s.missions, p.app.s.gift]) {
+        for (final name in [p.app.s.missions, p.app.s.gift, p.app.s.collection]) {
           await t.tap(find.text(name).last);
           await p.run(0.4);
+          if (name == p.app.s.collection) {
+            for (var i = 0; i < heroes.length; i++) {
+              await t.tap(find.bySemanticsLabel(p.app.s.heroName(i)).last);
+              await p.run(0.05);
+            }
+            await t.tap(find.text(p.app.s.weaponsTab).last);
+            await p.run(0.05);
+            for (var i = 0; i < weapons.length; i++) {
+              await t.tap(find.bySemanticsLabel(p.app.s.weaponName(i)).last);
+              await p.run(0.05);
+            }
+          }
           await t.binding.handlePopRoute();
           await p.run(0.1);
+        }
+        for (var i = 0; i < 3; i++) {
+          await t.tap(find.bySemanticsLabel(p.app.s.nextWorld).last);
+          await p.run(0.4);
         }
         p.app.newRun(seed: 2);
         await p.run(0.7);

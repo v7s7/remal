@@ -4,7 +4,8 @@ A desert archery game for phones and tablets, in Arabic and English, made with
 [Flutter](https://flutter.dev) 3.50.4 and [Flame](https://flame-engine.org).
 
 Slide a finger up or down to aim. The archer walks and shoots by himself. Headshots
-do double damage. Two eras: Desert Raids (bow) and The Pearl Coast (musket).
+do double damage. Three worlds (Desert Raids, The Pearl Coast, Sarawat Heights), an Endless
+Road, a Daily Challenge, five heroes with three outfits each, and eight weapons.
 
 ## Run it
 
@@ -30,9 +31,11 @@ flutter test
 ```
 
 - `flutter test tool/shots.dart --dart-define=SET=run` saves pictures of the real game in
-  `renders/shots`. The sets are `home`, `run`, `end` and `sizes`.
-- `dart run tool/balance.dart 0` lets bots play many runs of era 1 (`1` for era 2) and prints
-  how far they get. Use it after changing any number in `lib/core/balance.dart`.
+  `renders/shots`. The sets are `home`, `run`, `road`, `daily`, `end`, `sizes`, `heroes` and
+  `motion`.
+- `dart run tool/balance.dart 0` lets bots play many runs of world 1 and prints how far they
+  get. Other choices: `1`, `2`, `weapons`, `heroes`, `road`, `daily`. Use it after changing any
+  number in `lib/core/balance.dart`.
 
 ## Two computers
 

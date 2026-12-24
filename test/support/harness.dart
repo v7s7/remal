@@ -9,6 +9,7 @@ import 'package:rimal2/app/app.dart';
 import 'package:rimal2/app/sfx.dart';
 import 'package:rimal2/app/store.dart';
 import 'package:rimal2/core/profile.dart';
+import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
 import 'package:rimal2/game/run_game.dart';
 import 'package:rimal2/main.dart';
@@ -24,7 +25,10 @@ class Player {
 
   final WidgetTester t;
   final App app;
-  static final _key = GlobalKey();
+  static final key = GlobalKey();
+
+  /// Kinds of events since the last clear, see [listen].
+  final Set<Ev> heard = {};
 
   static Future<Player> open(WidgetTester t, {Size size = const Size(844, 390), double ratio = 1.5, EdgeInsets safe = EdgeInsets.zero, void Function(Profile)? setup, double? bot, DateTime? now, bool loading = false}) async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,14 +43,14 @@ class Player {
       for (final (family, file) in [('Rubik', 'Rubik.ttf'), ('Lalezar', 'Lalezar-Regular.ttf')]) {
         await (FontLoader(family)..addFont(rootBundle.load('assets/fonts/$file'))).load();
       }
-      _art = await Art.load();
+      _art = await Art.load(everything: true);
     });
     final store = Store(await SharedPreferences.getInstance()), profile = Profile(seed: 3);
     profile.tutorialDone = true;
     setup?.call(profile);
     final app = App(store: store, profile: profile, sfx: Sfx(available: false), clock: () => now ?? DateTime(2026, 12, 24), botSkill: bot);
-    await t.pumpWidget(RepaintBoundary(key: _key, child: RimalApp(app: app, art: loading ? null : _art)));
-    await t.runAsync(() => precacheImage(Logo.picture, _key.currentContext!));
+    await t.pumpWidget(RepaintBoundary(key: key, child: RimalApp(app: app, art: loading ? null : _art)));
+    await t.runAsync(() => precacheImage(Logo.picture, key.currentContext!));
     final p = Player(t, app);
     await p.run(0.6);
     return p;
@@ -63,9 +67,12 @@ class Player {
     return until?.call() ?? false;
   }
 
+  /// Notes what happens in the run, before the game takes it away.
+  void listen() => game.onEvent = (e) => heard.add(e.type);
+
   /// Saves what is on the screen in renders/shots.
   Future<void> shot(String name) async {
-    final box = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final box = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     await t.runAsync(() async {
       final img = await box.toImage(pixelRatio: t.view.devicePixelRatio), data = await img.toByteData(format: ui.ImageByteFormat.png);
       File('renders/shots/$name.png')
@@ -84,7 +91,7 @@ class Player {
 
   /// The colour near the top left of the screen.
   Future<Color> sky() async {
-    final box = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final box = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     late Color c;
     await t.runAsync(() async {
       final img = await box.toImage(), data = (await img.toByteData())!, i = (img.width * 40 + 120) * 4;

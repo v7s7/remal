@@ -22,9 +22,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `profile.dart` (saved progress). No Flutter imports. |
-| `lib/game` | Draws the run with Flame: scenery, creatures, effects. |
-| `lib/ui` | Home, sheets, cards, pause, results. `kit.dart` holds the look. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `bot.dart` (test players). No Flutter imports. |
+| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`. |
+| `lib/ui` | Home, collection, sheets, cards, pause, results. `kit.dart` holds the look and the screen transitions. |
 | `lib/app` | Words in both languages, sound, saving, app state. |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
@@ -34,8 +34,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `run`, `end`, `sizes`), then look in `renders/shots`.
-- Balance: `dart run tool/balance.dart 0` (or `1` for era 2).
+  (or `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`), then look in `renders/shots`.
+  `motion` saves 24 pictures, 1/30 s apart, around a bow shot and a gun shot.
+- Several pictures on one sheet: `node tool/sheets/shotsheet.js name 3 660 home_ar home_en …`.
+  `strip.js` does the same for numbered pictures, `contact.js` for `assets/images`. They need
+  `npm install` in `tool/art` first.
+- Balance: `dart run tool/balance.dart 0` (or `1`, `2` for the other worlds, `weapons`,
+  `heroes`, `road`, `daily`).
 - Rebuild art: `cd tool/art`, `npm install`, `npm run build`. App icons: `node icons.js`.
 - Browser build with the test hook: `flutter build web --dart-define=HOOK=true`, then
   `node tool/serve.js 8321`. The address options are listed in `lib/app/hook.dart`. Never
@@ -44,11 +49,24 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   connection". Set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<project>/build/tmp` for that
   command and create the folder first.
 
+## Game
+
+- Three worlds: Desert Raids, The Pearl Coast, Sarawat Heights. Beating a boss opens the next.
+  Then the Endless Road, where enemies get ×1.42 health in every new world.
+- Five heroes with three outfits each, and eight weapons. Heroes and outfits cost gold or are
+  earned, and they are never drawn by chance.
+- Daily Challenge: everybody gets the same hero, weapon and road that day. Three goals in metres
+  with fixed gold, paid once a day. No gold on the way and no treasure, so progress gives no
+  advantage. The table is in `daily.dart`; goals come from `tool/balance.dart daily`.
+- There is no server. An online ranking would need the owner's store accounts.
+
 ## Look
 
 - Painted cartoon with a thick dark ink outline. The hero wears a white thobe, a rust-red vest,
   and a ghutra with a black agal, and his face is covered.
 - The logo is `art/raw/logo.webp`, given by the owner. Never redraw, recolour or crop it.
+- The other heroes are the Falconer, the Nokhatha, the Tower Guard and the Knight. All have
+  their faces covered.
 - Panels are parchment in a leather frame with gold stitching and eight-point stars.
 - Ink `#3A1D0E`, brown `#6B3A1C`, cream `#FFF4DC`, gold `#FFC94A`, loading brown `#5B2A20`.
 - Buttons: red for the main action, amber for the second, teal for going back or choosing,
@@ -60,12 +78,17 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 ## Halal rules (the owner's decision)
 
+- Every face is covered (ghutra, mask, helmet). Eyes, nose and mouth are never shown, but nobody
+  is drawn with an empty face either.
 - Modest clothing for every character. No women's figures shown in a revealing way.
 - No gambling: no lucky draws, loot boxes, spinning wheels or paid chances. Players always see
   what a thing is and what it costs before they get it.
 - No alcohol, no idols or worship, no magic, sorcery or fortune-telling, and nothing that
   touches the Prophets, the Companions, the Quran or acts of worship.
-- No blood or gore. No music.
+- No blood or gore. No music, and no melodies or instruments in the sound effects.
+- Nothing living is burned. Thorn Tips replaced the fire power. Muzzle flashes are fine.
+- No weapon is named after gold.
+- No words like luck, chance or jackpot. Treasure comes after fixed counts (`balance.dart`).
 - If it is unclear whether something fits, ask the owner.
 
 ## Decisions
@@ -85,4 +108,14 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   (musket), knock-back ×0.2, and the enemy mix. Without upgrades a beginner bot gets 57% of the way
   in era 1 and 59% in era 2. The original design asked for 45–55% and 40–50%.
 - **No music**, by the owner's decision. Short sound effects only.
+- Movement has no jumps: hands, aim and feet blend between pictures, and
+  `test/motion_test.dart` checks it at the highest fire rate for every hero and weapon. Bows
+  faster than 3.3 shots a second skip the reach to the quiver.
+- Panels close through `Shown`, screens change through `StarDoor`. Show and hide new panels the
+  same way.
+- `game.calm` follows the phone's "reduce motion" setting: no shaking, zoom or slow motion.
+- The green-screen sheets for heroes, foes and the mountain world are in `art/raw/heroes`,
+  `art/raw/foes` and `art/raw/mountain`. `tool/art/heroes.js` cuts the heroes and paints
+  outfits.
+- Only the pictures of the chosen hero are loaded for a run (`Art.fight`).
 - The sound effects are temporary and made by `tool/sfx/make.js`.

@@ -24,14 +24,22 @@ for (let i = 1; i <= 3; i++) { const o = buf(0.4); add(o, env(pluck(92 + i * 9, 
 { const o = buf(0.26); add(o, env(hp(lp(noise(0.22), 4200), 900), 0.05, 0.06), 0, 0.8); add(o, env(sine(0.06, 1250, 980), 0.001, 0.012), 0.12, 0.3); add(o, env(sine(0.06, 1010, 820), 0.001, 0.012), 0.16, 0.22); write('bow_quiver', o, 0.24); }
 for (let i = 1; i <= 2; i++) { const o = buf(0.9); add(o, env(noise(0.3), 0.0004, 0.022), 0, 1.4); add(o, env(sweepLp(noise(0.9), 3200, 130), 0.001, 0.17), 0, 2.6); add(o, env(sine(0.5, 120 + 12 * i, 38), 0.001, 0.13), 0, 1.3); write('musket_shot' + i, room(o, 0.4), 0.85); }
 for (const [n, a, b] of [['pump_back', 1500, 2300], ['pump_fwd', 2300, 1500]]) { const o = buf(0.24); add(o, env(hp(sweepLp(noise(0.16), a * 1.6, b * 1.6), 500), 0.02, 0.06), 0, 0.6); add(o, env(lp(noise(0.05), 3000), 0.0005, 0.008), 0.13, 1.2); add(o, bell(0.1, b, [[1, 0.3], [2.7, 0.2]], 0.02), 0.13, 0.8); write(n, o, 0.4); }
-// Hijaz on D: D Eb F# G A Bb C D
-const H = [146.83, 155.56, 185, 196, 220, 233.08, 261.63, 293.66, 311.13, 369.99, 392, 440, 466.16, 523.25, 587.33];
-const phrase = (name, notes, len, peak = 0.7) => { const o = buf(len); for (const [n, t, g = 1] of notes) add(o, env(pluck(H[n], Math.min(1.6, len - t), 0.55), 0.002, 0.55), t, g); write(name, room(o), peak); };
-phrase('levelup', [[7, 0], [8, 0.09], [9, 0.18], [11, 0.28, 1.1]], 1.3); phrase('pick', [[11, 0], [14, 0.08]], 0.7, 0.5);
-phrase('mission', [[7, 0], [9, 0.11], [11, 0.22], [14, 0.34, 1.2], [11, 0.34, 0.6]], 1.6);
-phrase('win', [[0, 0, 1], [7, 0, 0.8], [9, 0.16], [11, 0.32], [12, 0.46], [11, 0.58], [9, 0.7], [11, 0.86], [14, 1.04, 1.3], [7, 1.04, 0.8], [0, 1.04, 1]], 2.8, 0.8);
-phrase('gameover', [[7, 0], [5, 0.24], [4, 0.46], [2, 0.7], [1, 0.98], [0, 1.3, 1.2]], 2.6, 0.6);
-write('gong', bell(3.2, 74, [[1, 1], [1.51, 0.7], [2.03, 0.8], [2.74, 0.5], [3.42, 0.35], [4.6, 0.25], [5.9, 0.12]], 1.25), 0.85);
+// No melodies and no instruments: the owner wants no music. Moments like a win
+// are told with things of this world: wood, stone, cloth, metal and wind.
+const thud = (f, s = 0.4, soft = 700) => { const o = buf(s); add(o, env(sine(s, f, f * 0.5), 0.001, s * 0.22), 0, 1.2); add(o, env(lp(noise(s), soft), 0.0006, s * 0.09), 0, 2.2); return o; };
+const knock = (f) => { const o = buf(0.16); add(o, env(sine(0.14, f, f * 0.86), 0.0005, 0.02), 0, 1); add(o, env(sine(0.1, f * 2.3, f * 2.1), 0.0005, 0.009), 0, 0.5); add(o, env(lp(noise(0.05), 2600), 0.0004, 0.005), 0, 1.1); return o; };
+const gust = (s, lo, hi, peakAt = 0.5) => { const n = hp(noise(s), 250); let y = 0; for (let i = 0; i < n.length; i++) { const k = i / n.length, up = k < peakAt ? k / peakAt : (1 - k) / (1 - peakAt), f = lo + (hi - lo) * up; y += (1 - Math.exp(-2 * Math.PI * f / R)) * (n[i] - y); n[i] = y * up * up; } return n; };
+const ring = (f, s, dec) => bell(s, f, [[1, 0.5], [2.76, 0.4], [5.4, 0.25], [8.9, 0.12]], dec);
+{ const o = buf(0.9); add(o, gust(0.34, 500, 3600, 0.75), 0, 1.6); add(o, gust(0.4, 700, 5200, 0.7), 0.16, 1.9); add(o, ring(2050, 0.5, 0.1), 0.42, 0.7); add(o, env(hp(noise(0.05), 2500), 0.0004, 0.006), 0.42, 1); write('levelup', room(o), 0.6); }
+{ const o = buf(0.3); add(o, env(hp(lp(noise(0.12), 4200), 500), 0.004, 0.025), 0, 1.4); add(o, knock(520), 0.05, 1); write('pick', o, 0.45); }
+{ const o = buf(0.8); for (let i = 0; i < 9; i++) add(o, env(hp(lp(noise(0.05), 5200), 1400), 0.002, 0.012), 0.02 + i * 0.026 + 0.01 * Math.abs(rnd()), 0.4 + 0.3 * Math.abs(rnd())); add(o, thud(150, 0.3, 1200), 0.36, 1.1); write('mission', room(o), 0.55); }
+{ const o = buf(2.2); for (const [t, g] of [[0, 1], [0.26, 0.9], [0.52, 1], [0.65, 0.8], [0.78, 1.25]]) { add(o, thud(118, 0.4, 900), t, g); add(o, knock(260), t, g * 0.8); } add(o, gust(1, 400, 3400, 0.4), 0.7, 1.2); write('win', room(o, 0.3), 0.85); }
+{ const o = buf(1.9); add(o, thud(96, 0.5, 500), 0, 1.2); add(o, thud(70, 0.6, 380), 0.3, 1.4); add(o, gust(1.5, 180, 1100, 0.35), 0.35, 1.1); write('gameover', room(o, 0.3), 0.65); }
+{ const o = buf(2.2); for (const [t, g] of [[0, 1], [0.7, 1.25]]) { add(o, thud(58, 0.9, 260), t, 1.7 * g); add(o, env(sweepLp(noise(0.8), 900, 60), 0.002, 0.2), t, 1.6 * g); } add(o, gust(1.4, 120, 700, 0.5), 0.5, 0.9); write('boss', room(o, 0.35), 0.9); }
+{ const o = buf(0.42); add(o, gust(0.4, 350, 3800, 0.55), 0, 1); write('whoosh', o, 0.5); }
+{ const o = buf(0.7); for (let i = 0; i < 26; i++) add(o, env(lp(noise(0.05), 900 + 1500 * Math.abs(rnd())), 0.001, 0.012), i * 0.024 + 0.01 * Math.abs(rnd()), 0.3 + 0.5 * Math.abs(rnd())); write('grit', o, 0.45); }
+{ const o = buf(0.8); add(o, thud(130, 0.4, 1600), 0, 1.4); for (let i = 0; i < 14; i++) add(o, env(lp(noise(0.06), 1400 + 2200 * Math.abs(rnd())), 0.0006, 0.013), 0.04 + 0.5 * Math.abs(rnd()), 0.5 * Math.abs(rnd()) + 0.2); write('rock', room(o), 0.75); }
+{ const o = buf(0.7); for (const t of [0, 0.17, 0.34]) add(o, knock(340), t, 1); write('knock', room(o), 0.6); }
 { const o = buf(1.3); add(o, env(sweepLp(noise(1.3), 1800, 70), 0.002, 0.3), 0, 3); add(o, env(sine(0.9, 90, 30), 0.001, 0.25), 0, 1.4); write('explosion', o, 0.8); }
 const coin = (f) => bell(0.32, f, [[1, 0.6], [1.98, 0.45], [2.94, 0.35], [4.3, 0.15]], 0.07);
 write('coin', coin(2350), 0.35); { const o = buf(0.9); let t = 0; for (let i = 0; i < 9; i++) { add(o, coin(1900 + 900 * Math.abs(rnd())), t, 0.5 + 0.5 * Math.abs(rnd())); t += 0.035 + 0.05 * Math.abs(rnd()); } write('coins', o, 0.5); write('upgrade_income', o, 0.5); }

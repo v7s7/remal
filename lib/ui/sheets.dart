@@ -4,10 +4,13 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
 import '../core/balance.dart';
+import '../core/daily.dart';
 import '../core/profile.dart';
+import '../game/art.dart';
+import 'collection.dart';
 import 'kit.dart';
 
-enum SheetKind { missions, gift, settings }
+enum SheetKind { missions, gift, settings, daily }
 
 /// A sheet that slides in from the side. Tapping outside closes it.
 class SideSheet extends StatelessWidget {
@@ -19,7 +22,7 @@ class SideSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stage = Stage.of(context), s = AppScope.of(context).s, right = kind == SheetKind.settings;
-    final width = kind == SheetKind.gift ? 520.0 : 420.0;
+    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, _ => 420.0 };
     return Stack(children: [
       Shade(onTap: onClose),
       Positioned(
@@ -37,9 +40,9 @@ class SideSheet extends StatelessWidget {
             child: Stack(clipBehavior: Clip.none, children: [
               Panel(
                 width: width,
-                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.settings => s.settings },
+                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.settings => s.settings, SheetKind.daily => s.daily },
                 pad: const EdgeInsets.fromLTRB(24, 34, 24, 18),
-                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.settings => const SettingsList() },
+                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.settings => const SettingsList(), SheetKind.daily => const _Challenge() },
               ),
               PositionedDirectional(
                 top: -10,
@@ -59,9 +62,9 @@ class SideSheet extends StatelessWidget {
 String missionPic(MissionKind k) => switch (k) {
       MissionKind.kills => 'ic_heavy',
       MissionKind.headshots => 'ic_marksman',
-      MissionKind.streak => 'ic_burn',
-      MissionKind.distance => 'prop_palm',
-      MissionKind.bosses => 'en_golem',
+      MissionKind.streak => 'ic_crit',
+      MissionKind.distance => 'ic_journey',
+      MissionKind.bosses => 'ic_medal',
       MissionKind.power => 'ic_quick',
     };
 
@@ -93,6 +96,91 @@ class _Missions extends StatelessWidget {
             GoldText(m.reward, size: 20),
           ]),
         ),
+      const SizedBox(height: 6),
+      Row(children: [
+        const Pic('ic_chest', width: 34, height: 34),
+        const SizedBox(width: 10),
+        Expanded(child: Words(app.s.chestRule, size: 14, color: Look.brown, lines: 3)),
+      ]),
+    ]);
+  }
+}
+
+// ---- daily challenge ----
+
+class _Challenge extends StatelessWidget {
+  const _Challenge();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), p = app.profile, s = app.s, d = app.dailyToday, got = p.starsOn(d.day), best = p.bestOn(d.day);
+    // ready before he taps Play
+    ArtScope.of(context).need({...Art.show(d.hero, d.outfit), ...Art.fight(d.hero, d.outfit)});
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: 172,
+          child: Column(children: [
+            Container(
+              height: 112,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE7B0), Color(0xFFE9A95B)]), borderRadius: BorderRadius.circular(14)),
+              foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: Look.ink, width: 2.6)),
+              child: HeroFace(hero: d.hero, outfit: d.outfit),
+            ),
+            const SizedBox(height: 5),
+            FittedBox(fit: BoxFit.scaleDown, child: Words(s.heroName(d.hero), size: 21, big: true)),
+            FittedBox(fit: BoxFit.scaleDown, child: Words(s.weaponName(d.arm), size: 15, weight: 600, color: Look.brown)),
+          ]),
+        ),
+        const SizedBox(width: 18),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Words(s.dailyRule, size: 15.5, weight: 500, lines: 3),
+            const SizedBox(height: 6),
+            for (final (i, goal) in d.goals.indexed)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(children: [
+                  for (var k = 0; k < 3; k++) ...[Opacity(opacity: k <= i ? 1 : 0, child: StarMark(i < got, size: 25)), const SizedBox(width: 2)],
+                  const SizedBox(width: 8),
+                  Expanded(child: Words(s.metres(goal), size: 19, big: true)),
+                  if (i < got) const SignIcon(Sign.check, size: 23, color: Color(0xFF6FA82F)) else GoldText(dailyReward(i + 1, p.erasUnlocked), size: 20, plus: true),
+                ]),
+              ),
+            const SizedBox(height: 9),
+            Row(children: [
+              Chunky(width: 168, height: 54, pulse: true, onTap: app.newDaily, child: Row(mainAxisSize: MainAxisSize.min, children: [const SignIcon(Sign.play, size: 22), const SizedBox(width: 9), InkWords(s.play, size: 27)])),
+              const SizedBox(width: 12),
+              if (best > 0) Expanded(child: Words(s.dailyBest(best), size: 15, weight: 600, color: Look.brown, lines: 2)),
+            ]),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 11),
+      Container(
+        padding: const EdgeInsets.fromLTRB(12, 5, 12, 6),
+        decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          for (final (name, value) in [
+            (s.starsLabel, thousands(p.allStars)),
+            (s.roadShort, s.metres(p.road)),
+            (s.kills, thousands(p.allKills)),
+            (s.headshots, thousands(p.allHeads)),
+            (s.bossesLabel, thousands(p.allBosses)),
+            (s.bestStreak, '${p.longestStreak}'),
+          ])
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Column(children: [
+                  FittedBox(fit: BoxFit.scaleDown, child: Words(name, size: 12.5, weight: 600, color: Look.brown)),
+                  FittedBox(fit: BoxFit.scaleDown, child: InkWords(value, size: 19)),
+                ]),
+              ),
+            ),
+        ]),
+      ),
     ]);
   }
 }
@@ -335,6 +423,16 @@ class _SettingsListState extends State<SettingsList> {
                     p.levels[Upgrade.weapon] = 15;
                     p.levels[Upgrade.rate] = maxRateLevel;
                     p.levels[Upgrade.income] = 10;
+                    final arm = p.arm, hero = p.hero, outfit = p.outfits[hero];
+                    for (var i = 0; i < weapons.length; i++) {
+                      p.grant(arm: i);
+                    }
+                    for (var i = 0; i < heroes.length; i++) {
+                      p.grant(hero: i, outfit: 2);
+                      p.grant(hero: i, outfit: 1);
+                    }
+                    p.grant(arm: arm);
+                    p.grant(hero: hero, outfit: outfit);
                     app.changed();
                   },
                   child: InkWords(s.devMax, size: 16),

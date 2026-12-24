@@ -1,0 +1,80 @@
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rimal2/core/balance.dart';
+import 'package:rimal2/game/art.dart';
+import 'package:rimal2/game/hero.dart';
+import 'package:rimal2/game/spring.dart';
+
+double _far((double, double) a, (double, double) b) => math.sqrt(math.pow(a.$1 - b.$1, 2) + math.pow(a.$2 - b.$2, 2));
+
+/// Nothing the hero does may jump from one picture to the next.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Art art;
+  setUpAll(() async => art = await Art.load(everything: true));
+
+  test('his hands, his aim and the string move without a jump, for every hero and weapon', () {
+    for (var h = 0; h < heroes.length; h++) {
+      for (final w in weapons) {
+        final m = HeroPainter(art, hero: h, outfit: 0, arm: w.id, small: true);
+        // the fastest he can ever shoot, one frame at a time
+        final rate = w.cap * (h == guard ? guardRate : 1), step = 1 / 60;
+        Arms at(double t) {
+          final reload = (t * rate) % 1;
+          return w.isBow ? Arms.bow(reload, rate: rate) : Arms.gun(reload / rate, 1 / rate);
+        }
+
+        for (var t = 0.0; t < 3 / rate; t += step) {
+          final a = at(t), b = at(t + step);
+          final (f0, b0) = m.handsAt(a);
+          final (f1, b1) = m.handsAt(b);
+          final why = '${heroes[h].id} weapon ${w.id} at ${(t * rate).toStringAsFixed(3)}';
+          expect(_far(f0, f1), lessThan(9), reason: 'front hand, $why');
+          expect(_far(b0, b1), lessThan(9), reason: 'other hand, $why');
+          expect((m.turn(a, 0.9) - m.turn(b, 0.9)).abs(), lessThan(0.21), reason: 'turn, $why');
+          // only letting go of the string is sudden
+          if (b.string > 0) expect((a.string - b.string).abs(), lessThan(0.31), reason: 'string, $why');
+        }
+      }
+    }
+  });
+
+  test('at the moment of the shot he aims exactly where the shot goes', () {
+    for (var h = 0; h < heroes.length; h++) {
+      for (final w in weapons) {
+        final m = HeroPainter(art, hero: h, outfit: 0, arm: w.id, small: true), arms = w.isBow ? Arms.bow(1) : Arms.gun(9, 1);
+        for (final aim in [-0.4, 0.0, 0.8]) {
+          expect(m.turn(arms, aim) + axisOf(h, w.isBow ? 'draw4' : 'musket1'), closeTo(-aim, 1e-9));
+        }
+      }
+    }
+  });
+
+  test('a foot on the ground never slides, and never jumps', () {
+    for (var p = 0.0; p < 2; p += 0.01) {
+      final (x0, up0) = HeroPainter.footAt(p);
+      final (x1, up1) = HeroPainter.footAt(p + 0.01);
+      if ((p % 1) < 0.489) {
+        // the ground moves one double step while he makes one
+        expect(x1 - x0, closeTo(0.01 * 2 * HeroPainter.stride, 1e-9));
+        expect(up0, 0);
+      }
+      expect((x1 - x0).abs(), lessThan(0.5));
+      expect((up1 - up0).abs(), lessThan(0.08));
+    }
+  });
+
+  test('springs come back to rest, also on slow phones', () {
+    for (final dt in [1 / 120, 1 / 60, 1 / 20]) {
+      final s = Spring(760, 17)..push(3.4);
+      var most = 0.0;
+      for (var t = 0.0; t < 1.2; t += dt) {
+        s.move(dt);
+        most = math.max(most, s.at.abs());
+      }
+      expect(most, inExclusiveRange(0.02, 0.13));
+      expect(s.at.abs(), lessThan(0.002));
+    }
+  });
+}

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/balance.dart';
 import '../core/bot.dart';
+import '../core/daily.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
 import 'sfx.dart';
@@ -13,15 +14,24 @@ import 'strings.dart';
 
 /// What the results screen shows.
 class RunResult {
-  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore});
+  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0});
 
   final Sim sim;
+
+  /// Stars of the daily challenge that he already had before this run.
+  final int starsBefore;
   final int bonus;
   final List<Mission> missions;
   final bool newBest;
+
+  /// Share of the way, or metres on the endless road.
   final double bestBefore;
 
+  /// Pictures and names of what this win opened.
+  final List<(String, String)> opened;
+
   bool get won => sim.phase == Phase.won;
+  Daily? get daily => sim.daily == null ? null : Daily(sim.daily!);
   int get total => sim.gold.round() + bonus;
 }
 
@@ -30,6 +40,12 @@ class App extends ChangeNotifier {
   App({required this.store, required this.profile, required this.sfx, DateTime Function()? clock, this.botSkill}) : _clock = clock ?? DateTime.now {
     sfx.enabled = profile.sound;
     saved = store.loadRun(profile);
+    // yesterday's challenge is over
+    if (saved?.daily != null && saved!.daily != today) {
+      profile.payCollected(saved!);
+      saved = null;
+      store.clearRun();
+    }
   }
 
   final Store store;
@@ -74,13 +90,28 @@ class App extends ChangeNotifier {
 
   // ---- runs ----
 
-  void newRun({int? seed}) {
+  void _dropSaved() {
     final old = saved;
     if (old != null) profile.payCollected(old);
     saved = null;
     store.clearRun();
     _done = [];
-    sim = Sim(era: eras[profile.era], loadout: profile.loadout(profile.era), seed: seed ?? _clock().microsecondsSinceEpoch % 0x7fffffff);
+  }
+
+  Daily get dailyToday => Daily(today);
+
+  /// The same run for every player of this day.
+  void newDaily() {
+    _dropSaved();
+    sim = dailyToday.start(best: profile.bestOn(today), aimLine: profile.aimLine);
+    changed();
+  }
+
+  /// Starts in the chosen world, or on the endless road.
+  void newRun({int? seed}) {
+    _dropSaved();
+    final road = profile.endless && profile.roadOpen, era = road ? 0 : profile.era;
+    sim = Sim(era: eras[era], loadout: profile.loadout(era), seed: seed ?? _clock().microsecondsSinceEpoch % 0x7fffffff, endless: road);
     changed();
   }
 
@@ -88,7 +119,8 @@ class App extends ChangeNotifier {
     final old = saved;
     if (old == null) return;
     // built again, so upgrades bought since then count
-    sim = Sim.fromJson(old.toJson(), profile.loadout(old.era.id));
+    final day = old.daily;
+    sim = Sim.fromJson(old.toJson(), day == null ? profile.loadout(old.era.id) : Daily(day).loadout(best: profile.bestOn(day), aimLine: profile.aimLine));
     _done = [];
     notifyListeners();
   }
@@ -112,8 +144,10 @@ class App extends ChangeNotifier {
   void restartRun() {
     final s = sim!;
     profile.payCollected(s);
-    profile.era = s.era.id;
     sim = null;
+    if (s.daily != null) return newDaily();
+    profile.endless = s.endless;
+    if (!s.endless) profile.era = s.era.id;
     newRun();
   }
 
@@ -121,12 +155,29 @@ class App extends ChangeNotifier {
   /// [first] counts the last missions of the run.
   RunResult finishRunAfter(VoidCallback first) {
     first();
-    final s = sim!, before = profile.best[s.era.id];
-    countMission(MissionKind.distance, (s.distance * 100).floor());
+    final s = sim!, day = s.daily, stars = day == null ? 0 : profile.starsOn(day);
+    final before = day != null ? profile.bestOn(day).toDouble() : (s.endless ? profile.road.toDouble() : profile.best[s.era.id]), now = s.endless ? s.metres.toDouble() : s.distance;
+    if (!s.endless) countMission(MissionKind.distance, (s.distance * 100).floor());
+    final firstWin = !s.endless && s.phase == Phase.won && profile.wins[s.era.id] == 0;
     final bonus = profile.payRun(s);
     store.clearRun();
     store.saveProfile(profile);
-    return RunResult(s, bonus: bonus, missions: [..._done], newBest: s.distance > before && before > 0.02, bestBefore: before);
+    return RunResult(s, bonus: bonus, missions: [..._done], newBest: now > before && before > 0.02, bestBefore: before, opened: firstWin ? _openedBy(s.era.id) : const [], starsBefore: stars);
+  }
+
+  /// What the first win of a world brings.
+  List<(String, String)> _openedBy(int era) => [
+        if (era + 1 < eras.length) ('ic_journey', s.eraName(era + 1)),
+        if (era == 0) ('ic_road', s.road),
+        if (era == 0) ('ic_weapon', s.weaponName(firstGun)),
+        for (final (i, h) in heroes.indexed)
+          if (h.afterEra == era) ('ic_medal', s.heroName(i)),
+      ];
+
+  /// Copies the result of a daily challenge, as a message for friends.
+  Future<void> copyDaily(Daily d, int metres) {
+    final got = d.stars(metres), date = DateTime.fromMillisecondsSinceEpoch(d.day * 86400000, isUtc: true);
+    return Clipboard.setData(ClipboardData(text: s.dailyMessage('${date.day}/${date.month}', metres, '★' * got + '☆' * (3 - got))));
   }
 
   void closeResults() {

@@ -1,0 +1,558 @@
+import 'dart:math' as math;
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+
+import '../app/app.dart';
+import '../core/art_data.g.dart';
+import '../core/balance.dart';
+import '../game/art.dart';
+import '../game/hero.dart';
+import 'kit.dart';
+
+/// A hero with his weapon, standing. It loads his pictures itself and keeps
+/// showing the last one until they are there.
+class HeroView extends StatefulWidget {
+  const HeroView({super.key, required this.hero, required this.outfit, required this.arm, required this.height});
+
+  final int hero, outfit, arm;
+
+  /// From his feet to the top of his head.
+  final double height;
+
+  @override
+  State<HeroView> createState() => _HeroViewState();
+}
+
+class _HeroViewState extends State<HeroView> with SingleTickerProviderStateMixin {
+  /// Moves the wind in his clothes.
+  final ValueNotifier<double> _t = ValueNotifier(0);
+  late final Ticker _ticker = createTicker((d) => _t.value = d.inMicroseconds / 1e6);
+  Art? _art;
+  HeroPainter? _painter;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker.start();
+  }
+
+  void _refresh() {
+    final now = _painter;
+    if (now != null && now.art == _art && now.hero == widget.hero && now.outfit == widget.outfit && now.arm == weapons[widget.arm]) return;
+    final pics = Art.show(widget.hero, widget.outfit);
+    if (_art!.hasAll(pics)) {
+      _painter = HeroPainter(_art!, hero: widget.hero, outfit: widget.outfit, arm: widget.arm);
+    } else {
+      _art!.need(pics);
+    }
+  }
+
+  void _loaded() => mounted ? setState(_refresh) : null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final art = ArtScope.of(context);
+    if (art != _art) {
+      _art?.removeListener(_loaded);
+      _art = art..addListener(_loaded);
+    }
+    _refresh();
+  }
+
+  @override
+  void didUpdateWidget(HeroView old) {
+    super.didUpdateWidget(old);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _art?.removeListener(_loaded);
+    _ticker.dispose();
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size(widget.height * 0.72, widget.height), painter: _painter == null ? null : _HeroPaint(_painter!, _t));
+}
+
+class _HeroPaint extends CustomPainter {
+  _HeroPaint(this.hero, this.time) : super(repaint: time);
+
+  final HeroPainter hero;
+  final ValueNotifier<double> time;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final k = s.height / 101;
+    c.translate(s.width / 2 - 11 * k, s.height);
+    c.scale(k);
+    c.drawOval(
+      const Rect.fromLTWH(-28, -5, 60, 9),
+      Paint()
+        ..color = const Color(0x8C200A06)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+    );
+    hero.stand(c, t: time.value);
+  }
+
+  @override
+  bool shouldRepaint(_HeroPaint old) => old.hero != hero;
+}
+
+/// Head and shoulders, for the cards.
+class HeroFace extends StatelessWidget {
+  const HeroFace({super.key, required this.hero, required this.outfit, this.dim = false});
+
+  final int hero, outfit;
+  final bool dim;
+
+  @override
+  Widget build(BuildContext context) {
+    final art = ArtScope.of(context), name = Art.heroPic(hero, outfit, 'bow');
+    return ListenableBuilder(
+      listenable: art,
+      builder: (context, _) {
+        if (!art.has(name)) {
+          art.need([name]);
+          return const SizedBox.expand();
+        }
+        return CustomPaint(size: Size.infinite, painter: _FacePaint(art, name, heroPart['${heroes[hero].id}_bow']!, dim));
+      },
+    );
+  }
+}
+
+class _FacePaint extends CustomPainter {
+  const _FacePaint(this.art, this.name, this.part, this.dim);
+
+  final Art art;
+  final String name;
+  final (double, double, double, double) part;
+  final bool dim;
+
+  @override
+  void paint(Canvas c, Size s) {
+    // 44 units around his head fill the height of the card
+    final img = art[name], k = s.height / 44, px = img.width / part.$3;
+    c.clipRect(Offset.zero & s);
+    c.translate(s.width / 2 - 1.5 * k, 48.5 * k);
+    c.scale(k);
+    c.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), 60 * px),
+      Rect.fromLTWH(part.$1, part.$2, part.$3, 60),
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter = dim ? const ColorFilter.mode(Color(0x99C9A878), BlendMode.srcATop) : null,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FacePaint old) => old.name != name || old.dim != dim;
+}
+
+/// Heroes, outfits and weapons: what they do, what they cost, and how to get them.
+class Collection extends StatefulWidget {
+  const Collection({super.key, required this.onClose, this.weaponsFirst = false});
+
+  final VoidCallback onClose;
+  final bool weaponsFirst;
+
+  @override
+  State<Collection> createState() => _CollectionState();
+}
+
+class _CollectionState extends State<Collection> {
+  bool _ready = false, _busy = false;
+  late bool _arms = widget.weaponsFirst;
+
+  /// What he is looking at now, owned or not.
+  int _hero = 0, _outfit = 0, _arm = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ready) return;
+    _ready = true;
+    final p = AppScope.of(context).profile;
+    _hero = p.hero;
+    _outfit = p.outfits[p.hero];
+    _arm = p.arm;
+  }
+
+  Future<void> _wear(App app) async {
+    if (_busy) return;
+    final h = _hero, o = _outfit;
+    _busy = true;
+    // he goes into a run only when all his pictures are there
+    await ArtScope.of(context).need([...Art.show(h, o), ...Art.fight(h, o)]);
+    _busy = false;
+    if (!mounted) return;
+    app.profile.useHero(h, o);
+    app.changed();
+  }
+
+  /// Each page shows its own choice together with what he really wears.
+  void _tab(App app, bool arms) => setState(() {
+        _arms = arms;
+        final p = app.profile;
+        if (arms) {
+          _hero = p.hero;
+          _outfit = p.outfits[p.hero];
+        } else {
+          _arm = p.arm;
+        }
+      });
+
+  void _bought(App app) {
+    app.sfx.play('coins');
+    app.sfx.play('levelup', volume: 0.7);
+    app.buzz(3);
+  }
+
+  void _buyHero(App app) {
+    if (!app.profile.buyHero(_hero)) return;
+    _bought(app);
+    app.changed();
+    _wear(app);
+  }
+
+  void _buyOutfit(App app) {
+    if (!app.profile.buyOutfit(_hero, _outfit)) return;
+    _bought(app);
+    app.changed();
+    _wear(app);
+  }
+
+  void _buyArm(App app) {
+    if (!app.profile.buyArm(_arm)) return;
+    app.profile.useArm(_arm);
+    _bought(app);
+    app.changed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), p = app.profile, s = app.s, stage = Stage.of(context);
+    final wide = math.min(850.0, stage.size.width - stage.safe.horizontal - 40), tall = math.min(430.0, stage.size.height - stage.safe.vertical - 42);
+    return Stack(children: [
+      Shade(onTap: widget.onClose, alpha: 0.72),
+      Positioned(
+        top: stage.safe.top + 28 + (stage.size.height - stage.safe.vertical - 42 - tall) / 2,
+        left: stage.safe.left + (stage.size.width - stage.safe.horizontal - wide) / 2,
+        width: wide,
+        height: tall,
+        child: PopIn(
+          from: 0.92,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(
+              child: Panel(
+                title: s.collection,
+                pad: const EdgeInsets.fromLTRB(20, 32, 20, 16),
+                child: Row(children: [
+                  SizedBox(width: 226, child: _Look(hero: _hero, outfit: _outfit, arm: _arm, action: _action(app))),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [
+                        for (final (i, name) in [s.heroesTab, s.weaponsTab].indexed) ...[
+                          Chunky(height: 42, radius: 12, pad: const EdgeInsets.symmetric(horizontal: 18), colors: _arms == (i == 1) ? Look.teal : Look.grey, onTap: () => _tab(app, i == 1), child: InkWords(name, size: 19)),
+                          const SizedBox(width: 8),
+                        ],
+                        const Spacer(),
+                        Pill(pad: const EdgeInsets.fromLTRB(8, 3, 13, 3), child: GoldText(p.gold, size: 21)),
+                        const SizedBox(width: 14),
+                      ]),
+                      const SizedBox(height: 9),
+                      Expanded(child: _arms ? _weapons(app) : _heroes(app)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+            PositionedDirectional(
+              top: -12,
+              end: -10,
+              child: Chunky(onTap: widget.onClose, width: 42, height: 44, radius: 21, pad: EdgeInsets.zero, label: 'X', child: const SignIcon(Sign.close, size: 18)),
+            ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  // ---- heroes ----
+
+  Widget _heroes(App app) {
+    final p = app.profile, s = app.s;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        flex: 12,
+        child: Row(children: [
+          for (var i = 0; i < heroes.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _Tile(
+                label: s.heroName(i),
+                chosen: _hero == i,
+                used: p.hero == i,
+                price: p.ownsHero(i) ? 0 : heroes[i].price,
+                locked: !p.ownsHero(i),
+                onTap: () => setState(() {
+                  _hero = i;
+                  _outfit = p.outfits[i];
+                }),
+                child: HeroFace(hero: i, outfit: p.outfits[i], dim: !p.ownsHero(i)),
+              ),
+            ),
+          ],
+        ]),
+      ),
+      const SizedBox(height: 8),
+      Words(s.heroName(_hero), size: 25, big: true),
+      SizedBox(height: 40, child: Align(alignment: AlignmentDirectional.centerStart, child: Words(s.heroText(_hero), size: 15, lines: 2, color: Look.brown))),
+      const SizedBox(height: 6),
+      Expanded(
+        flex: 9,
+        child: Row(children: [
+          Words(s.outfits, size: 18, big: true, color: Look.brown),
+          const SizedBox(width: 12),
+          for (var o = 0; o < outfitPrices.length; o++) ...[
+            SizedBox(
+              width: 96,
+              child: _Tile(
+                label: '${s.outfits} ${o + 1}',
+                chosen: _outfit == o,
+                used: p.hero == _hero && p.outfits[_hero] == o,
+                price: p.ownsOutfit(_hero, o) ? 0 : outfitPrices[o],
+                locked: !p.ownsOutfit(_hero, o),
+                onTap: () => setState(() => _outfit = o),
+                child: HeroFace(hero: _hero, outfit: o),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ]),
+      ),
+    ]);
+  }
+
+  // ---- weapons ----
+
+  Widget _weapons(App app) {
+    final p = app.profile, s = app.s, w = weapons[_arm];
+    final hit = w.damage * w.pellets, strongest = [for (final x in weapons) x.damage * x.pellets].reduce(math.max), quickest = [for (final x in weapons) x.rate].reduce(math.max);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final row in const [0, 4]) ...[
+        if (row > 0) const SizedBox(height: 8),
+        Expanded(
+          child: Row(children: [
+            for (var i = row; i < row + 4; i++) ...[
+              if (i > row) const SizedBox(width: 8),
+              Expanded(
+                child: _Tile(
+                  label: s.weaponName(i),
+                  chosen: _arm == i,
+                  used: p.arm == i,
+                  price: p.ownsArm(i) ? 0 : weapons[i].price,
+                  locked: !p.ownsArm(i),
+                  onTap: () => setState(() => _arm = i),
+                  child: WeaponPic(i, dim: !p.ownsArm(i)),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ],
+      const SizedBox(height: 8),
+      Words(s.weaponName(_arm), size: 25, big: true),
+      Words(s.weaponText(_arm), size: 15, lines: 1, color: Look.brown),
+      const SizedBox(height: 7),
+      Row(children: [
+        Words(s.damage, size: 14.5, weight: 600),
+        const SizedBox(width: 8),
+        Expanded(child: InkBar(value: hit / strongest, colors: Look.red, fromRight: s.ar)),
+        const SizedBox(width: 20),
+        Words(s.speed, size: 14.5, weight: 600),
+        const SizedBox(width: 8),
+        Expanded(child: InkBar(value: w.rate / quickest, colors: Look.teal, fromRight: s.ar)),
+      ]),
+    ]);
+  }
+
+  // ---- the one button ----
+
+  Widget _action(App app) {
+    final p = app.profile, s = app.s;
+    Widget button(String text, List<Color> colors, VoidCallback? onTap, {Widget? extra}) => Chunky(
+          height: 52,
+          width: double.infinity,
+          colors: colors,
+          quiet: extra != null,
+          onTap: onTap,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [InkWords(text, size: 23), if (extra != null) ...[const SizedBox(width: 11), extra]]),
+          ),
+        );
+    Widget buy(int price, VoidCallback onTap) => button(p.gold >= price ? s.buyFor : s.notEnough, Look.green, p.gold >= price ? onTap : null, extra: GoldText(price, size: 21));
+    Widget closed(String how) => Pill(
+          pad: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+          child: Row(children: [
+            const SignIcon(Sign.lock, size: 22),
+            const SizedBox(width: 9),
+            Expanded(child: Words(how, size: 15, weight: 600, color: Look.cream, lines: 2)),
+          ]),
+        );
+    final using = button(s.using, Look.grey, null, extra: const SignIcon(Sign.check, size: 22, color: Color(0xFF8CC63F)));
+    if (_arms) {
+      final w = weapons[_arm];
+      if (p.ownsArm(_arm)) {
+        if (p.arm == _arm) return using;
+        return button(s.use, Look.red, () {
+          p.useArm(_arm);
+          app.sfx.play('bow_nock');
+          app.changed();
+        });
+      }
+      if (w.price > 0) return buy(w.price, () => _buyArm(app));
+      return closed(w.id == firstGun ? s.afterBoss(eras[0].boss) : s.atWeaponLevel(w.atLevel));
+    }
+    if (!p.ownsHero(_hero)) {
+      final h = heroes[_hero];
+      if (h.price == 0) return closed(s.afterBoss(eras[h.afterEra].boss));
+      // an outfit can be looked at before, but the hero comes first
+      return _outfit > 0 ? closed(s.unlockHeroFirst) : buy(h.price, () => _buyHero(app));
+    }
+    if (!p.ownsOutfit(_hero, _outfit)) return buy(outfitPrices[_outfit], () => _buyOutfit(app));
+    if (p.hero == _hero && p.outfits[_hero] == _outfit) return using;
+    return button(s.use, Look.red, () => _wear(app));
+  }
+}
+
+/// The hero as he would go into the next run.
+class _Look extends StatelessWidget {
+  const _Look({required this.hero, required this.outfit, required this.arm, required this.action});
+
+  final int hero, outfit, arm;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Expanded(
+          child: DecoratedBox(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: Look.ink, width: 3)),
+            position: DecorationPosition.foreground,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(15),
+              child: Stack(fit: StackFit.expand, children: [
+                const Pic('bg_home', fit: BoxFit.cover, align: Alignment(0.35, 1)),
+                LayoutBuilder(
+                  builder: (context, box) => Align(
+                    alignment: const Alignment(0, 0.86),
+                    child: HeroView(hero: hero, outfit: outfit, arm: arm, height: math.min(box.maxHeight * 0.78, box.maxWidth * 1.18)),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(height: 56, child: Center(child: action)),
+      ]);
+}
+
+/// One thing to choose: picture, name, and its price or a lock.
+class _Tile extends StatelessWidget {
+  const _Tile({required this.child, required this.chosen, required this.used, required this.locked, required this.price, required this.onTap, required this.label});
+
+  final Widget child;
+  final bool chosen, used, locked;
+  final int price;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        excludeSemantics: true,
+        button: true,
+        selected: chosen,
+        label: label,
+        value: price > 0 ? '$price' : null,
+        onTap: onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            AppScope.of(context).tap();
+            onTap();
+          },
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: chosen ? const [Color(0xFFFFE9A0), Color(0xFFF3B548)] : (locked ? const [Color(0xFFDCC9A2), Color(0xFFC4AB7E)] : const [Color(0xFFFFF9E8), Color(0xFFEFD6A4)]),
+              ),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: Look.ink, width: chosen ? 3.2 : 2),
+              boxShadow: [if (chosen) const BoxShadow(color: Color(0xAAFFC94A), blurRadius: 8, spreadRadius: 1)],
+            ),
+            child: Stack(clipBehavior: Clip.none, children: [
+              Positioned.fill(child: Padding(padding: const EdgeInsets.all(3), child: ClipRRect(borderRadius: BorderRadius.circular(9), child: child))),
+              if (price > 0)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 3,
+                  child: Center(child: Pill(pad: const EdgeInsets.fromLTRB(5, 0, 8, 0), child: GoldText(price, size: 14))),
+                )
+              else if (locked)
+                const Positioned(left: 0, right: 0, bottom: 4, child: Center(child: SignIcon(Sign.lock, size: 24))),
+              if (used)
+                PositionedDirectional(
+                  top: -5,
+                  end: -5,
+                  child: Container(
+                    width: 25,
+                    height: 25,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Look.green[1], shape: BoxShape.circle, border: Border.all(color: Look.ink, width: 2)),
+                    child: const SignIcon(Sign.check, size: 14),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// A weapon lying across its card.
+class WeaponPic extends StatelessWidget {
+  const WeaponPic(this.id, {super.key, this.dim = false});
+
+  final int id;
+  final bool dim;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final bow = weapons[id].isBow, shape = weaponShape[id][0], tint = dim ? const Color(0x80C9A878) : null;
+        // bows lie almost flat, so all eight can be compared at one size
+        if (bow) {
+          final long = math.min(box.maxWidth * 0.98, box.maxHeight * 2.4);
+          return Center(
+            child: OverflowBox(
+              maxWidth: double.infinity,
+              maxHeight: double.infinity,
+              child: Transform.rotate(angle: 1.24, child: Pic('wp_$id', width: long * shape, height: long, tint: tint)),
+            ),
+          );
+        }
+        final long = math.min(box.maxWidth * 0.98, box.maxHeight * 2.6);
+        return Center(child: Transform.rotate(angle: -0.22, child: Pic('wp_$id', width: long, height: long / shape, tint: tint)));
+      });
+}

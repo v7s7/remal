@@ -9,14 +9,18 @@ import '../app/app.dart';
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
 import '../core/bot.dart';
+import '../core/daily.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
 import 'art.dart';
 import 'creature.dart';
 import 'effects.dart';
+import 'hero.dart';
 import 'scenery.dart';
+import 'shapes.dart';
+import 'spring.dart';
 
-enum Shout { boss, streak, best, wind, jackpot, mission, head }
+enum Shout { boss, streak, best, wind, treasure, mission, head, world }
 
 /// Big words over the fight.
 class Banner {
@@ -34,6 +38,9 @@ class _Body {
   final List<(double, double, double)> arrows;
   double x, up, t = 0;
   bool thud = false;
+
+  /// The last hit still carries him on for a moment.
+  double push = 0;
 }
 
 class _Stuck {
@@ -43,30 +50,61 @@ class _Stuck {
   final double y, angle;
 }
 
+/// How an enemy shows that he was hit: he leans back, is pressed together and
+/// swings into place again.
+class _Feel {
+  final Spring lean = Spring(760, 17);
+
+  /// The health bar follows his real health a little later.
+  double bar = 1;
+  int foot = 0;
+}
+
+/// His falcon or his net on the way to an enemy.
+class _Flight {
+  _Flight(this.foe, {required this.net});
+
+  final Enemy foe;
+  final bool net;
+  double t = 0;
+
+  /// Where it struck.
+  (double, double)? at;
+}
+
 const _ink = Color(0xFF3A1D0E);
 
 /// Draws one run and passes what happens in it to sound, vibration and progress.
 class RunGame extends Game {
   RunGame({required this.app, required this.art, required this.sim, required this.onEnd})
       : scenery = Scenery(art, sim.era.id),
-        fx = Effects(art),
+        fx = Effects(art, sim.groundAt),
+        hero = HeroPainter(art, hero: sim.loadout.hero, outfit: sim.loadout.outfit, arm: sim.loadout.arm, small: true),
         _bot = app.newBot() {
-    look = weaponLook(app.profile.level(Upgrade.weapon));
-    for (final id in [sim.era.weak, sim.era.medium, sim.era.tank, sim.era.flyer, sim.era.boss]) {
-      _creatures[id] = Creature(enemies[id]!, art['en_$id']);
-    }
-    _shownAim = sim.aim;
+    _turned = hero.turn(_arms, sim.aim);
+    _phase = sim.scroll / (2 * HeroPainter.stride);
   }
+
+  /// Set in a daily challenge, with the stars of this run.
+  late final Daily? daily = sim.daily == null ? null : Daily(sim.daily!);
+  late int stars = daily?.stars(sim.metres) ?? 0;
 
   final App app;
   final Art art;
   final Sim sim;
-  final Scenery scenery;
   final Effects fx;
+  final HeroPainter hero;
   final void Function(RunResult) onEnd;
   final Bot? _bot;
-  late final int look;
+
+  /// For tests: hears everything that happens.
+  void Function(SimEvent)? onEvent;
   final Map<String, Creature> _creatures = {};
+
+  /// The world he walks through, and the one he just left while it fades.
+  Scenery scenery;
+  Scenery? _left;
+  double _fade = 1;
 
   /// Changes whenever a number in the HUD changes.
   final ValueNotifier<int> tick = ValueNotifier(0);
@@ -83,19 +121,37 @@ class RunGame extends Game {
   bool lesson = false;
   double _lessonMoved = 0;
 
-  double _t = 0, _shownAim = 0, _shake = 0, _saveIn = 3, _endT = 0, _lastScroll = 0, _pour = 0, _arrive = 0;
+  /// 0-1: how much the ground trembles. The picture moves with its square, so it
+  /// dies away softly.
+  double _tremble = 0;
+
+  /// The camera and his body give way to every shot.
+  final Spring _camera = Spring(320, 24), _recoil = Spring(620, 30), _rise = Spring(420, 27);
+  double _zoom = 1, _zoomTo = 1, _slow = 0, _wisps = 0, _flashSeed = 0;
+  Offset _zoomAt = Offset.zero;
+
+  /// Double steps he has taken, and 0-1 how much he walks.
+  double _phase = 0, _walk = 0;
+
+  /// Less shaking and zooming, for people who switched off animations.
+  bool calm = false;
+  final Map<int, _Feel> _feel = {};
+
+  double _t = 0, _turned = 0, _saveIn = 3, _endT = 0, _lastScroll = 0, _pour = 0, _spill = 0;
   int _hash = 0, _percent = 0;
   RunResult? _result;
-  bool _reported = false;
+  bool _reported = false, _rockTold = false, _down = false;
   double coinPulse = 0;
   final List<_Body> _bodies = [];
   final List<_Stuck> _stuck = [];
+  final List<_Flight> _flights = [];
   final Map<int, List<(double, double, double)>> _inFoe = {};
 
   bool get light => fx.light;
   set light(bool v) => fx.light = v;
-  bool get _bow => sim.era.weapon == Weapon.bow;
+  bool get _bow => sim.arm.isBow;
   bool get ended => sim.phase == Phase.won || sim.phase == Phase.lost;
+  Creature _creature(String id) => _creatures.putIfAbsent(id, () => Creature(enemies[id]!, art['en_$id']));
 
   double get baseY => h - 92 - (h - stageH) * 0.3;
 
@@ -148,12 +204,15 @@ class RunGame extends Game {
       }
       _checkLesson();
       if (!lesson) {
-        var left = dt * (ended && _endT < 1.3 ? 0.4 : 1);
+        _slow = math.max(0, _slow - dt);
+        var left = dt * (_slow > 0 || (ended && _endT < 1.3) ? 0.4 : 1);
         while (left > 1e-6) {
           final step = math.min(left, 1 / 60);
           sim.step(step);
           _hear();
           _moveBodies(step);
+          _moveFlights(step);
+          _moveFeel(step);
           left -= step;
         }
       }
@@ -165,6 +224,10 @@ class RunGame extends Game {
           app.saveRun();
         }
       }
+      if (_left != null) {
+        _fade += dt / 1.6;
+        if (_fade >= 1) _left = null;
+      }
       final scrolled = sim.scroll - _lastScroll;
       _lastScroll = sim.scroll;
       for (final s in _stuck) {
@@ -173,18 +236,57 @@ class RunGame extends Game {
       _stuck.removeWhere((s) => s.x > stageW + 40);
       if (fx.update(dt, scrolled) > 0) coinPulse = 1;
     }
-    _shake = math.max(0, _shake - dt * 22);
+    _tremble = math.max(0, _tremble - dt * 1.7);
+    _camera.move(dt);
+    _recoil.move(dt);
+    _rise.move(dt);
+    _zoom += (_zoomTo - _zoom) * (1 - math.exp(-5 * dt));
     coinPulse = math.max(0, coinPulse - dt * 6);
-
-    // while he reaches for an arrow his arms ease back toward level
-    final want = _bow ? sim.aim * (ended ? 1 : (sim.reload < 0.2 ? 0.35 : (sim.reload < 0.45 ? 0.6 : 1))) : sim.aim;
-    _shownAim += (want - _shownAim) * (1 - math.exp(-34 * dt));
+    final walking = sim.phase == Phase.running && !held && !lesson && sim.stun <= 0;
+    _walk = (_walk + (walking ? dt : -dt) * 6).clamp(0.0, 1.0);
+    _phase = sim.scroll / (2 * HeroPainter.stride);
+    _turned += (hero.turn(_arms, sim.aim) - _turned) * (1 - math.exp(-60 * dt));
+    if (_wisps > 0) {
+      final before = (_wisps / 0.09).floor();
+      _wisps -= dt;
+      if ((_wisps / 0.09).floor() != before && !light && !ended) {
+        final (mx, my) = sim.muzzle(sim.aim);
+        fx.wisp(mx, my);
+      }
+    }
     _refreshHud();
+  }
+
+  /// Shakes the ground: 1 is a small knock, 10 a falling giant.
+  void _shake(double power) => _tremble = math.max(_tremble, math.sqrt(math.min(1, power / 11)));
+
+  /// The camera looks closer at one place, or back at everything.
+  void _look(double zoom, [double x = 0, double y = 0]) {
+    if (calm) return;
+    _zoomTo = zoom;
+    if (zoom > 1) _zoomAt = Offset(sx(x), sy(y));
+  }
+
+  /// Leaning, health bars and the sand under running feet.
+  void _moveFeel(double dt) {
+    if (sim.freeze > 0) return;
+    for (final e in sim.foes) {
+      final f = _feel.putIfAbsent(e.uid, () => _Feel()..bar = e.hp / e.maxHp);
+      f.lean.move(dt);
+      f.bar += (e.hp / e.maxHp - f.bar) * (1 - math.exp(-5 * dt));
+      final every = switch (e.def.motion) { Motion.bound => 0.62, Motion.trot => 0.42, Motion.run => 0.36, _ => 0.0 };
+      if (every == 0) continue;
+      final foot = (e.step / every + e.seed).floor();
+      if (foot != f.foot && f.foot != 0 && e.x < stageW + 20) fx.step(e.x + e.def.w * 0.12, sim.groundAt(e.x), e.def.h / 90);
+      f.foot = foot;
+    }
+    if (_feel.length > sim.foes.length + 12) _feel.removeWhere((uid, _) => !sim.foes.any((e) => e.uid == uid));
   }
 
   void _refreshHud() {
     final b = sim.boss;
-    final now = Object.hash(sim.phase, sim.gold.round(), sim.kills, sim.level, (sim.xp / sim.xpNeed * 60).floor(), (sim.progress * 200).floor(), sim.secondWinds, sim.countdown.ceil(), b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), lesson, held, (coinPulse * 5).ceil());
+    final now = Object.hash(sim.phase, sim.gold.round(), sim.kills, sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
+        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), lesson, held, (coinPulse * 5).ceil());
     if (now != _hash) {
       _hash = now;
       tick.value++;
@@ -207,6 +309,7 @@ class RunGame extends Game {
 
   void _hear() {
     for (final e in sim.events) {
+      onEvent?.call(e);
       switch (e.type) {
         case Ev.quiver:
           app.sfx.play(_bow ? 'bow_quiver' : 'pump_back', volume: _bow ? 0.55 : 0.6);
@@ -220,46 +323,80 @@ class RunGame extends Game {
         case Ev.shot:
           if (_bow) {
             app.sfx.oneOf('bow_release', 3, volume: 0.75);
+            fx.release(e.x, e.y, e.angle);
+            _recoil.push(26);
+            _camera.push(14);
           } else {
             app.sfx.oneOf('musket_shot', 2, volume: 0.8);
             fx.muzzle(e.x, e.y, e.angle);
-            _shake = math.max(_shake, 1.8);
+            _flashSeed = (_flashSeed + 0.618) % 1;
+            _wisps = 0.5;
+            final heavy = sim.arm.damage > 1.4 || sim.arm.pellets > 1 ? 1.25 : 1.0;
+            _recoil.push(190 * heavy);
+            _rise.push(4.6 * heavy);
+            _camera.push(90 * heavy);
+            _shake(1.1 * heavy);
           }
         case Ev.hit:
-          fx.hit(e.x, e.y, head: e.head, crit: e.crit);
-          if (e.crit) fx.word('${e.value.toStringAsFixed(e.value < 10 ? 1 : 0)}!', e.x, e.y + 16, size: 21, color: const Color(0xFFFF8A3D));
-          if (e.head) app.buzz(0);
-          _stickIn(e);
-          if (e.head) _mission(MissionKind.headshots, 1);
-          if (sim.streak > 0) _mission(MissionKind.streak, sim.streak);
+          _hit(e);
+        case Ev.splash:
+          fx.blast(e.x, e.y);
+          _shake(1.4);
         case Ev.kill:
           _fall(e);
-          fx.word('+${e.value.round()}', e.x, e.y + enemies[e.id]!.h * 0.8);
-          fx.coins(e.x, e.y + enemies[e.id]!.h * 0.4, 1 + e.value ~/ 3);
-          app.sfx.play('coin', volume: 0.5);
+          if (e.value > 0) {
+            fx.word('+${e.value.round()}', e.x, e.y + enemies[e.id]!.h * 0.8);
+            fx.coins(e.x, e.y + enemies[e.id]!.h * 0.4, 1 + e.value ~/ 3);
+            app.sfx.play('coin', volume: 0.5);
+          }
           app.buzz(e.head ? 2 : 1);
           _mission(MissionKind.kills, 1);
         case Ev.stomp:
           fx.dust(e.x, e.y, e.value * 0.8);
-          _shake = math.max(_shake, e.value > 0.9 ? 2.6 : 0.6);
+          _shake(e.value > 0.9 ? 2.6 : 0.5);
           if (e.value > 0.9) app.buzz(1);
         case Ev.chestDrop:
           fx.dust(e.x, e.y, 0.4);
+          if (e.head) fx.specks(e.x, e.y + 30, 14, const Color(0xFFFFD75E), 170);
         case Ev.chestOpen:
-          final jackpot = e.id == '2';
-          fx.word('+${e.value.round()}', e.x, e.y + 62, size: jackpot ? 34 : 24);
-          fx.coins(e.x, e.y + 24, jackpot ? 12 : 6);
+          fx.word('+${e.value.round()}', e.x, e.y + 62, size: e.head ? 34 : 24);
+          fx.coins(e.x, e.y + 24, e.head ? 12 : 6);
           app.sfx.play('coins', volume: 0.8);
-          if (jackpot) {
-            _say(Shout.jackpot, app.s.jackpot, '+${e.value.round()}');
-            _shake = 3;
+          if (e.head) {
+            _say(Shout.treasure, app.s.treasure, '+${e.value.round()}');
+            _shake(3);
             app.buzz(3);
           }
         case Ev.boss:
-          _say(Shout.boss, app.s.enemyName(e.id), app.s.bossGoal);
-          app.sfx.play('gong');
+          _say(Shout.boss, app.s.enemyName(e.id), sim.endless ? app.s.bossOnRoad : app.s.bossGoal);
+          app.sfx.play('boss');
           app.buzz(3);
-          _arrive = 1;
+        case Ev.falcon || Ev.net:
+          _flights.add(_Flight(e.foe!, net: e.type == Ev.net));
+          app.sfx.play('whoosh', volume: 0.7);
+        case Ev.windUp:
+          if (!_rockTold) _say(Shout.head, app.s.shootRock);
+          _rockTold = true;
+          app.sfx.play('grit', volume: 0.6);
+        case Ev.rock:
+          app.sfx.play('whoosh', volume: 0.9);
+        case Ev.rockBreak:
+          fx.stones(e.x, e.y, 16);
+          if (e.value > 0) {
+            fx.word('+${e.value.round()}', e.x, e.y + 18);
+            fx.coins(e.x, e.y, 3);
+          }
+          app.sfx.play('rock', volume: 0.8);
+          app.buzz(1);
+        case Ev.rockLand:
+          fx.stones(e.x, e.y, 14);
+          fx.dust(e.x, sim.groundAt(e.x), 1);
+          app.sfx.play('rock');
+          app.buzz(3);
+          _shake(8);
+        case Ev.call:
+          fx.word(app.s.callMen, e.x, sim.groundAt(e.x) + enemies[e.id]!.h + 14, size: 22, color: const Color(0xFFFFF4DC));
+          app.sfx.play('knock', volume: 0.8);
         case Ev.levelUp:
           app.sfx.play('levelup', volume: 0.8);
           _mission(MissionKind.power, e.value.round());
@@ -270,7 +407,7 @@ class RunGame extends Game {
           fx.wind(sim.groundAt(heroX));
           app.sfx.play('upgrade_rate');
           app.buzz(3);
-          _shake = 5;
+          _shake(5);
         case Ev.newBest:
           _say(Shout.best, app.s.newBest);
           app.sfx.play('pick', volume: 0.7);
@@ -279,25 +416,65 @@ class RunGame extends Game {
             _stuck.add(_Stuck(e.x, e.y, e.angle));
           }
           fx.specks(e.x, e.y, 3, const Color(0xFFE2B47E), 70);
+        case Ev.lap:
+          _mission(MissionKind.bosses, 1);
+          _left = scenery;
+          scenery = Scenery(art, sim.era.id);
+          _fade = 0;
+          _say(Shout.world, app.s.eraName(sim.era.id), app.s.tougher);
+          app.sfx.play('explosion', volume: 0.9);
+          app.sfx.play('levelup', volume: 0.9);
+          app.buzz(3);
+          _shake(9);
+          _slow = 0.7;
+          if (daily == null) _spill = 1.7;
         case Ev.win:
           _result = app.finishRunAfter(() => _mission(MissionKind.bosses, 1));
           app.sfx.play('explosion', volume: 0.9);
           app.sfx.play('win', volume: 0.9);
           app.buzz(3);
-          _shake = 9;
+          _shake(9);
+          _look(1.13, e.x - 60, sim.groundAt(e.x) + 40);
         case Ev.lose:
           _result = app.finishRunAfter(() {});
           app.sfx.play('gameover', volume: 0.8);
           app.buzz(3);
-          _shake = 6;
+          _shake(6);
+          _look(1.16, heroX, sim.groundAt(heroX) + 50);
       }
     }
     sim.events.clear();
+    final d = daily;
+    if (d != null && !ended && d.stars(sim.metres) > stars) {
+      stars++;
+      _say(Shout.treasure, app.s.starWon, app.s.metres(d.goals[stars - 1]));
+      app.sfx.play('mission');
+      app.buzz(3);
+    }
     final p = (sim.progress * 100).floor();
-    if (p > _percent && !ended) {
+    if (p > _percent && !ended && !sim.endless) {
       _percent = p;
       _mission(MissionKind.distance, p);
     }
+  }
+
+  void _hit(SimEvent e) {
+    if (e.id == 'rock') {
+      fx.stones(e.x, e.y, 5);
+      return;
+    }
+    fx.hit(e.x, e.y, head: e.head, crit: e.crit);
+    final foe = e.foe;
+    if (foe != null) _feel.putIfAbsent(foe.uid, _Feel.new).lean.push((e.head || e.crit ? 3.4 : 2.0) * (foe.def.isBoss ? 0.4 : 60 / math.max(60, foe.def.h)));
+    if (e.id == 'falcon') {
+      app.buzz(1);
+      return;
+    }
+    if (e.crit) fx.word('${e.value.toStringAsFixed(e.value < 10 ? 1 : 0)}!', e.x, e.y + 16, size: 21, color: const Color(0xFFFF8A3D));
+    if (e.head) app.buzz(0);
+    _stickIn(e);
+    if (e.head) _mission(MissionKind.headshots, 1);
+    if (sim.streak > 0) _mission(MissionKind.streak, sim.streak);
   }
 
   void _stickIn(SimEvent e) {
@@ -309,15 +486,30 @@ class RunGame extends Game {
 
   void _fall(SimEvent e) {
     final f = e.foe!;
-    _bodies.add(_Body(f.def, f.x, e.y - sim.groundAt(e.x), f.step, f.seed, _inFoe.remove(f.uid) ?? const []));
+    _bodies.add(_Body(f.def, f.x, e.y - sim.groundAt(e.x), f.step, f.seed, _inFoe.remove(f.uid) ?? const [])..push = f.def.isBoss ? 0 : (e.head ? 150 : 90));
+    _feel.remove(f.uid);
+    if (f.def.flies) fx.feathers(f.x, e.y + f.def.h * 0.5, 9);
     if (_bodies.length > 30) _bodies.removeAt(0);
   }
+
+  void _moveFlights(double dt) {
+    if (sim.phase == Phase.choosing || sim.phase == Phase.countdown || sim.freeze > 0) return;
+    for (final f in _flights) {
+      f.t += dt;
+      if (f.at == null && f.t >= (f.net ? netFlight : falconFlight)) f.at = _middle(f.foe);
+    }
+    _flights.removeWhere((f) => f.t > (f.net ? netFlight : 1.7));
+  }
+
+  (double, double) _middle(Enemy e) => (e.x, sim.enemyBase(e) + e.def.h * 0.6);
 
   void _moveBodies(double dt) {
     final walking = sim.phase == Phase.running && sim.freeze <= 0;
     for (final b in _bodies) {
       b.t += dt;
       if (walking) b.x += walkSpeed * dt;
+      b.x += b.push * dt;
+      b.push *= math.exp(-6 * dt);
       final fallTime = b.def.isBoss ? 0.9 : 0.42;
       if (b.def.flies && b.up > 0) {
         b.up -= (60 + b.t * 520) * dt;
@@ -330,27 +522,34 @@ class RunGame extends Game {
         final x = b.x + (_human(b.def) ? b.def.h * 0.4 : 0);
         fx.dust(x, sim.groundAt(x), b.def.isBoss ? 2.2 : 0.7);
         if (b.def.isBoss) {
-          fx.crumble(x, sim.groundAt(x));
+          if (b.def.id == 'golem') fx.crumble(x, sim.groundAt(x));
           fx.dust(x + 50, sim.groundAt(x), 1.8);
-          _shake = 10;
+          _shake(10);
+          app.buzz(3);
         }
       }
     }
     _bodies.removeWhere((b) => b.x > stageW + b.def.h + 40);
+    if (_spill <= 0 || !walking) return;
+    _spill -= dt;
+    _pourCoins(dt);
+  }
+
+  /// Coins roll out of the beaten boss.
+  void _pourCoins(double dt) {
+    _pour -= dt;
+    if (_pour > 0) return;
+    _pour = 0.16;
+    for (final b in _bodies.where((b) => b.def.isBoss && b.t > 0.4 && b.x < stageW)) {
+      fx.coins(b.x + 40, sim.groundAt(b.x) + 40, 5);
+      app.sfx.play('coin', volume: 0.35);
+    }
   }
 
   void _afterEnd(double dt) {
     _endT += dt;
-    if (sim.phase == Phase.won) {
-      _pour -= dt;
-      if (_pour <= 0 && _endT > 0.5 && _endT < 2.2) {
-        _pour = 0.16;
-        for (final b in _bodies.where((b) => b.def.isBoss)) {
-          fx.coins(b.x + 40, sim.groundAt(b.x) + 40, 5);
-          app.sfx.play('coin', volume: 0.35);
-        }
-      }
-    }
+    if (_endT > 1.9) _look(1);
+    if (sim.phase == Phase.won && _endT > 0.5 && _endT < 2.2) _pourCoins(dt);
     if (!_reported && _endT > (sim.phase == Phase.won ? 3.0 : 2.3)) {
       _reported = true;
       onEnd(_result!);
@@ -362,15 +561,27 @@ class RunGame extends Game {
   @override
   void render(Canvas canvas) {
     final c = canvas;
+    final jolt = (calm ? 0.25 : 1) * 11 * _tremble * _tremble, push = calm ? 0.0 : _camera.at;
+    final dx = -push + jolt * (0.6 * math.sin(_t * 67) + 0.4 * math.sin(_t * 109 + 2)), dy = 0.35 * push + jolt * 0.7 * (0.6 * math.sin(_t * 83 + 1) + 0.4 * math.sin(_t * 121));
     c.save();
-    if (_shake > 0) c.translate(_shake * math.sin(_t * 71), _shake * 0.7 * math.sin(_t * 93 + 1));
+    c.translate(dx, dy);
+    if (_zoom > 1.0005) {
+      c.translate(_zoomAt.dx, _zoomAt.dy);
+      c.scale(_zoom);
+      c.translate(-_zoomAt.dx, -_zoomAt.dy);
+    }
     c.save();
     // a little larger than the view, so shaking never shows an edge
+    final edge = 1 + 2.4 * math.max(dx.abs() / w, dy.abs() / h);
     c.translate(w / 2, h / 2);
-    c.scale(_shake > 0 ? 1.0 + 0.0035 * _shake : 1);
+    c.scale(edge);
     c.translate(-w / 2, -h / 2);
-    scenery.behind(c, w, h, baseY, sim.scroll);
-    scenery.ground(c, w, h, baseY, sim.scroll, _ox);
+    _drawWorld(c, _left ?? scenery);
+    if (_left != null) {
+      c.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, smooth(_fade)));
+      _drawWorld(c, scenery);
+      c.restore();
+    }
     c.restore();
 
     for (final b in _bodies) {
@@ -391,11 +602,30 @@ class RunGame extends Game {
     for (final s in sim.shots) {
       _drawShot(c, s);
     }
-    fx.render(c, sx, sy, counter);
-    if (!light) scenery.inFront(c, w, h, sim.scroll);
+    for (final r in sim.rocks) {
+      _boulder(c, sx(r.x), sy(r.y), 1, -r.t * 5);
+    }
+    for (final f in _flights) {
+      _drawFlight(c, f);
+    }
+    // the counter keeps its place while the camera moves
+    fx.render(c, sx, sy, _zoomAt + (counter - Offset(dx, dy) - _zoomAt) / _zoom);
+    if (!light) (_left != null && _fade < 0.5 ? _left! : scenery).inFront(c, w, h, sim.scroll);
+    if (_left != null && _fade < 0.5) {
+      _left!.air.near(c, w, h, baseY, _t, 1 - 2 * _fade, light: light);
+    } else {
+      scenery.air.near(c, w, h, baseY, _t, _left != null ? sim.progress * (2 * _fade - 1) : (sim.phase == Phase.won ? 1 : sim.progress), light: light);
+    }
+    _drawLights(c);
     c.restore();
     _drawDanger(c);
     if (lesson) _drawLesson(c);
+  }
+
+  void _drawWorld(Canvas c, Scenery s) {
+    // the rain in the mountains hides the sun
+    s.behind(c, w, h, baseY, sim.scroll, _t, sun: s.air.world == 2 ? 1 - 0.75 * smooth((sim.progress - 0.3) / 0.25) : 1);
+    s.ground(c, w, h, baseY, sim.scroll, _ox);
   }
 
   void _image(Canvas c, String name, Rect to, {ColorFilter? tint, double alpha = 1}) {
@@ -409,6 +639,12 @@ class RunGame extends Game {
         ..colorFilter = tint
         ..color = Color.fromRGBO(255, 255, 255, alpha),
     );
+  }
+
+  /// A picture around the point (0, 0), [size] times its own size.
+  void _middleOf(Canvas c, String name, double size, {double alpha = 1}) {
+    final (iw, ih) = spriteSize[name]!;
+    _image(c, name, Rect.fromCenter(center: Offset.zero, width: iw * size, height: ih * size), alpha: alpha);
   }
 
   void _shadow(Canvas c, double x, double width, [double alpha = 0.26]) => c.drawOval(
@@ -426,32 +662,47 @@ class RunGame extends Game {
     c.restore();
   }
 
+  void _boulder(Canvas c, double x, double y, double size, double turn) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(turn);
+    _middleOf(c, 'fx_boulder', size);
+    c.restore();
+  }
+
+  static const _fire = Color(0xFFFFB24A);
+
   void _drawShot(Canvas c, Shot s) {
-    final a = math.atan2(s.vy, s.vx), x = sx(s.x), y = sy(s.y);
-    final len = _bow ? 46.0 : 90.0, from = Offset(x - math.cos(a) * len, y + math.sin(a) * len), to = Offset(x, y);
-    final hot = sim.power(Power.burn) > 0;
-    c.drawLine(
-      from,
-      to,
-      Paint()
-        ..strokeWidth = _bow ? 2.2 : 4
-        ..strokeCap = StrokeCap.round
-        ..shader = Gradient.linear(from, to, [const Color(0x00FFFFFF), hot ? const Color(0xCCFF8A2B) : (_bow ? const Color(0x99FFF6DC) : const Color(0xCCFFD069))]),
-    );
+    final a = math.atan2(s.vy, s.vx), k = _bow ? 1.0 : (sim.arm.pellets > 1 ? 0.6 : 1.0);
+    final len = _bow ? 104.0 : 130.0 * k, half = _bow ? 2.6 : 3.1 * k;
+    c.save();
+    c.translate(sx(s.x), sy(s.y));
+    c.rotate(-a);
+    // a tail that gets thinner, never longer than the way flown
+    final (mx, my) = sim.muzzle(sim.aim);
+    final flown = math.min(len, math.sqrt((s.x - mx) * (s.x - mx) + (s.y - my) * (s.y - my)));
+    final from = _bow ? -30.0 : -2.0;
+    if (flown > 6 - from) {
+      final tail = Path()
+        ..moveTo(from, -half)
+        ..lineTo(-flown, 0)
+        ..lineTo(from, half)
+        ..close();
+      c.drawPath(
+        tail,
+        Paint()
+          ..blendMode = _bow ? BlendMode.srcOver : BlendMode.plus
+          ..shader = Gradient.linear(Offset(-flown, 0), Offset(from, 0), [const Color(0x00FFFFFF), _bow ? const Color(0xB3FFF6DC) : const Color(0xE6FFC05A)]),
+      );
+    }
     if (_bow) {
-      _arrow(c, x, y, a);
+      _arrow(c, 0, 0, 0);
     } else {
+      scenery.air.spot(c, -3, 0, 17 * k, 11 * k, _fire.withValues(alpha: 0.75), blend: BlendMode.plus);
       final (bw, bh) = spriteSize['fx_ball']!;
-      c.save();
-      c.translate(x, y);
-      c.rotate(-a);
-      _image(c, 'fx_ball', Rect.fromLTWH(-bw * 0.8, -bh * 0.4, bw * 0.8, bh * 0.8));
-      c.restore();
+      _image(c, 'fx_ball', Rect.fromLTWH(-bw * 0.8 * k, -bh * 0.4 * k, bw * 0.8 * k, bh * 0.8 * k));
     }
-    if (hot) {
-      final (fw, fh) = spriteSize['fx_flame1']!;
-      _image(c, 'fx_flame${(_t * 14).floor() % 4}', Rect.fromLTWH(x - fw * 0.2, y - fh * 0.32, fw * 0.4, fh * 0.4));
-    }
+    c.restore();
   }
 
   void _drawFoe(Canvas c, Enemy e) {
@@ -459,34 +710,102 @@ class RunGame extends Game {
     _shadow(c, e.x, d.w * (d.flies ? 0.5 : 0.8) * (1 - (up / 400).clamp(0, 0.6)), d.flies ? 0.18 : 0.28);
     c.save();
     c.translate(sx(e.x), sy(base) + (d.flies ? 0 : 2));
-    c.rotate(Creature.rock(e));
-    if (d.isBoss && _arrive > 0) _arrive = math.max(0, _arrive - 0.02);
-    _creatures[d.id]!.draw(c, e.step, e.seed, tint: e.flash > 0 ? const ColorFilter.mode(Color(0x99FFFFFF), BlendMode.srcATop) : null);
+    final lean = _feel[e.uid]?.lean.at ?? 0;
+    c.rotate(Creature.rock(e) + 0.05 * e.lifting + 0.62 * lean);
+    c.scale(1 - 0.9 * lean, 1 + 0.55 * lean);
+    final boulder = d.throws && sim.phase == Phase.running ? _boulderOf(e) : null;
+    if (boulder != null && d.id == 'chief') _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
+    _creature(d.id).draw(c, e.step, e.seed, tint: e.flash > 0 ? const ColorFilter.mode(Color(0x99FFFFFF), BlendMode.srcATop) : null);
+    if (boulder != null && d.id != 'chief') _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
     for (final (ax, ay, a) in _inFoe[e.uid] ?? const <(double, double, double)>[]) {
       _arrow(c, ax, -ay, a, sink: 0.7);
     }
-    if (e.burn > 0) _flames(c, e);
+    if (e.sting > 0) _thorns(c, e);
+    if (e.net > 0) _net(c, e);
     c.restore();
-    if (!d.isBoss && e.hp < e.maxHp) _bar(c, sx(e.x), sy(base) - d.h - (d.id == 'ibex' ? 6 : 9), math.max(30, d.w * 0.5), e.hp / e.maxHp);
+    if (!d.isBoss && e.hp < e.maxHp) _bar(c, sx(e.x), sy(base) - d.h - (d.id == 'ibex' ? 6 : 9), math.max(30, d.w * 0.5), e.hp / e.maxHp, _feel[e.uid]?.bar ?? 0);
   }
 
-  /// A few painted flames of different sizes, scattered over the body.
-  void _flames(Canvas c, Enemy e) {
-    final b = e.def.box, w = e.def.w, h = e.def.h, n = e.def.isBoss ? 7 : (h > 70 ? 5 : 4), fade = math.min(1.0, e.burn * 2);
+  /// Where a giant holds his boulder, from his feet, and its size. The chief
+  /// always has the next one ready; the golem picks one up from the sand.
+  (double, double, double)? _boulderOf(Enemy e) {
+    final (x, y) = sim.rockAt(e);
+    final toX = x - e.x, toY = sim.enemyBase(e) - y, k = smooth(e.lifting);
+    if (e.def.id == 'chief') {
+      final age = throwEvery - e.act;
+      return age < 1 ? null : (toX, toY - 5 * k, math.min(1, (age - 1) * 4));
+    }
+    if (k <= 0) return null;
+    final fromX = -e.def.w * 0.42, fromY = -14.0;
+    return (fromX + (toX - fromX) * k, fromY + (toY - fromY) * k, 0.7 + 0.3 * k);
+  }
+
+  /// Acacia twigs caught in the fur or the clothes.
+  void _thorns(Canvas c, Enemy e) {
+    final b = e.def.box, w = e.def.w, h = e.def.h, n = e.def.isBoss ? 5 : (h > 70 ? 4 : 3), left = math.min(1.0, e.sting * 2);
     for (var i = 0; i < n; i++) {
       final r1 = (math.sin(e.uid * 12.9 + i * 78.2) * 43758.5).abs() % 1, r2 = (math.sin(e.uid * 39.3 + i * 11.1) * 24634.6).abs() % 1;
-      final size = (10 + 11 * r2) * (h > 100 ? 1.4 : 1) * (0.85 + 0.15 * math.sin(_t * 13 + i * 2)) * fade;
-      final x = (b.$1 + (b.$3 - b.$1) * ((i + 0.2 + 0.6 * r1) / n) - 0.5) * w, y = -h + (b.$2 + (b.$4 - b.$2) * (0.25 + 0.6 * r2)) * h;
-      final name = 'fx_flame${((_t * 9).floor() + i) % 4}';
-      final (fw, fh) = spriteSize[name]!;
-      final wide = size * fw / fh;
-      _image(c, name, Rect.fromLTWH(x - wide / 2, y - size, wide, size));
+      final x = (b.$1 + (b.$3 - b.$1) * ((i + 0.2 + 0.6 * r1) / n) - 0.5) * w, y = -h + (b.$2 + (b.$4 - b.$2) * (0.2 + 0.5 * r2)) * h;
+      c.save();
+      c.translate(x, y);
+      c.rotate(r1 * 5 + 0.08 * math.sin(_t * 16 + i));
+      _middleOf(c, 'fx_thorns', (h > 100 ? 0.62 : 0.42) * (0.85 + 0.3 * r2), alpha: left);
+      c.restore();
     }
   }
 
-  void _bar(Canvas c, double x, double y, double width, double part) {
+  void _net(Canvas c, Enemy e) {
+    final (nw, nh) = spriteSize['fx_net']!;
+    final d = e.def;
+    c.save();
+    c.translate(0, -d.h * 0.55);
+    c.scale(d.w * 1.02 / nh, d.h * 1.22 / nw);
+    c.rotate(math.pi / 2 + 0.03 * math.sin(_t * 20));
+    _middleOf(c, 'fx_net', 1, alpha: math.min(1, e.net * 3));
+    c.restore();
+  }
+
+  void _drawFlight(Canvas c, _Flight f) {
+    if (f.net) {
+      final (tx, ty) = _middle(f.foe);
+      final k = f.t / netFlight, fromX = heroX + 34, fromY = sim.groundAt(heroX) + 82;
+      c.save();
+      c.translate(sx(fromX + (tx - fromX) * k), sy(fromY + (ty - fromY) * k + 34 * math.sin(math.pi * k)));
+      c.rotate(-0.5 + 1.2 * k);
+      _middleOf(c, 'fx_net', 0.35 + 0.65 * k);
+      c.restore();
+      return;
+    }
+    final double x, y, tilt;
+    final String pic;
+    final hit = f.at;
+    if (hit == null) {
+      // down from the sky behind the hero, claws first
+      final (tx, ty) = _middle(f.foe);
+      final k = f.t / falconFlight, fromX = -_ox - 40, fromY = 330.0;
+      x = fromX + (tx - fromX) * k;
+      y = fromY + (ty + 8 - fromY) * math.sin(k * math.pi / 2);
+      tilt = 0.55 * (1 - k);
+      pic = 'fx_falcon0';
+    } else {
+      final u = f.t - falconFlight;
+      x = hit.$1 + 210 * u;
+      y = hit.$2 + 8 + 130 * u + 190 * u * u;
+      tilt = -0.5 * math.min(1, u * 5);
+      pic = (f.t * 9).floor().isEven ? 'fx_falcon1' : 'fx_falcon0';
+    }
+    c.save();
+    c.translate(sx(x), sy(y));
+    c.rotate(tilt);
+    _middleOf(c, pic, 1.05);
+    c.restore();
+  }
+
+  void _bar(Canvas c, double x, double y, double width, double part, double late) {
     final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, y), width: width, height: 6.5), const Radius.circular(3.3));
     c.drawRRect(r, Paint()..color = _ink);
+    // the part he just lost stays white for a moment
+    if (late > part) c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(r.left + 1.4, r.top + 1.4, (width - 2.8) * late.clamp(0, 1), 3.7), const Radius.circular(1.8)), Paint()..color = const Color(0xFFFFF4DC));
     final fill = Rect.fromLTWH(r.left + 1.4, r.top + 1.4, (width - 2.8) * part.clamp(0, 1), 3.7);
     c.drawRRect(RRect.fromRectAndRadius(fill, const Radius.circular(1.8)), Paint()..color = Color.lerp(const Color(0xFFE5432B), const Color(0xFFF7B733), part)!);
   }
@@ -494,14 +813,16 @@ class RunGame extends Game {
   static bool _human(EnemyDef d) => d.isBoss || d.motion == Motion.run || d.motion == Motion.walk || d.motion == Motion.stomp;
 
   void _drawBody(Canvas c, _Body b) {
-    final d = b.def, t = (b.t / (d.isBoss ? 0.9 : 0.42)).clamp(0.0, 1.0), e = t * t * (1.9 - 0.9 * t);
+    final d = b.def, time = d.isBoss ? 0.9 : 0.42, t = (b.t / time).clamp(0.0, 1.0);
+    // down, up a little once more, and still
+    final after = ((b.t - time) / 0.22).clamp(0.0, 1.0), e = t * t * (1.9 - 0.9 * t) - (d.isBoss ? 0.03 : 0.055) * math.sin(math.pi * after);
     final g = sim.groundAt(b.x);
     const dim = ColorFilter.mode(Color(0x4D5A3520), BlendMode.srcATop);
     c.save();
     if (_human(d)) {
       _shadow(c, b.x + d.h * 0.4 * e, d.w * 0.7 + d.h * 0.4 * e);
       // falls on his back, away from the hero
-      c.translate(sx(b.x) + d.w * 0.2 * e, sy(g) - ((d.box.$3 - 0.5) * d.w - 2) * e);
+      c.translate(sx(b.x) + d.w * 0.2 * e, sy(g) - ((d.box.$3 - 0.5) * d.w - 2) * e - (d.isBoss ? 0 : 13 * math.sin(math.pi * t)));
       c.rotate(e * 1.5);
     } else {
       _shadow(c, b.x, d.w * 0.8);
@@ -511,7 +832,8 @@ class RunGame extends Game {
       c.scale(1, math.cos(math.pi * e));
       c.translate(0, d.h / 2);
     }
-    _creatures[d.id]!.draw(c, b.step, b.seed, tint: b.t > 0.1 ? dim : null, still: b.t > 0.3);
+    final tint = b.t < 0.06 ? const ColorFilter.mode(Color(0xCCFFFFFF), BlendMode.srcATop) : (b.t > 0.1 ? dim : null);
+    _creature(d.id).draw(c, b.step, b.seed, tint: tint, still: b.t > 0.3);
     for (final (ax, ay, a) in b.arrows) {
       _arrow(c, ax, -ay, a, sink: 0.7);
     }
@@ -523,79 +845,145 @@ class RunGame extends Game {
     _shadow(c, k.x, 40);
     c.save();
     c.translate(sx(k.x), sy(sim.groundAt(k.x)) + 3 - 60 * drop * drop);
+    if (k.golden) {
+      // light around the chest that ten headshots in a row have earned
+      const at = Offset(0, -24);
+      c.drawCircle(at, 54, Paint()..shader = Gradient.radial(at, 54, const [Color(0xD9FFE28A), Color(0x00FFE28A)]));
+      c.drawPath(star8(at, 34, _t * 0.8), Paint()..color = const Color(0x66FFF4C2));
+      c.scale(1.22);
+    }
     c.rotate(wiggle);
     _image(c, open ? 'ic_chest_open' : 'ic_chest', const Rect.fromLTWH(-23, -44, 46, 46));
     c.restore();
   }
 
+  /// What his arms do at this moment.
+  Arms get _arms => _bow ? Arms.bow(sim.reload, fresh: sim.fired == 0, rate: sim.fireRate) : Arms.gun(sim.sinceShot, 1 / sim.fireRate);
+
   void _drawHero(Canvas c) {
     final x = sx(heroX), y = sy(sim.groundAt(heroX)) + 2;
     if (sim.phase == Phase.lost) return _drawLoss(c, x, y);
     if (sim.phase == Phase.won && _endT > 0.55) {
-      final (hw, hh) = spriteSize['hero_win']!;
       final jump = 16 * math.sin(math.pi * ((_endT * 1.5) % 1)).abs() * (_endT < 2.6 ? 1 : 0);
-      _shadow(c, heroX, 52);
-      _image(c, 'hero_win', Rect.fromLTWH(x - hw / 2, y - hh - jump, hw, hh));
+      _shadow(c, heroX, 52 - jump * 0.7);
+      c.save();
+      c.translate(x, y - jump);
+      // a little pressed together when he lands
+      final land = 0.05 * math.pow(1 - jump / 16, 4) * (_endT < 2.6 ? 1 : 0);
+      c.scale(1 + land, 1 - land);
+      hero.win(c);
+      c.restore();
       return;
     }
     _shadow(c, heroX, 56);
-    final walking = sim.phase == Phase.running && !held && !lesson;
-    final beat = sim.time / 0.21, frame = walking || sim.time > 0 ? 1 + beat.floor() % 4 : 1;
-    final bob = walking ? 1.1 * math.sin(beat * math.pi).abs() : 0.8 * math.sin(_t * 2.2);
-    final kick = !_bow && sim.sinceShot < 0.12 ? 3.4 * (1 - sim.sinceShot / 0.12) : 0.0;
-    final low = heroPart['low_$frame']!;
-    _image(c, 'hero_low_$frame', Rect.fromLTWH(x + low.$1, y - waistY + low.$2, low.$3, low.$4));
-    final String pose;
-    var level = 0.0;
-    if (_bow) {
-      final r = sim.reload;
-      pose = r < 0.2 ? 'draw1' : (r < 0.45 ? 'draw2' : (r < 0.7 ? 'draw3' : 'draw4'));
-    } else {
-      final s = sim.sinceShot;
-      pose = s < 0.12 ? 'musket2' : (s < 0.5 ? 'musket3' : 'musket1');
-      level = 4 * math.pi / 180; // the painted barrel points up a little
-    }
-    final up = heroPart[pose]!;
+    final dizzy = sim.stun > 0 && !ended;
+    final bob = 1.2 * _walk * -math.cos(4 * math.pi * _phase) + 0.8 * (1 - _walk) * math.sin(_t * 2.2);
+    final twang = _bow && sim.sinceShot < 0.4 ? 3.4 * math.exp(-sim.sinceShot * 11) * math.sin(sim.sinceShot * 95) : 0.0;
+    final here = sim.groundAt(heroX);
     c.save();
-    c.translate(x - kick, y - waistY - bob);
-    c.rotate(-_shownAim + level);
-    _image(c, 'hero_${pose}_$look', Rect.fromLTWH(up.$1, up.$2, up.$3, up.$4));
+    c.translate(x, y - waistY);
+    hero.legs(c, _phase, _walk, (dx) => sim.groundAt(heroX + dx) - here);
+    final back = _recoil.at, ca = math.cos(sim.aim), sa = math.sin(sim.aim);
+    c.translate(-back * ca, -bob + back * sa);
+    c.rotate(_turned - _rise.at + (dizzy ? 0.07 * math.sin(_t * 11) : 0));
+    hero.body(c, _arms, twang: twang, t: _t);
     c.restore();
-    if (!_bow && sim.sinceShot < 0.09 && sim.time > 0) {
+    _drawGlint(c);
+    if (dizzy) {
+      for (var i = 0; i < 4; i++) {
+        final a = _t * 5 + i * math.pi / 2, at = Offset(x + 24 * math.cos(a), y - 108 + 7 * math.sin(a));
+        c.drawPath(star8(at, 6.4, _t * 3), Paint()..color = _ink);
+        c.drawPath(star8(at, 4.4, _t * 3), Paint()..color = const Color(0xFFFFD75E));
+      }
+    }
+    if (!_bow && sim.sinceShot < _flashTime && sim.time > 0 && !ended) {
       final (mx, my) = sim.muzzle(sim.aim);
-      final k = 0.75 + sim.sinceShot * 6;
       final (fw, fh) = spriteSize['fx_muzzle']!;
+      final t = sim.sinceShot / _flashTime, k = (0.95 + 0.35 * _flashSeed) * (0.8 + 0.5 * math.sqrt(t)), left = math.min(1.0, (1 - t) * 2.2);
       c.save();
-      c.translate(sx(mx), sy(my));
-      c.rotate(-sim.aim);
-      _image(c, 'fx_muzzle', Rect.fromLTWH(-6, -fh * k / 2, fw * k, fh * k));
+      c.translate(sx(mx) - _recoil.at, sy(my));
+      c.rotate(-sim.aim + 0.12 * (_flashSeed - 0.5));
+      if (_flashSeed > 0.5) c.scale(1, -1);
+      _image(c, 'fx_muzzle', Rect.fromLTWH(-6, -fh * k / 2, fw * k * 1.15, fh * k), alpha: left);
       c.restore();
     }
   }
 
+  static const _flashTime = 0.11;
+
+  /// Firelight of the musket on him, on the sand and in the air. It is drawn
+  /// after the evening light, so it shines brighter the later it is.
+  void _drawLights(Canvas c) {
+    if (_bow || sim.sinceShot >= 0.2 || sim.time <= 0 || ended) return;
+    final (mx, my) = sim.muzzle(sim.aim);
+    final k = math.pow(1 - sim.sinceShot / 0.2, 1.6).toDouble(), x = sx(mx), air = scenery.air;
+    air.spot(c, x + 14, sy(my), 170, 130, _fire.withValues(alpha: 0.42 * k), blend: BlendMode.plus);
+    air.spot(c, x + 6, sy(my), 46, 40, const Color(0xFFFFF1C4).withValues(alpha: 0.8 * k), blend: BlendMode.plus);
+    air.spot(c, x + 20, sy(sim.groundAt(mx)) + 6, 150, 17, _fire.withValues(alpha: 0.5 * k), blend: BlendMode.plus);
+  }
+
+  /// Light runs over the arrowhead when the bow is fully drawn.
+  void _drawGlint(Canvas c) {
+    if (!_bow || sim.reload < 0.84 || sim.phase != Phase.running) return;
+    final k = math.sin(math.pi * (sim.reload - 0.84) / 0.16);
+    final (mx, my) = sim.muzzle(sim.aim);
+    final at = Offset(sx(mx) - 1, sy(my)), r = 7.5 * k, p = Path();
+    for (var i = 0; i < 8; i++) {
+      final a = i * math.pi / 4 + 0.5, d = i.isEven ? r : r * 0.2, q = at + Offset(math.cos(a) * d, math.sin(a) * d);
+      i == 0 ? p.moveTo(q.dx, q.dy) : p.lineTo(q.dx, q.dy);
+    }
+    c.drawPath(p..close(), Paint()..color = Color.fromRGBO(255, 252, 235, k));
+  }
+
   void _drawLoss(Canvas c, double x, double y) {
     final t = _endT * 0.8;
-    final String pic;
-    var dx = 0.0, up = 0.0;
+    final String pose;
+    String? before;
+    var dx = 0.0, up = 0.0, turn = 0.0, mix = 1.0;
     if (t < 0.32) {
-      pic = 'hero_hit';
-      dx = -26 * t / 0.32;
+      pose = 'hit';
+      dx = -26 * smooth(t / 0.32);
+      turn = -0.10 * smooth(t / 0.32);
     } else if (t < 0.85) {
-      pic = 'hero_fall';
+      pose = 'fall';
+      before = 'hit';
+      mix = (t - 0.32) / 0.12;
       final k = (t - 0.32) / 0.53;
       dx = -26 - 34 * k;
       up = 20 * math.sin(math.pi * k) + 8 * (1 - k);
+      turn = 0.14 * (1 - k) - 0.16 * k;
     } else {
-      pic = 'hero_down';
+      pose = 'down';
+      before = 'fall';
+      mix = (t - 0.85) / 0.07;
       dx = -62;
-      if (_arrive >= 0) {
-        _arrive = -1;
+      up = 5 * math.sin(math.pi * math.min(1, (t - 0.85) / 0.18));
+      if (!_down) {
+        _down = true;
         fx.dust(heroX + dx, sim.groundAt(heroX), 1);
+        _shake(3);
       }
     }
-    final (hw, hh) = spriteSize[pic]!;
-    _shadow(c, heroX + dx, hw * 0.8);
-    _image(c, pic, Rect.fromLTWH(x + dx - hw / 2, y - hh - up + (pic == 'hero_down' ? 4 : 0), hw, hh));
+    // the weapon slips out of his hands and comes to rest in front of him
+    final k = math.min(1.0, t / 0.7), lie = _bow ? math.pi / 2 : 0.0;
+    c.save();
+    c.translate(x + 26 + 34 * k, y - 80 * (1 - k * k) - 26 * math.sin(math.pi * k) - (_bow ? 4 : 3) * k);
+    c.rotate(lie * k + 2 * math.pi * k);
+    hero.loose(c);
+    c.restore();
+    final id = heroes[sim.loadout.hero].id;
+    _shadow(c, heroX + dx, spriteSize['h_${id}_$pose']!.$1 * 0.8);
+    void figure(String pose, double alpha) {
+      final (hw, hh) = spriteSize['h_${id}_$pose']!;
+      _image(c, hero.pic(pose), Rect.fromLTWH(-hw / 2, -hh - up + (pose == 'down' ? 4 : 0), hw, hh), alpha: alpha);
+    }
+
+    c.save();
+    c.translate(x + dx, y);
+    c.rotate(turn);
+    if (before != null && mix < 1) figure(before, 1 - mix);
+    figure(pose, before == null ? 1 : math.min(1, 0.35 + mix));
+    c.restore();
   }
 
   void _drawAimLine(Canvas c) {

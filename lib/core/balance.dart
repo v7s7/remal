@@ -19,16 +19,133 @@ const double walkSpeed = 30;
 const double enemySpeedScale = 1.6;
 const double aimMin = -30 * math.pi / 180, aimMax = 40 * math.pi / 180;
 
-enum Weapon { bow, musket }
+// ---- weapons ----
+
+enum WeaponKind { bow, gun }
+
+/// Every weapon can be used by every hero in every world. The numbers are for
+/// upgrade level 0. Around one normal hit a second is the yardstick.
+class WeaponDef {
+  const WeaponDef(
+    this.id,
+    this.kind, {
+    required this.damage,
+    required this.rate,
+    required this.cap,
+    required this.speed,
+    this.pierce = 0,
+    this.head = 0,
+    this.pellets = 1,
+    this.splash = 0,
+    this.price = 0,
+    this.atLevel = 0,
+  });
+
+  final int id;
+  final WeaponKind kind;
+
+  /// Damage of one hit, shots per second, and the most shots per second.
+  final double damage, rate, cap;
+  final double speed;
+
+  /// Enemies a shot passes through, and what a headshot adds to the damage.
+  final int pierce;
+  final double head;
+  final int pellets;
+
+  /// Share of the damage that enemies close to the hit take.
+  final double splash;
+
+  /// Gold it costs, or the weapon level that brings it.
+  final int price, atLevel;
+
+  bool get isBow => kind == WeaponKind.bow;
+}
+
+// The first caps (1.5 and 0.9) were reached at fire-rate level 3, which made
+// levels 4-12 and Quick Hands worthless. These caps keep every level useful.
+const weapons = [
+  WeaponDef(0, WeaponKind.bow, damage: 1, rate: 1, cap: 3.2, speed: 1500),
+  WeaponDef(1, WeaponKind.bow, damage: 0.70, rate: 1.5, cap: 4.4, speed: 1650, atLevel: 5),
+  WeaponDef(2, WeaponKind.bow, damage: 0.95, rate: 1, cap: 3.2, speed: 1600, head: 0.6, atLevel: 10),
+  WeaponDef(3, WeaponKind.bow, damage: 1.6, rate: 0.6, cap: 2, speed: 1900, pierce: 1, atLevel: 15),
+  WeaponDef(4, WeaponKind.gun, damage: 5 / 3, rate: 0.6, cap: 1.9, speed: 2400),
+  WeaponDef(5, WeaponKind.gun, damage: 3, rate: 0.36, cap: 1.2, speed: 3000, pierce: 1, price: 600),
+  WeaponDef(6, WeaponKind.gun, damage: 0.68, rate: 0.6, cap: 1.9, speed: 2300, pellets: 3, price: 1200),
+  WeaponDef(7, WeaponKind.gun, damage: 1.5, rate: 0.6, cap: 1.9, speed: 2400, splash: 0.5, price: 3000),
+];
+
+/// The musket that comes with the second world.
+const int firstGun = 4;
+const double splashRange = 60, pelletSpread = 0.045;
+
+/// How long the weapons are in his hands.
+const double bowLength = 71, gunLength = 56;
+
+// ---- heroes ----
+
+class HeroDef {
+  const HeroDef(this.id, {this.price = 0, this.afterEra = -1});
+
+  final String id;
+  final int price;
+
+  /// Comes with the first win of this world.
+  final int afterEra;
+}
+
+const heroes = [
+  HeroDef('archer'),
+  HeroDef('falconer', price: 300),
+  HeroDef('nokhatha', price: 900),
+  HeroDef('guard', afterEra: 2),
+  HeroDef('knight', price: 2500),
+];
+const int falconer = 1, nokhatha = 2, guard = 3, knight = 4;
+
+const outfitPrices = [0, 150, 350];
+
+const double falconEvery = 7, falconFlight = 0.45, falconHit = 1.6;
+const double netEvery = 9, netFlight = 0.3, netRange = 260, netHold = 2.2, netHoldBoss = 0.8;
+const double nokhathaGold = 0.15, guardRate = 0.92, knightHead = 0.6;
+
+/// Where the hands are in a picture of a hero, measured from his sash, y down:
+/// the hand on the string or trigger, and the hand under the arrow or barrel.
+((double, double), (double, double)) handsOf(int hero, String pose) {
+  final h = heroHands['${heroes[hero].id}_$pose']!;
+  final bow = pose.startsWith('draw');
+  return ((h.length > 6 ? h[6] : h[0] - 20, h.length > 6 ? h[7] : h[1] - 7), (h[0], h[1] - (bow ? 2.6 : 0)));
+}
+
+/// Angle of the arrow or barrel in a picture, y down.
+double axisOf(int hero, String pose) {
+  final (b, f) = handsOf(hero, pose);
+  return math.atan2(f.$2 - b.$2, f.$1 - b.$1);
+}
+
+/// Where shots leave the weapon at a level aim, measured from the sash, y up.
+(double, double) muzzleOf(int hero, WeaponDef weapon) => _muzzles[hero * 2 + (weapon.isBow ? 0 : 1)];
+
+final List<(double, double)> _muzzles = [
+  for (var h = 0; h < heroes.length; h++)
+    for (final bow in [true, false]) _muzzle(h, bow),
+];
+
+(double, double) _muzzle(int hero, bool bow) {
+  final pose = bow ? 'draw4' : 'musket1', a = -axisOf(hero, pose);
+  final (b, f) = handsOf(hero, pose);
+  final x = b.$1 * math.cos(a) - b.$2 * math.sin(a), y = b.$1 * math.sin(a) + b.$2 * math.cos(a);
+  final reach = math.sqrt((f.$1 - b.$1) * (f.$1 - b.$1) + (f.$2 - b.$2) * (f.$2 - b.$2));
+  if (bow) return (x + reach + 7, -y);
+  final g = weaponShape[firstGun];
+  return (x + gunLength * 0.8, -y + (g[2] - g[3]) * gunLength / g[0]);
+}
+
+// ---- worlds ----
 
 class EraDef {
   const EraDef({
     required this.id,
-    required this.weapon,
-    required this.damage,
-    required this.fireRate,
-    required this.fireCap,
-    required this.projectileSpeed,
     required this.hpMul,
     required this.length,
     required this.weak,
@@ -36,28 +153,16 @@ class EraDef {
     required this.tank,
     required this.flyer,
     required this.boss,
-    required this.muzzle,
   });
 
   final int id;
-  final Weapon weapon;
-  final double damage, fireRate, fireCap, projectileSpeed, hpMul, length;
+  final double hpMul, length;
   final String weak, medium, tank, flyer, boss;
-
-  /// Where shots leave the weapon, measured from the sash at a level aim.
-  final (double, double) muzzle;
 }
 
-// The original caps (1.5 and 0.9) were reached at fire-rate level 3, which made
-// levels 4-12 and Quick Hands worthless. These caps keep every level useful.
 const eras = [
   EraDef(
     id: 0,
-    weapon: Weapon.bow,
-    damage: 1,
-    fireRate: 1,
-    fireCap: 3.2,
-    projectileSpeed: 1500,
     hpMul: 1,
     length: 55,
     weak: 'scorpion',
@@ -65,25 +170,45 @@ const eras = [
     tank: 'ibex',
     flyer: 'kite',
     boss: 'golem',
-    muzzle: (38, 25.9),
   ),
   EraDef(
     id: 1,
-    weapon: Weapon.musket,
-    damage: 3.5,
-    fireRate: 0.6,
-    fireCap: 1.9,
-    projectileSpeed: 2400,
-    hpMul: 2,
+    hpMul: 1.15,
     length: 65,
     weak: 'corsair',
     medium: 'marine',
     tank: 'brute',
     flyer: 'crow',
     boss: 'captain',
-    muzzle: (45, 29.9),
+  ),
+  EraDef(
+    id: 2,
+    hpMul: 1.7,
+    length: 75,
+    weak: 'jackal',
+    medium: 'wolf',
+    tank: 'bear',
+    flyer: 'vulture',
+    boss: 'chief',
   ),
 ];
+
+// ---- the endless road: world after world until he is overrun ----
+
+/// Later laps skip the quiet beginning, and every lap multiplies the health of
+/// the enemies, so even the best player's run ends after some minutes.
+const double lapStart = 0.3, lapHp = 1.42;
+const double unitsPerMetre = 10;
+int roadBonus(int metres) => 2 + metres ~/ 20;
+
+// ---- bosses ----
+
+/// Giants throw a boulder this often. He raises his arms first, and the boulder
+/// can be shot down while it flies.
+const double throwEvery = 6.5, windUp = 0.9, rockFlight = 2.0, rockGravity = 260, rockR = 19, rockHp = 2, stunTime = 1.2;
+
+/// The captain calls two of his men this often.
+const double callEvery = 8;
 
 /// Push-back of a normal hit, as a share of the full shove.
 const double shoveMul = 0.2;
@@ -92,8 +217,8 @@ const double shoveMul = 0.2;
 /// this close behind it.
 const double headGrace = 16;
 
-/// Fire damage per second for each level, as a share of a normal hit.
-const double burnShare = 0.25;
+/// What thorns in the skin do per second for each level, as a share of a normal hit.
+const double thornShare = 0.25;
 
 /// How often each kind appears (tuned with tool/balance.dart so that a fresh
 /// player gets about half way).
@@ -136,6 +261,9 @@ class EnemyDef {
   double get h => spriteSize['en_$id']!.$2;
   bool get flies => rank == Rank.flyer;
   bool get isBoss => rank == Rank.boss;
+
+  /// Giants throw boulders; the captain calls his men instead.
+  bool get throws => id == 'golem' || id == 'chief';
 }
 
 const Map<String, EnemyDef> enemies = {
@@ -154,11 +282,21 @@ const Map<String, EnemyDef> enemies = {
   'marine': EnemyDef('marine', Rank.medium, Motion.walk,
       hp: 16, speed: 25, gold: 5, head: (0.44, 0.105), headR: 10, box: (0.10, 0.12, 0.86, 1)),
   'brute': EnemyDef('brute', Rank.tank, Motion.stomp,
-      hp: 40, speed: 18, gold: 12, head: (0.50, 0.155), headR: 11, box: (0.18, 0.14, 0.88, 1)),
+      hp: 40, speed: 18, gold: 12, head: (0.475, 0.135), headR: 11, box: (0.18, 0.14, 0.88, 1)),
   'crow': EnemyDef('crow', Rank.flyer, Motion.fly,
       hp: 8, speed: 52, gold: 3, head: (0.22, 0.60), headR: 7.5, box: (0.14, 0.48, 0.72, 0.92)),
   'captain': EnemyDef('captain', Rank.boss, Motion.stomp,
       hp: 220, speed: 11, gold: 80, head: (0.46, 0.165), headR: 13, box: (0.26, 0.12, 0.78, 1)),
+  'jackal': EnemyDef('jackal', Rank.weak, Motion.bound,
+      hp: 4, speed: 42, gold: 3, head: (0.14, 0.34), headR: 9, box: (0.10, 0.16, 0.86, 0.96)),
+  'wolf': EnemyDef('wolf', Rank.medium, Motion.bound,
+      hp: 13, speed: 36, gold: 6, head: (0.13, 0.35), headR: 11, box: (0.10, 0.12, 0.88, 0.96)),
+  'bear': EnemyDef('bear', Rank.tank, Motion.trot,
+      hp: 42, speed: 19, gold: 14, head: (0.13, 0.41), headR: 13, box: (0.10, 0.08, 0.95, 0.97)),
+  'vulture': EnemyDef('vulture', Rank.flyer, Motion.fly,
+      hp: 7, speed: 50, gold: 4, head: (0.09, 0.64), headR: 7.5, box: (0.10, 0.40, 0.70, 0.92)),
+  'chief': EnemyDef('chief', Rank.boss, Motion.stomp,
+      hp: 235, speed: 10.5, gold: 100, head: (0.44, 0.24), headR: 13, box: (0.16, 0.18, 0.86, 1)),
 };
 
 /// Height of the rolling ground above its base line at a point of the map.
@@ -169,13 +307,13 @@ double hill(double worldX) => 9 * math.sin(worldX * 0.0071) + 5 * math.sin(world
 enum Power {
   twin(3),
   pierce(3),
-  burn(3),
+  thorns(3),
   crit(3),
   marksman(2),
   quick(3),
   sandstorm(3),
   heavy(2),
-  luck(3),
+  trade(3),
   eagle(3),
   wind(2);
 
@@ -197,12 +335,22 @@ double weaponMul(int level) => 1 + 0.35 * level;
 double rateMul(int level) => 1 + 1.6 * (1 - math.pow(0.84, level));
 double incomeMul(int level) => 1 + 0.3 * level;
 
-/// 0-3: the look of the weapon changes every five levels.
-int weaponLook(int level) => math.min(3, level ~/ 5);
+/// The weapon level that brings the next bow, or null when he has them all.
+int? nextBowLevel(int level) {
+  for (final w in weapons) {
+    if (w.atLevel > level) return w.atLevel;
+  }
+  return null;
+}
 
 // ---- rewards ----
 
 const giftDays = [20, 30, 45, 60, 80, 110, 160];
 int giftAmount(int day, int erasUnlocked) => (giftDays[(day - 1) % 7] * (1 + 0.5 * (erasUnlocked - 1))).round();
 int winBonus(int era) => 25 + 25 * era;
+
+/// Treasure is earned, never left to chance: every tenth enemy drops a chest,
+/// and ten headshots in a row bring a golden one.
+const int chestEvery = 10, streakForTreasure = 10;
+const double chestGold = 15, treasureGold = 40;
 int lossBonus(double progress) => (2 + 10 * progress).round();

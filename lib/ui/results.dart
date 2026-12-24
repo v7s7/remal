@@ -17,6 +17,7 @@ class Results extends StatefulWidget {
 class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
   late final AnimationController _count = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
   double _clink = 0;
+  bool _copied = false;
 
   @override
   void initState() {
@@ -41,6 +42,10 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
     final r = widget.result, boss = r.sim.boss;
     if (r.won) return null;
     if (boss != null && boss.hp / boss.maxHp <= 0.5) return app.s.bossLeft(boss.def.id, (boss.hp / boss.maxHp * 100).ceil());
+    if (r.sim.endless) {
+      final short = r.bestBefore.round() - r.sim.metres;
+      return short > 0 && short <= 60 ? app.s.metresShort(short) : null;
+    }
     final short = ((r.bestBefore - r.sim.distance) * 100).ceil();
     return short > 0 && short <= 10 ? app.s.shortOfBest(short) : null;
   }
@@ -49,12 +54,21 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), s = app.s, r = widget.result, sim = r.sim, near = _nearMiss(app);
     final (goal, missing) = app.nextGoal;
-    final level = app.profile.level(goal) + 1;
+    final level = app.profile.level(goal) + 1, daily = r.daily, stars = daily?.stars(sim.metres) ?? 0;
     return Stack(alignment: Alignment.center, children: [
       const Shade(alpha: 0.66),
       if (r.won) const IgnorePointer(child: OverflowBox(maxWidth: 1200, maxHeight: 1200, child: Rays(size: 1000))),
-      PopIn(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+      // a win that opens something new needs the most room: it shrinks to fit
+      Padding(
+        padding: Stage.of(context).safe.copyWith(top: 8, bottom: 8),
+        child: PopIn(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (daily != null)
+            Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+              for (var i = 0; i < 3; i++) Padding(padding: EdgeInsets.fromLTRB(5, i == 1 ? 0 : 10, 5, 4), child: PopIn(delay: 0.2 + 0.2 * i, from: 0.2, child: StarMark(i < stars, size: 56))),
+            ]),
           if (r.won) InkWords(s.victory, size: 56, gradient: const [Color(0xFFFFF7C2), Color(0xFFF29A1F)]),
           Panel(
             width: 560,
@@ -65,17 +79,24 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                 builder: (context, _) => GoldText((r.total * Curves.easeOut.transform(_count.value)).round(), size: 58, color: Look.gold, plus: true),
               ),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Words('${r.won ? s.winBonus : s.lossBonus}: ', size: 15, weight: 600, color: Look.brown),
+                Words('${daily != null ? s.starGold : (r.won ? s.winBonus : (sim.endless ? s.roadBonus : s.lossBonus))}: ', size: 15, weight: 600, color: Look.brown),
                 Text('+${r.bonus}', textDirection: TextDirection.ltr, style: rubik(15, weight: 700, color: Look.brown)),
               ]),
               const SizedBox(height: 10),
               Row(children: [
-                _Stat(s.distance, '${(sim.distance * 100).floor()}%', best: r.newBest),
-                _Stat(s.kills, '${sim.kills}'),
-                _Stat(s.headshots, '${sim.headshots}'),
-                _Stat(s.bestStreak, '${sim.bestStreak}'),
+                for (final (i, stat) in [
+                  _Stat(s.distance, sim.endless ? s.metres(sim.metres) : '${(sim.distance * 100).floor()}%', best: r.newBest),
+                  _Stat(s.kills, '${sim.kills}'),
+                  _Stat(s.headshots, '${sim.headshots}'),
+                  _Stat(s.bestStreak, '${sim.bestStreak}'),
+                ].indexed)
+                  Expanded(child: PopIn(delay: 0.16 + 0.14 * i, from: 0.4, child: stat)),
               ]),
-              for (final m in r.missions.take(2))
+              if (r.opened.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _Opened(r.opened),
+              ],
+              for (final m in r.missions.take(r.opened.isEmpty ? 2 : 1))
                 Padding(
                   padding: const EdgeInsets.only(top: 7),
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -95,19 +116,64 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                 decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(12)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Pic(switch (goal) { Upgrade.weapon => 'ic_weapon', Upgrade.rate => 'ic_rate', Upgrade.income => 'ic_luck' }, width: 28, height: 28),
-                  const SizedBox(width: 9),
-                  Flexible(child: Words(missing == 0 ? s.canAfford(goal, level) : s.moreGold(missing, goal, level), size: 16, weight: 600)),
+                  if (daily != null) ...[
+                    const StarMark(true, size: 24),
+                    const SizedBox(width: 9),
+                    Flexible(child: Words(stars < 3 ? s.nextStar(daily.goals[stars] - sim.metres) : s.dailyBest(app.profile.bestOn(daily.day)), size: 16, weight: 600)),
+                  ] else ...[
+                    Pic(switch (goal) { Upgrade.weapon => 'ic_weapon', Upgrade.rate => 'ic_rate', Upgrade.income => 'ic_gold' }, width: 28, height: 28),
+                    const SizedBox(width: 9),
+                    Flexible(child: Words(missing == 0 ? s.canAfford(goal, level) : s.moreGold(missing, goal, level), size: 16, weight: 600)),
+                  ],
                 ]),
               ),
               const SizedBox(height: 12),
-              Chunky(height: 56, width: 230, pulse: true, onTap: app.closeResults, child: InkWords(s.cont, size: 27)),
+              if (daily != null)
+                Row(children: [
+                  Expanded(child: Chunky(height: 54, pulse: true, onTap: app.newDaily, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 23)))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Chunky(
+                      height: 54,
+                      colors: Look.amber,
+                      onTap: () {
+                        app.copyDaily(daily, sim.metres);
+                        setState(() => _copied = true);
+                      },
+                      child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(_copied ? s.copied : s.copyResult, size: 20)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Chunky(height: 54, colors: Look.teal, onTap: app.closeResults, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.cont, size: 23)))),
+                ])
+              else
+                Chunky(height: 56, width: 230, pulse: true, onTap: app.closeResults, child: InkWords(s.cont, size: 27)),
             ]),
           ),
-        ]),
+        ]))),
       ),
     ]);
   }
+}
+
+/// What this win opened: worlds, heroes and weapons.
+class _Opened extends StatelessWidget {
+  const _Opened(this.list);
+
+  final List<(String, String)> list;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 5, 12, 6),
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFE68F), Color(0xFFF6B540)]), borderRadius: BorderRadius.circular(13), border: Border.all(color: Look.ink, width: 2.2)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(children: [
+            Words(AppScope.of(context).s.opened, size: 17, big: true, color: const Color(0xFFB02B17)),
+            for (final (pic, name) in list) ...[const SizedBox(width: 14), Pic(pic, width: 32, height: 32), const SizedBox(width: 6), Words(name, size: 16, weight: 700)],
+          ]),
+        ),
+      );
 }
 
 class _Stat extends StatelessWidget {
@@ -117,11 +183,9 @@ class _Stat extends StatelessWidget {
   final bool best;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-        child: Column(children: [
+  Widget build(BuildContext context) => Column(children: [
           FittedBox(fit: BoxFit.scaleDown, child: Words(label, size: 14, weight: 600, color: Look.brown)),
           InkWords(value, size: 27, color: best ? Look.gold : Look.cream),
           if (best) FittedBox(fit: BoxFit.scaleDown, child: Words(AppScope.of(context).s.newBest, size: 13, weight: 700, color: const Color(0xFFB02B17))),
-        ]),
-      );
+      ]);
 }

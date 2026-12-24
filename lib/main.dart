@@ -43,6 +43,7 @@ class RimalApp extends StatefulWidget {
 class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
   late Art? _art = widget.art;
   double _loaded = 0;
+  bool _dressing = false;
 
   /// New for every visit, because the old screen is still fading out.
   var _home = GlobalKey<HomeScreenState>();
@@ -55,13 +56,33 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
     if (_art == null) _load();
   }
 
+  /// Pictures of the chosen hero, and of the hero in the run or the saved run.
+  Set<String> get _wanted {
+    final p = widget.app.profile;
+    return {
+      ...Art.show(p.hero, p.outfits[p.hero]),
+      ...Art.fight(p.hero, p.outfits[p.hero]),
+      for (final s in [widget.app.sim, widget.app.saved])
+        if (s != null) ...Art.fight(s.loadout.hero, s.loadout.outfit),
+    };
+  }
+
+  /// Normally they are there already; this is the safety net.
+  void _dress(Art art) {
+    if (_dressing) return;
+    _dressing = true;
+    art.need(_wanted).then((_) => mounted ? setState(() => _dressing = false) : null);
+  }
+
   Future<void> _load() async {
-    final art = await Art.load(onProgress: (v) => mounted ? setState(() => _loaded = v) : null);
+    final art = await Art.load(extra: _wanted, onProgress: (v) => mounted ? setState(() => _loaded = v) : null);
     if (mounted) setState(() => _art = art);
   }
 
   void _changed() {
-    if (widget.app.sim != null) _home = GlobalKey<HomeScreenState>();
+    if (widget.app.sim == null) return;
+    _home = GlobalKey<HomeScreenState>();
+    _art?.keepHeroes(_wanted);
   }
 
   @override
@@ -91,7 +112,12 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
         child: ListenableBuilder(
           listenable: widget.app,
           builder: (context, _) {
-            final app = widget.app, sim = app.sim, art = _art;
+            final app = widget.app, sim = app.sim;
+            var art = _art;
+            if (art != null && !art.hasAll(_wanted)) {
+              _dress(art);
+              art = null;
+            }
             return WidgetsApp(
               title: 'رمال 2',
               color: Look.brown,
@@ -104,17 +130,19 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
                   child: ColoredBox(
                     color: const Color(0xFF5B2A20),
                     child: StageFit(
-                      child: art == null
-                          ? _Loading(_loaded)
-                          : ArtScope(
-                              art: art,
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 320),
-                                child: sim == null
-                                    ? HomeScreen(key: _home, sheet: SheetKind.values.asNameMap()[hook['screen']])
-                                    : RunScreen(key: GlobalObjectKey<RunScreenState>(sim), sim: sim),
-                              ),
+                      child: Stack(fit: StackFit.expand, children: [
+                        if (art != null)
+                          ArtScope(
+                            art: art,
+                            child: StarDoor(
+                              child: sim == null
+                                  ? HomeScreen(key: _home, sheet: SheetKind.values.asNameMap()[hook['screen']], collection: hook['screen'] == 'collection')
+                                  : RunScreen(key: GlobalObjectKey<RunScreenState>(sim), sim: sim),
                             ),
+                          ),
+                        // fades away over the first screen
+                        Shown(art == null ? _Loading(_loaded) : null),
+                      ]),
                     ),
                   ),
                 ),
