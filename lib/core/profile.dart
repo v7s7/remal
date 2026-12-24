@@ -63,7 +63,12 @@ class Profile {
   List<int> stars = List.filled(allLevels.length, 0);
   int stage = 0;
 
-  /// How many times he lost a level since he last won it.
+  /// 1 for every level he has won on hard, and whether he plays [stage] so.
+  List<int> medals = List.filled(allLevels.length, 0);
+  bool hard = false;
+
+  /// How many times he lost a level since he last won it. Hard levels are
+  /// counted on their own, after all others.
   final Map<int, int> losses = {};
 
   /// The step of every piece in [gear] (0 = not his yet), what he wears, and
@@ -122,7 +127,12 @@ class Profile {
 
   /// How strong the enemies of a level are for him: a little weaker after every
   /// loss, until he wins it.
-  double ease(int i) => math.max(easeLeast, 1 - easeStep * (losses[i] ?? 0));
+  double ease(int i, {bool hard = false}) => math.max(easeLeast, 1 - easeStep * (losses[_lossAt(i, hard)] ?? 0));
+  int _lossAt(int i, bool hard) => hard ? allLevels.length + i : i;
+
+  /// The levels of a world can be played on hard when its boss is beaten.
+  bool hardOpen(int world) => wins[world] > 0;
+  int medalsIn(int world) => medals.skip(world * levelsPerWorld).take(levelsPerWorld).fold(0, (a, b) => a + b);
   int get starCount => stars.fold(0, (a, b) => a + b);
   int starsIn(int world) => stars.skip(world * levelsPerWorld).take(levelsPerWorld).fold(0, (a, b) => a + b);
 
@@ -132,9 +142,10 @@ class Profile {
     return i < 0 ? allLevels.length - 1 : i;
   }
 
-  void chooseLevel(int i) {
+  void chooseLevel(int i, {bool hard = false}) {
     if (!levelOpen(i)) return;
     stage = i;
+    this.hard = hard && hardOpen(allLevels[i].world);
     era = allLevels[i].world;
     endless = false;
   }
@@ -244,18 +255,26 @@ class Profile {
   LevelPrize _payLevel(Sim s) {
     final l = s.stage!, before = stars[l.index], now = s.stars, w = l.world;
     if (now == 0) {
-      losses[l.index] = (losses[l.index] ?? 0) + 1;
+      losses.update(_lossAt(l.index, s.hard), (n) => n + 1, ifAbsent: () => 1);
       return const LevelPrize();
     }
-    losses.remove(l.index);
+    losses.remove(_lossAt(l.index, s.hard));
     final first = before == 0, better = math.max(0, now - before);
     stars[l.index] = math.max(before, now);
-    final add = (first ? stuffFirst : stuffAgain) + better * stuffStar;
+    final medal = s.hard && medals[l.index] == 0;
+    if (medal) medals[l.index] = 1;
+    final add = (medal ? stuffMedal : (s.hard ? stuffHard : (first ? stuffFirst : stuffAgain))) + better * stuffStar;
     stuff[w] += add;
     final piece = first ? gearFrom(l.index) : null;
     if (piece != null) _give(piece.id);
-    if (first && l.index + 1 < allLevels.length) stage = l.index + 1;
-    return LevelPrize(gear: piece?.id, stuff: add, stars: now, newStars: better, first: first);
+    if (medal) {
+      // on to the next one, as long as it is in this world
+      chooseLevel(l.last ? l.index : l.index + 1, hard: !l.last);
+    } else if (first && l.index + 1 < allLevels.length) {
+      stage = l.index + 1;
+      hard = false;
+    }
+    return LevelPrize(gear: piece?.id, stuff: add, stars: now, newStars: better, first: first, medal: medal);
   }
 
   // ---- weapons, heroes and outfits ----
@@ -476,7 +495,7 @@ class Profile {
         chooseLevel(nextLevel);
       }
     }
-    final bonus = s.phase == Phase.won ? (l == null ? winBonus(i) : levelGold(l.index, first: prize.first)) : lossBonus(s.progress);
+    final bonus = s.phase == Phase.won ? (l == null ? winBonus(i) : (prize.medal ? medalGold(l.index) : levelGold(l.index, first: prize.first) * (s.hard ? 2 : 1))) : lossBonus(s.progress);
     gold += s.gold.round() + bonus;
     return bonus;
   }
@@ -512,6 +531,8 @@ class Profile {
     felled.clear();
     bookTaken.clear();
     era = stage = 0;
+    hard = false;
+    medals = List.filled(allLevels.length, 0);
     losses.clear();
     endless = false;
     arm = hero = road = 0;
@@ -529,7 +550,7 @@ class Profile {
   Map<String, dynamic> toJson() => {
         'v': 3, 'rng': _rng.state, 'gold': gold,
         'levels': {for (final u in Upgrade.values) u.name: level(u)},
-        'stars': stars, 'stage': stage, 'losses': {for (final e in losses.entries) '${e.key}': e.value}, 'gear': gearStep, 'wears': [...wears.values], 'stuff': stuff, 'newGear': [...newGear],
+        'stars': stars, 'stage': stage, 'medals': medals, 'hard': hard, 'losses': {for (final e in losses.entries) '${e.key}': e.value}, 'gear': gearStep, 'wears': [...wears.values], 'stuff': stuff, 'newGear': [...newGear],
         'starTaken': starTaken, 'felled': felled, 'bookTaken': bookTaken,
         'best': best, 'wins': wins, 'era': era, 'road': road, 'endless': endless,
         'arm': arm, 'hero': hero, 'outfits': outfits,
@@ -576,6 +597,8 @@ class Profile {
     into(stuff, j['stuff']);
     stage = (j['stage'] as int).clamp(0, allLevels.length - 1);
     if (!levelOpen(stage)) stage = nextLevel;
+    if (j['medals'] is List) into(medals, j['medals']);
+    hard = j['hard'] == true && hardOpen(allLevels[stage].world);
     if (j['starTaken'] is List) into(starTaken, j['starTaken']);
     for (final (to, from) in [(felled, j['felled']), (bookTaken, j['bookTaken'])]) {
       if (from is Map) to.addAll({for (final e in from.entries) if (enemies.containsKey(e.key)) e.key as String: e.value as int});
@@ -644,9 +667,12 @@ class Profile {
 
 /// What winning a level brought, for the results.
 class LevelPrize {
-  const LevelPrize({this.gear, this.stuff = 0, this.stars = 0, this.newStars = 0, this.first = false});
+  const LevelPrize({this.gear, this.stuff = 0, this.stars = 0, this.newStars = 0, this.first = false, this.medal = false});
 
   final int? gear;
   final int stuff, stars, newStars;
   final bool first;
+
+  /// The first win on hard.
+  final bool medal;
 }

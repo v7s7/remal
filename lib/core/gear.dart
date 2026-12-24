@@ -47,7 +47,7 @@ int gearTier(int step) => (step - 1).clamp(0, gearSteps - 1) ~/ 2;
 (int gold, int stuff) gearCost(GearDef g, int step) => ((40 * (1 + g.world) * math.pow(1.42, step - 1)).round(), 1 + step);
 
 /// Material for a win: the first time, every new star, and every other time.
-const int stuffFirst = 4, stuffStar = 2, stuffAgain = 1;
+const int stuffFirst = 4, stuffStar = 2, stuffAgain = 1, stuffMedal = 6, stuffHard = 2;
 
 /// A vest from this step on lets him survive one more time.
 const int vestWind = 5;

@@ -112,6 +112,19 @@ class _LevelMapState extends State<LevelMap> {
                           top: 8,
                           child: _StarPrize(_world),
                         ),
+                        if (p.hardOpen(_world))
+                          PositionedDirectional(
+                            start: 9,
+                            bottom: 8,
+                            child: Pill(
+                              pad: const EdgeInsets.fromLTRB(7, 3, 11, 3),
+                              child: Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
+                                const Pic('ic_medal', width: 23, height: 23),
+                                const SizedBox(width: 4),
+                                InkWords('${p.medalsIn(_world)}/$levelsPerWorld', size: 17),
+                              ]),
+                            ),
+                          ),
                         for (final by in const [-1, 1])
                           if (_world + by >= 0 && _world + by < eras.length)
                             PositionedDirectional(
@@ -285,27 +298,37 @@ class _Node extends StatelessWidget {
           for (var i = 0; i < 3; i++) Transform.translate(offset: Offset(0, i == 1 ? 1 : -2), child: StarMark(i < stars, size: 19)),
         ]),
     ]);
+    final all = p.medals[index] == 0 ? node : Stack(clipBehavior: Clip.none, children: [node, const PositionedDirectional(end: 2, top: -2, child: Pic('ic_medal', width: 27, height: 27))]);
     return Semantics(
       button: true,
       selected: chosen,
       label: app.s.levelName(index),
       excludeSemantics: true,
       onTap: onTap,
-      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: node),
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: all),
     );
   }
 }
 
 /// What waits in a level: who comes, three goals, the first prize.
-class _Details extends StatelessWidget {
+class _Details extends StatefulWidget {
   const _Details({super.key, required this.index, required this.onClose});
 
   final int index;
   final VoidCallback onClose;
 
   @override
+  State<_Details> createState() => _DetailsState();
+}
+
+class _DetailsState extends State<_Details> {
+  bool? _hard;
+
+  @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), p = app.profile, s = app.s, l = allLevels[index], open = p.levelOpen(index), stars = p.stars[index], piece = gearFrom(index);
+    final index = widget.index;
+    final app = AppScope.of(context), p = app.profile, s = app.s, l = allLevels[index], both = p.hardOpen(l.world) && p.levelOpen(index), hard = both && (_hard ??= p.hard), medal = p.medals[index] > 0;
+    final open = p.levelOpen(index), stars = p.stars[index], piece = gearFrom(index), fresh = hard ? !medal : stars == 0;
     final who = {if (l.boss != null) l.boss!, if (l.giant != null) l.giant!, if (l.fresh != null) l.fresh!, ...l.foes.keys}.toList(), special = l.boss ?? l.giant ?? l.fresh;
     Widget goal(int i, String text) => GoalLine(text, on: stars > i);
     Widget prize(String pic, String? text) => Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
@@ -315,6 +338,19 @@ class _Details extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(s.levelName(index), size: 27, big: true))),
+        if (both)
+          for (final to in const [false, true]) ...[
+            const SizedBox(width: 5),
+            Chunky(
+              width: 60,
+              height: 34,
+              radius: 11,
+              pad: const EdgeInsets.symmetric(horizontal: 5),
+              colors: hard == to ? (to ? Look.red : Look.teal) : Look.grey,
+              onTap: () => setState(() => _hard = to),
+              child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(to ? s.hard : s.normal, size: 17)),
+            ),
+          ],
         const SizedBox(width: 30),
       ]),
       const SizedBox(height: 3),
@@ -337,7 +373,7 @@ class _Details extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 7),
-      goal(0, s.goalWin),
+      if (hard) GoalLine(s.goalHard, on: medal, medal: true) else goal(0, s.goalWin),
       goal(1, s.goalHeads(l.heads)),
       goal(2, s.goalNear(l.near)),
       const SizedBox(height: 6),
@@ -345,20 +381,21 @@ class _Details extends StatelessWidget {
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          gradient: stars > 0 ? null : const LinearGradient(colors: [Color(0xFFFFE68F), Color(0xFFF6B540)]),
-          color: stars > 0 ? const Color(0x2693522A) : null,
+          gradient: !fresh ? null : const LinearGradient(colors: [Color(0xFFFFE68F), Color(0xFFF6B540)]),
+          color: !fresh ? const Color(0x2693522A) : null,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Look.ink, width: 2),
         ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(children: [
-            Words(stars > 0 ? s.again : s.firstPrize, size: 14.5, weight: 700),
+            Words(fresh ? s.firstPrize : s.again, size: 14.5, weight: 700),
             const SizedBox(width: 11),
             if (stars == 0 && piece != null) ...[prize('ic_gear${piece.id}', null), const SizedBox(width: 11)],
-            prize(stuffPic(l.world), '+${stars > 0 ? stuffAgain : stuffFirst}'),
+            if (hard && fresh) ...[prize('ic_medal', null), const SizedBox(width: 11)],
+            prize(stuffPic(l.world), '+${hard ? (fresh ? stuffMedal : stuffHard) : (fresh ? stuffFirst : stuffAgain)}'),
             const SizedBox(width: 11),
-            prize('ic_coin', '+${levelGold(index, first: stars == 0)}'),
+            prize('ic_coin', '+${hard ? (fresh ? medalGold(index) : levelGold(index, first: false) * 2) : levelGold(index, first: fresh)}'),
           ]),
         ),
       ),
@@ -369,8 +406,7 @@ class _Details extends StatelessWidget {
         pulse: open,
         onTap: open
             ? () {
-                p.chooseLevel(index);
-                app.newRun();
+                app.playLevel(index, hard: hard);
               }
             : null,
         child: FittedBox(
@@ -384,18 +420,21 @@ class _Details extends StatelessWidget {
 
 /// What a star of a level asks for.
 class GoalLine extends StatelessWidget {
-  const GoalLine(this.text, {super.key, required this.on, this.gone = false});
+  const GoalLine(this.text, {super.key, required this.on, this.gone = false, this.medal = false});
 
   final String text;
 
   /// The star is his, or it cannot be won any more in this run.
   final bool on, gone;
 
+  /// For a medal instead of a star.
+  final bool medal;
+
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(children: [
-          StarMark(on, size: 20),
+          if (medal) Opacity(opacity: on ? 1 : 0.55, child: const Pic('ic_medal', width: 20, height: 20)) else StarMark(on, size: 20),
           const SizedBox(width: 8),
           Expanded(child: Words(text, size: 14.5, weight: 600, lines: 1, color: gone ? const Color(0x806B3A1C) : Look.ink)),
         ]),
