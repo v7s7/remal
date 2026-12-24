@@ -26,7 +26,7 @@ class Creature {
         }
       }
     }
-    _paint.shader = ImageShader(img, TileMode.clamp, TileMode.clamp, Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), filterQuality: FilterQuality.medium);
+    _light.shader = _paint.shader = ImageShader(img, TileMode.clamp, TileMode.clamp, Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), filterQuality: FilterQuality.medium);
   }
 
   static const _n = 10;
@@ -34,7 +34,7 @@ class Creature {
   final Image img;
   final Float32List _tex = Float32List((_n + 1) * (_n + 1) * 2), _pos = Float32List((_n + 1) * (_n + 1) * 2);
   final Uint16List _idx = Uint16List(_n * _n * 6);
-  final Paint _paint = Paint();
+  final Paint _paint = Paint(), _light = Paint()..blendMode = BlendMode.plus;
 
   static double _wave(double t) => math.sin(2 * math.pi * t);
 
@@ -64,20 +64,31 @@ class Creature {
     }
   }
 
-  /// Draws it standing on the point (0, 0).
-  void draw(Canvas c, double step, double seed, {ColorFilter? tint, bool still = false}) {
+  /// Draws it standing on the point (0, 0). [flash], 0-1, lights it up for a
+  /// moment. The light is added on top, so the dark outline stays and the body
+  /// never looks like a pale ghost. [bend], 1-0, brings the limbs to rest.
+  void draw(Canvas c, double step, double seed, {double flash = 0, double bend = 1, ColorFilter? tint}) {
     var k = 0;
     for (var j = 0; j <= _n; j++) {
       final v = j / _n;
       for (var i = 0; i <= _n; i++) {
         final u = i / _n;
-        final (dx, dy) = still ? (0.0, 0.0) : _bend(step, seed, u, v);
-        _pos[k++] = (u - 0.5) * def.w + dx;
-        _pos[k++] = (v - 1) * def.h + dy;
+        final (dx, dy) = bend == 0 ? (0.0, 0.0) : _bend(step, seed, u, v);
+        _pos[k++] = (u - 0.5) * def.w + dx * bend;
+        _pos[k++] = (v - 1) * def.h + dy * bend;
       }
     }
     final mesh = Vertices.raw(VertexMode.triangles, _pos, textureCoordinates: _tex, indices: _idx);
     c.drawVertices(mesh, BlendMode.srcOver, _paint..colorFilter = tint);
+    if (flash > 0) {
+      c.drawVertices(
+        mesh,
+        BlendMode.srcOver,
+        _light
+          ..color = Color.fromRGBO(255, 255, 255, 0.62 * flash)
+          ..colorFilter = const ColorFilter.mode(Color(0x59FFE3B0), BlendMode.srcATop),
+      );
+    }
     mesh.dispose();
   }
 

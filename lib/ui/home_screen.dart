@@ -24,8 +24,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => HomeScreenState();
 }
 
-class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 1900))..repeat(reverse: true);
+class HomeScreenState extends State<HomeScreen> {
   late SheetKind? _sheet = widget.sheet;
   late bool _collection = widget.collection;
 
@@ -34,12 +33,6 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
 
   /// The world he is looking at, which may still be closed.
   int? _page;
-
-  @override
-  void dispose() {
-    _breath.dispose();
-    super.dispose();
-  }
 
   /// Closes what is open. Returns false when nothing was.
   bool back() {
@@ -81,7 +74,7 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     final app = AppScope.of(context), stage = Stage.of(context), safe = stage.safe, size = stage.size;
     final p = app.profile, page = _page ?? (p.endless ? roadPage : p.era), open = page == roadPage ? p.roadOpen : page < p.erasUnlocked;
     final left = safe.left + 18, right = safe.right + 18, middle = (left + 312 + size.width - right - 236) / 2;
-    final foot = safe.bottom + 72, tall = math.min(size.height - foot - safe.top - 74, 330.0);
+    final foot = safe.bottom + 72, tall = math.min(size.height - foot - safe.top - 86, 330.0);
     // expand: what opens on top must never decide how big the screen is
     // the logo takes the room that the panel and the buttons below it leave
     final logo = (size.height - safe.vertical - 14 - 54 - 10 - 240 - 9).clamp(76.0, 165.0);
@@ -94,17 +87,10 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
       Positioned(
         left: middle - tall * 0.36,
         bottom: foot,
-        child: AnimatedBuilder(
-          animation: _breath,
-          builder: (context, child) {
-            final k = Curves.easeInOut.transform(_breath.value);
-            return Transform(alignment: Alignment.bottomCenter, transform: Matrix4.diagonal3Values(1 - 0.004 * k, 1 + 0.013 * k, 1), child: child);
-          },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _collection = true),
-            child: HeroView(hero: p.hero, outfit: p.outfits[p.hero], arm: p.arm, height: tall),
-          ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _collection = true),
+          child: HeroView(hero: p.hero, outfit: p.outfits[p.hero], arm: p.arm, height: tall),
         ),
       ),
       Positioned(

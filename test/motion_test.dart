@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/balance.dart';
@@ -62,6 +64,44 @@ void main() {
       }
       expect((x1 - x0).abs(), lessThan(0.5));
       expect((up1 - up0).abs(), lessThan(0.08));
+    }
+  });
+
+  test('while he stands in the menus his robe moves, but never his legs', () async {
+    // 4 pixels for each unit; the ground is at 55, the hem at 40
+    const k = 4.0, w = 100, h = 115;
+    Future<Uint8List> look(HeroPainter m, double t) async {
+      final rec = PictureRecorder(), c = Canvas(rec);
+      c.scale(k);
+      c.translate(40, h - 2);
+      m.stand(c, t: t);
+      final img = await rec.endRecording().toImage((w * k).round(), (h * k).round());
+      final data = (await img.toByteData())!.buffer.asUint8List();
+      img.dispose();
+      return data;
+    }
+
+    /// How many pixels differ between two heights, measured from the ground.
+    int changed(Uint8List a, Uint8List b, double from, double to) {
+      final row = (w * k).round() * 4;
+      var n = 0;
+      for (var i = ((h - 2 - to) * k).round() * row; i < ((h - 2 - from) * k).round() * row; i += 4) {
+        if ((a[i + 3] - b[i + 3]).abs() > 12 || (a[i] - b[i]).abs() > 12) n++;
+      }
+      return n;
+    }
+
+    for (var hero = 0; hero < heroes.length; hero++) {
+      for (final arm in [0, 4]) {
+        final m = HeroPainter(art, hero: hero, outfit: 0, arm: arm), first = await look(m, 0);
+        var robe = 0;
+        for (final t in [0.31, 0.7, 1.4, 2.2, 3.1]) {
+          final now = await look(m, t), why = '${heroes[hero].id} weapon $arm at $t s';
+          expect(changed(first, now, -1, 14.5), 0, reason: 'legs, $why');
+          robe = math.max(robe, changed(first, now, 20, 48));
+        }
+        expect(robe, greaterThan(100), reason: 'robe of ${heroes[hero].id}');
+      }
     }
   });
 

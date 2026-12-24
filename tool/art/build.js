@@ -207,18 +207,35 @@ async function pieces() {
 // ---------- backgrounds ----------
 async function backgrounds() {
   await sharp(RAW + 'bg_desert.png').removeAlpha().webp({ quality: 88, effort: 5 }).toFile(OUT + 'bg_desert.webp');
+  const wide = {};
   for (const n of ['coast', 'home']) {
     const l = sharp(RAW + `bg_${n}_l.png`).removeAlpha(), m = await l.metadata();
-    const trim = n === 'coast' ? 0 : 0;
-    const joined = await sharp({ create: { width: m.width * 2, height: m.height, channels: 3, background: '#000' } }).composite([{ input: await l.png().toBuffer(), left: 0, top: 0 }, { input: await sharp(RAW + `bg_${n}_r.png`).removeAlpha().png().toBuffer(), left: m.width, top: 0 }]).png().toBuffer();
-    await sharp(joined).extract({ left: 6, top: 6, width: m.width * 2 - 12, height: m.height - 12 }).resize(1672).webp({ quality: 88, effort: 5 }).toFile(OUT + `bg_${n}.webp`);
+    wide[n] = await sharp({ create: { width: m.width * 2, height: m.height, channels: 3, background: '#000' } }).composite([{ input: await l.png().toBuffer(), left: 0, top: 0 }, { input: await sharp(RAW + `bg_${n}_r.png`).removeAlpha().png().toBuffer(), left: m.width, top: 0 }]).png().toBuffer();
+    await sharp(wide[n]).extract({ left: 6, top: 6, width: m.width * 2 - 12, height: m.height - 12 }).resize(1672).webp({ quality: 88, effort: 5 }).toFile(OUT + `bg_${n}.webp`);
   }
-  // painted sand for the ground, mirrored so it repeats without a seam
-  const sand = async (file, box, name, mod) => { const a = await sharp(file).removeAlpha().extract(box).modulate(mod).resize(560, 260, { fit: 'fill' }).png().toBuffer(), b = await sharp(a).flop().png().toBuffer(); await sharp({ create: { width: 1120, height: 260, channels: 3, background: '#000' } }).composite([{ input: a, left: 0, top: 0 }, { input: b, left: 560, top: 0 }]).webp({ quality: 86 }).toFile(OUT + name + '.webp'); };
-  await sand(RAW + 'bg_home_r.png', { left: 40, top: 905, width: 760, height: 235 }, 'sand_desert', { brightness: 1.08, saturation: 0.82 });
   await sharp(RAW + 'mountain/bg.webp').removeAlpha().webp({ quality: 88, effort: 5 }).toFile(OUT + 'bg_mountain.webp');
-  await sand(RAW + 'mountain/bg.webp', { left: 40, top: 800, width: 1000, height: 200 }, 'sand_mountain', { brightness: 1.05, saturation: 0.85 });
-  await sand(RAW + 'bg_coast_l.png', { left: 20, top: 880, width: 860, height: 138 }, 'sand_coast', { brightness: 1.06, saturation: 0.8 });
+  // the ground, cut from the paintings. Nothing is mirrored, because a mirror
+  // makes a pattern: the light is evened out from side to side, and the end is
+  // blended into the beginning
+  const sand = async (file, box, name, mod) => {
+    const w = 1400, h = 260, soft = 220, full = { width: w + soft, height: h, channels: 3 };
+    const a = await sharp(file).removeAlpha().extract(box).modulate(mod).resize(full.width, h, { fit: 'fill' }).raw().toBuffer();
+    const small = await sharp(a, { raw: full }).resize(9, 5, { fit: 'fill' }).png().toBuffer();
+    const light = await sharp(small).resize(full.width, h, { fit: 'fill', kernel: 'cubic' }).removeAlpha().raw().toBuffer();
+    const out = Buffer.alloc(w * h * 3);
+    for (let y = 0; y < h; y++) for (let z = 0; z < 3; z++) {
+      let mean = 0; for (let x = 0; x < full.width; x++) mean += light[(y * full.width + x) * 3 + z] / full.width;
+      const at = (x) => { const i = (y * full.width + x) * 3 + z; return a[i] + 0.9 * (mean - light[i]); };
+      for (let x = 0; x < w; x++) {
+        const t = Math.min(1, x / soft), k = t * t * (3 - 2 * t);
+        out[(y * w + x) * 3 + z] = Math.max(0, Math.min(255, Math.round(k < 1 ? at(x) * k + at(w + x) * (1 - k) : at(x))));
+      }
+    }
+    await sharp(out, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: 86 }).toFile(OUT + name + '.webp');
+  };
+  await sand(wide.home, { left: 720, top: 905, width: 1170, height: 245 }, 'sand_desert', { brightness: 1.08, saturation: 0.82 });
+  await sand(RAW + 'mountain/bg.webp', { left: 0, top: 850, width: 1620, height: 160 }, 'sand_mountain', { brightness: 1.05, saturation: 0.85 });
+  await sand(wide.coast, { left: 10, top: 893, width: 1230, height: 125 }, 'sand_coast', { brightness: 1.06, saturation: 0.8 });
 }
 
 (async () => {
