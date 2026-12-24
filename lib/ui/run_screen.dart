@@ -11,6 +11,7 @@ import '../core/balance.dart';
 import '../core/sim.dart';
 import '../game/run_game.dart';
 import 'kit.dart';
+import 'level_map.dart';
 import 'results.dart';
 import 'sheets.dart';
 
@@ -546,7 +547,8 @@ class _PausePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s;
+    final app = AppScope.of(context), s = app.s, sim = game.sim, level = sim.stage;
+    final near = level != null && sim.closest / unitsPerMetre >= level.near;
     return Stack(alignment: Alignment.center, children: [
       Shade(onTap: onResume),
       PopIn(
@@ -555,7 +557,18 @@ class _PausePanel extends StatelessWidget {
           title: s.paused,
           pad: const EdgeInsets.fromLTRB(28, 40, 28, 26),
           child: Row(children: [
-            const Expanded(child: SettingsList(short: true)),
+            Expanded(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // the stars of this level, as far as they are decided
+                if (level != null) ...[
+                  GoalLine(s.goalWin, on: false),
+                  GoalLine(s.goalHeads(level.heads), on: sim.headKills >= level.heads),
+                  GoalLine(s.goalNear(level.near), on: near, gone: !near),
+                  const SizedBox(height: 9),
+                ],
+                const SettingsList(short: true),
+              ]),
+            ),
             const SizedBox(width: 30),
             SizedBox(
               width: 216,

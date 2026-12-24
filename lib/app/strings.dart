@@ -56,7 +56,7 @@ class S {
   String get nextWorld => _t('Next world', 'العالم التالي');
   String get previousWorld => _t('Previous world', 'العالم السابق');
   String get road => _t('Endless Road', 'الطريق بلا نهاية');
-  String get roadText => _t('How far can you go?', 'إلى أين تصل؟');
+  String get roadText => _t('How far?', 'إلى أين تصل؟');
   String get tougher => _t('The enemies get tougher', 'الأعداء صاروا أقوى');
 
   String upgradeName(Upgrade u) => switch (u) {
@@ -308,13 +308,13 @@ class S {
   String get distance => _t('Distance', 'المسافة');
   String get kills => _t('Defeated', 'المهزومون');
   String get headshots => _t('Headshots', 'إصابات الرأس');
-  String get byHead => _t('By headshot', 'هُزموا بالرأس');
+  String get byHead => _t('By headshot', 'بإصابة رأس');
   String get bestStreak => _t('Best streak', 'أفضل سلسلة');
   String shortOfBest(int p) => _t('Only $p% short of your best!', 'كنت على بُعد $p% فقط من أفضل نتيجة!');
   String metresShort(int m) => _t('Only ${metres(m)} short of your best!', 'كنت على بُعد ${metres(m)} فقط من أفضل نتيجة!');
   String bossLeft(String id, int p) => _t('The ${enemyName(id)} had only $p% health left!', 'لم يبقَ لدى ${enemyName(id)} سوى $p% من صحته!');
   String canAfford(Upgrade u, int l) => _t('You can afford ${upgradeName(u)} Lv $l now!', 'يمكنك الآن شراء ${upgradeName(u)} مستوى $l!');
-  String moreGold(int n, Upgrade u, int l) => _t('Only $n more gold for ${upgradeName(u)} Lv $l', 'بقي $n ذهب فقط لشراء ${upgradeName(u)} مستوى $l');
+  String moreGold(int n, Upgrade u, int l) => _t('Only $n more gold for ${upgradeName(u)} Lv $l', 'ينقصك $n من الذهب لشراء ${upgradeName(u)} مستوى $l');
   String get missionDone => _t('Mission complete!', 'اكتملت المهمة!');
 
   String mission(MissionKind k, int n) => switch (k) {
@@ -345,7 +345,7 @@ class S {
   String get starsLabel => _t('Stars', 'النجوم');
   String get bossesLabel => _t('Bosses beaten', 'الزعماء المهزومون');
 
-  String get giftTitle => _t('Daily caravan', 'قافلة اليوم');
+  String get giftTitle => _t('Daily gift', 'هدية اليوم');
   String day(int n) => _t('Day $n', 'اليوم $n');
   String get claim => _t('Claim', 'استلم');
   String get claimed => _t('Come back tomorrow', 'عُد إلينا غدًا');

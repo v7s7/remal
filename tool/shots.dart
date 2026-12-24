@@ -287,6 +287,8 @@ void main() {
         }
         await t.tap(find.text(p.app.s.collection).last);
         await p.run(0.8);
+        await t.tap(find.text(p.app.s.heroesTab).last);
+        await p.run(0.4);
         await p.shot('heroes_$lang');
         await t.tap(find.bySemanticsLabel(p.app.s.heroName(3)).last);
         await p.run(0.3);

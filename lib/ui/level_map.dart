@@ -307,14 +307,7 @@ class _Details extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s, l = allLevels[index], open = p.levelOpen(index), stars = p.stars[index], piece = gearFrom(index);
     final who = {if (l.boss != null) l.boss!, if (l.giant != null) l.giant!, if (l.fresh != null) l.fresh!, ...l.foes.keys}.toList(), special = l.boss ?? l.giant ?? l.fresh;
-    Widget goal(int i, String text) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(children: [
-            StarMark(stars > i, size: 20),
-            const SizedBox(width: 8),
-            Expanded(child: Words(text, size: 14.5, weight: 600, lines: 1)),
-          ]),
-        );
+    Widget goal(int i, String text) => GoalLine(text, on: stars > i);
     Widget prize(String pic, String? text) => Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
           Pic(pic, width: text == null ? 40 : 27, height: text == null ? 40 : 27),
           if (text != null) ...[const SizedBox(width: 4), InkWords(text, size: 17)],
@@ -387,4 +380,24 @@ class _Details extends StatelessWidget {
       ),
     ]);
   }
+}
+
+/// What a star of a level asks for.
+class GoalLine extends StatelessWidget {
+  const GoalLine(this.text, {super.key, required this.on, this.gone = false});
+
+  final String text;
+
+  /// The star is his, or it cannot be won any more in this run.
+  final bool on, gone;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(children: [
+          StarMark(on, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Words(text, size: 14.5, weight: 600, lines: 1, color: gone ? const Color(0x806B3A1C) : Look.ink)),
+        ]),
+      );
 }
