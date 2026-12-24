@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/app/app.dart';
 import 'package:rimal2/app/sfx.dart';
 import 'package:rimal2/app/store.dart';
+import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
@@ -48,6 +49,8 @@ class Player {
     final store = Store(await SharedPreferences.getInstance()), profile = Profile(seed: 3);
     profile.tutorialDone = true;
     setup?.call(profile);
+    // a test that begins in a later world has won the levels before it
+    if (profile.stage ~/ levelsPerWorld != profile.era) profile.reach(profile.era * levelsPerWorld);
     final app = App(store: store, profile: profile, sfx: Sfx(available: false), clock: () => now ?? DateTime(2026, 12, 24), botSkill: bot);
     await t.pumpWidget(RepaintBoundary(key: key, child: RimalApp(app: app, art: loading ? null : _art)));
     await t.runAsync(() => precacheImage(Logo.picture, key.currentContext!));

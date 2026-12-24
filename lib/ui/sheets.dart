@@ -64,7 +64,7 @@ String missionPic(MissionKind k) => switch (k) {
       MissionKind.kills => 'ic_heavy',
       MissionKind.headshots => 'ic_marksman',
       MissionKind.streak => 'ic_crit',
-      MissionKind.distance => 'ic_journey',
+      MissionKind.levels => 'ic_journey',
       MissionKind.bosses => 'ic_medal',
       MissionKind.power => 'ic_quick',
     };

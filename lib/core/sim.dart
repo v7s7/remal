@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'balance.dart';
+import 'gear.dart';
+import 'levels.dart';
 import 'rng.dart';
 
 /// What just happened, for the drawing and sound layers.
@@ -27,6 +29,11 @@ enum Ev {
   rockBreak,
   rockLand,
   call,
+  warn,
+  charge,
+  clang,
+  shieldBreak,
+  fresh,
   lap,
   win,
   lose,
@@ -62,6 +69,16 @@ class Enemy {
   /// Seconds he still hangs in the net, and a boss's time to his next attack.
   double net = 0, act = 4;
 
+  /// What his shield still takes, and what it took when it was whole.
+  double shield = 0, maxShield = 0;
+
+  /// Seconds left of a charge: first the warning, then the run.
+  double rush = 0;
+  bool get warning => rush > chargeRun;
+
+  /// A strong one of the endless road.
+  bool strong = false;
+
   /// 0-1 while a giant lifts a boulder over his head.
   double get lifting => def.throws && act < windUp ? 1 - act / windUp : 0;
   bool dead = false;
@@ -74,6 +91,9 @@ class Enemy {
   Map<String, dynamic> toJson() => {
         'd': def.id, 'x': x, 'a': alt, 'h': hp, 'm': maxHp, 'u': uid, 's': seed,
         'b': sting, 'bd': stingDps, 'st': step, 'n': net, 'ac': act,
+        if (maxShield > 0) 'sh': [shield, maxShield],
+        if (rush > 0) 'r': rush,
+        if (strong) 'big': true,
       };
 
   static Enemy fromJson(Map<String, dynamic> j) => Enemy(enemies[j['d']]!, _d(j['x']), _d(j['a']), _d(j['h']), _d(j['m']), j['u'] as int, _d(j['s']))
@@ -81,7 +101,11 @@ class Enemy {
     ..stingDps = _d(j['bd'])
     ..step = _d(j['st'])
     ..net = _d(j['n'] ?? 0)
-    ..act = _d(j['ac'] ?? 4);
+    ..act = _d(j['ac'] ?? 4)
+    ..shield = _d((j['sh'] as List?)?[0] ?? 0)
+    ..maxShield = _d((j['sh'] as List?)?[1] ?? 0)
+    ..rush = _d(j['r'] ?? 0)
+    ..strong = j['big'] as bool? ?? false;
 }
 
 double _d(Object? v) => (v as num).toDouble();
@@ -124,7 +148,7 @@ class _Soon {
 
 /// Everything one run needs to know about the player's permanent progress.
 class Loadout {
-  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0});
+  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn()});
 
   /// Upgrade levels.
   final int weapon, rate, income;
@@ -137,19 +161,26 @@ class Loadout {
   /// Places in [weapons], [heroes] and the hero's outfits.
   final int arm, hero, outfit;
 
+  /// What his gear gives him.
+  final Worn worn;
+
   Loadout wearing({required int arm, required int hero, required int outfit}) =>
-      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit);
+      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn);
 }
 
 /// The rules of one run. It knows nothing about pictures, sound or screens, so
 /// a bot can play thousands of runs in a test.
 class Sim {
-  Sim({required this.era, required this.loadout, required int seed, this.endless = false, this.daily, int? first})
+  Sim({required this.era, required this.loadout, required int seed, this.endless = false, this.daily, this.stage, this.ease = 1, int? first})
       : rng = Rng(seed),
         _first = first ?? era.id {
-    if (loadout.hero == guard) secondWinds = 1;
+    secondWinds = (loadout.hero == guard ? 1 : 0) + loadout.worn.winds;
+    _more = loadout.worn.cards;
     _offer();
   }
+
+  /// A level of a world.
+  factory Sim.level(LevelDef l, {required Loadout loadout, required int seed, double ease = 1}) => Sim(era: eras[l.world], loadout: loadout, seed: seed, stage: l, ease: ease);
 
   /// Changes on the endless road.
   EraDef era;
@@ -158,6 +189,24 @@ class Sim {
   /// The day of the daily challenge, or null for every other run. It earns no
   /// gold on the way, only stars: his own strength plays no part in it.
   final int? daily;
+
+  /// The level he plays, or null on the endless road and in a daily challenge.
+  final LevelDef? stage;
+
+  /// Below 1 the enemies of a level are weaker, after he lost it a few times.
+  final double ease;
+
+  /// Seconds of walking until the boss or the last enemy.
+  double get length => stage?.length ?? era.length;
+
+  /// The closest anybody came to him, in game units.
+  double closest = stageW;
+  int get stars => stage?.stars(won: phase == Phase.won, headshots: headshots, closest: closest / unitsPerMetre) ?? 0;
+
+  /// Powers he may still choose at once.
+  int _more = 0;
+  bool _freshSeen = false, _giantOut = false;
+  int _came = 0;
 
   /// The world an endless road began in.
   final int _first;
@@ -193,15 +242,15 @@ class Sim {
   final List<SimEvent> events = [];
 
   int power(Power p) => powers[p] ?? 0;
-  double get progress => math.min(bossOut || time >= era.length ? 0.99 : 1, time / era.length);
+  double get progress => math.min(bossOut || time >= length ? 0.99 : 1, time / length);
 
   /// 0-1 for screens: a won run counts as the whole way.
   double get distance => phase == Phase.won ? 1 : progress;
   int get metres => scroll ~/ unitsPerMetre;
   WeaponDef get arm => weapons[loadout.arm];
-  double get damage => arm.damage * weaponMul(loadout.weapon);
-  double get fireRate => math.min(arm.cap, arm.rate * rateMul(loadout.rate) * (1 + 0.18 * power(Power.quick))) * (loadout.hero == guard ? guardRate : 1);
-  double get goldMul => incomeMul(loadout.income) * (1 + 0.3 * power(Power.trade)) * (loadout.hero == nokhatha ? 1 + nokhathaGold : 1);
+  double get damage => arm.damage * weaponMul(loadout.weapon) * (1 + loadout.worn.damage);
+  double get fireRate => math.min(arm.cap, arm.rate * rateMul(loadout.rate) * (1 + loadout.worn.rate) * (1 + 0.18 * power(Power.quick))) * (loadout.hero == guard ? guardRate : 1);
+  double get goldMul => incomeMul(loadout.income) * (1 + loadout.worn.gold) * (1 + 0.3 * power(Power.trade)) * (loadout.hero == nokhatha ? 1 + nokhathaGold : 1);
   double get streakMul => math.min(2, 1 + 0.1 * streak);
   Enemy? get boss {
     for (final e in foes) {
@@ -220,10 +269,17 @@ class Sim {
         Motion.trot => 3.5 * math.sin(math.pi * ((e.step / 0.42 + e.seed) % 1)),
         Motion.run => 6 * math.sin(math.pi * ((e.step / 0.36 + e.seed) % 1)),
         Motion.walk => 3 * math.sin(math.pi * ((e.step / 0.5 + e.seed) % 1)),
-        Motion.fly => 9 * math.sin((e.step / 1.15 + e.seed) * 2 * math.pi),
+        Motion.fly => e.def.sway * math.sin((e.step / (e.def.sway > 9 ? 2.1 : 1.15) + e.seed) * 2 * math.pi),
+        Motion.hop => () {
+            final t = (hopAt(e) - hopRest) / (1 - hopRest);
+            return t <= 0 ? 0.0 : e.def.leap * 4 * t * (1 - t);
+          }(),
         Motion.stomp => e.def.isBoss ? 0 : 3 * math.sin(math.pi * ((e.step / stompEvery(e)) % 1)),
         Motion.skitter => 0,
       };
+
+  /// 0-1 through one jump: first he crouches, then he is in the air.
+  static double hopAt(Enemy e) => (e.step / hopEvery + e.seed) % 1;
 
   /// Where a shot starts for an aim, in stage units with y up from the ground line.
   (double, double) muzzle(double a) {
@@ -253,6 +309,10 @@ class Sim {
     powers[p] = power(p) + 1;
     if (p == Power.wind) secondWinds++;
     offer = [];
+    if (_more > 0) {
+      _more--;
+      return _offer();
+    }
     phase = Phase.running;
     _checkLevel();
   }
@@ -355,11 +415,64 @@ class Sim {
   // ---- enemies ----
 
   void _add(EnemyDef def, double x) {
-    final hp = def.hp * (endless ? roadHp(eras[_first], era, lap) : era.hpMul);
-    foes.add(Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, _uid++, rng.next()));
+    final strong = endless && round > 1 && !def.isBoss && ++_came % strongEvery == 0;
+    final hp = def.hp * ((stage == null ? null : stage!.tough * ease) ?? (endless ? roadHp(eras[_first], era, lap) : era.hpMul)) * (strong ? strongHp : 1);
+    final e = Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, _uid++, rng.next())
+      ..shield = def.shield * hp
+      ..maxShield = def.shield * hp
+      ..strong = strong;
+    if (def.charges) e.act = 0.8;
+    foes.add(e);
+  }
+
+  /// The enemies of a level: a new one alone at first, then all of them, near
+  /// the end a giant or the boss.
+  void _spawnLevel(LevelDef l, double dt) {
+    final p = time / l.length;
+    if (l.boss != null && !bossOut && p >= 0.75) {
+      bossOut = true;
+      _add(enemies[l.boss]!, spawnX + 30);
+      events.add(SimEvent(Ev.boss, id: l.boss!));
+      spawnIn = 3.4;
+    }
+    if (l.giant != null && !_giantOut && p >= 0.7) {
+      _giantOut = true;
+      _add(enemies[l.giant]!, spawnX + 40);
+      events.add(SimEvent(Ev.boss, id: l.giant!));
+      spawnIn = 2.6;
+    }
+    if (l.boss == null && p >= 1) {
+      // the road is walked: only those who are still here
+      if (foes.isNotEmpty) return;
+      phase = Phase.won;
+      events.add(const SimEvent(Ev.win));
+      return;
+    }
+    spawnIn -= dt;
+    if (spawnIn > 0) return;
+    final gap = (bossOut ? 3.4 : math.max(1.25, 3.6 - 2.3 * p)) / l.crowd;
+    spawnIn = gap * rng.range(0.8, 1.2);
+    if (l.fresh != null && p < freshUntil) {
+      if (!_freshSeen) events.add(SimEvent(Ev.fresh, id: l.fresh!));
+      _freshSeen = true;
+      _add(enemies[l.fresh]!, spawnX);
+      return;
+    }
+    var at = rng.next() * l.foes.values.fold(0.0, (a, b) => a + b);
+    var id = l.foes.keys.last;
+    for (final f in l.foes.entries) {
+      at -= f.value;
+      if (at > 0) continue;
+      id = f.key;
+      break;
+    }
+    _add(enemies[id]!, spawnX);
+    // small ones come in pairs later on
+    if (p > 0.45 && enemies[id]!.rank == Rank.weak) _add(enemies[id]!, spawnX + 62);
   }
 
   void _spawn(double dt) {
+    if (stage != null) return _spawnLevel(stage!, dt);
     final p = time / era.length;
     if (!bossOut && p >= 0.8) {
       bossOut = true;
@@ -372,7 +485,10 @@ class Sim {
     final gap = (bossOut ? 3.6 : math.max(1.3, 4.6 - 3.6 * p)) * lapGap(lap);
     spawnIn = gap * rng.range(0.75, 1.25);
     String id;
-    if (p > 0.35 && rng.chance(flyerChance)) {
+    // from the second round on the jumpers and the men with shields join in
+    if (endless && round > 1 && rng.chance(0.24)) {
+      id = round > 2 && rng.chance(0.5) ? era.shielded : era.jumper;
+    } else if (p > 0.35 && rng.chance(flyerChance)) {
       id = era.flyer;
     } else if (p > 0.5 && rng.chance(tankChance)) {
       id = era.tank;
@@ -397,6 +513,8 @@ class Sim {
         e.net -= dt;
         v = 0;
       }
+      if (e.def.charges && (stage != null || round > 1)) v *= _charge(e, dt);
+      if (e.def.motion == Motion.hop && e.net <= 0) v *= hopAt(e) < hopRest ? 0.15 : 1.55;
       if (e.flash > 0) e.flash -= dt;
       final stepBefore = e.step;
       e.step += dt * (e.net > 0 ? 0.15 : (e.slow > 0 ? 0.3 : 1));
@@ -422,6 +540,7 @@ class Sim {
     foes.removeWhere((e) => e.dead);
     if (phase != Phase.running) return;
     for (final e in foes) {
+      closest = math.min(closest, math.max(0, e.front - heroX - reach));
       if (e.front > heroX + reach) continue;
       if (loadout.invincible) {
         e.x += 260;
@@ -440,6 +559,25 @@ class Sim {
       events.add(SimEvent(Ev.lose, id: e.def.id));
       return;
     }
+  }
+
+  /// How fast a charging animal walks now, as a share of its own speed.
+  double _charge(Enemy e, double dt) {
+    if (e.net > 0) return 1;
+    if (e.rush > 0) {
+      final warned = e.warning;
+      e.rush -= dt;
+      if (warned && !e.warning) events.add(SimEvent(Ev.charge, x: e.x, id: e.def.id, foe: e));
+      if (e.rush <= 0) e.act = chargeEvery;
+      return e.warning ? 0 : chargeSpeed;
+    }
+    if (e.x > chargeFrom || e.front < heroX + 150) return 1;
+    e.act -= dt;
+    if (e.act <= 0) {
+      e.rush = chargeWarn + chargeRun;
+      events.add(SimEvent(Ev.warn, x: e.x, y: enemyBase(e) + e.def.h, id: e.def.id, foe: e));
+    }
+    return 1;
   }
 
   // ---- bosses ----
@@ -483,7 +621,7 @@ class Sim {
       if (r.x > heroX + 14 && r.y > groundAt(r.x)) continue;
       r.hp = 0;
       if (!loadout.invincible) {
-        stun = stunTime;
+        stun = stunTime * (1 - loadout.worn.calm);
         reload = 0;
       }
       events.add(SimEvent(Ev.rockLand, x: r.x, y: r.y));
@@ -609,7 +747,12 @@ class Sim {
     landed++;
     var dmg = damage;
     if (head) {
-      dmg *= 2 + 0.5 * power(Power.marksman) + arm.head + (loadout.hero == knight ? knightHead : 0);
+      dmg *= 2 + 0.5 * power(Power.marksman) + arm.head + loadout.worn.head + (loadout.hero == knight ? knightHead : 0);
+      // a headshot stops a charge
+      if (e.rush > 0) {
+        e.rush = 0;
+        e.act = chargeEvery;
+      }
       if (!s.side) {
         headshots++;
         streak++;
@@ -630,7 +773,14 @@ class Sim {
     e.flash = hitFlash;
     final heavy = 1 + 1.3 * power(Power.heavy);
     e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy;
-    events.add(SimEvent(Ev.hit, x: x, y: y, value: dmg, head: head, crit: crit, id: e.def.id, foe: e));
+    if (!head && e.shield > 0) {
+      e.shield -= dmg;
+      events.add(SimEvent(e.shield > 0 ? Ev.clang : Ev.shieldBreak, x: x, y: y, foe: e));
+      if (arm.splash <= 0) return;
+      dmg = 0;
+    } else {
+      events.add(SimEvent(Ev.hit, x: x, y: y, value: dmg, head: head, crit: crit, id: e.def.id, foe: e));
+    }
     if (arm.splash > 0) {
       events.add(SimEvent(Ev.splash, x: x, y: y));
       for (final o in foes) {
@@ -639,7 +789,7 @@ class Sim {
         _hurt(o, damage * arm.splash);
       }
     }
-    _hurt(e, dmg, head: head);
+    if (dmg > 0) _hurt(e, dmg, head: head);
   }
 
   void _drop(double x, {bool golden = false}) {
@@ -653,9 +803,9 @@ class Sim {
     if (e.hp > 0) return;
     e.dead = true;
     kills++;
-    final earned = daily != null ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul).round()).toDouble();
+    final earned = daily != null ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul * (e.strong ? strongGold : 1)).round()).toDouble();
     gold += earned;
-    xp += e.def.isBoss ? bossXp : e.def.gold;
+    xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold)) * (1 + loadout.worn.xp);
     events.add(SimEvent(Ev.kill, x: e.x, y: enemyBase(e), value: earned, id: e.def.id, head: head, foe: e));
     if (e.def.isBoss) {
       bossKills++;
@@ -702,7 +852,7 @@ class Sim {
         'foes': [for (final e in foes) e.toJson()],
         'chests': [for (final c in chests) [c.x, c.t, c.golden]],
         'arm': loadout.arm, 'hero': loadout.hero, 'outfit': loadout.outfit,
-        'endless': endless, 'daily': daily, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn,
+        'endless': endless, 'daily': daily, 'stage': stage?.index, 'ease': ease, 'closest': closest, 'more': _more, 'fresh': _freshSeen, 'giant': _giantOut, 'came': _came, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn,
       };
 
   /// Puts a saved run back, ready for the 3-second countdown.
@@ -710,7 +860,7 @@ class Sim {
     // he goes on with the hero and the weapon he left with; runs from the first
     // version had a musket on the coast and a bow in the desert
     final worn = loadout.wearing(arm: j['arm'] as int? ?? (j['era'] == 1 ? firstGun : 0), hero: j['hero'] as int? ?? 0, outfit: j['outfit'] as int? ?? 0);
-    final s = Sim(era: eras[j['era'] as int], loadout: worn, seed: 1, endless: j['endless'] as bool? ?? false, daily: j['daily'] as int?, first: j['first'] as int? ?? 0);
+    final s = Sim(era: eras[j['era'] as int], loadout: worn, seed: 1, endless: j['endless'] as bool? ?? false, daily: j['daily'] as int?, stage: j['stage'] == null ? null : allLevels[j['stage'] as int], ease: _d(j['ease'] ?? 1), first: j['first'] as int? ?? 0);
     s.rng.state = j['rng'] as int;
     s
       ..time = _d(j['time'])
@@ -732,6 +882,11 @@ class Sim {
       ..lap = j['lap'] as int? ?? 0
       ..bossKills = j['bossKills'] as int? ?? 0
       ..helpIn = _d(j['help'] ?? 3)
+      ..closest = _d(j['closest'] ?? stageW)
+      .._more = j['more'] as int? ?? 0
+      .._freshSeen = j['fresh'] as bool? ?? false
+      .._giantOut = j['giant'] as bool? ?? false
+      .._came = j['came'] as int? ?? 0
       .._uid = j['uid'] as int
       ..offer = [for (final n in j['offer'] as List) _power(n as String)];
     for (final e in (j['powers'] as Map).entries) {

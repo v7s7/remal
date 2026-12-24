@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/daily.dart';
+import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 
@@ -15,7 +16,7 @@ import 'package:rimal2/core/sim.dart';
 /// dart run tool/balance.dart heroes   every hero in the middle of the game
 /// dart run tool/balance.dart road     metres on the endless road
 /// dart run tool/balance.dart daily    metres in every kind of daily challenge
-/// dart run tool/balance.dart whole    the whole game: runs until each world is won
+/// dart run tool/balance.dart whole    the whole game: how many tries every level takes
 Future<void> main(List<String> args) async {
   final what = args.isEmpty ? 'all' : args.first;
   if (what == 'daily') {
@@ -49,47 +50,69 @@ Future<void> main(List<String> args) async {
   }
 }
 
-/// New players who spend their gold after every run: how many runs and minutes
-/// each world takes, and how far they get on the endless road after that.
+/// New players who spend their gold and material after every run: how many
+/// tries every level takes, and how far they get on the endless road after it.
 String _whole(double skill) {
-  const players = 24;
-  final runs = [for (final _ in eras) <int>[]], minutes = [for (final _ in eras) <double>[]], first = <int>[], tenth = <int>[], level = <int>[];
+  const players = 16, most = 30;
+  final tries = [for (final _ in allLevels) <int>[]], near = [for (final _ in allLevels) <double>[]], stars = [for (final _ in allLevels) <int>[]], heads = [for (final _ in allLevels) <int>[]], arms = [for (final _ in allLevels) <int>[]];
+  final minutes = <double>[], first = <int>[], tenth = <int>[], weapon = <int>[];
   for (var i = 0; i < players; i++) {
     final p = Profile(seed: i + 1);
-    var seed = i * 977 + 11;
-    Sim run({required int era, bool endless = false}) {
+    var seed = i * 977 + 11, time = 0.0;
+    Sim run({LevelDef? level}) {
+      final era = level?.world ?? 0;
       final bow = [for (final w in weapons) if (w.isBow && w.atLevel <= p.level(Upgrade.weapon)) w.id].last;
-      final s = playRun(era: era, seed: seed += 31, loadout: p.loadout(era).wearing(arm: bow, hero: 0, outfit: 0), skill: skill, endless: endless, maxTime: 1500);
+      final load = p.loadout(era).wearing(arm: bow, hero: 0, outfit: 0);
+      seed += 31;
+      final s = runToEnd(level != null ? Sim.level(level, loadout: load, seed: seed, ease: p.ease(level.index)) : Sim(era: eras[0], loadout: load, seed: seed, endless: true), Bot(skill, seed * 7 + 13), 1500);
       p.payRun(s);
       p.advance(MissionKind.kills, s.kills);
       p.advance(MissionKind.headshots, s.headshots);
       p.advance(MissionKind.streak, s.bestStreak);
       p.advance(MissionKind.bosses, s.bossKills);
-      if (!endless) p.advance(MissionKind.distance, (s.distance * 100).floor());
+      if (level != null && s.phase == Phase.won) p.advance(MissionKind.levels, 1);
+      p.wearBest();
       while (true) {
+        final g = [for (final g in p.wears.values) if (p.canImprove(g)) g];
         final u = [for (final u in Upgrade.values) if (p.canBuy(u)) u]..sort((a, b) => p.cost(a).compareTo(p.cost(b)));
-        if (u.isEmpty) return s;
-        p.buy(u.first);
+        if (g.isNotEmpty) {
+          p.improve(g.first);
+        } else if (u.isNotEmpty) {
+          p.buy(u.first);
+        } else {
+          return s;
+        }
       }
     }
 
-    for (var era = 0; era < eras.length; era++) {
-      var n = 0, time = 0.0;
-      while (p.wins[era] == 0 && n < 99) {
-        time += run(era: era).time;
-        n++;
+    for (final l in allLevels) {
+      for (var n = 1; ; n++) {
+        final s = run(level: l);
+        time += s.time;
+        if (s.phase != Phase.won && n < most) continue;
+        tries[l.index].add(n);
+        near[l.index].add(s.closest / unitsPerMetre);
+        stars[l.index].add(s.stars);
+        heads[l.index].add(s.headshots);
+        arms[l.index].add(p.level(Upgrade.weapon));
+        break;
       }
-      runs[era].add(n);
-      minutes[era].add(time / 60);
     }
-    level.add(p.level(Upgrade.weapon));
-    final road = [for (var k = 0; k < 10; k++) run(era: 0, endless: true).metres];
+    minutes.add(time / 60);
+    weapon.add(p.level(Upgrade.weapon));
+    final road = [for (var k = 0; k < 6; k++) run().metres];
     first.add(road.first);
     tenth.add(road.reduce(math.max));
   }
   T mid<T extends num>(List<T> l) => (l..sort())[l.length ~/ 2];
-  return 'skill $skill: ${[for (final (i, r) in runs.indexed) 'world ${i + 1} in ${mid(r)} runs (${r.first}-${r.last}), ${mid(minutes[i]).toStringAsFixed(0)} min'].join(' | ')}'
-      ' | then weapon ${mid(level)}, road ${mid(first)} m, best of ten ${mid(tenth)} m';
+  double avg(List<num> l) => l.fold<double>(0, (a, b) => a + b) / l.length;
+  final out = StringBuffer('skill $skill: ${mid(minutes).toStringAsFixed(0)} min, weapon ${mid(weapon)}, road ${mid(first)} m, best of six ${mid(tenth)} m\n');
+  for (var w = 0; w < eras.length; w++) {
+    final at = [for (var n = 0; n < levelsPerWorld; n++) w * levelsPerWorld + n];
+    out.writeln('  world ${w + 1} tries ${[for (final i in at) avg(tries[i]).toStringAsFixed(1)].join(' ')}  = ${at.fold(0.0, (a, i) => a + avg(tries[i])).toStringAsFixed(0)}, most ${at.map((i) => tries[i].reduce(math.max)).reduce(math.max)}'
+        '  | closest m ${[for (final i in at) mid(near[i]).toStringAsFixed(0)].join(' ')}  | weapon ${[for (final i in at) mid(arms[i])].join(' ')}  | headshots ${[for (final i in at) mid(heads[i])].join(' ')}  | stars ${[for (final i in at) avg(stars[i]).toStringAsFixed(1)].join(' ')}');
+  }
+  return out.toString();
 }
 
 /// Four players on some days with the same hero and weapon: how far a quarter,

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../core/balance.dart';
 import '../core/bot.dart';
 import '../core/daily.dart';
+import '../core/levels.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
 import 'sfx.dart';
@@ -14,7 +15,7 @@ import 'strings.dart';
 
 /// What the results screen shows.
 class RunResult {
-  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0});
+  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0, this.prize});
 
   final Sim sim;
 
@@ -29,6 +30,9 @@ class RunResult {
 
   /// Pictures and names of what this win opened.
   final List<(String, String)> opened;
+
+  /// Stars, gear and material of a level, or null when it was not a level.
+  final LevelPrize? prize;
 
   bool get won => sim.phase == Phase.won;
   Daily? get daily => sim.daily == null ? null : Daily(sim.daily!);
@@ -129,9 +133,15 @@ class App extends ChangeNotifier {
   /// Starts in the chosen world, or on the endless road.
   void newRun({int? seed}) {
     _dropSaved();
-    final road = profile.endless && profile.roadOpen, era = road ? 0 : profile.era;
-    sim = Sim(era: eras[era], loadout: profile.loadout(era), seed: seed ?? _clock().microsecondsSinceEpoch % 0x7fffffff, endless: road);
+    final road = profile.endless && profile.roadOpen, n = seed ?? _clock().microsecondsSinceEpoch % 0x7fffffff, level = allLevels[profile.stage];
+    sim = road ? Sim(era: eras[0], loadout: profile.loadout(0), seed: n, endless: true) : Sim.level(level, loadout: profile.loadout(level.world), seed: n, ease: profile.ease(level.index));
     changed();
+  }
+
+  /// Straight into a level, from the results.
+  void playLevel(int i) {
+    profile.chooseLevel(i);
+    newRun();
   }
 
   void continueRun() {
@@ -168,7 +178,7 @@ class App extends ChangeNotifier {
     sim = null;
     if (s.daily != null) return newDaily();
     profile.endless = s.endless;
-    if (!s.endless) profile.era = s.era.id;
+    if (s.stage != null) profile.chooseLevel(s.stage!.index);
     newRun();
   }
 
@@ -177,13 +187,13 @@ class App extends ChangeNotifier {
   RunResult finishRunAfter(VoidCallback first) {
     first();
     final s = sim!, day = s.daily, stars = day == null ? 0 : profile.starsOn(day);
-    final before = day != null ? profile.bestOn(day).toDouble() : (s.endless ? profile.road.toDouble() : profile.best[s.era.id]), now = s.endless ? s.metres.toDouble() : s.distance;
-    if (!s.endless) countMission(MissionKind.distance, (s.distance * 100).floor());
-    final firstWin = !s.endless && s.phase == Phase.won && profile.wins[s.era.id] == 0;
+    final before = day != null ? profile.bestOn(day).toDouble() : (s.endless ? profile.road.toDouble() : (s.stage == null ? profile.best[s.era.id] : 0.0)), now = s.endless ? s.metres.toDouble() : s.distance;
+    if (s.stage != null && s.phase == Phase.won) countMission(MissionKind.levels, 1);
+    final firstWin = !s.endless && s.phase == Phase.won && (s.stage?.last ?? true) && profile.wins[s.era.id] == 0;
     final bonus = profile.payRun(s);
     store.saveProfile(profile);
     store.clearRun();
-    return RunResult(s, bonus: bonus, missions: [..._done], newBest: now > before && before > 0.02, bestBefore: before, opened: firstWin ? _openedBy(s.era.id) : const [], starsBefore: stars);
+    return RunResult(s, bonus: bonus, missions: [..._done], newBest: now > before && before > 0.02, bestBefore: before, opened: firstWin ? _openedBy(s.era.id) : const [], starsBefore: stars, prize: s.stage == null ? null : profile.prize);
   }
 
   /// What the first win of a world brings.

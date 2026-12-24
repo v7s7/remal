@@ -3,12 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../core/balance.dart';
+import '../core/levels.dart';
 import 'app.dart';
 
 /// Test hook, only in builds made with `--dart-define=HOOK=true`. It reads the
 /// address of the web page, so a bot or a screenshot can start anywhere:
 /// `?bot=0.6&era=1&seed=3&lang=en&gold=900&weapon=5&rate=3&screen=run&tutorial=1`
 /// `?era=2&hero=3&outfit=1&arm=6&road=1&screen=collection`; `dev=1` cannot lose.
+/// `level=14` has won every level before it; `gear=6` owns all their gear at
+/// that step; `page=heroes` opens his bag there and `screen=map` the levels.
 /// `screen` can also be a sheet (`daily`, `missions`, `gift`, `settings`) or
 /// `today`, which starts the daily challenge.
 const hookOn = bool.fromEnvironment('HOOK');
@@ -33,6 +36,8 @@ void applyHook(App app) {
     p.wins[i] = math.max(1, p.wins[i]);
   }
   p.era = era;
+  final at = number('level') ?? (h.containsKey('era') ? era * levelsPerWorld : null);
+  if (at != null) p.reach(at, step: number('gear') ?? 1);
   if (h['road'] == '1') {
     p.wins[0] = math.max(1, p.wins[0]);
     p.endless = true;

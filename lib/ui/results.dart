@@ -2,7 +2,11 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
 import '../core/balance.dart';
+import '../core/levels.dart';
+import '../core/profile.dart';
+import 'gear_tab.dart';
 import 'kit.dart';
+import 'level_map.dart';
 
 /// What the player earned, shown after the last scene.
 class Results extends StatefulWidget {
@@ -46,6 +50,10 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
       final short = r.bestBefore.round() - r.sim.metres;
       return short > 0 && short <= 60 ? app.s.metresShort(short) : null;
     }
+    if (r.sim.stage != null) {
+      final left = ((1 - r.sim.progress) * 100).ceil();
+      return left <= 25 ? app.s.almost(left) : null;
+    }
     final short = ((r.bestBefore - r.sim.distance) * 100).ceil();
     return short > 0 && short <= 10 ? app.s.shortOfBest(short) : null;
   }
@@ -54,7 +62,8 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), s = app.s, r = widget.result, sim = r.sim, near = _nearMiss(app);
     final (goal, missing) = app.nextGoal;
-    final level = app.profile.level(goal) + 1, daily = r.daily, stars = daily?.stars(sim.metres) ?? 0;
+    final level = app.profile.level(goal) + 1, daily = r.daily, stage = sim.stage, prize = r.prize, stars = daily?.stars(sim.metres) ?? prize?.stars ?? 0;
+    final closest = (sim.closest / unitsPerMetre).floor();
     return Stack(alignment: Alignment.center, children: [
       const Shade(alpha: 0.66),
       if (r.won) const IgnorePointer(child: OverflowBox(maxWidth: 1200, maxHeight: 1200, child: Rays(size: 1000))),
@@ -65,11 +74,11 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (daily != null)
+          if (daily != null || (stage != null && r.won))
             Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
               for (var i = 0; i < 3; i++) Padding(padding: EdgeInsets.fromLTRB(5, i == 1 ? 0 : 10, 5, 4), child: PopIn(delay: 0.2 + 0.2 * i, from: 0.2, child: StarMark(i < stars, size: 56))),
             ]),
-          if (r.won) InkWords(s.victory, size: 56, gradient: const [Color(0xFFFFF7C2), Color(0xFFF29A1F)]),
+          if (r.won) InkWords(stage == null || stage.last ? s.victory : s.levelWon, size: stage == null ? 56 : 46, gradient: const [Color(0xFFFFF7C2), Color(0xFFF29A1F)]),
           Panel(
             width: 560,
             pad: const EdgeInsets.fromLTRB(28, 18, 28, 20),
@@ -79,24 +88,28 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                 builder: (context, _) => GoldText((r.total * Curves.easeOut.transform(_count.value)).round(), size: 58, color: Look.gold, plus: true),
               ),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Words('${daily != null ? s.starGold : (r.won ? s.winBonus : (sim.endless ? s.roadBonus : s.lossBonus))}: ', size: 15, weight: 600, color: Look.brown),
+                Words('${daily != null ? s.starGold : (r.won ? (stage == null ? s.winBonus : s.levelBonus) : (sim.endless ? s.roadBonus : s.lossBonus))}: ', size: 15, weight: 600, color: Look.brown),
                 Text('+${r.bonus}', textDirection: TextDirection.ltr, style: rubik(15, weight: 700, color: Look.brown)),
               ]),
               const SizedBox(height: 10),
               Row(children: [
                 for (final (i, stat) in [
-                  _Stat(s.distance, sim.endless ? s.metres(sim.metres) : '${(sim.distance * 100).floor()}%', best: r.newBest),
+                  if (stage != null && r.won) _Stat(s.closest, s.metres(closest), gold: closest >= stage.near) else _Stat(s.distance, sim.endless ? s.metres(sim.metres) : '${(sim.distance * 100).floor()}%', best: r.newBest),
                   _Stat(s.kills, '${sim.kills}'),
-                  _Stat(s.headshots, '${sim.headshots}'),
+                  _Stat(s.headshots, stage != null && r.won ? '${sim.headshots}/${stage.heads}' : '${sim.headshots}', gold: stage != null && r.won && sim.headshots >= stage.heads),
                   _Stat(s.bestStreak, '${sim.bestStreak}'),
                 ].indexed)
                   Expanded(child: PopIn(delay: 0.16 + 0.14 * i, from: 0.4, child: stat)),
               ]),
+              if (prize != null && prize.stars > 0) ...[
+                const SizedBox(height: 9),
+                _Prizes(prize, stage!.world),
+              ],
               if (r.opened.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 _Opened(r.opened),
               ],
-              for (final m in r.missions.take(r.opened.isEmpty ? 2 : 1))
+              for (final m in r.missions.take(r.opened.isEmpty && prize?.gear == null ? 2 : 1))
                 Padding(
                   padding: const EdgeInsets.only(top: 7),
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -111,8 +124,8 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                 const SizedBox(height: 9),
                 Words(near, size: 17, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center),
               ],
-              const SizedBox(height: 9),
-              Container(
+              if (r.opened.isEmpty || stage == null) const SizedBox(height: 9),
+              if (r.opened.isEmpty || stage == null) Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                 decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(12)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -147,12 +160,57 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                   Expanded(child: Chunky(height: 54, colors: Look.teal, onTap: app.closeResults, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.cont, size: 23)))),
                 ])
               else
-                Chunky(height: 56, width: 230, pulse: true, onTap: app.closeResults, child: InkWords(s.cont, size: 27)),
+                Row(children: [
+                  Expanded(
+                    flex: 3,
+                    child: r.won && stage != null && stage.index + 1 < allLevels.length
+                        ? Chunky(height: 56, pulse: true, onTap: () => app.playLevel(stage.index + 1), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.next, size: 26)))
+                        : Chunky(height: 56, pulse: true, onTap: stage == null ? app.newRun : () => app.playLevel(stage.index), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 26))),
+                  ),
+                  if (r.won && stage != null && stars < 3) ...[
+                    const SizedBox(width: 10),
+                    Expanded(flex: 2, child: Chunky(height: 56, colors: Look.amber, onTap: () => app.playLevel(stage.index), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 21)))),
+                  ],
+                  const SizedBox(width: 10),
+                  Expanded(flex: 2, child: Chunky(height: 56, colors: Look.teal, onTap: app.closeResults, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.home, size: 21)))),
+                ]),
             ]),
           ),
         ]))),
       ),
     ]);
+  }
+}
+
+/// What winning a level brought: a new piece of gear and material.
+class _Prizes extends StatelessWidget {
+  const _Prizes(this.prize, this.world);
+
+  final LevelPrize prize;
+  final int world;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), s = app.s, g = prize.gear;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (g != null) ...[
+          PopIn(delay: 0.5, from: 0.2, child: SizedBox(width: 62, height: 62, child: GearTile(g, step: 1, chosen: true))),
+          const SizedBox(width: 11),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Words(s.newGear, size: 15, weight: 700, color: const Color(0xFFB02B17)),
+            Words(s.gearName(g), size: 20, big: true),
+          ]),
+          const SizedBox(width: 24),
+        ],
+        Pic(stuffPic(world), width: 40, height: 40),
+        const SizedBox(width: 7),
+        InkWords('+${prize.stuff}', size: 24),
+        const SizedBox(width: 8),
+        Words(s.stuffName(world), size: 16, weight: 600, color: Look.brown),
+      ]),
+    );
   }
 }
 
@@ -177,15 +235,17 @@ class _Opened extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat(this.label, this.value, {this.best = false});
+  const _Stat(this.label, this.value, {this.best = false, this.gold = false});
 
   final String label, value;
-  final bool best;
+
+  /// [best]: a new record. [gold]: this goal is reached.
+  final bool best, gold;
 
   @override
   Widget build(BuildContext context) => Column(children: [
           FittedBox(fit: BoxFit.scaleDown, child: Words(label, size: 14, weight: 600, color: Look.brown)),
-          InkWords(value, size: 27, color: best ? Look.gold : Look.cream),
+          InkWords(value, size: 27, color: best || gold ? Look.gold : Look.cream),
           if (best) FittedBox(fit: BoxFit.scaleDown, child: Words(AppScope.of(context).s.newBest, size: 13, weight: 700, color: const Color(0xFFB02B17))),
       ]);
 }

@@ -136,6 +136,7 @@ const FOES = {
   birds: [3, 2, 0.93, ['crow', 40], ['kite', 44], ['vulture', 48], ['falcon0', 44], ['falcon1', 44]],
   corsairs: [3, 1, 0.9, ['corsair', 76], ['marine', 96], ['captain', 140]],
   golem: [1, 1, 0.84, ['golem', 135]],
+  jumpers: [3, 1, 0.93, ['locust', 46], ['crab', 50], ['baboon', 62]],
 };
 async function enemies() {
   const add = async (im, name, units, margin) => { const s = await save(im, name, units, 90, margin); data.sprites[name] = [+(units * s.w / s.h).toFixed(2), units]; };
@@ -187,6 +188,15 @@ async function pieces() {
   const prick = objects(await key(RAW + 'thorns.webp', { warm: 0.95 }), 2), bush = await key(RAW + 'thorns.webp', { warm: 0.95 });
   await square(take(bush, [prick[0].id]), 'thorns'); { const im = take(bush, [prick[1].id]), r = await save(im, 'fx_thorns', 40); data.sprites.fx_thorns = [+(40 * r.w / r.h).toFixed(2), 40]; }
   for (const [q, name] of ['eagle', 'crit', 'bow', 'net', 'spyglass', 'journey'].entries()) await square(take(last, last.comps.filter((c) => c.n > 60 && six(c) === q).map((c) => c.id)), name);
+  // what he wears, one sheet for every world, and what it is made of
+  const cellOf = (k, cols, rows) => (c) => Math.floor((c.y0 + c.y1) / 2 / k.H * rows) * cols + Math.floor((c.x0 + c.x1) / 2 / k.W * cols);
+  for (const [sheet, cols, names] of [
+    ...['traveller', 'diver', 'guard'].map((n, w) => [n, 3, [0, 1, 2, 3, 4, 5].map((i) => 'gear' + (w * 6 + i))]),
+    ['stuff', 4, ['stuff0', 'stuff1', 'stuff2', 'buckler', 'star', 'map', 'bag', 'book']],
+  ]) {
+    const k = await key(RAW + `gear/${sheet}.webp`, { warm: 0.95 }), at = cellOf(k, cols, 2);
+    for (const [q, name] of names.entries()) await square(take(k, k.comps.filter((c) => c.n > 60 && at(c) === q).map((c) => c.id)), name);
+  }
   const IC = { a: ['twin', 'pierce', null], b: [null, 'marksman', 'quick'], c: ['sandstorm', 'heavy', 'gold'], d: [null, 'wind', 'coin'], e: ['chest', 'chest_open', 'gift'], f: ['scroll', 'weapon', 'rate'] };
   for (const [s, names] of Object.entries(IC)) {
     const k = await key(RAW + 'ic_' + s + '.png', { warm: 0.93 }), third = k.W / 3;

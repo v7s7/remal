@@ -542,7 +542,7 @@ void main() {
         final p = Profile(seed: seed);
         for (var i = 0; i < 200; i++) {
           for (final k in MissionKind.values) {
-            final gold = p.gold, done = p.advance(k, k == MissionKind.distance ? 100 : 6);
+            final gold = p.gold, done = p.advance(k, 6);
             expect(p.gold - gold, done.fold<int>(0, (a, m) => a + m.reward));
           }
           expect(p.missions.length, 3);

@@ -10,6 +10,7 @@ import 'app/sfx.dart';
 import 'app/store.dart';
 import 'core/profile.dart';
 import 'game/art.dart';
+import 'ui/collection.dart';
 import 'ui/home_screen.dart';
 import 'ui/kit.dart';
 import 'ui/run_screen.dart';
@@ -151,7 +152,7 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
                             art: art,
                             child: StarDoor(
                               child: sim == null
-                                  ? HomeScreen(key: _home, sheet: SheetKind.values.asNameMap()[hook['screen']], collection: hook['screen'] == 'collection')
+                                  ? HomeScreen(key: _home, sheet: SheetKind.values.asNameMap()[hook['screen']], collection: hook['screen'] == 'collection' || hook['page'] != null, page: BagPage.values.asNameMap()[hook['page']] ?? BagPage.gear, map: hook['screen'] == 'map')
                                   : RunScreen(key: GlobalObjectKey<RunScreenState>(sim), sim: sim),
                             ),
                           ),

@@ -3,17 +3,20 @@
 
 /// Width and height of each sprite.
 const Map<String, (double, double)> spriteSize = {
+  'en_baboon': (111.12, 62.00),
   'en_bear': (143.22, 82.00),
   'en_brute': (73.98, 108.00),
   'en_captain': (129.66, 140.00),
   'en_chief': (104.35, 152.00),
   'en_corsair': (62.42, 76.00),
+  'en_crab': (88.10, 50.00),
   'en_crow': (37.14, 40.00),
   'en_golem': (123.81, 135.00),
   'en_hyena': (92.38, 50.00),
   'en_ibex': (99.45, 64.00),
   'en_jackal': (89.66, 44.00),
   'en_kite': (68.74, 44.00),
+  'en_locust': (75.08, 46.00),
   'en_marine': (53.12, 96.00),
   'en_scorpion': (73.33, 50.00),
   'en_vulture': (59.41, 48.00),

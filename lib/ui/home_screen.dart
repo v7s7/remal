@@ -5,20 +5,23 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
 import '../core/balance.dart';
+import '../core/levels.dart';
 import '../game/air.dart';
 import 'collection.dart';
 import 'kit.dart';
+import 'level_map.dart';
 import 'sheets.dart';
 
 /// The place after the last world: the endless road.
 final int roadPage = eras.length;
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.sheet, this.collection = false});
+  const HomeScreen({super.key, this.sheet, this.collection = false, this.page = BagPage.gear, this.map = false});
 
   /// Test hook: opens with this sheet, or with the collection.
   final SheetKind? sheet;
-  final bool collection;
+  final bool collection, map;
+  final BagPage page;
 
   @override
   State<HomeScreen> createState() => HomeScreenState();
@@ -26,7 +29,10 @@ class HomeScreen extends StatefulWidget {
 
 class HomeScreenState extends State<HomeScreen> {
   late SheetKind? _sheet = widget.sheet;
-  late bool _collection = widget.collection;
+  late bool _collection = widget.collection, _map = widget.map;
+
+  /// The level the map opens with, or null for where he is.
+  int? _level;
 
   /// The new weapon being shown, or null.
   int? _reveal;
@@ -36,13 +42,13 @@ class HomeScreenState extends State<HomeScreen> {
 
   /// Closes what is open. Returns false when nothing was.
   bool back() {
-    if (_reveal == null && !_collection && _sheet == null) return false;
+    if (_reveal == null && !_collection && !_map && _sheet == null) return false;
     setState(() {
       if (_reveal != null) {
         _reveal = null;
       } else {
         _sheet = null;
-        _collection = false;
+        _collection = _map = false;
       }
     });
     return true;
@@ -65,9 +71,22 @@ class HomeScreenState extends State<HomeScreen> {
     setState(() => _page = page);
     if (page == roadPage ? !p.roadOpen : page >= p.erasUnlocked) return;
     p.endless = page == roadPage;
-    if (page < roadPage) p.era = page;
+    if (page < roadPage && p.era != page) {
+      // the last level he can play there, or the one he has not won yet
+      var at = page * levelsPerWorld;
+      while (at % levelsPerWorld < levelsPerWorld - 1 && p.stars[at] > 0) {
+        at++;
+      }
+      p.chooseLevel(at);
+    }
     app.changed();
   }
+
+  void _openMap([int? level]) => setState(() {
+        _level = level;
+        _collection = false;
+        _map = true;
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +98,7 @@ class HomeScreenState extends State<HomeScreen> {
     // the logo takes the room that the panel and the buttons below it leave
     final logo = (size.height - safe.vertical - 14 - 54 - 10 - 240 - 9).clamp(76.0, 165.0);
     return PopScope(
-      canPop: _sheet == null && _reveal == null && !_collection,
+      canPop: _sheet == null && _reveal == null && !_collection && !_map,
       child: Stack(fit: StackFit.expand, children: [
       const Positioned.fill(child: Pic('bg_home', fit: BoxFit.cover, align: _EveningPainter.align)),
       const Positioned.fill(child: _Evening()),
@@ -97,7 +116,7 @@ class HomeScreenState extends State<HomeScreen> {
         left: middle - 116,
         width: 232,
         bottom: safe.bottom + 14,
-        child: _SideButton(pic: 'ic_clothes', text: app.s.collection, badge: p.canCollect, onTap: () => setState(() => _collection = true)),
+        child: _SideButton(pic: 'ic_bag', text: app.s.collection, badge: p.canCollect, onTap: () => setState(() => _collection = true)),
       ),
       Positioned(left: middle - 116, width: 232, top: safe.top + 12, child: Center(child: _DailyButton(onTap: () => setState(() => _sheet = SheetKind.daily)))),
       Positioned(left: left + (312 - logo * Logo.shape) / 2, top: safe.top + 5, child: Logo(height: logo)),
@@ -130,10 +149,11 @@ class HomeScreenState extends State<HomeScreen> {
           ),
         ]),
       ),
-      Positioned(right: right, top: safe.top + 74, width: 236, child: _PlaceChooser(page: page, open: open, onPage: (i) => _look(app, i))),
-      Positioned(right: right, bottom: safe.bottom + 12, width: 236, child: _PlayColumn(page: page, open: open)),
+      Positioned(right: right, top: safe.top + 74, width: 236, child: _PlaceChooser(page: page, open: open, onPage: (i) => _look(app, i), onMap: _openMap)),
+      Positioned(right: right, bottom: safe.bottom + 12, width: 236, child: _PlayColumn(page: page, open: open, onMap: _openMap)),
       Shown(_sheet == null ? null : SideSheet(kind: _sheet!, onClose: () => setState(() => _sheet = null))),
-      Shown(!_collection ? null : Collection(onClose: () => setState(() => _collection = false))),
+      Shown(!_collection ? null : Collection(page: widget.page, onLevel: _openMap, onClose: () => setState(() => _collection = false))),
+      Shown(!_map ? null : LevelMap(level: _level, onClose: () => setState(() => _map = false))),
       Shown(_reveal == null
           ? null
           : _Reveal(
@@ -287,11 +307,12 @@ class _SideButton extends StatelessWidget {
 
 /// One world at a time, as a painted card with arrows.
 class _PlaceChooser extends StatelessWidget {
-  const _PlaceChooser({required this.page, required this.open, required this.onPage});
+  const _PlaceChooser({required this.page, required this.open, required this.onPage, required this.onMap});
 
   final int page;
   final bool open;
   final void Function(int) onPage;
+  final VoidCallback onMap;
 
   @override
   Widget build(BuildContext context) {
@@ -323,6 +344,7 @@ class _PlaceChooser extends StatelessWidget {
     final String name = road ? s.road : s.eraName(page);
     final String? closed = open ? null : s.beatToOpen(eras[road ? 0 : page - 1].boss);
     return GestureDetector(
+      onTap: road || !open ? null : onMap,
       onHorizontalDragEnd: (d) {
         final v = d.primaryVelocity ?? 0;
         if (v.abs() > 60) go((v < 0) == s.ar ? -1 : 1);
@@ -364,8 +386,16 @@ class _PlaceChooser extends StatelessWidget {
                             const SizedBox(width: 6),
                             Expanded(child: Words(closed, size: 13, weight: 600, color: Look.cream, lines: 3)),
                           ]),
-                        ] else if (!road && p.wins[page] > 0)
-                          const Padding(padding: EdgeInsets.only(top: 3), child: Pic('ic_medal', width: 27, height: 27)),
+                        ] else if (!road)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
+                              const StarMark(true, size: 21),
+                              const SizedBox(width: 5),
+                              InkWords('${p.starsIn(page)}/${levelsPerWorld * 3}', size: 18),
+                              if (p.wins[page] > 0) const Padding(padding: EdgeInsets.only(left: 6), child: Pic('ic_medal', width: 25, height: 25)),
+                            ]),
+                          ),
                       ]),
                     ),
                   ]),
@@ -406,10 +436,11 @@ class _Dot extends CustomPainter {
 }
 
 class _PlayColumn extends StatelessWidget {
-  const _PlayColumn({required this.page, required this.open});
+  const _PlayColumn({required this.page, required this.open, required this.onMap});
 
   final int page;
   final bool open;
+  final VoidCallback onMap;
 
   @override
   Widget build(BuildContext context) {
@@ -422,7 +453,7 @@ class _PlayColumn extends StatelessWidget {
           colors: Look.teal,
           pad: const EdgeInsets.symmetric(horizontal: 9),
           onTap: app.continueRun,
-          child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(run.daily != null ? s.continueDaily(run.metres) : run.endless ? s.continueRoad(run.metres) : s.continueRun(run.era.id, (run.progress * 100).floor()), size: 18)),
+          child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(run.daily != null ? s.continueDaily(run.metres) : run.endless ? s.continueRoad(run.metres) : (run.stage != null ? s.continueLevel(run.stage!.index) : s.continueRun(run.era.id, (run.progress * 100).floor())), size: 18)),
         ),
         const SizedBox(height: 8),
       ],
@@ -434,11 +465,28 @@ class _PlayColumn extends StatelessWidget {
         onTap: open ? app.newRun : null,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (run == null) ...[SignIcon(open ? Sign.play : Sign.lock, size: 32), const SizedBox(width: 12)],
-          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(run == null ? s.play : s.newRun, size: run == null ? 44 : 33))),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                InkWords(run == null ? s.play : s.newRun, size: run != null ? 30 : (road || !open ? 44 : 37)),
+                if (!road && open) Transform.translate(offset: const Offset(0, -5), child: InkWords(s.levelName(p.stage), size: 18, color: const Color(0xFFFFE9A0), width: 3)),
+              ]),
+            ),
+          ),
         ]),
       ),
       const SizedBox(height: 6),
-      Pill(child: Words(road ? s.bestRoad(p.road) : s.best((p.best[page] * 100).floor()), size: 15, weight: 600, color: Look.cream)),
+      if (road)
+        Pill(child: Words(s.bestRoad(p.road), size: 15, weight: 600, color: Look.cream))
+      else
+        Chunky(
+          height: 44,
+          width: double.infinity,
+          colors: Look.amber,
+          onTap: open ? onMap : null,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [const Pic('ic_map', width: 29, height: 29), const SizedBox(width: 8), InkWords(s.map, size: 20)]),
+        ),
     ]);
   }
 }
