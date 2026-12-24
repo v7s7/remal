@@ -169,7 +169,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `art/raw/foes` and `art/raw/mountain`. `tool/art/heroes.js` cuts the heroes and paints
   outfits.
 - Only the pictures of the chosen hero are loaded for a run (`Art.fight`).
-- The sound effects are temporary and made by `tool/sfx/make.js`.
+- 17 sound effects are real CC0 recordings by Kenney, cut and mixed by `tool/sfx/real.js` (needs
+  ffmpeg; the list is in `assets/sfx/CREDITS.md`). The other 13 (bow, musket, wind, the long thuds)
+  are still made by `tool/sfx/make.js`. Loudness is set for a phone speaker: only what is above about
+  300 Hz counts, and a dull thud gets its bright part lifted.
 - In a browser the pictures load 12 at a time and each is asked for three times: on a weak
   connection requests get lost when hundreds start together. When one still fails, the loading
   screen says so and offers "Try again". The bar never stands still for ever.

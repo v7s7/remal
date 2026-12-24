@@ -1,6 +1,6 @@
-// TEMPORARY sounds, synthesised in code. Replace each file in assets/sfx with
-// the original CC0 recording of the same name (keep the name, WAV or MP3 -> see
-// lib/app/sfx.dart). Run: node tool/sfx/make.js
+// Sounds synthesised in code, for the moments no recording fits yet (bow,
+// musket, wind, the long thuds). The sounds named in real.js come from real
+// recordings and are left alone here. Run: node tool/sfx/make.js
 const fs = require('fs'), path = require('path'), R = 32000, OUT = path.join(__dirname, '..', '..', 'assets', 'sfx');
 let seed = 7; const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647) * 2 - 1;
 const buf = (s) => new Float32Array(Math.round(s * R));
@@ -15,7 +15,8 @@ const sine = (s, f0, f1 = f0) => { let p = 0; const n = Math.round(s * R); retur
 const pluck = (f, s, bright = 0.5) => { const N = Math.round(R / f), d = lp(noise(N / R), 900 + 3200 * bright), o = buf(s); let mean = 0; for (const v of d) mean += v / N; const l = Array.from(d, (v) => v - mean); for (let i = 0; i < o.length; i++) { const k = i % N, v = l[k]; o[i] = v; l[k] = 0.9965 * (0.5 * v + 0.5 * l[(k + 1) % N]); } const body = lp(o, 2600); return o.map((v, i) => v * 0.55 + body[i] * 0.8); };
 const bell = (s, f, parts, dec) => { const o = buf(s); for (const [r, g] of parts) add(o, env(sine(s, f * r), 0.002, dec / Math.sqrt(r)), 0, g); return o; };
 const room = (b, g = 0.22) => { const o = new Float32Array(b.length + Math.round(0.35 * R)); o.set(b); for (const [t, k] of [[0.029, 0.7], [0.041, 0.55], [0.067, 0.42], [0.093, 0.3], [0.131, 0.2]]) add(o, lp(b, 3000), t, g * k); return o; };
-const write = (name, b, peak = 0.8) => { let m = 0; for (const v of b) m = Math.max(m, Math.abs(v)); const n = b.length, o = Buffer.alloc(44 + n * 2); o.write('RIFF', 0); o.writeUInt32LE(36 + n * 2, 4); o.write('WAVEfmt ', 8); o.writeUInt32LE(16, 16); o.writeUInt16LE(1, 20); o.writeUInt16LE(1, 22); o.writeUInt32LE(R, 24); o.writeUInt32LE(R * 2, 28); o.writeUInt16LE(2, 32); o.writeUInt16LE(16, 34); o.write('data', 36); o.writeUInt32LE(n * 2, 40); const f = Math.min(400, n >> 2); for (let i = 0; i < n; i++) { const fade = i > n - f ? (n - i) / f : 1; o.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(b[i] / m * peak * fade * 32767))), 44 + i * 2); } fs.writeFileSync(path.join(OUT, name + '.wav'), o); };
+const REAL = new Set(require('./real.js').names);
+const write = (name, b, peak = 0.8) => { if (REAL.has(name)) return; let m = 0; for (const v of b) m = Math.max(m, Math.abs(v)); const n = b.length, o = Buffer.alloc(44 + n * 2); o.write('RIFF', 0); o.writeUInt32LE(36 + n * 2, 4); o.write('WAVEfmt ', 8); o.writeUInt32LE(16, 16); o.writeUInt16LE(1, 20); o.writeUInt16LE(1, 22); o.writeUInt32LE(R, 24); o.writeUInt32LE(R * 2, 28); o.writeUInt16LE(2, 32); o.writeUInt16LE(16, 34); o.write('data', 36); o.writeUInt32LE(n * 2, 40); const f = Math.min(400, n >> 2); for (let i = 0; i < n; i++) { const fade = i > n - f ? (n - i) / f : 1; o.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(b[i] / m * peak * fade * 32767))), 44 + i * 2); } fs.writeFileSync(path.join(OUT, name + '.wav'), o); };
 fs.mkdirSync(OUT, { recursive: true });
 
 for (let i = 1; i <= 3; i++) { const o = buf(0.4); add(o, env(pluck(92 + i * 9, 0.4, 0.9), 0.001, 0.09), 0, 1); add(o, env(hp(sweepLp(noise(0.28), 5200 - i * 500, 900), 500), 0.012, 0.07), 0.01, 0.75); add(o, env(sine(0.12, 190, 90), 0.001, 0.03), 0, 0.5); write('bow_release' + i, o, 0.6); }
