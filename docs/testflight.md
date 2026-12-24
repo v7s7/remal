@@ -1,0 +1,44 @@
+# TestFlight texts
+
+For the "Test Information" page in App Store Connect. Contact details are typed in there by the
+owner and never written here: this repo is public.
+
+## Beta App Description
+
+**Arabic**
+
+رمال 2 لعبة رماية بإصبع واحد. تمشي مع رامٍ في الصحراء، وتحرّك إصبعك لتصوّب. فيها 30 مرحلة في ثلاثة
+عوالم، وعتاد تجمعه وتطوّره، وطريق بلا نهاية، وتحدٍّ يومي. تعمل بدون إنترنت، ولا إعلانات فيها ولا شراء.
+
+**English**
+
+Rimal 2 is a one-finger archery game. You walk through the desert with an archer and slide your
+finger to aim. It has 30 levels in three worlds, gear to collect and improve, an endless road and a
+daily challenge. It works offline and has no ads and no purchases.
+
+## What to Test
+
+**Arabic**
+
+- العب المراحل من 1 إلى 5. هل هي سهلة أم مناسبة أم صعبة؟
+- هل تتوقف اللعبة أو تتقطع، خصوصًا حين يكثر الأعداء؟
+- هل يتبع التصويب إصبعك جيدًا؟
+- اخرج في وسط المرحلة ثم ارجع. هل تكمل من مكانك؟
+- هل تسمع الأصوات؟ وهل يسخن الهاتف؟
+- إذا رأيت خطأ، خذ لقطة شاشة وأرسلها من TestFlight.
+
+**English**
+
+- Play levels 1 to 5. Are they easy, good or hard?
+- Does the game stop or stutter, especially with many enemies?
+- Does the aim follow your finger well?
+- Leave in the middle of a level and come back. Does it go on where you were?
+- Do you hear the sounds? Does the phone get hot?
+- If something looks wrong, take a screenshot and send it from TestFlight.
+
+## Beta App Review
+
+- Sign-in required: no.
+- Notes: The game has no account, no server, no ads and no purchases. Progress is saved only on the
+  phone. Level 1 starts with the Play button.
+- Encryption: none (`ITSAppUsesNonExemptEncryption` is false).
