@@ -24,8 +24,9 @@ class Sfx {
     'coin': 5, 'coins': 2, 'upgrade_weapon': 1, 'upgrade_rate': 1, 'upgrade_income': 1, 'tap': 2,
   };
 
-  /// Safe to call many times. The first real touch must reach this on iPhone
-  /// and in browsers, which keep sound locked until then.
+  /// Loads the sounds. Safe to call many times. Phones call it at the start;
+  /// in a browser the first real touch must reach this, as sound is locked
+  /// until then.
   Future<void> unlock() => _loading ??= _load();
 
   Future<void> _load() async {
@@ -74,6 +75,9 @@ class _Voices {
   static Future<_Voices> load(String path, int count) async {
     final players = [for (var i = 0; i < count; i++) AudioPlayer()];
     for (final p in players) {
+      // else it asks the platform for the position on every frame, and with
+      // Android's SoundPool it never stops
+      p.positionUpdater = null;
       // on Android this mode starts at once; elsewhere it changes nothing
       await p.setPlayerMode(PlayerMode.lowLatency);
       await p.setReleaseMode(ReleaseMode.stop);

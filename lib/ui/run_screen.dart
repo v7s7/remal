@@ -44,6 +44,7 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (_ready) return;
     _ready = true;
     game = RunGame(app: AppScope.of(context), art: ArtScope.of(context), sim: widget.sim, onEnd: (r) => mounted ? setState(() => _result = r) : null);
+    game.light = game.app.slowPhone;
   }
 
   @override
@@ -62,13 +63,14 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       if (t.totalSpan.inMilliseconds > 24) _slow++;
     }
     if (_frames < 150) return;
-    if (_slow > _frames * 0.3) game.light = true;
+    if (_slow > _frames * 0.3) game.light = game.app.slowPhone = true;
     _frames = _slow = 0;
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed || state == AppLifecycleState.inactive) return;
+    // inactive too: the notification shade, Control Center or a call
+    if (state == AppLifecycleState.resumed) return;
     game.app.saveRun();
     pause();
   }
@@ -113,7 +115,8 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final stage = Stage.of(context), sim = game.sim, app = game.app;
     game
       ..safe = stage.safe
-      ..calm = MediaQuery.disableAnimationsOf(context);
+      // Android and iPhone name this setting differently
+      ..calm = MediaQuery.disableAnimationsOf(context) || MediaQuery.reduceMotionOf(context);
     // expand: a panel on top must never decide how big the game is
     // PopScope tells Android that the game handles Back itself
     return PopScope(
@@ -125,7 +128,9 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         child: Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: (e) => _finger ??= e.pointer,
-          onPointerMove: (e) => e.pointer == _finger ? game.dragAim(-e.localDelta.dy) : null,
+          // a second finger takes over when the first lifts; only its movement
+          // counts, so the aim does not jump
+          onPointerMove: (e) => (_finger ??= e.pointer) == e.pointer ? game.dragAim(-e.localDelta.dy) : null,
           onPointerUp: (e) => _finger = e.pointer == _finger ? null : _finger,
           onPointerCancel: (e) => _finger = e.pointer == _finger ? null : _finger,
         ),
@@ -311,7 +316,8 @@ class _BannerView extends StatefulWidget {
 }
 
 class _BannerViewState extends State<_BannerView> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this);
+  // preserve: else Android's "Remove animations" ends a message in a blink
+  late final AnimationController _c = AnimationController(vsync: this, animationBehavior: AnimationBehavior.preserve);
   Banner? _now;
 
   @override

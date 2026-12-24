@@ -238,6 +238,16 @@ class Profile {
 
   int giftTomorrow(int today) => giftAmount(giftNext(today) + 1, erasUnlocked);
 
+  /// A phone clock that was once ahead must not lock the gift and the daily
+  /// until that day comes: such a day counts as today, already claimed.
+  /// Returns true when something changed.
+  bool forgetFutureDays(int today) {
+    final gift = giftDay > today + 1, challenge = dailyDay > today + 1;
+    if (gift) giftDay = today;
+    if (challenge) dailyDay = today;
+    return gift || challenge;
+  }
+
   // ---- daily challenge ----
 
   int bestOn(int day) => dailyDay == day ? dailyBest : 0;
