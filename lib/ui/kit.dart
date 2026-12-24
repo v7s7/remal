@@ -97,16 +97,11 @@ class Pic extends StatelessWidget {
   final Color? tint;
 
   @override
-  Widget build(BuildContext context) => RawImage(
-        image: ArtScope.of(context)[name],
-        width: width,
-        height: height,
-        fit: fit,
-        alignment: align,
-        filterQuality: FilterQuality.medium,
-        color: tint,
-        colorBlendMode: BlendMode.srcATop,
-      );
+  Widget build(BuildContext context) {
+    final pic = RawImage(image: ArtScope.of(context)[name], width: width, height: height, fit: fit, alignment: align, filterQuality: FilterQuality.medium);
+    // tinted as a layer: tinting the picture itself gives it a thin frame on Android
+    return tint == null ? pic : ColorFiltered(colorFilter: ColorFilter.mode(tint!, BlendMode.srcATop), child: pic);
+  }
 }
 
 // ---- text ----

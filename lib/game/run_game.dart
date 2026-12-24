@@ -628,7 +628,7 @@ class RunGame extends Game {
     s.ground(c, w, h, baseY, sim.scroll, _ox);
   }
 
-  void _image(Canvas c, String name, Rect to, {ColorFilter? tint, double alpha = 1}) {
+  void _image(Canvas c, String name, Rect to, {double alpha = 1}) {
     final img = art[name];
     c.drawImageRect(
       img,
@@ -636,7 +636,6 @@ class RunGame extends Game {
       to,
       Paint()
         ..filterQuality = FilterQuality.medium
-        ..colorFilter = tint
         ..color = Color.fromRGBO(255, 255, 255, alpha),
     );
   }

@@ -139,6 +139,16 @@ class Scenery {
   /// Clear pixels around every scenery picture, see tool/art/build.js.
   static const _margin = 8;
 
+  /// Draws a tinted picture that has the clear [_margin]. Half of the margin is
+  /// cut off: along the very edge Android's renderer blends in a blurred copy of
+  /// the whole picture, which looked like a thin frame.
+  void _tinted(Canvas c, Image img, Rect to, Paint p) {
+    c.save();
+    c.clipRect(to.deflate(_margin / 2 * to.height / img.height), doAntiAlias: false);
+    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), to, p);
+    c.restore();
+  }
+
   void _prop(Canvas c, String name, double x, double y, double size, double haze, {bool flip = false}) {
     final img = art[name];
     final (w, h) = spriteSize[name]!;
@@ -146,7 +156,7 @@ class Scenery {
     c.translate(x, y);
     if (flip) c.scale(-1, 1);
     _p.colorFilter = haze > 0 ? ColorFilter.mode(_t.hazeColor.withValues(alpha: haze), BlendMode.srcATop) : null;
-    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(-w * size / 2, -h * size, w * size, h * size).inflate(_margin * h * size / (img.height - 2 * _margin)), _p);
+    _tinted(c, img, Rect.fromLTWH(-w * size / 2, -h * size, w * size, h * size).inflate(_margin * h * size / (img.height - 2 * _margin)), _p);
     _p.colorFilter = null;
     c.restore();
   }
@@ -263,9 +273,9 @@ class Scenery {
       final name = _t.front[(_hash(i, 1.1) * _t.front.length).floor()], img = art[name];
       final (pw, ph) = spriteSize[name]!;
       final s = 1.35 + 0.3 * _hash(i, 2.7);
-      c.drawImageRect(
+      _tinted(
+        c,
         img,
-        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
         Rect.fromLTWH(x - pw * s / 2, h - ph * s * 0.52, pw * s, ph * s),
         Paint()
           ..filterQuality = FilterQuality.medium

@@ -139,16 +139,16 @@ class _FacePaint extends CustomPainter {
     // 44 units around his head fill the height of the card
     final img = art[name], k = s.height / 44, px = img.width / part.$3;
     c.clipRect(Offset.zero & s);
+    if (dim) c.saveLayer(Offset.zero & s, Paint()..colorFilter = const ColorFilter.mode(Color(0x99C9A878), BlendMode.srcATop));
     c.translate(s.width / 2 - 1.5 * k, 48.5 * k);
     c.scale(k);
     c.drawImageRect(
       img,
       Rect.fromLTWH(0, 0, img.width.toDouble(), 60 * px),
       Rect.fromLTWH(part.$1, part.$2, part.$3, 60),
-      Paint()
-        ..filterQuality = FilterQuality.medium
-        ..colorFilter = dim ? const ColorFilter.mode(Color(0x99C9A878), BlendMode.srcATop) : null,
+      Paint()..filterQuality = FilterQuality.medium,
     );
+    if (dim) c.restore();
   }
 
   @override

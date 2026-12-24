@@ -98,8 +98,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - A screen that shows panels over the game uses `StackFit.expand`. Without it the game shrinks
   to the size of the panel.
 - Slow phones get fewer effects, not a lower resolution.
-- Scenery pictures have 8 clear pixels around them. Without them Android draws a thin frame
-  around tinted pictures.
+- Never give `drawImageRect` or `RawImage` a colour filter directly: Android's renderer then draws
+  a thin frame along the picture's edge. Scenery has 8 clear pixels around it, and `_tinted` cuts
+  half of them off. Menus tint a whole layer (`Pic`).
 - Every screen that handles Back itself has a `PopScope`. New Android versions skip the game's
   own Back handling without it.
 - Sound uses Android's game channel, so the volume keys work and the player's own music keeps
