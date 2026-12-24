@@ -162,3 +162,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The win picture replaces the archer in one frame, at the lowest point of a small knee bend,
   as he leaves the ground. A blend showed him with two bows.
 - The dots of the road on the level map leave out the place of the stars under a level.
+- In a browser the picture has at most 1.6 million pixels on a phone and 2 million on a computer
+  (`web/index.html`). There the time for a frame grows with the pixels: on an M1 Mac 9 ms for
+  1.3 million, 15 ms for 2.8 and 35 ms for 4.7, which is half the speed. The app keeps the
+  phone's full resolution.
