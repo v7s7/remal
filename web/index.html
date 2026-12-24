@@ -1,23 +1,123 @@
 <!DOCTYPE html>
-<html>
+<html lang="ar">
 <head>
   <base href="$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="رمال 2: لعبة رماية في الصحراء. Rimal 2: a desert archery game.">
+  <!-- a page for testers: search engines leave it out -->
+  <meta name="robots" content="noindex">
   <meta name="theme-color" content="#5B2A20">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="رمال 2">
+  <!-- the card a chat app shows for the link; it needs the full address -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="رمال 2">
+  <meta property="og:description" content="لعبة رماية في الصحراء. A desert archery game.">
+  <meta property="og:image" content="https://v7s7.github.io/remal/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="554">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
   <title>رمال 2</title>
   <style>
-    html, body { margin: 0; height: 100%; background: #5B2A20; overscroll-behavior: none; }
+    html, body { margin: 0; height: 100%; background: #5B2A20; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    /* the game's own fonts: it loads the same files a moment later */
+    @font-face { font-family: Lalezar; src: url(assets/assets/fonts/Lalezar-Regular.ttf); font-display: swap; }
+    @font-face { font-family: Rubik; src: url(assets/assets/fonts/Rubik.ttf); font-weight: 300 900; font-display: swap; }
+
+    /* The same picture as the game's loading screen (`_Loading` in lib/main.dart),
+       in the same place, so nobody sees the hand-over. --s is one stage unit:
+       the stage is at least 880×440 and an upright screen turns it 90°. */
+    #splash { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; overflow: hidden; --s: min(100vw / 880, 100vh / 440); background: linear-gradient(#8E3B2E, #E08A3C); transition: opacity .28s ease-out; }
+    @supports (height: 1dvh) { #splash { --s: min(100dvw / 880, 100dvh / 440); } }
+    @media (orientation: portrait) {
+      #splash { --s: min(100vh / 880, 100vw / 440); background: linear-gradient(to left, #8E3B2E, #E08A3C); }
+      @supports (height: 1dvh) { #splash { --s: min(100dvh / 880, 100dvw / 440); } }
+      .box { transform: rotate(90deg); }
+    }
+    #splash.gone { opacity: 0; pointer-events: none; }
+    .box { position: relative; display: flex; flex-direction: column; align-items: center; }
+    .logo { display: block; width: calc(var(--s) * 415.2); height: calc(var(--s) * 230); }
+    .bar { position: relative; margin-top: calc(var(--s) * 24); width: calc(var(--s) * 260); height: calc(var(--s) * 18); border-radius: calc(var(--s) * 9); background: #3A1D0E; }
+    .track { position: absolute; inset: calc(var(--s) * 2.2); border-radius: calc(var(--s) * 6.8); background: #6E4327; overflow: hidden; }
+    /* the first part of the bar; the game goes on from here (`webHead`) */
+    .track i { position: absolute; top: 0; bottom: 0; left: 0; width: 12%; background: linear-gradient(#FFD968, #F0A32A); transform-origin: left; animation: head 1.6s cubic-bezier(.2, .7, .2, 1) both; }
+    .track i::after { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--s) * 1); height: 28%; background: rgba(255, 255, 255, .333); }
+    .rtl .track i { left: auto; right: 0; transform-origin: right; }
+    @keyframes head { from { transform: scaleX(0); } }
+    .more { position: absolute; top: 100%; left: 50%; width: calc(var(--s) * 560); margin: calc(var(--s) * 14) 0 0 calc(var(--s) * -280); text-align: center; color: #FFF4DC; font-family: Rubik, system-ui, sans-serif; }
+    .more p { margin: 0; text-shadow: 0 calc(var(--s) * 1.5) 0 rgba(58, 29, 14, .55); }
+    /* the message takes the bar's place, and the logo stays where it is */
+    .failed .bar { visibility: hidden; }
+    .failed .more { top: calc(var(--s) * 230); }
+    #tip { font-size: calc(var(--s) * 15); font-weight: 500; opacity: .92; }
+    #fail p { font-size: calc(var(--s) * 17); font-weight: 700; }
+    #fail button { margin-top: calc(var(--s) * 10); width: calc(var(--s) * 210); height: calc(var(--s) * 48); padding: 0 0 calc(var(--s) * 4); border: calc(var(--s) * 3) solid #3A1D0E; border-radius: calc(var(--s) * 14); background: linear-gradient(#FFD968, #F0A32A); box-shadow: inset 0 calc(var(--s) * -5) 0 #9A5A10; color: #FFF4DC; font: calc(var(--s) * 21) Lalezar, system-ui, sans-serif; text-shadow: 0 calc(var(--s) * 2) 0 #3A1D0E, calc(var(--s) * 1.5) 0 0 #3A1D0E, calc(var(--s) * -1.5) 0 0 #3A1D0E, 0 calc(var(--s) * -1.5) 0 #3A1D0E, calc(var(--s) * 1.2) calc(var(--s) * 1.2) 0 #3A1D0E, calc(var(--s) * -1.2) calc(var(--s) * 1.2) 0 #3A1D0E, calc(var(--s) * 1.2) calc(var(--s) * -1.2) 0 #3A1D0E, calc(var(--s) * -1.2) calc(var(--s) * -1.2) 0 #3A1D0E; touch-action: manipulation; cursor: pointer; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { .track i { animation: none; } #splash { transition: none; } }
   </style>
 </head>
 <body>
+  <div id="splash">
+    <div class="box">
+      <img class="logo" src="assets/assets/images/logo.webp" alt="رمال Rimal" width="760" height="421">
+      <div class="bar"><div class="track"><i></i></div></div>
+      <div class="more">
+        <p id="tip" hidden></p>
+        <div id="fail" hidden><p></p><button type="button"></button></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var splash = document.getElementById('splash'), tip = document.getElementById('tip'), fail = document.getElementById('fail');
+      // the language the game will start in: the saved one, else the browser's
+      var saved = '';
+      try { saved = localStorage.getItem('flutter.rimal2.profile') || ''; } catch (e) {}
+      var m = /lang\\?"\s*:\s*\\?"(ar|en)/.exec(saved);
+      var ar = (m ? m[1] : (navigator.languages || [])[0] || navigator.language || '').slice(0, 2) === 'ar';
+      splash.dir = ar ? 'rtl' : 'ltr';
+      if (ar) splash.classList.add('rtl');
+
+      // an iPhone shows the game without Safari's bars only from the Home Screen
+      var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var alone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+      if (ios && !alone) {
+        tip.textContent = ar ? 'لملء الشاشة: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»' : 'Full screen: tap Share, then “Add to Home Screen”';
+        tip.hidden = false;
+      }
+
+      // the bar must not stand still for ever when the game cannot start
+      var started = false;
+      function failed() {
+        if (started || !fail.hidden) return;
+        fail.firstChild.textContent = ar ? 'تعذّر التحميل. تأكد من اتصالك بالإنترنت.' : 'Could not load. Check your connection.';
+        fail.lastChild.textContent = ar ? 'حاول مجددًا' : 'Try again';
+        fail.lastChild.onclick = function () { location.reload(); };
+        tip.hidden = true;
+        fail.hidden = false;
+        splash.classList.add('failed');
+      }
+      addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') failed(); }, true);
+      addEventListener('unhandledrejection', failed);
+      // a slow connection may need a minute for the first visit
+      setTimeout(failed, 90000);
+
+      // the game has drawn its own loading screen: wait for its logo, then leave
+      addEventListener('flutter-first-frame', function () {
+        started = true;
+        setTimeout(function () {
+          splash.classList.add('gone');
+          setTimeout(function () { splash.remove(); }, 400);
+        }, 420);
+      });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

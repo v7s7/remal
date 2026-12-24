@@ -953,19 +953,24 @@ class RunGame extends Game {
   void _drawHero(Canvas c) {
     final x = sx(heroX), y = sy(sim.groundAt(heroX)) + 2;
     if (sim.phase == Phase.lost) return _drawLoss(c, x, y);
-    final k = sim.phase == Phase.won ? smooth((_endT - _cheer + 0.12) / 0.12) : 0.0;
-    if (k <= 0) return _drawArcher(c, x, y);
-    if (k >= 1) return _drawCheer(c, x, y);
-    // one picture dissolves into the other, and is never seen through
-    final area = Rect.fromLTRB(x - 90, y - 190, x + 120, y + 20);
-    void part(double alpha, void Function(Canvas, double, double) draw) {
-      c.saveLayer(area, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
-      draw(c, x, y);
-      c.restore();
-    }
+    if (sim.phase == Phase.won && _endT >= _cheer) return _drawCheer(c, x, y);
+    final dip = _dip;
+    if (dip <= 0) return _drawArcher(c, x, y);
+    c.save();
+    c.translate(x, y);
+    c.scale(1 + dip, 1 - dip);
+    c.translate(-x, -y);
+    _drawArcher(c, x, y);
+    c.restore();
+  }
 
-    part(math.min(1, 2 - 2 * k), _drawArcher);
-    part(math.min(1, 2 * k), _drawCheer);
+  /// The two pictures of the win differ too much to blend: for a moment he
+  /// would have two bows. So he bends his knees before the first jump, and
+  /// the picture changes at the lowest point, as he leaves the ground.
+  double get _dip {
+    if (sim.phase != Phase.won) return 0;
+    final t = _endT - _cheer;
+    return 0.06 * (t < 0 ? smooth((t + 0.14) / 0.14) : 1 - smooth(t / 0.08));
   }
 
   void _drawCheer(Canvas c, double x, double y) {
@@ -974,7 +979,7 @@ class RunGame extends Game {
     c.save();
     c.translate(x, y - jump);
     // a little pressed together when he lands
-    final land = jumps ? 0.05 * math.pow(1 - jump / 16, 4) * smooth((_endT - _cheer) / 0.1) * smooth((_cheered - _endT) / 0.1) : 0.0;
+    final land = math.max(_dip, jumps ? 0.05 * math.pow(1 - jump / 16, 4) * smooth((_endT - _cheer) / 0.1) * smooth((_cheered - _endT) / 0.1) : 0.0);
     c.scale(1 + land, 1 - land);
     hero.win(c);
     c.restore();

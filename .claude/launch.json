@@ -9,6 +9,17 @@
         "8321"
       ],
       "port": 8321
+    },
+    {
+      "name": "rimal-site",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tool/serve.js",
+        "8322",
+        "build/site",
+        "/remal/"
+      ],
+      "port": 8322
     }
   ]
 }

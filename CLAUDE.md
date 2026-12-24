@@ -31,7 +31,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 | `lib/app` | Words in both languages, sound, saving, app state. |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
-| `tool` | Art, icon and sound builders, the balance bots, screenshots. |
+| `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. |
 
 ## Commands
 
@@ -50,6 +50,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `node tool/serve.js 8321`. The address options are listed in `lib/app/hook.dart`. Never
   publish a build made with the hook. The owner plays at the plain address, so test only with
   options in it: such a page has its own save. Never clear the storage of the plain page.
+- The page for testers is https://v7s7.github.io/remal/ (branch `gh-pages`). `node tool/site.js`
+  builds it into `build/site`, always without the test hook. Try it with
+  `node tool/serve.js 8322 build/site /remal/`, then `node tool/site.js publish` puts it online.
+  Set `FLUTTER` to the 3.50.4 program when plain `flutter` is another version.
 - iPhone, only on the Mac: `flutter build ios --release --no-codesign`, sign a copy outside the repo
   with the team's wildcard development profile, then `xcrun devicectl device install app`. For
   TestFlight: `flutter build ipa --release --no-codesign`, texts in `docs/testflight.md`. The Apple
@@ -150,3 +154,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   outfits.
 - Only the pictures of the chosen hero are loaded for a run (`Art.fight`).
 - The sound effects are temporary and made by `tool/sfx/make.js`.
+- In a browser the pictures load 12 at a time and each is asked for three times: on a weak
+  connection requests get lost when hundreds start together. When one still fails, the loading
+  screen says so and offers "Try again". The bar never stands still for ever.
+- `web/index.html` draws the loading screen (logo and bar) before the game has started, in the
+  same place as `_Loading` in `lib/main.dart`. Change both together.
+- The win picture replaces the archer in one frame, at the lowest point of a small knee bend,
+  as he leaves the ground. A blend showed him with two bows.
+- The dots of the road on the level map leave out the place of the stars under a level.

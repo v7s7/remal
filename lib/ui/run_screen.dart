@@ -230,7 +230,8 @@ class _Hud extends StatelessWidget {
                   child: InkWords(s.bestMark, size: 13, color: Look.gold, width: 3.2),
                 ),
               ),
-            if (boss != null)
+            // not under the powers he chooses from
+            if (boss != null && sim.phase != Phase.choosing)
               Padding(
                 padding: const EdgeInsets.only(top: 5),
                 child: Column(children: [

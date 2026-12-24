@@ -306,7 +306,7 @@ class S {
   String get restart => _t('Restart run', 'إعادة الجولة');
   String get home => _t('Home', 'الرئيسية');
 
-  String get victory => _t('Victory!', 'النصر!');
+  String get victory => _t('VICTORY!', 'النصر!');
   String get winBonus => _t('Victory bonus', 'مكافأة النصر');
   String get roadBonus => _t('Road bonus', 'مكافأة الطريق');
   String get lossBonus => _t('Consolation', 'جائزة ترضية');
@@ -344,11 +344,12 @@ class S {
   String get copyResult => _t('Copy for friends', 'انسخ لأصدقائك');
   String get copied => _t('Copied!', 'نُسخت!');
   String get tryAgain => _t('Try again', 'حاول مجددًا');
+  String get loadFailed => _t('Could not load. Check your connection.', 'تعذّر التحميل. تأكد من اتصالك بالإنترنت.');
   String dailyMessage(String date, int m, String stars) => ar ? 'رمال 2 | تحدي اليوم $date\n$stars  قطعت ${count(m, 'مترًا واحدًا', 'مترين', 'أمتار', 'مترًا', 'متر')} 🏹\nهل تتخطاني؟' : 'Rimal 2 | Daily challenge $date\n$stars  I made it $m metres 🏹\nCan you beat me?';
   String get records => _t('My records', 'أرقامي');
   String get roadShort => _t('Longest road', 'أطول طريق');
   String get starsLabel => _t('Stars', 'النجوم');
-  String get bossesLabel => _t('Bosses beaten', 'الزعماء المهزومون');
+  String get bossesLabel => _t('Bosses', 'الزعماء');
 
   String get giftTitle => _t('Daily gift', 'هدية اليوم');
   String day(int n) => _t('Day $n', 'اليوم $n');
