@@ -13,7 +13,8 @@ import 'app.dart';
 /// `level=14` has won every level before it; `gear=6` owns all their gear at
 /// that step; `page=heroes` opens his bag there and `screen=map` the levels.
 /// `screen` can also be a sheet (`daily`, `missions`, `gift`, `settings`) or
-/// `today`, which starts the daily challenge.
+/// `today`, which starts the daily challenge. A page with any of these keeps
+/// its own save, so a test never touches real progress.
 const hookOn = bool.fromEnvironment('HOOK');
 
 /// Players never get the developer switch.

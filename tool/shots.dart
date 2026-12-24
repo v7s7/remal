@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/gear.dart';
+import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
@@ -24,8 +25,9 @@ void main() {
           p.era = era;
           p.best[era] = 0.62;
           p.grant(arm: [1, 4, 6][era], hero: [0, 2, 4][era], outfit: [0, 1, 0][era]);
-          p.levels[Upgrade.weapon] = 5 + era;
-          p.levels[Upgrade.rate] = 3 + era;
+          p.levels[Upgrade.weapon] = 13 + 4 * era;
+          p.levels[Upgrade.rate] = 12;
+          p.reach(era * levelsPerWorld + 9, step: 4);
         });
         p.app.newRun(seed: 21);
         await p.run(0.2);
@@ -34,7 +36,7 @@ void main() {
         await p.shot('run${era}_a');
         await p.run(60, until: () => sim.kills > 3 && sim.foes.any((e) => e.x < 620));
         await p.shot('run${era}_b');
-        await p.run(60, until: () => sim.time > sim.era.length * 0.62 && sim.foes.length > 2);
+        await p.run(60, until: () => sim.time > sim.length * 0.62 && sim.foes.length > 2);
         await p.shot('run${era}_c');
         await p.run(60, until: () => sim.boss != null);
         await p.run(0.9);
@@ -154,13 +156,14 @@ void main() {
           p.wins.fillRange(0, 3, 1);
           p.era = era;
           p.grant(arm: arm, hero: hero);
-          p.levels[Upgrade.weapon] = 6;
-          p.levels[Upgrade.rate] = 4;
+          p.levels[Upgrade.weapon] = 14;
+          p.levels[Upgrade.rate] = 8;
+          p.reach(era * levelsPerWorld + 9, step: 4);
         });
         p.app.newRun(seed: 21);
         await p.run(0.2);
         final sim = p.app.sim!;
-        await p.run(60, until: () => sim.time > sim.era.length * 0.55 && sim.foes.any((e) => e.x < 640 && e.def.w > 60) && sim.sinceShot < 0.02);
+        await p.run(60, until: () => sim.time > sim.length * 0.55 && sim.foes.any((e) => e.x < 640 && e.def.w > 60) && sim.sinceShot < 0.02);
         for (var i = 0; i < 24; i++) {
           await p.shot('motion_${name}_${i.toString().padLeft(2, '0')}');
           await p.run(1 / 30);
@@ -177,7 +180,8 @@ void main() {
         ..wins.fillRange(0, 3, 1)
         ..era = era
         ..grant(arm: arm)
-        ..levels[Upgrade.weapon] = 30);
+        ..levels[Upgrade.weapon] = 30
+        ..reach(era * levelsPerWorld + 9));
       p.app.newRun(seed: 5);
       await p.run(0.4);
       final sim = p.app.sim!;
