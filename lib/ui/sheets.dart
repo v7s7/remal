@@ -10,6 +10,7 @@ import '../core/profile.dart';
 import '../game/art.dart';
 import 'collection.dart';
 import 'kit.dart';
+import 'level_map.dart';
 
 enum SheetKind { missions, gift, settings, daily }
 
@@ -133,6 +134,8 @@ class _Challenge extends StatelessWidget {
             const SizedBox(height: 5),
             FittedBox(fit: BoxFit.scaleDown, child: Words(s.heroName(d.hero), size: 21, big: true)),
             FittedBox(fit: BoxFit.scaleDown, child: Words(s.weaponName(d.arm), size: 15, weight: 600, color: Look.brown)),
+            const SizedBox(height: 8),
+            WeekBar(day: d.day),
           ]),
         ),
         const SizedBox(width: 18),
@@ -184,6 +187,54 @@ class _Challenge extends StatelessWidget {
         ]),
       ),
     ]);
+  }
+}
+
+/// The stars of this week's daily challenges, on the way to the next of the
+/// three prizes. [won] is what a run has just brought.
+class WeekBar extends StatelessWidget {
+  const WeekBar({super.key, required this.day, this.won = (0, 0)});
+
+  final int day;
+  final (int, int) won;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), p = app.profile, s = app.s, stars = p.weekStarsOn(day), taken = p.weekTakenOn(day);
+    final done = taken >= weekGoals.length, goal = weekGoals[done ? weekGoals.length - 1 : taken], from = taken == 0 ? 0 : weekGoals[taken - 1];
+    final next = done ? (0, 0) : weekPrize(taken, p.erasUnlocked), shown = won.$1 > 0 ? won : next;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(7, 4, 8, 5),
+      decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(11)),
+      child: Row(children: [
+        const Pic('ic_chest', width: 30, height: 30),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(won.$1 > 0 ? s.weekPrize : (done ? s.weekDone : s.thisWeek), size: 13, weight: 700, color: won.$1 > 0 ? const Color(0xFFB02B17) : Look.brown))),
+              const SizedBox(width: 4),
+              const StarMark(true, size: 15),
+              const SizedBox(width: 2),
+              Words(done ? '$stars' : '$stars/$goal', size: 15, big: true),
+            ]),
+            const SizedBox(height: 2),
+            InkBar(value: done ? 1 : (stars - from) / (goal - from), height: 9, colors: Look.amber, fromRight: s.ar),
+            if (shown.$1 > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  GoldText(shown.$1, size: 14, plus: true),
+                  const SizedBox(width: 8),
+                  Words('+${shown.$2}', size: 14, big: true),
+                  const SizedBox(width: 2),
+                  Pic(stuffPic(p.erasUnlocked - 1), width: 17, height: 17),
+                ]),
+              ),
+          ]),
+        ),
+      ]),
+    );
   }
 }
 

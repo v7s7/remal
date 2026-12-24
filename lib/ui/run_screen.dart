@@ -174,6 +174,7 @@ class _Hud extends StatelessWidget {
     // who waits at the end of the way
     final waits = level == null ? sim.era.boss : (level.boss ?? level.giant);
     final top = safe.top + 10;
+    final mark = sim.endless && sim.daily == null && sim.marks < roadMarks.length ? roadMarks[sim.marks] : null;
     return Stack(children: [
       Positioned(
         left: safe.left + 14,
@@ -222,7 +223,17 @@ class _Hud extends StatelessWidget {
               const SizedBox(width: 6),
               SizedBox(width: sim.endless ? 72 : 50, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(sim.endless ? s.metres(sim.metres) : '${(sim.progress * 100).floor()}%', size: 20))),
             ]),
-            if (sim.endless && sim.loadout.bestRoad > 20 && !sim.passedBest && boss == null)
+            // what stands next on the road: his best, or a mark that still pays
+            if (mark != null && boss == null && (sim.passedBest || sim.loadout.bestRoad <= 20 || mark.$1 <= sim.loadout.bestRoad))
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  InkWords(s.nextMark(mark.$1), size: 13, color: Look.gold, width: 3.2),
+                  const SizedBox(width: 6),
+                  GoldText(mark.$2, size: 13, plus: true),
+                ]),
+              )
+            else if (sim.endless && sim.loadout.bestRoad > 20 && !sim.passedBest && boss == null)
               Padding(padding: const EdgeInsets.only(top: 1), child: InkWords(s.bestRoad(sim.loadout.bestRoad), size: 13, color: Look.gold, width: 3.2))
             else if (!sim.endless && level == null && sim.loadout.best > 0.02 && sim.loadout.best < 0.995 && boss == null)
               Padding(

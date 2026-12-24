@@ -20,6 +20,7 @@ enum Ev {
   streak,
   secondWind,
   newBest,
+  mark,
   stuck,
   splash,
   falcon,
@@ -156,7 +157,7 @@ class _Soon {
 
 /// Everything one run needs to know about the player's permanent progress.
 class Loadout {
-  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn()});
+  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.marks = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn()});
 
   /// Upgrade levels.
   final int weapon, rate, income;
@@ -164,6 +165,9 @@ class Loadout {
   /// Best distance so far in this era, 0-1, and in metres on the endless road.
   final double best;
   final int bestRoad;
+
+  /// How many of the [roadMarks] he has already been paid for.
+  final int marks;
   final bool aimLine, invincible;
 
   /// Places in [weapons], [heroes] and the hero's outfits.
@@ -173,12 +177,12 @@ class Loadout {
   final Worn worn;
 
   Loadout wearing({required int arm, required int hero, required int outfit}) =>
-      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn);
+      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn);
 
   /// The same hero with other upgrade levels or other gear, for "what would
   /// this change" on the screens.
   Loadout having({int? weapon, int? rate, int? income, Worn? worn}) => Loadout(
-      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn);
+      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn);
 
   // The numbers of a run. The screens show the same ones, so what the player
   // reads is what he gets.
@@ -261,6 +265,9 @@ class Sim {
   double gold = 0, xp = 0, xpNeed = firstLevelXp;
   int fired = 0, landed = 0;
   int level = 1, kills = 0, headshots = 0, headKills = 0, streak = 0, bestStreak = 0, bossKills = 0, secondWinds = 0;
+
+  /// How many of the [roadMarks] are behind him, with those of earlier runs.
+  late int marks = loadout.marks;
   int _uid = 1;
   bool bossOut = false, passedBest = false;
 
@@ -395,6 +402,12 @@ class Sim {
     if (!passedBest && beaten) {
       passedBest = true;
       events.add(const SimEvent(Ev.newBest));
+    }
+    // the marks along the endless road: each pays once, as he passes it
+    while (endless && daily == null && marks < roadMarks.length && metres >= roadMarks[marks].$1) {
+      gold += roadMarks[marks].$2;
+      events.add(SimEvent(Ev.mark, value: roadMarks[marks].$2.toDouble()));
+      marks++;
     }
     _checkLevel();
   }
@@ -893,7 +906,7 @@ class Sim {
   Map<String, dynamic> toJson() => {
         'v': 1, 'era': era.id, 'rng': rng.state, 'time': time, 'scroll': scroll, 'aim': aim, 'reload': reload,
         'spawn': spawnIn, 'gold': gold, 'xp': xp, 'need': xpNeed, 'level': level, 'kills': kills, 'heads': headshots, 'headKills': headKills,
-        'streak': streak, 'bestStreak': bestStreak, 'bossOut': bossOut, 'passedBest': passedBest, 'winds': secondWinds, 'uid': _uid,
+        'streak': streak, 'bestStreak': bestStreak, 'bossOut': bossOut, 'passedBest': passedBest, 'marks': marks, 'winds': secondWinds, 'uid': _uid,
         'choosing': phase == Phase.choosing,
         'offer': [for (final p in offer) p.name],
         'powers': {for (final e in powers.entries) e.key.name: e.value},
@@ -927,6 +940,7 @@ class Sim {
       ..bestStreak = j['bestStreak'] as int
       ..bossOut = j['bossOut'] as bool
       ..passedBest = j['passedBest'] as bool
+      ..marks = j['marks'] as int? ?? loadout.marks
       ..secondWinds = j['winds'] as int
       ..lap = j['lap'] as int? ?? 0
       ..bossKills = j['bossKills'] as int? ?? 0

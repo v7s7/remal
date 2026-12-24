@@ -41,6 +41,9 @@ class S {
   String beatToOpen(String boss) => _t('Beat the ${enemyName(boss)} to open', 'اهزم ${enemyName(boss)} لتفتحها');
   String best(int p) => _t('Best: $p%', 'أفضل مسافة: $p%');
   String get bestMark => _t('BEST', 'الأفضل');
+  String roadMark(int m) => _t('ROAD MARK ${metres(m)}!', 'علامة الطريق ${metres(m)}!');
+  String nextMark(int m) => _t('Next mark: ${metres(m)}', 'العلامة التالية: ${metres(m)}');
+  String marksReached(int n) => _t(n == 1 ? 'Road mark reached' : '$n road marks reached', 'بلغت ${count(n, 'علامة طريق واحدة', 'علامتَي طريق', 'علامات طريق', 'علامة طريق', 'علامة طريق')}');
   String bestRoad(int m) => _t('Best: ${metres(m)}', 'أفضل مسافة: ${metres(m)}');
   String metres(int m) => _t('$m m', '$m م');
   String continueRun(int era, int p) => _t('Continue: ${eraName(era)} $p%', 'متابعة: ${eraName(era)} $p%');
@@ -350,6 +353,9 @@ class S {
   String dailyBest(int m) => _t('Your best today: ${metres(m)}', 'أفضل نتيجة لك اليوم: ${metres(m)}');
   String moreStars(int n, int gold) => _t('${n == 1 ? '1 more star' : '$n more stars'} here for the star prize: +$gold gold', 'بقيت ${count(n, 'نجمة واحدة', 'نجمتان', 'نجوم', 'نجمة', 'نجمة')} هنا لجائزة النجوم: +$gold ذهب');
   String starPrizeWaits(int gold) => _t('Your star prize waits on the map: +$gold gold', 'جائزة النجوم تنتظرك في الخريطة: +$gold ذهب');
+  String get thisWeek => _t('This week', 'هذا الأسبوع');
+  String get weekPrize => _t('Prize of the week!', 'جائزة الأسبوع!');
+  String get weekDone => _t('All prizes won', 'نلت كل الجوائز');
   String nextStar(int m) => _t('${metres(m)} more to the next star', 'بقي ${metres(m)} للنجمة التالية');
   String get share => _t('Share', 'شارك');
   String get shareTitle => _t('Show your friends', 'أرِ أصدقاءك');

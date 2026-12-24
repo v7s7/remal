@@ -521,7 +521,18 @@ class _PlayColumn extends StatelessWidget {
       ),
       const SizedBox(height: 6),
       if (road)
-        Pill(child: Words(s.bestRoad(p.road), size: 15, weight: 600, color: Look.cream))
+        Pill(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Words(s.bestRoad(p.road), size: 15, weight: 600, color: Look.cream),
+            // the next flag that still pays
+            if (p.marksTaken < roadMarks.length)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Words(s.nextMark(roadMarks[p.marksTaken].$1), size: 14, weight: 600, color: Look.gold),
+                const SizedBox(width: 7),
+                GoldText(roadMarks[p.marksTaken].$2, size: 15, plus: true),
+              ]),
+          ]),
+        )
       else
         _SideButton(height: 44, pic: 'ic_map', text: s.map, badge: open && p.starsWait, onTap: open ? onMap : null),
     ]);

@@ -2,8 +2,12 @@
 // challenge, and the count of headshots in a row.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/app/strings.dart';
+import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/book.dart';
+import 'package:rimal2/core/bot.dart';
+import 'package:rimal2/core/daily.dart';
 import 'package:rimal2/core/profile.dart';
+import 'package:rimal2/core/sim.dart';
 
 import 'support/harness.dart';
 
@@ -70,5 +74,109 @@ void main() {
     await p.run(0.1);
     expect(find.text('×7'), findsNothing, reason: 'a body hit ends it');
     await p.close();
+  });
+
+  group('marks of the endless road', () {
+    const strong = Loadout(weapon: 12, rate: 8, arm: 7);
+    Sim road(Loadout l) => playRun(era: 0, seed: 7, loadout: l, skill: 0.6, endless: true, maxTime: 1200);
+
+    test('each pays once, as he passes it', () {
+      final first = road(strong), reached = roadMarks.where((m) => first.metres >= m.$1).length;
+      expect(reached, greaterThan(1));
+      expect(first.marks, reached);
+      // the same run for someone who has them all: the same way, less gold by their sum
+      final later = road(strong.having().wearing(arm: 7, hero: 0, outfit: 0)), all = road(const Loadout(weapon: 12, rate: 8, arm: 7, marks: 99));
+      expect(later.marks, reached);
+      expect(all.metres, first.metres);
+      expect(all.marks, 99, reason: 'nothing more to reach');
+      expect((first.gold - all.gold).round(), roadMarks.take(reached).fold<int>(0, (a, m) => a + m.$2));
+    });
+
+    test('the daily challenge has none', () {
+      final s = runToEnd(Daily(20447).start(), Bot(0.6, 9), 900);
+      expect(s.metres, greaterThan(roadMarks.first.$1));
+      expect(s.marks, 0);
+    });
+
+    test('a saved run and the profile keep them', () {
+      final s = road(strong), again = Sim.fromJson(s.toJson(), strong);
+      expect(again.marks, s.marks);
+      final old = s.toJson()..remove('marks');
+      expect(Sim.fromJson(old, const Loadout(marks: 3)).marks, 3, reason: 'a run saved before there were marks');
+
+      final p = Profile()..payRun(s);
+      expect(p.marksTaken, s.marks);
+      expect(p.loadout(0).marks, s.marks);
+      expect(Profile.fromJson(p.toJson()).marksTaken, s.marks);
+      expect(Profile.fromJson(p.toJson()..remove('marks')).marksTaken, 0, reason: 'a save from before');
+      final q = Profile()..payCollected(s);
+      expect(q.marksTaken, s.marks, reason: 'a run he gave up paid them too');
+    });
+  });
+
+  group('the week of the daily challenge', () {
+    // 20443 is a Sunday: the week begins
+    const sunday = 20443;
+    Sim played(int day, int stars) {
+      final d = Daily(day), s = d.start();
+      if (stars > 0) s.scroll = d.goals[stars - 1] * unitsPerMetre + 1;
+      expect(d.stars(s.metres), stars);
+      return s;
+    }
+
+    test('weeks begin on Sunday', () {
+      expect(dayNumber(DateTime(2025, 12, 21)), sunday);
+      expect(DateTime(2025, 12, 21).weekday, DateTime.sunday);
+      expect(Profile.weekOf(sunday), Profile.weekOf(sunday + 6));
+      expect(Profile.weekOf(sunday - 1), Profile.weekOf(sunday) - 1);
+      expect(Profile.weekOf(sunday + 7), Profile.weekOf(sunday) + 1);
+    });
+
+    test('stars add up and a prize is paid when its goal is reached', () {
+      final p = Profile();
+      p.payDaily(played(sunday, 2));
+      expect((p.weekStarsOn(sunday), p.weekTakenOn(sunday), p.weekWon), (2, 0, (0, 0)));
+      final gold = p.gold, stuff = p.stuff[0];
+      final stars = p.payDaily(played(sunday + 1, 3));
+      final prize = weekPrize(0, p.erasUnlocked);
+      expect((p.weekStars, p.weekTaken, p.weekWon), (5, 1, prize));
+      expect(p.gold, gold + stars + prize.$1);
+      expect(p.stuff[0], stuff + prize.$2);
+      // the same day again: nothing new, and the prize is not shown twice
+      p.payDaily(played(sunday + 1, 3));
+      expect((p.weekStars, p.weekTaken, p.weekWon), (5, 1, (0, 0)));
+      // a better run on a day counts only what is new
+      p.payDaily(played(sunday + 2, 1));
+      p.payDaily(played(sunday + 2, 3));
+      expect(p.weekStars, 8);
+    });
+
+    test('three days of three stars reach two prizes, five reach all', () {
+      final p = Profile();
+      for (var i = 0; i < 5; i++) {
+        p.payDaily(played(sunday + i, 3));
+        expect(p.weekTaken, const [0, 1, 1, 2, 3][i]);
+      }
+      p.payDaily(played(sunday + 5, 3));
+      expect((p.weekStars, p.weekTaken, p.weekWon), (18, 3, (0, 0)), reason: 'there is no fourth');
+    });
+
+    test('a new week starts empty, and saving keeps the week', () {
+      final p = Profile()..payDaily(played(sunday + 6, 3));
+      expect(p.weekStarsOn(sunday + 6), 3);
+      expect(p.weekStarsOn(sunday + 7), 0, reason: 'next Sunday');
+      final q = Profile.fromJson(p.toJson());
+      expect((q.weekId, q.weekStars, q.weekTaken), (p.weekId, 3, 0));
+      q.payDaily(played(sunday + 7, 1));
+      expect((q.weekStars, q.weekTaken), (1, 0));
+      expect(Profile.fromJson(p.toJson()..remove('week')).weekStars, 0, reason: 'a save from before');
+    });
+
+    test('a clock that was ahead does not lock the week', () {
+      final p = Profile()..payDaily(played(sunday + 70, 1));
+      expect(p.forgetFutureDays(sunday), isTrue);
+      p.payDaily(played(sunday, 2));
+      expect(p.weekStarsOn(sunday), greaterThan(0));
+    });
   });
 }
