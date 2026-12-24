@@ -1,11 +1,47 @@
-# remal
+# رمال 2 / Rimal 2
 
-Animated graphics, slides and 3D scenes made with code.
+A desert archery game for phones and tablets, in Arabic and English, made with
+[Flutter](https://flutter.dev) 3.50.4 and [Flame](https://flame-engine.org).
 
-## Working on more than one computer
+Slide a finger up or down to aim. The archer walks and shoots by himself. Headshots
+do double damage. Two eras: Desert Raids (bow) and The Pearl Coast (musket).
 
-1. Pull before you start: `git pull`
-2. Do your work.
-3. Save and send it when you finish: `git add -A`, `git commit -m "what changed"`, `git push`
+## Run it
 
-Finished videos and test renders go in `renders/`, which is not uploaded.
+Install Flutter **3.50.4** once. If your other projects need a different version, unzip this
+one into its own folder and call its `bin/flutter` directly.
+
+```
+flutter pub get
+flutter run
+```
+
+- **iPhone or iPad:** needs the Mac with Xcode. Open `ios/Runner.xcworkspace` once, choose
+  your team under Signing & Capabilities, then `flutter run`.
+- **Android:** needs Android Studio, and a phone with USB debugging or an emulator. The first
+  build downloads Android build tools (NDK 28.2 and Build-Tools 36), so it takes a while.
+- **Browser:** `flutter run -d chrome`
+
+## Test it
+
+```
+flutter analyze
+flutter test
+```
+
+- `flutter test tool/shots.dart --dart-define=SET=run` saves pictures of the real game in
+  `renders/shots`. The sets are `home`, `run`, `end` and `sizes`.
+- `dart run tool/balance.dart 0` lets bots play many runs of era 1 (`1` for era 2) and prints
+  how far they get. Use it after changing any number in `lib/core/balance.dart`.
+
+## Two computers
+
+1. Before you start: `git pull`
+2. When you finish: `git add -A`, `git commit -m "what changed"`, `git push`
+
+## Before the app stores
+
+- Choose the final app ID. It is `com.rimal.rimal2` now and cannot change after publishing.
+- Android needs its own signing key. Never commit it.
+- Hide "Dev mode" in Settings (`lib/ui/sheets.dart`). It gives free gold and no losing.
+- Replace the temporary sounds (see `assets/sfx/CREDITS.md`).

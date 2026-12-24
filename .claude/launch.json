@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "rimal-web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tool/serve.js",
+        "8321"
+      ],
+      "port": 8321
+    }
+  ]
+}

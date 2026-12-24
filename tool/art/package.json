@@ -1,0 +1,1 @@
+{ "name": "rimal2-art", "private": true, "description": "Turns the green-screen paintings in art/raw into the game's transparent pictures", "scripts": { "build": "node build.js" }, "dependencies": { "sharp": "^0.34.0" } }

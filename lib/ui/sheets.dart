@@ -1,0 +1,350 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+import '../app/app.dart';
+import '../core/balance.dart';
+import '../core/profile.dart';
+import 'kit.dart';
+
+enum SheetKind { missions, gift, settings }
+
+/// A sheet that slides in from the side. Tapping outside closes it.
+class SideSheet extends StatelessWidget {
+  const SideSheet({super.key, required this.kind, required this.onClose});
+
+  final SheetKind kind;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final stage = Stage.of(context), s = AppScope.of(context).s, right = kind == SheetKind.settings;
+    final width = kind == SheetKind.gift ? 520.0 : 420.0;
+    return Stack(children: [
+      Shade(onTap: onClose),
+      Positioned(
+        top: stage.safe.top + 28,
+        bottom: stage.safe.bottom + 14,
+        left: right ? null : stage.safe.left + 24,
+        right: right ? stage.safe.right + 24 : null,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 1, end: 0),
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) => Transform.translate(offset: Offset((right ? 1 : -1) * t * (width + 60), 0), child: child),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Panel(
+                width: width,
+                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.settings => s.settings },
+                pad: const EdgeInsets.fromLTRB(24, 34, 24, 18),
+                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.settings => const SettingsList() },
+              ),
+              PositionedDirectional(
+                top: -10,
+                end: -10,
+                child: Chunky(onTap: onClose, width: 42, height: 44, radius: 21, pad: EdgeInsets.zero, label: 'X', child: const SignIcon(Sign.close, size: 18)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+// ---- missions ----
+
+String missionPic(MissionKind k) => switch (k) {
+      MissionKind.kills => 'ic_heavy',
+      MissionKind.headshots => 'ic_marksman',
+      MissionKind.streak => 'ic_burn',
+      MissionKind.distance => 'prop_palm',
+      MissionKind.bosses => 'en_golem',
+      MissionKind.power => 'ic_quick',
+    };
+
+class _Missions extends StatelessWidget {
+  const _Missions();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      for (final m in app.profile.missions)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(children: [
+            Pic(missionPic(m.kind), width: 52, height: 52),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Words(app.s.mission(m.kind, m.target), size: 16.5, weight: 600, lines: 2),
+                const SizedBox(height: 6),
+                Row(children: [
+                  Expanded(child: InkBar(value: m.done / m.target, colors: Look.teal, fromRight: app.s.ar)),
+                  const SizedBox(width: 10),
+                  SizedBox(width: 66, child: Text('${m.done} / ${m.target}', textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: rubik(14, weight: 600, color: Look.brown))),
+                ]),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            GoldText(m.reward, size: 20),
+          ]),
+        ),
+    ]);
+  }
+}
+
+// ---- daily gift ----
+
+class _Gift extends StatelessWidget {
+  const _Gift();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), p = app.profile, today = app.today, s = app.s;
+    final ready = p.giftReady(today), next = p.giftNext(today), week = (next - 1) ~/ 7 * 7;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        for (var d = 1; d <= 7; d++) ...[
+          if (d > 1) const SizedBox(width: 6),
+          Expanded(child: _GiftDay(day: week + d, amount: giftAmount(d, p.erasUnlocked), state: week + d < next || (week + d == next && !ready) ? 0 : (week + d == next ? 1 : 2))),
+        ],
+      ]),
+      const SizedBox(height: 14),
+      if (p.giftMissed(today)) ...[
+        Words(s.giftMissed, size: 15, align: TextAlign.center, color: Look.brown),
+        const SizedBox(height: 10),
+      ],
+      if (ready)
+        Chunky(
+          height: 58,
+          width: 230,
+          pulse: true,
+          quiet: true,
+          colors: Look.green,
+          onTap: () {
+            p.claimGift(today);
+            app.sfx.play('coins');
+            app.buzz(2);
+            app.changed();
+          },
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            InkWords(s.claim, size: 25),
+            const SizedBox(width: 12),
+            GoldText(giftAmount(next, p.erasUnlocked), size: 24, plus: true),
+          ]),
+        )
+      else
+        Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Words(s.claimed, size: 24, big: true, color: Look.brown)),
+      const SizedBox(height: 10),
+      Words(s.tomorrow(p.giftTomorrow(today)), size: 16, weight: 600, color: Look.brown),
+    ]);
+  }
+}
+
+class _GiftDay extends StatelessWidget {
+  const _GiftDay({required this.day, required this.amount, required this.state});
+
+  final int day, amount;
+
+  /// 0 taken, 1 today, 2 later.
+  final int state;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context).s;
+    return Container(
+      height: 124,
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: switch (state) { 0 => const [Color(0xFFD9C49B), Color(0xFFC6AC7C)], 1 => const [Color(0xFFFFE68F), Color(0xFFF6B540)], _ => const [Color(0xFFFFF9E8), Color(0xFFF3DDB0)] },
+        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Look.ink, width: state == 1 ? 3 : 2),
+      ),
+      child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        FittedBox(fit: BoxFit.scaleDown, child: Words(s.day(day), size: 13.5, weight: 700)),
+        if (state == 0)
+          const SignIcon(Sign.check, size: 34, color: Color(0xFF8CC63F))
+        else
+          Pic(day % 7 == 0 ? 'ic_chest' : 'ic_gift', width: 46, height: 46),
+        InkWords('$amount', size: 19, color: state == 0 ? const Color(0xFFE9D9B5) : Look.gold),
+      ]),
+    );
+  }
+}
+
+// ---- settings ----
+
+class SettingsList extends StatefulWidget {
+  const SettingsList({super.key, this.short = false});
+
+  /// Only the switches, for the pause panel.
+  final bool short;
+
+  @override
+  State<SettingsList> createState() => _SettingsListState();
+}
+
+class _SettingsListState extends State<SettingsList> {
+  Timer? _sure;
+  bool _told = false;
+
+  @override
+  void dispose() {
+    _sure?.cancel();
+    super.dispose();
+  }
+
+  Widget _row(String label, Widget end) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2.5),
+        child: Row(children: [Expanded(child: Words(label, size: 17, weight: 600)), end]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), p = app.profile, s = app.s;
+    final switches = [
+      _row(
+        s.sound,
+        Toggle(
+          label: s.sound,
+          on: p.sound,
+          onTap: () {
+            p.sound = app.sfx.enabled = !p.sound;
+            app.changed();
+          },
+        ),
+      ),
+      _row(
+        s.vibration,
+        Toggle(
+          label: s.vibration,
+          on: p.vibration,
+          onTap: () {
+            p.vibration = !p.vibration;
+            app.buzz(2);
+            app.changed();
+          },
+        ),
+      ),
+      _row(
+        s.aimLine,
+        Toggle(
+          label: s.aimLine,
+          on: p.aimLine,
+          onTap: () {
+            p.aimLine = !p.aimLine;
+            app.changed();
+          },
+        ),
+      ),
+    ];
+    if (widget.short) return Column(mainAxisSize: MainAxisSize.min, children: switches);
+    final stage = Stage.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: stage.size.height - stage.safe.vertical - 94),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ...switches,
+          _row(
+            s.language,
+            Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+              for (final (code, name) in const [('ar', 'العربية'), ('en', 'English')])
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6),
+                  child: Chunky(
+                    width: 96,
+                    height: 40,
+                    radius: 12,
+                    colors: p.lang == code ? Look.teal : Look.grey,
+                    onTap: () {
+                      p.lang = code;
+                      app.changed();
+                    },
+                    child: InkWords(name, size: 18),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          Chunky(
+            height: 42,
+            width: double.infinity,
+            colors: Look.amber,
+            onTap: () {
+              p.tutorialDone = false;
+              app.changed();
+              setState(() => _told = true);
+            },
+            child: InkWords(_told ? s.tutorialReset : s.showTutorial, size: 18),
+          ),
+          const SizedBox(height: 7),
+          Chunky(
+            height: 42,
+            width: double.infinity,
+            colors: _sure == null ? Look.grey : Look.red,
+            onTap: () {
+              if (_sure == null) {
+                setState(() => _sure = Timer(const Duration(seconds: 4), () => setState(() => _sure = null)));
+              } else {
+                _sure!.cancel();
+                setState(() => _sure = null);
+                app.resetProgress();
+              }
+            },
+            child: InkWords(_sure == null ? s.reset : s.resetSure, size: 18),
+          ),
+          const SizedBox(height: 4),
+          _row(
+            s.dev,
+            Toggle(
+              label: s.dev,
+              on: p.dev,
+              onTap: () {
+                p.dev = !p.dev;
+                app.changed();
+              },
+            ),
+          ),
+          if (p.dev)
+            Row(children: [
+              Expanded(
+                child: Chunky(
+                  height: 40,
+                  colors: Look.amber,
+                  onTap: () {
+                    p.gold += 5000;
+                    app.changed();
+                  },
+                  child: InkWords(s.devGold, size: 16),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Chunky(
+                  height: 40,
+                  colors: Look.amber,
+                  onTap: () {
+                    p.levels[Upgrade.weapon] = 15;
+                    p.levels[Upgrade.rate] = maxRateLevel;
+                    p.levels[Upgrade.income] = 10;
+                    app.changed();
+                  },
+                  child: InkWords(s.devMax, size: 16),
+                ),
+              ),
+            ]),
+          const SizedBox(height: 6),
+          Words(s.version, size: 13, color: Look.brown),
+        ]),
+      ),
+    );
+  }
+}

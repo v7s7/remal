@@ -1,0 +1,241 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui';
+
+import '../core/art_data.g.dart';
+import '../core/balance.dart';
+import 'art.dart';
+
+/// Random-looking but fixed number 0-1 for a place on the map.
+double _hash(int i, double seed) {
+  final v = math.sin(i * 127.1 + seed * 311.7) * 43758.5453;
+  return v - v.floorToDouble();
+}
+
+class _Layer {
+  const _Layer({required this.speed, required this.rise, required this.size, required this.haze, required this.spacing, required this.props, required this.wave});
+
+  /// Units per second while he walks (the ground itself moves at 30).
+  final double speed;
+
+  /// How far its base line is above the ground line.
+  final double rise;
+  final double size, haze, spacing, wave;
+  final List<String> props;
+}
+
+class _Theme {
+  const _Theme({
+    required this.painting,
+    required this.sand,
+    required this.horizon,
+    required this.horizonUp,
+    required this.hazeColor,
+    required this.dark,
+    required this.rim,
+    required this.layers,
+    required this.near,
+    required this.front,
+  });
+
+  final String painting, sand;
+
+  /// Where the horizon is in the painting (share of its height) and how far
+  /// above the ground line it goes.
+  final double horizon, horizonUp;
+  final Color hazeColor, dark, rim;
+  final List<_Layer> layers;
+  final List<String> near, front;
+}
+
+const _themes = [
+  _Theme(
+    painting: 'bg_desert',
+    sand: 'sand_desert',
+    horizon: 0.565,
+    horizonUp: 112,
+    hazeColor: Color(0xFFE9B48C),
+    dark: Color(0xFF7A3A22),
+    rim: Color(0xFFFFE0AE),
+    layers: [
+      _Layer(speed: 7, rise: 46, size: 0.52, haze: 0.58, spacing: 330, wave: 11, props: ['prop_tower', 'prop_palm', 'prop_arch', 'prop_palm', 'prop_tent']),
+      _Layer(speed: 15, rise: 17, size: 0.80, haze: 0.32, spacing: 410, wave: 10, props: ['prop_palm', 'prop_tent', 'prop_tower', 'prop_rock', 'prop_arch']),
+    ],
+    near: ['prop_rock', 'prop_bush', 'prop_jars', 'prop_bush', 'prop_well', 'prop_palm'],
+    front: ['prop_bush', 'prop_rock'],
+  ),
+  _Theme(
+    painting: 'bg_coast',
+    sand: 'sand_coast',
+    horizon: 0.607,
+    horizonUp: 128,
+    hazeColor: Color(0xFFEBD9C0),
+    dark: Color(0xFF6B4A35),
+    rim: Color(0xFFFFF3D6),
+    layers: [
+      _Layer(speed: 7, rise: 26, size: 0.55, haze: 0.50, spacing: 390, wave: 7, props: ['prop_c_tower', 'prop_c_palm', 'prop_c_hut', 'prop_c_palm']),
+      _Layer(speed: 15, rise: 8, size: 0.84, haze: 0.26, spacing: 450, wave: 7, props: ['prop_c_dhow', 'prop_c_palm', 'prop_c_hut', 'prop_c_dhow', 'prop_c_tower']),
+    ],
+    near: ['prop_c_crates', 'prop_c_rocks', 'prop_c_nets', 'prop_c_pearls', 'prop_c_rocks', 'prop_c_palm'],
+    front: ['prop_c_rocks', 'prop_c_nets'],
+  ),
+];
+
+/// The painted world behind and under the fight.
+class Scenery {
+  Scenery(this.art, int era) : _t = _themes[era];
+
+  final Art art;
+  final _Theme _t;
+  final Paint _p = Paint()..filterQuality = FilterQuality.medium;
+
+  static final _same = Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  final Map<String, Shader> _tiles = {};
+
+  /// Fills a shape with an endlessly repeating painting. The shaders are made
+  /// once; only the canvas moves.
+  void _fill(Canvas c, Path shape, String name, double scale, double x, double y, {TileMode down = TileMode.mirror, ColorFilter? tint}) {
+    final area = shape.getBounds();
+    final shader = _tiles.putIfAbsent('$name ${down.name}', () => ImageShader(art[name], TileMode.mirror, down, _same, filterQuality: FilterQuality.medium));
+    c.save();
+    c.clipPath(shape);
+    c.translate(x, y);
+    c.scale(scale);
+    c.drawRect(
+      Rect.fromLTRB((area.left - x) / scale, (area.top - y) / scale, (area.right - x) / scale, (area.bottom - y) / scale),
+      Paint()
+        ..shader = shader
+        ..colorFilter = tint,
+    );
+    c.restore();
+  }
+
+  /// Clear pixels around every scenery picture, see tool/art/build.js.
+  static const _margin = 8;
+
+  void _prop(Canvas c, String name, double x, double y, double size, double haze, {bool flip = false}) {
+    final img = art[name];
+    final (w, h) = spriteSize[name]!;
+    c.save();
+    c.translate(x, y);
+    if (flip) c.scale(-1, 1);
+    _p.colorFilter = haze > 0 ? ColorFilter.mode(_t.hazeColor.withValues(alpha: haze), BlendMode.srcATop) : null;
+    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(-w * size / 2, -h * size, w * size, h * size).inflate(_margin * h * size / (img.height - 2 * _margin)), _p);
+    _p.colorFilter = null;
+    c.restore();
+  }
+
+  void _row(double w, double shift, double spacing, double seed, void Function(int i, double x) draw) {
+    final first = ((-160 - shift) / spacing).floor(), last = ((w + 160 - shift) / spacing).ceil();
+    for (var i = first; i <= last; i++) {
+      draw(i, (i + 0.55 * _hash(i, seed)) * spacing + shift);
+    }
+  }
+
+  static double _ridge(double x, double wave, double seed) => wave * math.sin(x * 0.0083 + seed) + wave * 0.55 * math.sin(x * 0.0197 + seed * 2.7);
+
+  void behind(Canvas c, double w, double h, double baseY, double scroll) {
+    // the painting, sliding very slowly
+    final img = art[_t.painting], horizonY = baseY - _t.horizonUp;
+    final scale = math.max(w * 1.2 / img.width, horizonY / (_t.horizon * img.height));
+    final shift = scroll / walkSpeed * 1.6;
+    _fill(c, Path()..addRect(Rect.fromLTWH(0, 0, w, baseY + 30)), _t.painting, scale, shift - w * 0.1, horizonY - _t.horizon * img.height * scale, down: TileMode.clamp);
+
+    for (final (n, l) in _t.layers.indexed) {
+      final off = scroll * l.speed / walkSpeed, seed = 3.1 + n * 7.7;
+      double top(double x) => baseY - l.rise - _ridge(x - off, l.wave, seed);
+      _row(w, off, l.spacing, seed, (i, x) {
+        final name = l.props[(_hash(i, seed + 5) * l.props.length).floor()];
+        _prop(c, name, x, top(x) + 4, l.size * (0.9 + 0.2 * _hash(i, seed + 9)), l.haze, flip: _hash(i, seed + 13) > 0.5);
+      });
+      final path = Path()..moveTo(0, h);
+      for (var x = 0.0; x <= w + 12; x += 12) {
+        path.lineTo(x, top(x));
+      }
+      path
+        ..lineTo(w + 12, h)
+        ..close();
+      _fill(c, path, _t.sand, 0.36, off, baseY - l.rise - 26, tint: ColorFilter.mode(_t.hazeColor.withValues(alpha: l.haze), BlendMode.srcATop));
+      c.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..color = _t.dark.withValues(alpha: 0.5 - l.haze * 0.6),
+      );
+    }
+  }
+
+  void ground(Canvas c, double w, double h, double baseY, double scroll, double ox) {
+    double top(double x) => baseY - hill(x - ox - scroll);
+    _row(w, scroll, 420, 1.7, (i, x) {
+      final name = _t.near[(_hash(i, 2.2) * _t.near.length).floor()];
+      _prop(c, name, x, top(x) + 3, 0.80 + 0.16 * _hash(i, 4.4), 0.30, flip: _hash(i, 6.6) > 0.5);
+    });
+    final path = Path()..moveTo(-8, h + 8);
+    for (var x = -8.0; x <= w + 8; x += 8) {
+      path.lineTo(x, top(x));
+    }
+    path
+      ..lineTo(w + 8, h + 8)
+      ..close();
+    _fill(c, path, _t.sand, 0.52, scroll, baseY - 20);
+    c.save();
+    c.clipPath(path);
+    // sunlit edge
+    c.drawPath(
+      path.shift(const Offset(0, 3)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.4
+        ..color = _t.rim.withValues(alpha: 0.6),
+    );
+    // darker toward the bottom, so buttons and the thumb stay readable
+    c.drawRect(
+      Rect.fromLTWH(0, baseY - 20, w, h - baseY + 20),
+      Paint()..shader = Gradient.linear(Offset(0, baseY + 6), Offset(0, h), [_t.dark.withValues(alpha: 0), _t.dark.withValues(alpha: 0.42)]),
+    );
+    // wind ripples and pebbles, fixed to the ground
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.5
+      ..color = _t.dark.withValues(alpha: 0.28);
+    final stone = Paint()..color = _t.dark.withValues(alpha: 0.45);
+    _row(w, scroll, 64, 9.3, (i, x) {
+      final deep = 16 + _hash(i, 3.3) * (h - baseY - 14), y = top(x) + deep, len = 16 + 26 * _hash(i, 8.1);
+      if (_hash(i, 5.9) < 0.62) {
+        c.drawPath(Path()..moveTo(x, y)..quadraticBezierTo(x + len / 2, y - 4.5, x + len, y + 1), line);
+      } else {
+        c.drawOval(Rect.fromCenter(center: Offset(x, y), width: 5 + 5 * _hash(i, 7.7), height: 3.4), stone);
+      }
+    });
+    c.restore();
+    c.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeJoin = StrokeJoin.round
+        ..color = const Color(0xFF3A1D0E),
+    );
+  }
+
+  /// Dark plants and rocks close to the camera.
+  void inFront(Canvas c, double w, double h, double scroll) {
+    final off = scroll * 1.75;
+    _row(w, off, 760, 5.5, (i, x) {
+      final name = _t.front[(_hash(i, 1.1) * _t.front.length).floor()], img = art[name];
+      final (pw, ph) = spriteSize[name]!;
+      final s = 1.35 + 0.3 * _hash(i, 2.7);
+      c.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromLTWH(x - pw * s / 2, h - ph * s * 0.52, pw * s, ph * s),
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = const ColorFilter.mode(Color(0xD93A1A12), BlendMode.srcATop),
+      );
+    });
+  }
+}

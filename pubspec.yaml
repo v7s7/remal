@@ -1,0 +1,31 @@
+name: rimal2
+description: "Rimal 2 (رمال 2): a one-thumb roguelite archer game set in historic Arabia."
+publish_to: 'none'
+version: 7.0.0+7
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  audioplayers: ^6.8.1
+  flame: ^1.38.2
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - assets/images/
+    - assets/sfx/
+  fonts:
+    - family: Rubik
+      fonts:
+        - asset: assets/fonts/Rubik.ttf
+    - family: Lalezar
+      fonts:
+        - asset: assets/fonts/Lalezar-Regular.ttf

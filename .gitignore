@@ -20,3 +20,19 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Flutter
+.dart_tool/
+.flutter-plugins-dependencies
+.packages
+build/
+coverage/
+.idea/
+*.iml
+**/ios/Flutter/ephemeral/
+**/ios/Pods/
+**/android/.gradle/
+**/android/local.properties
+**/android/key.properties
+*.jks
+*.keystore

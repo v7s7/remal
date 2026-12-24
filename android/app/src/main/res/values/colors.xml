@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the same brown as the loading screen, so starting never flashes white -->
+    <color name="night">#5B2A20</color>
+</resources>

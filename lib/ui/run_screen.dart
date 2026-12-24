@@ -1,0 +1,546 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flame/game.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' hide Banner;
+
+import '../app/app.dart';
+import '../core/balance.dart';
+import '../core/sim.dart';
+import '../game/run_game.dart';
+import 'kit.dart';
+import 'results.dart';
+import 'sheets.dart';
+
+class RunScreen extends StatefulWidget {
+  const RunScreen({super.key, required this.sim});
+
+  final Sim sim;
+
+  @override
+  State<RunScreen> createState() => RunScreenState();
+}
+
+class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
+  late final RunGame game;
+  RunResult? _result;
+  bool _ready = false;
+  int? _finger;
+  int _frames = 0, _slow = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_key);
+    SchedulerBinding.instance.addTimingsCallback(_timings);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ready) return;
+    _ready = true;
+    game = RunGame(app: AppScope.of(context), art: ArtScope.of(context), sim: widget.sim, onEnd: (r) => mounted ? setState(() => _result = r) : null);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_key);
+    SchedulerBinding.instance.removeTimingsCallback(_timings);
+    game.close();
+    super.dispose();
+  }
+
+  /// Draws a simpler picture when the phone keeps missing frames.
+  void _timings(List<FrameTiming> list) {
+    for (final t in list) {
+      _frames++;
+      if (t.totalSpan.inMilliseconds > 24) _slow++;
+    }
+    if (_frames < 150) return;
+    if (_slow > _frames * 0.3) game.light = true;
+    _frames = _slow = 0;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed || state == AppLifecycleState.inactive) return;
+    game.app.saveRun();
+    pause();
+  }
+
+  bool _key(KeyEvent e) {
+    final k = e.logicalKey, down = e is! KeyUpEvent;
+    if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.arrowDown) {
+      final dir = k == LogicalKeyboardKey.arrowUp ? 1 : -1;
+      if (down) {
+        game.keyAim = dir;
+      } else if (game.keyAim == dir) {
+        game.keyAim = 0;
+      }
+      return true;
+    }
+    if (e is KeyDownEvent && (k == LogicalKeyboardKey.keyP || k == LogicalKeyboardKey.escape)) {
+      game.held ? resume() : pause();
+      return true;
+    }
+    return false;
+  }
+
+  void pause() {
+    if (!mounted || game.held || game.ended) return;
+    game.app.saveRun();
+    setState(() => game.held = true);
+  }
+
+  void resume() => setState(() => game.held = false);
+
+  /// The Android back button.
+  void back() {
+    if (_result != null) {
+      game.app.closeResults();
+    } else {
+      game.held ? resume() : pause();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stage = Stage.of(context), sim = game.sim, app = game.app;
+    game.safe = stage.safe;
+    // expand: a panel on top must never decide how big the game is
+    // PopScope tells Android that the game handles Back itself
+    return PopScope(
+      canPop: false,
+      child: Stack(fit: StackFit.expand, children: [
+      Positioned.fill(child: GameWidget(game: game, autofocus: false)),
+      // aim by sliding anywhere
+      Positioned.fill(
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (e) => _finger ??= e.pointer,
+          onPointerMove: (e) => e.pointer == _finger ? game.dragAim(-e.localDelta.dy) : null,
+          onPointerUp: (e) => _finger = e.pointer == _finger ? null : _finger,
+          onPointerCancel: (e) => _finger = e.pointer == _finger ? null : _finger,
+        ),
+      ),
+      if (_result == null)
+        Positioned.fill(
+          child: ListenableBuilder(
+            listenable: game.tick,
+            builder: (context, _) => Stack(children: [
+              if (!game.ended) _Hud(game: game, onPause: pause),
+              if (sim.phase == Phase.countdown && !game.held) _Countdown(sim.countdown.ceil()),
+              if (game.lesson && !game.held)
+                Positioned(key: const ValueKey('lesson'), left: 0, right: 0, top: stage.safe.top + 84, child: IgnorePointer(child: PopIn(child: InkWords(app.s.tutorial, size: 29)))),
+              // the key keeps a message alive while things around it come and go
+              Positioned(key: const ValueKey('banner'), left: 0, right: 0, top: stage.size.height * 0.24, child: IgnorePointer(child: _BannerView(game))),
+              if (sim.phase == Phase.choosing && !game.held) _Cards(key: ValueKey(sim.level * 100 + sim.powers.values.fold<int>(0, (a, b) => a + b)), game: game),
+            ]),
+          ),
+        ),
+      if (game.held) _PausePanel(game: game, onResume: resume),
+      if (_result != null) Results(result: _result!),
+    ]));
+  }
+}
+
+// ---- numbers during the run ----
+
+class _Hud extends StatelessWidget {
+  const _Hud({required this.game, required this.onPause});
+
+  final RunGame game;
+  final VoidCallback onPause;
+
+  @override
+  Widget build(BuildContext context) {
+    final stage = Stage.of(context), safe = stage.safe, sim = game.sim, s = game.app.s, boss = sim.boss;
+    final top = safe.top + 10;
+    return Stack(children: [
+      Positioned(
+        left: safe.left + 14,
+        top: top,
+        child: Row(textDirection: TextDirection.ltr, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Chunky(onTap: onPause, width: 46, height: 48, radius: 15, pad: EdgeInsets.zero, colors: Look.amber, label: s.paused, child: const SignIcon(Sign.pause, size: 23)),
+          const SizedBox(width: 10),
+          IgnorePointer(
+            child: SizedBox(
+              width: 160,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.eraName(sim.era.id), size: 20)),
+                const SizedBox(height: 3),
+                Row(textDirection: TextDirection.ltr, children: [
+                  SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: CustomPaint(painter: const _LevelStar(), child: Center(child: InkWords('${sim.level}', size: 16, width: 3.4))),
+                  ),
+                  const SizedBox(width: 3),
+                  Expanded(child: InkBar(value: sim.xp / sim.xpNeed, height: 12, colors: const [Color(0xFF6FD3FF), Color(0xFF2A86D9)])),
+                ]),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+      Positioned(
+        left: stage.size.width / 2 - 140 + (safe.left - safe.right) / 2,
+        width: 280,
+        top: top + 6,
+        child: IgnorePointer(
+          child: Column(children: [
+            Row(textDirection: TextDirection.ltr, children: [
+              Expanded(
+                child: Stack(clipBehavior: Clip.none, children: [
+                  InkBar(value: sim.progress, height: 16, colors: Look.amber, fromRight: true, mark: sim.loadout.best),
+                  // the boss waits at the end of the way
+                  Positioned(left: -20, top: -10, child: Pic('en_${sim.era.boss}', height: 35)),
+                ]),
+              ),
+              const SizedBox(width: 6),
+              SizedBox(width: 50, child: InkWords('${(sim.progress * 100).floor()}%', size: 20)),
+            ]),
+            if (sim.loadout.best > 0.02 && sim.loadout.best < 0.995 && boss == null)
+              Padding(
+                padding: const EdgeInsets.only(right: 56),
+                child: Align(
+                  alignment: Alignment(1 - 2 * sim.loadout.best, 0),
+                  child: InkWords(s.bestMark, size: 13, color: Look.gold, width: 3.2),
+                ),
+              ),
+            if (boss != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Column(children: [
+                  InkWords(s.enemyName(boss.def.id), size: 19),
+                  const SizedBox(height: 2),
+                  InkBar(value: boss.hp / boss.maxHp, height: 18, colors: Look.red),
+                ]),
+              ),
+          ]),
+        ),
+      ),
+      Positioned(
+        right: safe.right + 14,
+        top: top,
+        child: IgnorePointer(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Transform.scale(
+              scale: 1 + 0.12 * game.coinPulse,
+              child: Pill(pad: const EdgeInsets.fromLTRB(8, 3, 14, 3), child: GoldText(sim.gold.round(), size: 23)),
+            ),
+            const SizedBox(height: 5),
+            Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
+              for (var i = 0; i < sim.secondWinds; i++) const Padding(padding: EdgeInsets.only(right: 5), child: Pic('ic_wind', width: 28, height: 28)),
+              Pill(
+                pad: const EdgeInsets.fromLTRB(8, 1, 12, 1),
+                child: Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
+                  const Pic('ic_marksman', width: 19, height: 19),
+                  const SizedBox(width: 6),
+                  InkWords('${sim.kills}', size: 18),
+                ]),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _LevelStar extends CustomPainter {
+  const _LevelStar();
+
+  @override
+  void paint(Canvas c, Size s) {
+    final at = s.center(Offset.zero);
+    c.drawPath(star8(at, 16.5), Paint()..color = Look.ink);
+    c.drawPath(star8(at, 13.6), Paint()..color = const Color(0xFF2A86D9));
+  }
+
+  @override
+  bool shouldRepaint(_LevelStar old) => false;
+}
+
+class _Countdown extends StatelessWidget {
+  const _Countdown(this.n);
+
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+        child: IgnorePointer(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            PopIn(key: ValueKey(n), from: 1.7, child: InkWords('${math.max(1, n)}', size: 130, gradient: const [Color(0xFFFFEFA8), Color(0xFFF29A1F)])),
+            InkWords(AppScope.of(context).s.aim, size: 38),
+          ]),
+        ),
+      );
+}
+
+// ---- big words ----
+
+class _BannerView extends StatefulWidget {
+  const _BannerView(this.game);
+
+  final RunGame game;
+
+  @override
+  State<_BannerView> createState() => _BannerViewState();
+}
+
+class _BannerViewState extends State<_BannerView> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this);
+  Banner? _now;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.game.banner.addListener(_show);
+  }
+
+  void _show() {
+    final next = widget.game.banner.value;
+    if (next == null) return;
+    // the boss's name is never cut short by a small message
+    if (_now?.shout == Shout.boss && _c.isAnimating && _c.value < 0.8 && next.shout != Shout.wind) return;
+    setState(() => _now = next);
+    _c.duration = Duration(milliseconds: next.shout == Shout.boss ? 3200 : (next.shout == Shout.streak ? 1400 : 2100));
+    _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    widget.game.banner.removeListener(_show);
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = _now;
+    if (b == null) return const SizedBox();
+    final boss = b.shout == Shout.boss;
+    final (double size, List<Color>? paint) = switch (b.shout) {
+      Shout.boss => (74.0, const [Color(0xFFFFD968), Color(0xFFE5432B)]),
+      Shout.streak => (38.0, const [Color(0xFFFFF0A0), Color(0xFFFF8A2B)]),
+      Shout.best => (42.0, const [Color(0xFFFFF7C2), Color(0xFFF5B93A)]),
+      Shout.wind => (48.0, const [Color(0xFFFFFFFF), Color(0xFF7FD7E8)]),
+      Shout.jackpot => (56.0, const [Color(0xFFFFF7C2), Color(0xFFF29A1F)]),
+      Shout.mission => (30.0, const [Color(0xFFE6FFC2), Color(0xFF7DBB38)]),
+      Shout.head => (32.0, null),
+    };
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) {
+        final t = _c.value * _c.duration!.inMilliseconds / 1000, left = (1 - _c.value) * _c.duration!.inMilliseconds / 1000;
+        if (_c.isCompleted) return const SizedBox();
+        return Opacity(opacity: math.min(1, math.min(t * 7, left * 4)), child: Transform.scale(scale: 1 + (boss ? 1.1 : 0.6) * math.pow(math.max(0, 1 - t * 5), 2), child: child));
+      },
+      child: Column(children: [
+        InkWords(b.text, size: size, gradient: paint),
+        if (b.under.isNotEmpty) InkWords(b.under, size: b.shout == Shout.jackpot ? 36 : 22),
+      ]),
+    );
+  }
+}
+
+// ---- power cards ----
+
+String powerPic(Power p) => 'ic_${p.name}';
+
+class _Cards extends StatefulWidget {
+  const _Cards({super.key, required this.game});
+
+  final RunGame game;
+
+  @override
+  State<_Cards> createState() => _CardsState();
+}
+
+class _CardsState extends State<_Cards> {
+  /// A thumb that is still sliding must not pick a card by accident.
+  bool _awake = false;
+  Power? _picked;
+  late final Timer _wake = Timer(const Duration(milliseconds: 380), () => setState(() => _awake = true));
+  Timer? _go;
+
+  @override
+  void initState() {
+    super.initState();
+    _wake;
+  }
+
+  @override
+  void dispose() {
+    _wake.cancel();
+    _go?.cancel();
+    super.dispose();
+  }
+
+  void _pick(Power p) {
+    if (!_awake || _picked != null || widget.game.held) return;
+    final app = widget.game.app;
+    app.sfx.play('pick', volume: 0.8);
+    app.buzz(1);
+    setState(() => _picked = p);
+    _go = Timer(const Duration(milliseconds: 260), () {
+      widget.game.sim.choose(p);
+      app.saveRun();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sim = widget.game.sim, s = widget.game.app.s, h = Stage.of(context).size.height;
+    return Stack(children: [
+      const Shade(alpha: 0.62),
+      Positioned.fill(
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          PopIn(child: InkWords(sim.level == 1 ? s.chooseTitle : s.levelUp(sim.level), size: 38, gradient: const [Color(0xFFFFF7C2), Color(0xFFF5B93A)])),
+          if (sim.level > 1) InkWords(s.chooseTitle, size: 20),
+          SizedBox(height: h * 0.035),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (final (i, p) in sim.offer.indexed)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                child: PopIn(
+                  delay: 0.12 * i,
+                  rise: 60,
+                  child: AnimatedScale(
+                    scale: _picked == null ? 1 : (_picked == p ? 1.1 : 0.86),
+                    duration: const Duration(milliseconds: 160),
+                    child: AnimatedOpacity(
+                      opacity: _picked == null || _picked == p ? 1 : 0.35,
+                      duration: const Duration(milliseconds: 160),
+                      child: Semantics(button: true, child: GestureDetector(onTap: () => _pick(p), child: _Card(power: p, has: sim.power(p)))),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.power, required this.has});
+
+  final Power power;
+  final int has;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context).s;
+    return Panel(
+      width: 194,
+      height: 254,
+      radius: 18,
+      pad: const EdgeInsets.fromLTRB(17, 16, 17, 16),
+      child: Column(children: [
+        SizedBox(
+          height: 96,
+          child: Stack(alignment: Alignment.center, children: [
+            CustomPaint(size: const Size(96, 96), painter: const _CardStar()),
+            Pic(powerPic(power), width: 80, height: 80),
+          ]),
+        ),
+        const SizedBox(height: 4),
+        FittedBox(fit: BoxFit.scaleDown, child: Words(s.powerName(power), size: 25, big: true)),
+        const SizedBox(height: 2),
+        Expanded(child: Center(child: Words(s.powerText(power), size: 16, align: TextAlign.center, lines: 3, color: Look.brown))),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < power.max; i++)
+            CustomPaint(size: const Size(23, 22), painter: _Pip(i < has ? 2 : (i == has ? 1 : 0))),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _CardStar extends CustomPainter {
+  const _CardStar();
+
+  @override
+  void paint(Canvas c, Size s) {
+    final at = s.center(Offset.zero);
+    c.drawPath(star8(at, 50), Paint()..color = const Color(0x33C98A2E));
+    c.drawPath(
+      star8(at, 50),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = const Color(0x99A5601E),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CardStar old) => false;
+}
+
+/// One level of a power: 0 empty, 1 what this card adds, 2 already held.
+class _Pip extends CustomPainter {
+  const _Pip(this.state);
+
+  final int state;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final at = s.center(Offset.zero);
+    c.drawPath(star8(at, 10), Paint()..color = Look.ink);
+    c.drawPath(star8(at, 7.6), Paint()..color = [const Color(0xFFD9BE8F), const Color(0xFFFFC22E), const Color(0xFFC5341F)][state]);
+  }
+
+  @override
+  bool shouldRepaint(_Pip old) => old.state != state;
+}
+
+// ---- pause ----
+
+class _PausePanel extends StatelessWidget {
+  const _PausePanel({required this.game, required this.onResume});
+
+  final RunGame game;
+  final VoidCallback onResume;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), s = app.s;
+    return Stack(alignment: Alignment.center, children: [
+      Shade(onTap: onResume),
+      PopIn(
+        child: Panel(
+          width: 560,
+          title: s.paused,
+          pad: const EdgeInsets.fromLTRB(28, 40, 28, 26),
+          child: Row(children: [
+            const Expanded(child: SettingsList(short: true)),
+            const SizedBox(width: 30),
+            SizedBox(
+              width: 216,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Chunky(
+                  height: 60,
+                  width: double.infinity,
+                  onTap: onResume,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [const SignIcon(Sign.play, size: 24), const SizedBox(width: 10), InkWords(s.resume, size: 28)]),
+                ),
+                const SizedBox(height: 10),
+                Chunky(height: 48, width: double.infinity, colors: Look.amber, onTap: app.restartRun, child: InkWords(s.restart, size: 21)),
+                const SizedBox(height: 10),
+                Chunky(height: 48, width: double.infinity, colors: Look.teal, onTap: app.leaveRun, child: InkWords(s.home, size: 21)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}

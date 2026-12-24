@@ -1,0 +1,40 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/profile.dart';
+import '../core/sim.dart';
+
+/// Keeps progress and the run in progress on the phone, in separate slots.
+class Store {
+  Store(this._prefs);
+
+  static Future<Store> open() async => Store(await SharedPreferences.getInstance());
+
+  final SharedPreferences _prefs;
+  static const _profile = 'rimal2.profile', _run = 'rimal2.run';
+
+  /// Null when the game was never played on this phone.
+  Profile? loadProfile() => _read(_profile, Profile.fromJson);
+
+  Sim? loadRun(Profile p) => _read(_run, (j) => Sim.fromJson(j, p.loadout(j['era'] as int)));
+
+  T? _read<T>(String slot, T Function(Map<String, dynamic>) make) {
+    final text = _prefs.getString(slot);
+    if (text == null) return null;
+    try {
+      return make(jsonDecode(text) as Map<String, dynamic>);
+    } catch (e) {
+      // Never crash on a damaged save, and never throw it away either.
+      debugPrint('Could not read $slot: $e');
+      _prefs.setString('$slot.damaged', text);
+      _prefs.remove(slot);
+      return null;
+    }
+  }
+
+  Future<void> saveProfile(Profile p) => _prefs.setString(_profile, jsonEncode(p.toJson()));
+  Future<void> saveRun(Sim s) => _prefs.setString(_run, jsonEncode(s.toJson()));
+  Future<void> clearRun() => _prefs.remove(_run);
+}

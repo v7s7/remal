@@ -1,0 +1,38 @@
+{
+  "name": "رمال 2",
+  "short_name": "رمال 2",
+  "start_url": ".",
+  "display": "fullscreen",
+  "background_color": "#5B2A20",
+  "theme_color": "#5B2A20",
+  "description": "لعبة رماية في الصحراء. A desert archery game.",
+  "orientation": "landscape",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icons/Icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/Icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}

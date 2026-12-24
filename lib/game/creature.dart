@@ -1,0 +1,92 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui';
+
+import '../core/balance.dart';
+import '../core/sim.dart';
+
+/// Makes one painted picture walk, gallop or flap by bending it on a grid.
+/// The head never bends, so a headshot is always where the head is drawn.
+class Creature {
+  Creature(this.def, this.img) {
+    final iw = img.width.toDouble(), ih = img.height.toDouble();
+    var k = 0;
+    for (var j = 0; j <= _n; j++) {
+      for (var i = 0; i <= _n; i++) {
+        _tex[k++] = i / _n * iw;
+        _tex[k++] = j / _n * ih;
+      }
+    }
+    k = 0;
+    for (var j = 0; j < _n; j++) {
+      for (var i = 0; i < _n; i++) {
+        final a = j * (_n + 1) + i, b = a + 1, c = a + _n + 1, d = c + 1;
+        for (final v in [a, b, c, b, d, c]) {
+          _idx[k++] = v;
+        }
+      }
+    }
+    _paint.shader = ImageShader(img, TileMode.clamp, TileMode.clamp, Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), filterQuality: FilterQuality.medium);
+  }
+
+  static const _n = 10;
+  final EnemyDef def;
+  final Image img;
+  final Float32List _tex = Float32List((_n + 1) * (_n + 1) * 2), _pos = Float32List((_n + 1) * (_n + 1) * 2);
+  final Uint16List _idx = Uint16List(_n * _n * 6);
+  final Paint _paint = Paint();
+
+  static double _wave(double t) => math.sin(2 * math.pi * t);
+
+  (double, double) _bend(double step, double seed, double u, double v) {
+    final w = def.w, h = def.h;
+    double legs(double from) => v <= from ? 0 : math.pow((v - from) / (1 - from), 1.6).toDouble();
+    switch (def.motion) {
+      case Motion.bound:
+        // legs reach out in the air and gather under the body on landing
+        final air = math.sin(math.pi * ((step / 0.62 + seed) % 1)) * 2 - 1, tail = u > 0.85 ? (u - 0.85) * 60 * _wave(step / 0.62) : 0.0;
+        return (legs(0.5) * w * 0.17 * (u - 0.5) * 2 * air, tail);
+      case Motion.trot:
+        return (legs(0.55) * w * 0.065 * _wave(step / 0.84 + seed + u * 1.5), -legs(0.6) * h * 0.05 * math.max(0, _wave(step / 0.84 + seed + u * 1.5 + 0.25)));
+      case Motion.run:
+        return (-legs(0.48) * w * 0.34 * (u - 0.5) * (1 - _wave(step / 0.72 + seed)), 0);
+      case Motion.walk:
+        return (legs(0.52) * w * 0.17 * (u < 0.5 ? -1 : 1) * _wave(step / 1.0 + seed), 0);
+      case Motion.stomp:
+        final every = def.isBoss ? 1.9 : 1.24, side = _wave(step / every + (u < 0.5 ? 0 : 0.5));
+        return (legs(0.56) * w * 0.05 * side, -legs(0.56) * h * 0.045 * math.max(0, side));
+      case Motion.skitter:
+        final leg = legs(0.45), tail = v < 0.4 ? (0.4 - v) * w * 0.22 * _wave(step / 1.7 + seed) : 0.0;
+        return (leg * w * 0.024 * math.sin(step * 34 + u * 22) + tail, -leg * h * 0.04 * math.max(0, math.sin(step * 30 + u * 17)));
+      case Motion.fly:
+        final flap = 0.5 - 0.5 * _wave(step / 0.52 + seed);
+        return (0, v < 0.5 ? (0.5 - v) * h * 0.62 * flap : 0);
+    }
+  }
+
+  /// Draws it standing on the point (0, 0).
+  void draw(Canvas c, double step, double seed, {ColorFilter? tint, bool still = false}) {
+    var k = 0;
+    for (var j = 0; j <= _n; j++) {
+      final v = j / _n;
+      for (var i = 0; i <= _n; i++) {
+        final u = i / _n;
+        final (dx, dy) = still ? (0.0, 0.0) : _bend(step, seed, u, v);
+        _pos[k++] = (u - 0.5) * def.w + dx;
+        _pos[k++] = (v - 1) * def.h + dy;
+      }
+    }
+    final mesh = Vertices.raw(VertexMode.triangles, _pos, textureCoordinates: _tex, indices: _idx);
+    c.drawVertices(mesh, BlendMode.srcOver, _paint..colorFilter = tint);
+    mesh.dispose();
+  }
+
+  /// Rocking of the whole body, in radians.
+  static double rock(Enemy e) => switch (e.def.motion) {
+        Motion.bound => 0.05 * math.cos(math.pi * ((e.step / 0.62 + e.seed) % 1)),
+        Motion.stomp => 0.03 * _wave(e.step / (e.def.isBoss ? 1.9 : 1.24)),
+        Motion.run => -0.05 + 0.02 * _wave(e.step / 0.36),
+        Motion.walk => 0.02 * _wave(e.step / 1.0 + e.seed),
+        _ => 0,
+      };
+}
