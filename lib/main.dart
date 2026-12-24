@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -25,6 +28,8 @@ Future<void> main() async {
   }
   final app = App(store: store, profile: profile, sfx: Sfx(), botSkill: double.tryParse(hook['bot'] ?? ''));
   applyHook(app);
+  // at once, so the first sounds are there; a browser waits for the first touch
+  if (!kIsWeb) unawaited(app.sfx.unlock());
   runApp(RimalApp(app: app));
 }
 
@@ -44,6 +49,7 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
   late Art? _art = widget.art;
   double _loaded = 0;
   bool _dressing = false;
+  Timer? _undress;
 
   /// New for every visit, because the old screen is still fading out.
   var _home = GlobalKey<HomeScreenState>();
@@ -80,20 +86,29 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
   }
 
   void _changed() {
-    if (widget.app.sim == null) return;
-    _home = GlobalKey<HomeScreenState>();
-    _art?.keepHeroes(_wanted);
+    final run = widget.app.sim != null;
+    if (run) _home = GlobalKey<HomeScreenState>();
+    if (!run && !(_undress?.isActive ?? false)) return;
+    // only when the old screen is gone: StarDoor still draws it for a moment
+    _undress?.cancel();
+    _undress = Timer(const Duration(seconds: 1), () {
+      if (mounted) _art?.keepHeroes(_wanted);
+    });
   }
 
   @override
   void dispose() {
+    _undress?.cancel();
     widget.app.removeListener(_changed);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => widget.app.sfx.setHidden(state != AppLifecycleState.resumed && state != AppLifecycleState.inactive);
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    widget.app.sfx.setHidden(state != AppLifecycleState.resumed && state != AppLifecycleState.inactive);
+    if (state == AppLifecycleState.resumed) widget.app.wake();
+  }
 
   /// The Android back button: close, pause, and only then leave the game.
   @override

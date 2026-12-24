@@ -5,18 +5,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/profile.dart';
 import '../core/sim.dart';
+import 'hook.dart';
 
 /// Keeps progress and the run in progress on the phone, in separate slots.
 class Store {
-  Store(this._prefs);
+  Store(this._prefs, {this.dev = devTools});
 
   static Future<Store> open() async => Store(await SharedPreferences.getInstance());
 
   final SharedPreferences _prefs;
+
+  /// False for players: a saved developer switch is then ignored.
+  final bool dev;
   static const _profile = 'rimal2.profile', _run = 'rimal2.run';
 
   /// Null when the game was never played on this phone.
-  Profile? loadProfile() => _read(_profile, Profile.fromJson);
+  Profile? loadProfile() {
+    final p = _read(_profile, Profile.fromJson);
+    if (!dev) p?.dev = false;
+    return p;
+  }
 
   Sim? loadRun(Profile p) => _read(_run, (j) => Sim.fromJson(j, p.loadout(j['era'] as int)));
 

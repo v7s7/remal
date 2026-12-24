@@ -76,7 +76,8 @@ class _HeroViewState extends State<HeroView> with SingleTickerProviderStateMixin
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size(widget.height * 0.72, widget.height), painter: _painter == null ? null : _HeroPaint(_painter!, _t));
+  // its own layer: it moves all the time, the screen around it does not
+  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(size: Size(widget.height * 0.72, widget.height), painter: _painter == null ? null : _HeroPaint(_painter!, _t)));
 }
 
 class _HeroPaint extends CustomPainter {
@@ -277,7 +278,7 @@ class _CollectionState extends State<Collection> {
             PositionedDirectional(
               top: -12,
               end: -10,
-              child: Chunky(onTap: widget.onClose, width: 42, height: 44, radius: 21, pad: EdgeInsets.zero, label: 'X', child: const SignIcon(Sign.close, size: 18)),
+              child: Chunky(onTap: widget.onClose, width: 42, height: 44, radius: 21, pad: EdgeInsets.zero, label: s.close, child: const SignIcon(Sign.close, size: 18)),
             ),
           ]),
         ),
