@@ -195,7 +195,7 @@ void main() {
         await t.tap(find.bySemanticsLabel(p.app.s.weaponName(6)).last);
         await p.run(0.3);
         await p.shot('weapons_$lang');
-        await t.tap(find.bySemanticsLabel('X').last);
+        await t.tap(find.bySemanticsLabel(p.app.s.close).last);
         await p.run(0.3);
         for (final (i, name) in [p.app.s.missions, p.app.s.gift].indexed) {
           await t.tap(find.text(name).last);
