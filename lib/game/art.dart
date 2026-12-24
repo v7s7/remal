@@ -52,18 +52,38 @@ class Art extends ChangeNotifier {
 
   static Future<Art> load({void Function(double)? onProgress, Iterable<String> extra = const [], bool everything = false}) async {
     final art = Art._().._keepAll = everything, all = [...basics, if (everything) ...allHeroes else ...extra];
-    var done = 0;
-    await Future.wait([for (final n in all) art._get(n).then((_) => onProgress?.call(++done / all.length))]);
+    var done = 0, next = 0;
+    // a few at a time: a browser on a weak connection loses requests when
+    // hundreds start together
+    Future<void> worker() async {
+      while (next < all.length) {
+        await art._get(all[next++]);
+        onProgress?.call(++done / all.length);
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < _atOnce; i++) worker()]);
     return art;
   }
+
+  static const _atOnce = 12, _tries = 3;
 
   Future<void> _get(String name) {
     if (_images.containsKey(name)) return Future.value();
     return _coming.putIfAbsent(name, () async {
       try {
-        final buffer = await rootBundle.loadBuffer('assets/images/$name.webp'), codec = await ui.instantiateImageCodecFromBuffer(buffer);
-        _images[name] = (await codec.getNextFrame()).image;
-        codec.dispose();
+        for (var n = 1; ; n++) {
+          try {
+            final buffer = await rootBundle.loadBuffer('assets/images/$name.webp'), codec = await ui.instantiateImageCodecFromBuffer(buffer);
+            _images[name] = (await codec.getNextFrame()).image;
+            codec.dispose();
+            return;
+          } catch (_) {
+            // in a browser a request fails now and then: ask again before giving up
+            if (n >= _tries) rethrow;
+            await Future<void>.delayed(Duration(milliseconds: 400 * n));
+          }
+        }
       } finally {
         _coming.remove(name);
       }

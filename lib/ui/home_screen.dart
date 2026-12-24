@@ -93,7 +93,7 @@ class HomeScreenState extends State<HomeScreen> {
     final app = AppScope.of(context), stage = Stage.of(context), safe = stage.safe, size = stage.size;
     final p = app.profile, page = _page ?? (p.endless ? roadPage : p.era), open = page == roadPage ? p.roadOpen : page < p.erasUnlocked;
     final left = safe.left + 18, right = safe.right + 18, middle = (left + 312 + size.width - right - 236) / 2;
-    final foot = safe.bottom + 72, tall = math.min(size.height - foot - safe.top - 86, 330.0);
+    final foot = safe.bottom + 72, tall = math.min(size.height - foot - safe.top - 96, 330.0);
     // expand: what opens on top must never decide how big the screen is
     // the logo takes the room that the panel and the buttons below it leave
     final logo = (size.height - safe.vertical - 14 - 54 - 10 - 240 - 9).clamp(76.0, 165.0);
@@ -150,7 +150,7 @@ class HomeScreenState extends State<HomeScreen> {
         ]),
       ),
       Positioned(right: right, top: safe.top + 74, width: 236, child: _PlaceChooser(page: page, open: open, onPage: (i) => _look(app, i), onMap: _openMap)),
-      Positioned(right: right, bottom: safe.bottom + 12, width: 236, child: _PlayColumn(page: page, open: open, onMap: _openMap)),
+      Positioned(right: right, bottom: safe.bottom + 14, width: 236, child: _PlayColumn(page: page, open: open, onMap: _openMap)),
       Shown(_sheet == null ? null : SideSheet(kind: _sheet!, onClose: () => setState(() => _sheet = null))),
       Shown(!_collection ? null : Collection(page: widget.page, onLevel: _openMap, onClose: () => setState(() => _collection = false))),
       Shown(!_map ? null : LevelMap(level: _level, onClose: () => setState(() => _map = false))),
@@ -293,8 +293,8 @@ class _SideButton extends StatelessWidget {
         ),
         if (badge)
           Positioned(
-            top: -9,
-            right: -5,
+            top: -12,
+            right: -9,
             child: Container(
               width: 27,
               height: 27,
@@ -368,9 +368,9 @@ class _PlaceChooser extends StatelessWidget {
                   child: Stack(key: ValueKey(page), fit: StackFit.expand, children: [
                     Pic(const ['bg_desert', 'bg_coast', 'bg_mountain'][last], fit: BoxFit.cover, align: const Alignment(0.5, 0.3)),
                     PositionedDirectional(
-                      end: road ? 10 : 22,
-                      bottom: road ? 34 : -10,
-                      child: Opacity(opacity: open ? 1 : 0.75, child: road ? const Pic('ic_road', height: 62) : Pic('en_${eras[page].boss}', height: 118, tint: open ? null : const Color(0xCC3A1D0E))),
+                      end: road ? 10 : 12,
+                      bottom: road ? 34 : -8,
+                      child: Opacity(opacity: open ? 1 : 0.75, child: road ? const Pic('ic_road', height: 62) : Pic('en_${eras[page].boss}', height: 108, tint: open ? null : const Color(0xCC3A1D0E))),
                     ),
                     DecoratedBox(
                       decoration: BoxDecoration(
@@ -378,7 +378,7 @@ class _PlaceChooser extends StatelessWidget {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(35, 8, 84, 8),
+                      padding: const EdgeInsetsDirectional.fromSTEB(35, 8, 92, 8),
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Words(road ? s.roadText : s.eraNumber(page), size: 13, weight: 600, color: Look.gold, lines: 2),
                         FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: InkWords(name, size: 22, width: 4)),
@@ -500,13 +500,13 @@ class _Reveal extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), s = app.s, h = Stage.of(context).size.height, p = app.profile;
     return Stack(alignment: Alignment.center, children: [
-      Shade(onTap: onClose, alpha: 0.78),
+      Shade(onTap: onClose, alpha: 0.88),
       const IgnorePointer(child: OverflowBox(maxWidth: 700, maxHeight: 700, child: Rays(size: 640))),
       IgnorePointer(
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           PopIn(delay: 0.3, child: InkWords(s.newWeapon, size: 38, gradient: const [Color(0xFFFFEFA8), Color(0xFFF29A1F)])),
-          const SizedBox(height: 8),
-          PopIn(from: 0.2, child: HeroView(hero: p.hero, outfit: p.outfits[p.hero], arm: arm, height: h * 0.42)),
+          const SizedBox(height: 18),
+          PopIn(from: 0.2, child: HeroView(hero: p.hero, outfit: p.outfits[p.hero], arm: arm, height: h * 0.4)),
           const SizedBox(height: 10),
           PopIn(delay: 0.4, rise: 20, child: Ribbon(s.weaponName(arm), size: 27)),
           const SizedBox(height: 8),

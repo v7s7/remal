@@ -232,6 +232,7 @@ class _PathPainter extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     Offset at(int i) => Offset(spots[i].dx * s.width, spots[i].dy * s.height);
+    bool stars(int level, Offset node, Offset p) => (level == 0 || open[level - 1]) && (p.dx - node.dx).abs() < 37 && p.dy - node.dy > 23 && p.dy - node.dy < 55;
     for (var i = 0; i < open.length; i++) {
       final a = at(i), b = at(i + 1), turn = i == 4;
       final side = a.dx > s.width / 2 ? 1 : -1;
@@ -240,6 +241,8 @@ class _PathPainter extends CustomPainter {
       final n = math.max(4, ((b - a).distance + (turn ? s.width * 0.08 : 0)) ~/ 15);
       for (var k = 0; k <= n; k++) {
         final t = k / n, p = a * ((1 - t) * (1 - t)) + m * (2 * t * (1 - t)) + b * (t * t);
+        // the road never runs across the stars under a level
+        if (stars(i, a, p) || stars(i + 1, b, p)) continue;
         c.drawCircle(p, 5.2, Paint()..color = Look.ink);
         c.drawCircle(p, 3.2, Paint()..color = open[i] ? Look.gold : const Color(0xFFB79E76));
       }
@@ -342,7 +345,7 @@ class _DetailsState extends State<_Details> {
           for (final to in const [false, true]) ...[
             const SizedBox(width: 5),
             Chunky(
-              width: 60,
+              width: 68,
               height: 34,
               radius: 11,
               pad: const EdgeInsets.symmetric(horizontal: 5),

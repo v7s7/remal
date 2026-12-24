@@ -49,7 +49,7 @@ class RimalApp extends StatefulWidget {
 class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
   late Art? _art = widget.art;
   double _loaded = 0;
-  bool _dressing = false;
+  bool _dressing = false, _failed = false;
   Timer? _undress;
 
   /// New for every visit, because the old screen is still fading out.
@@ -78,12 +78,30 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
   void _dress(Art art) {
     if (_dressing) return;
     _dressing = true;
-    art.need(_wanted).then((_) => mounted ? setState(() => _dressing = false) : null);
+    art.need(_wanted).then((_) => mounted ? setState(() => _dressing = false) : null, onError: (Object _) {
+      _dressing = false;
+      _fail();
+    });
+  }
+
+  /// No connection in a browser: say so. The bar must not stand still for ever.
+  void _fail() => mounted ? setState(() => _failed = true) : null;
+
+  void _again() {
+    setState(() {
+      _failed = false;
+      _loaded = 0;
+    });
+    if (_art == null) _load();
   }
 
   Future<void> _load() async {
-    final art = await Art.load(extra: _wanted, onProgress: (v) => mounted ? setState(() => _loaded = v) : null);
-    if (mounted) setState(() => _art = art);
+    try {
+      final art = await Art.load(extra: _wanted, onProgress: (v) => mounted ? setState(() => _loaded = v) : null);
+      if (mounted) setState(() => _art = art);
+    } catch (_) {
+      _fail();
+    }
   }
 
   void _changed() {
@@ -131,7 +149,7 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
             final app = widget.app, sim = app.sim;
             var art = _art;
             if (art != null && !art.hasAll(_wanted)) {
-              _dress(art);
+              if (!_failed) _dress(art);
               art = null;
             }
             return WidgetsApp(
@@ -157,7 +175,7 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
                             ),
                           ),
                         // fades away over the first screen
-                        Shown(art == null ? _Loading(_loaded) : null),
+                        Shown(art == null ? _Loading(kIsWeb ? webHead + (1 - webHead) * _loaded : _loaded, onRetry: _failed ? _again : null) : null),
                       ]),
                     ),
                   ),
@@ -170,18 +188,47 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
       );
 }
 
+/// In a browser the page has already filled this much of the bar before the
+/// game starts (`web/index.html`), and the game goes on from there.
+const webHead = 0.12;
+
 class _Loading extends StatelessWidget {
-  const _Loading(this.value);
+  const _Loading(this.value, {this.onRetry});
 
   final double value;
 
+  /// Set when the pictures could not be loaded.
+  final VoidCallback? onRetry;
+
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF8E3B2E), Color(0xFFE08A3C)])),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Logo(height: 230),
-          const SizedBox(height: 24),
-          SizedBox(width: 260, child: InkBar(value: value, height: 18, colors: Look.amber, fromRight: AppScope.of(context).s.ar)),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context).s, retry = onRetry;
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF8E3B2E), Color(0xFFE08A3C)])),
+      // The box is as far above the logo as below the bar, so the logo stays
+      // where it is when the message takes the bar's place.
+      child: Center(
+        child: SizedBox(
+          height: 272 + 2 * _room,
+          child: Padding(
+            padding: const EdgeInsets.only(top: _room),
+            child: Column(children: [
+              const Logo(height: 230),
+              if (retry == null) ...[
+                const SizedBox(height: 24),
+                SizedBox(width: 260, child: InkBar(value: value, height: 18, colors: Look.amber, fromRight: s.ar)),
+              ] else ...[
+                const SizedBox(height: 14),
+                Words(s.loadFailed, size: 17, weight: 700, color: Look.cream),
+                const SizedBox(height: 10),
+                Chunky(width: 210, height: 48, colors: Look.amber, onTap: retry, child: InkWords(s.tryAgain, size: 21)),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static const _room = 56.0;
 }
