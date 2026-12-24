@@ -67,6 +67,8 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
     final (goal, missing) = app.nextGoal;
     final level = app.profile.level(goal) + 1, daily = r.daily, stage = sim.stage, prize = r.prize, stars = daily?.stars(sim.metres) ?? prize?.stars ?? 0;
     final closest = (sim.closest / unitsPerMetre).floor();
+    // after a won level: the star prize of its world, when it is at most three stars away
+    final starGoal = r.won && stage != null ? app.starGoal(stage.world) : null, starHint = starGoal != null && starGoal.$1 <= 3 ? starGoal : null;
     // a hard world ends with its boss
     final next = r.won && stage != null && (sim.hard ? !stage.last : stage.index + 1 < allLevels.length);
     return Stack(alignment: Alignment.center, children: [
@@ -159,6 +161,10 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                     const StarMark(true, size: 24),
                     const SizedBox(width: 9),
                     Flexible(child: Words(stars < 3 ? s.nextStar(daily.goals[stars] - sim.metres) : s.dailyBest(app.profile.bestOn(daily.day)), size: 16, weight: 600)),
+                  ] else if (starHint != null) ...[
+                    const StarMark(true, size: 24),
+                    const SizedBox(width: 9),
+                    Flexible(child: Words(starHint.$1 == 0 ? s.starPrizeWaits(starHint.$2) : s.moreStars(starHint.$1, starHint.$2), size: 16, weight: 600)),
                   ] else ...[
                     Pic(switch (goal) { Upgrade.weapon => 'ic_weapon', Upgrade.rate => 'ic_rate', Upgrade.income => 'ic_gold' }, width: 28, height: 28),
                     const SizedBox(width: 9),

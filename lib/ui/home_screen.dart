@@ -284,20 +284,38 @@ class _DailyButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), got = app.profile.starsOn(app.today);
-    return Chunky(
-      height: 50,
-      width: 218,
-      radius: 16,
-      colors: Look.teal,
-      pad: const EdgeInsets.symmetric(horizontal: 10),
-      onTap: onTap,
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(app.s.daily, size: 20))),
-        const SizedBox(width: 8),
-        for (var i = 0; i < 3; i++) Padding(padding: const EdgeInsets.symmetric(horizontal: 1), child: StarMark(i < got, size: 21)),
-      ]),
-    );
+    return Stack(clipBehavior: Clip.none, children: [
+      Chunky(
+        height: 50,
+        width: 218,
+        radius: 16,
+        colors: Look.teal,
+        pad: const EdgeInsets.symmetric(horizontal: 10),
+        onTap: onTap,
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(app.s.daily, size: 20))),
+          const SizedBox(width: 8),
+          for (var i = 0; i < 3; i++) Padding(padding: const EdgeInsets.symmetric(horizontal: 1), child: StarMark(i < got, size: 21)),
+        ]),
+      ),
+      // a new road every day: the sign stays until he has walked today's
+      if (app.profile.dailyDay != app.today) const Positioned(top: -12, right: -9, child: _Bang()),
+    ]);
   }
+}
+
+/// The red sign on a button: something new waits behind it.
+class _Bang extends StatelessWidget {
+  const _Bang();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 27,
+        height: 27,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: Look.red[1], shape: BoxShape.circle, border: Border.all(color: Look.cream, width: 2.4), boxShadow: const [BoxShadow(color: Color(0x66200C04), blurRadius: 3, offset: Offset(0, 2))]),
+        child: Text('!', style: lalezar(18, color: Look.cream).copyWith(height: 1)),
+      );
 }
 
 class _SideButton extends StatelessWidget {
@@ -324,18 +342,7 @@ class _SideButton extends StatelessWidget {
             Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: 20))),
           ]),
         ),
-        if (badge)
-          Positioned(
-            top: -12,
-            right: -9,
-            child: Container(
-              width: 27,
-              height: 27,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: Look.red[1], shape: BoxShape.circle, border: Border.all(color: Look.cream, width: 2.4), boxShadow: const [BoxShadow(color: Color(0x66200C04), blurRadius: 3, offset: Offset(0, 2))]),
-              child: Text('!', style: lalezar(18, color: Look.cream).copyWith(height: 1)),
-            ),
-          ),
+        if (badge) const Positioned(top: -12, right: -9, child: _Bang()),
       ]);
 }
 

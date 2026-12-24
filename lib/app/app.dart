@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/balance.dart';
+import '../core/book.dart';
 import '../core/bot.dart';
 import '../core/daily.dart';
 import '../core/levels.dart';
@@ -257,6 +258,14 @@ class App extends ChangeNotifier {
     }
     final u = open.reduce((a, b) => profile.cost(a) <= profile.cost(b) ? a : b);
     return (u, math.max(0, profile.cost(u) - profile.gold));
+  }
+
+  /// The next star prize of a world: the stars still missing for it and its
+  /// gold. Null when all three are taken.
+  (int missing, int gold)? starGoal(int world) {
+    final step = profile.starTaken[world];
+    if (step >= starGoals.length) return null;
+    return (math.max(0, starGoals[step] - profile.starsIn(world)), starPrize(world, step).$1);
   }
 
   void resetProgress() {

@@ -276,10 +276,53 @@ class _Hud extends StatelessWidget {
                 ]),
               ),
             ]),
+            if (sim.streak >= 2) ...[
+              const SizedBox(height: 5),
+              Transform.scale(scale: 1 + 0.2 * game.streakPulse, alignment: Alignment.centerRight, child: _Streak(sim: sim)),
+            ],
           ]),
         ),
       ),
     ]);
+  }
+}
+
+/// Headshots in a row: how many, what they add to the gold of a kill, and how
+/// far the next golden chest is. The Daily Challenge pays no gold, so there it
+/// only counts.
+class _Streak extends StatelessWidget {
+  const _Streak({required this.sim});
+
+  final Sim sim;
+
+  @override
+  Widget build(BuildContext context) {
+    final paid = sim.daily == null;
+    return Pill(
+      pad: const EdgeInsets.fromLTRB(8, 2, 11, 3),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
+          const Pic('ic_crit', width: 21, height: 21),
+          const SizedBox(width: 5),
+          InkWords('×${sim.streak}', size: 19, color: Look.gold),
+          if (paid) ...[
+            const SizedBox(width: 9),
+            const Pic('ic_coin', width: 15, height: 15),
+            const SizedBox(width: 3),
+            InkWords('+${((sim.streakMul - 1) * 100).round()}%', size: 15),
+          ],
+        ]),
+        if (paid)
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(width: 70, child: InkBar(value: (sim.streak % streakForTreasure) / streakForTreasure, height: 9, colors: Look.amber)),
+              const SizedBox(width: 4),
+              const Pic('ic_chest', width: 19, height: 19),
+            ]),
+          ),
+      ]),
+    );
   }
 }
 
