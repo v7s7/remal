@@ -30,15 +30,18 @@ abstract final class Look {
 
 /// Size of the screen in game units, and how much of it a notch covers.
 class Stage extends InheritedWidget {
-  const Stage({super.key, required this.size, required this.safe, required super.child});
+  const Stage({super.key, required this.size, required this.safe, this.scale = 1, required super.child});
 
   final Size size;
   final EdgeInsets safe;
 
+  /// Screen points in one unit of the stage.
+  final double scale;
+
   static Stage of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<Stage>()!;
 
   @override
-  bool updateShouldNotify(Stage old) => old.size != size || old.safe != safe;
+  bool updateShouldNotify(Stage old) => old.size != size || old.safe != safe || old.scale != scale;
 }
 
 /// Fits the 880 x 440 stage to any screen without black bars: wider or taller
@@ -64,7 +67,7 @@ class StageFit extends StatelessWidget {
             fit: BoxFit.fill,
             child: SizedBox.fromSize(
               size: size,
-              child: Stage(size: size, safe: p / scale, child: child),
+              child: Stage(size: size, safe: p / scale, scale: scale, child: child),
             ),
           ),
         );
@@ -196,13 +199,48 @@ class InkWords extends StatelessWidget {
 // ---- shapes ----
 
 class _PanelPainter extends CustomPainter {
-  const _PanelPainter(this.radius, this.leather);
+  const _PanelPainter(this.radius, this.leather, this.px);
 
   final double radius;
   final double leather;
 
+  /// Screen pixels in one unit of the stage.
+  final double px;
+
+  /// Frames that are painted already, the newest last. A frame has about a
+  /// hundred strokes, and a phone draws everything on the screen again in
+  /// every frame of the game: as one picture it costs next to nothing.
+  static final _made = <(int, int, int, int, int), ui.Image>{};
+
+  /// Room around a frame for its shadow, and the most pixels to keep.
+  static const _room = 20.0, _keep = 8000000;
+
   @override
   void paint(Canvas c, Size s) {
+    final w = ((s.width + 2 * _room) * px).ceil(), h = ((s.height + 2 * _room) * px).ceil();
+    if (px <= 0 || s.isEmpty || w * h > _keep ~/ 2) return _draw(c, s);
+    final key = ((s.width * 16).round(), (s.height * 16).round(), (radius * 16).round(), (leather * 16).round(), (px * 256).round());
+    var made = _made.remove(key);
+    if (made == null) {
+      final rec = ui.PictureRecorder(), on = Canvas(rec)
+        ..scale(px)
+        ..translate(_room, _room);
+      _draw(on, s);
+      final picture = rec.endRecording();
+      made = picture.toImageSync(w, h);
+      picture.dispose();
+      var all = w * h + _made.values.fold(0, (a, i) => a + i.width * i.height);
+      while (all > _keep && _made.isNotEmpty) {
+        final old = _made.remove(_made.keys.first)!;
+        all -= old.width * old.height;
+        old.dispose();
+      }
+    }
+    _made[key] = made;
+    c.drawImageRect(made, Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), Rect.fromLTWH(-_room, -_room, w / px, h / px), Paint()..filterQuality = FilterQuality.low);
+  }
+
+  void _draw(Canvas c, Size s) {
     final r = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(radius));
     c.drawRRect(
       r.shift(const Offset(0, 6)),
@@ -256,7 +294,7 @@ class _PanelPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PanelPainter old) => old.radius != radius || old.leather != leather;
+  bool shouldRepaint(_PanelPainter old) => old.radius != radius || old.leather != leather || old.px != px;
 }
 
 /// Parchment in a leather frame with gold stitching.
@@ -271,10 +309,11 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final px = (MediaQuery.maybeDevicePixelRatioOf(context) ?? 1) * (context.dependOnInheritedWidgetOfExactType<Stage>()?.scale ?? 1);
     // its own layer: the frame is costly and never changes
     final body = RepaintBoundary(
       child: CustomPaint(
-        painter: _PanelPainter(radius, leather),
+        painter: _PanelPainter(radius, leather, px),
         child: Container(width: width, height: height, padding: pad, child: child),
       ),
     );
@@ -887,12 +926,51 @@ class StarDoor extends StatelessWidget {
             final leaving = a.status == AnimationStatus.reverse, t = leaving || a.isCompleted ? 1.0 : Curves.easeInOutCubic.transform(a.value);
             return CustomPaint(
               foregroundPainter: _StarEdge(t),
-              child: ClipPath(clipper: _StarClip(t), clipBehavior: t < 1 ? Clip.antiAlias : Clip.none, child: IgnorePointer(ignoring: leaving, child: child)),
+              child: ClipPath(clipper: _StarClip(t), clipBehavior: t < 1 ? Clip.antiAlias : Clip.none, child: IgnorePointer(ignoring: leaving, child: _Still(on: leaving, child: child!))),
             );
           },
         ),
         child: child,
       );
+}
+
+/// Holds a screen still, as one picture, while the next one opens over it.
+/// Otherwise the phone draws two whole screens in every frame of the door,
+/// and that is the heaviest moment of the game.
+class _Still extends StatefulWidget {
+  const _Still({required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  State<_Still> createState() => _StillState();
+}
+
+class _StillState extends State<_Still> {
+  late final _shot = SnapshotController(allowSnapshotting: widget.on);
+
+  @override
+  void didUpdateWidget(_Still old) {
+    super.didUpdateWidget(old);
+    _shot.allowSnapshotting = widget.on;
+  }
+
+  @override
+  void dispose() {
+    _shot.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // the picture is taken as sharp as the screen is, not as the stage counts
+    final mq = MediaQuery.of(context), scale = context.dependOnInheritedWidgetOfExactType<Stage>()?.scale ?? 1;
+    return MediaQuery(
+      data: mq.copyWith(devicePixelRatio: mq.devicePixelRatio * scale),
+      child: SnapshotWidget(controller: _shot, mode: SnapshotMode.permissive, autoresize: true, child: MediaQuery(data: mq, child: widget.child)),
+    );
+  }
 }
 
 /// The star that covers the whole screen when [t] is 1.

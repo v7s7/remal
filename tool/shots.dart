@@ -791,6 +791,41 @@ void main() {
       });
     }
   }
+
+  // the star door half open over a screen held still, and the three cards:
+  // as they come, under a finger, and picked
+  if (_set == 'door') {
+    testWidgets('door and cards', (t) async {
+      final p = await Player.open(t, setup: (p) {
+        rich(p);
+        p.lang = 'ar';
+      });
+      await p.run(1);
+      p.app.newRun(seed: 5);
+      await t.pump();
+      for (var i = 1; i <= 3; i++) {
+        await t.pump(const Duration(milliseconds: 140));
+        await p.shot('door_$i');
+      }
+      await p.run(0.8);
+      await p.shot('door_cards');
+      final sim = p.app.sim!, at = t.getCenter(find.text(p.app.s.powerName(sim.offer[1])));
+      final g = await t.startGesture(at);
+      await t.pump(const Duration(milliseconds: 100));
+      await p.shot('door_pressed');
+      await g.up();
+      await t.pump(const Duration(milliseconds: 180));
+      await p.shot('door_picked');
+      await p.run(0.6);
+      await p.shot('door_after');
+      // and back home: the run is the screen that is held still
+      p.app.leaveRun();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 200));
+      await p.shot('door_home');
+      await p.close();
+    });
+  }
 }
 
 /// Five heroes by all the moments of a shot, aiming at three heights.
