@@ -38,7 +38,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
   (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`), then look in `renders/shots`.
-  `back` shows what calls a player back: the flag at his best distance, the headshots in a row, the sign on today's challenge and the star prize on a result.
+  `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
   `motion` saves 24 pictures, 1/30 s apart, around a bow shot and a gun shot.
 - Several pictures on one sheet: `node tool/sheets/shotsheet.js name 3 660 home_ar home_en …`.
@@ -87,6 +87,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Daily Challenge: everybody gets the same hero, weapon and road that day. Three goals in metres
   with fixed gold, paid once a day. No gold on the way and no treasure, so progress gives no
   advantage. The table is in `daily.dart`; goals come from `tool/balance.dart daily`.
+- Marks on the Endless Road: a gold flag at fixed metres (`roadMarks` in `balance.dart`) pays fixed gold
+  the first time he passes it. The gold goes into the run's gold at once, and a run he gives up keeps it.
+- The week of the Daily Challenge begins on Sunday. Its stars add up to three prizes at 5, 10 and 15
+  stars (`weekGoals` and `weekPrize` in `daily.dart`): gold and material of his newest world, paid at
+  once. A beginner with a star a day gets the first, a good player all three.
 - There is no server. An online ranking would need the owner's store accounts.
 
 ## Look
@@ -164,8 +169,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Headshots in a row are counted on the screen from the second one (`_Streak` in `run_screen.dart`):
   the count, what it adds to the gold of a kill, and a bar to the golden chest at every tenth. The
   Daily Challenge pays no gold, so there it only counts.
-- A flag stands in the sand at the best distance on the Endless Road (red) and at the three goals of
-  the Daily Challenge (gold, with a star). `_drawFlags` in `run_game.dart` draws it in code.
+- A flag stands in the sand at the best distance on the Endless Road (red), at its marks that still
+  pay, and at the three goals of the Daily Challenge (gold, with a star). `_drawFlags` in
+  `run_game.dart` draws them in code. Under the way bar the run names what stands next.
 - The Daily Challenge button on Home has the red sign until today's road has been walked. After a won
   level the result names the star prize of its world when at most three stars are missing.
 - Panels close through `Shown`, screens change through `StarDoor`. Show and hide new panels the

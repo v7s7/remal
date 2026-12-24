@@ -729,15 +729,33 @@ void main() {
           await p.run(0.06);
           await p.shot('back_flag${i}_$lang');
         }
+        // the first mark of the road, and what the result says about it
+        await p.run(120, until: () => sim.metres >= 101);
+        await p.run(0.5);
+        await p.shot('back_mark_$lang');
+        sim.foes.add(Enemy(enemies['hyena']!, heroX + 30, 0, 9999, 9999, 900, 0.1));
+        await p.run(60, until: () => p.game.ended);
+        await p.run(5);
+        await p.shot('back_roadresult_$lang');
+        await t.tap(find.text(p.app.s.home).last);
+        await p.run(1);
+        await p.shot('back_home2_$lang');
         await p.close();
       });
     }
     testWidgets('the goals of the daily challenge', (t) async {
       final p = await Player.open(t, bot: 0.8, now: DateTime(2026, 12, 24), setup: (p) {
         rich(p);
-        p.lang = 'ar';
+        // one star short of the first prize of the week
+        p
+          ..lang = 'ar'
+          ..weekId = Profile.weekOf(dayNumber(DateTime(2026, 12, 24)))
+          ..weekStars = 4;
       });
-      p.app.newDaily();
+      await t.tap(find.text(p.app.s.daily).last);
+      await p.run(0.8);
+      await p.shot('back_week_sheet');
+      await t.tap(find.text(p.app.s.play).last);
       await p.run(1);
       final sim = p.app.sim!, goal = p.app.dailyToday.goals[0];
       await p.run(400, until: () => sim.metres >= goal - 45);
@@ -746,6 +764,10 @@ void main() {
       await p.shot('back_daily0');
       await p.run(400, until: () => sim.metres >= goal - 8);
       await p.shot('back_daily1');
+      await p.run(900, until: () => p.game.ended);
+      await p.run(4.5);
+      debugPrint('week: stars ${p.app.profile.weekStars}, prizes ${p.app.profile.weekTaken}');
+      await p.shot('back_week_result');
       await p.close();
     });
     for (final lang in ['ar', 'en']) {

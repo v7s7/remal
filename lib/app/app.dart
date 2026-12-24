@@ -17,7 +17,10 @@ import 'strings.dart';
 
 /// What the results screen shows.
 class RunResult {
-  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0, this.prize});
+  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0, this.prize, this.week = (0, 0)});
+
+  /// Gold and material from the week's prizes of the daily challenge.
+  final (int, int) week;
 
   final Sim sim;
 
@@ -198,7 +201,7 @@ class App extends ChangeNotifier {
     final bonus = profile.payRun(s);
     store.saveProfile(profile);
     store.clearRun();
-    return RunResult(s, bonus: bonus, missions: [..._done], newBest: now > before && before > 0.02, bestBefore: before, opened: firstWin ? _openedBy(s.era.id) : const [], starsBefore: stars, prize: s.stage == null ? null : profile.prize);
+    return RunResult(s, bonus: bonus, missions: [..._done], newBest: now > before && before > 0.02, bestBefore: before, opened: firstWin ? _openedBy(s.era.id) : const [], starsBefore: stars, prize: s.stage == null ? null : profile.prize, week: day == null ? (0, 0) : profile.weekWon);
   }
 
   /// What the first win of a world brings.

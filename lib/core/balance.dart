@@ -224,6 +224,11 @@ double roadHp(EraDef first, EraDef now, int lap) => first.hpMul / first.even * n
 const double unitsPerMetre = 10;
 int roadBonus(int metres) => 2 + metres ~/ 20;
 
+/// Marks along the Endless Road: the metres where a flag stands, and the gold
+/// it pays the first time he passes it. `dart run tool/balance.dart road`
+/// shows how far players come: a new one about 250 m, the strongest about 1200.
+const roadMarks = [(100, 30), (200, 50), (300, 80), (400, 110), (500, 150), (650, 200), (800, 260), (950, 330), (1100, 400), (1250, 500), (1400, 600), (1600, 750), (1800, 900), (2000, 1100)];
+
 // ---- bosses ----
 
 /// Giants throw a boulder this often. He raises his arms first, and the boulder

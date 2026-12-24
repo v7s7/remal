@@ -98,10 +98,20 @@ class Profile {
   /// Longest way on the endless road, in metres.
   int road = 0;
 
+  /// How many of the [roadMarks] have paid him.
+  int marksTaken = 0;
+
   int giftStreak = 0, giftDay = 0;
 
   /// The last day he played the daily challenge, his metres and his stars on it.
   int dailyDay = 0, dailyBest = 0, dailyStars = 0;
+
+  /// The week of the daily challenge: its number, the stars he won in it, and
+  /// how many of its prizes ([weekGoals]) are paid.
+  int weekId = 0, weekStars = 0, weekTaken = 0;
+
+  /// Gold and material that the last daily run brought from the week's prizes.
+  (int, int) weekWon = (0, 0);
 
   /// Everything he ever did, for the list of records.
   int allStars = 0, allKills = 0, allHeads = 0, allBosses = 0, longestStreak = 0;
@@ -344,6 +354,7 @@ class Profile {
         income: level(Upgrade.income),
         best: best[era],
         bestRoad: road,
+        marks: marksTaken,
         aimLine: aimLine,
         invincible: dev,
         arm: arm,
@@ -427,10 +438,11 @@ class Profile {
   /// until that day comes: such a day counts as today, already claimed.
   /// Returns true when something changed.
   bool forgetFutureDays(int today) {
-    final gift = giftDay > today + 1, challenge = dailyDay > today + 1;
+    final gift = giftDay > today + 1, challenge = dailyDay > today + 1, week = weekId > weekOf(today + 1);
     if (gift) giftDay = today;
     if (challenge) dailyDay = today;
-    return gift || challenge;
+    if (week) weekId = weekOf(today);
+    return gift || challenge || week;
   }
 
   // ---- daily challenge ----
@@ -438,22 +450,50 @@ class Profile {
   int bestOn(int day) => dailyDay == day ? dailyBest : 0;
   int starsOn(int day) => dailyDay == day ? dailyStars : 0;
 
+  /// Weeks begin on Sunday.
+  static int weekOf(int day) => (day + 4) ~/ 7;
+  int weekStarsOn(int day) => weekOf(day) == weekId ? weekStars : 0;
+  int weekTakenOn(int day) => weekOf(day) == weekId ? weekTaken : 0;
+
+  /// Counts new stars for their week and pays the prizes they reach, at once.
+  void _payWeek(int day, int stars) {
+    final week = weekOf(day);
+    if (week < weekId) return;
+    if (week > weekId) {
+      weekId = week;
+      weekStars = weekTaken = 0;
+    }
+    weekStars += stars;
+    var g = 0, m = 0;
+    while (weekTaken < weekGoals.length && weekStars >= weekGoals[weekTaken]) {
+      final (more, material) = weekPrize(weekTaken++, erasUnlocked);
+      g += more;
+      m += material;
+    }
+    gold += g;
+    stuff[erasUnlocked - 1] += m;
+    weekWon = (g, m);
+  }
+
   /// Pays the stars that are new today. A run that began yesterday still counts
   /// for yesterday, as long as he has not played today's.
   int payDaily(Sim s) {
     final d = Daily(s.daily!);
+    weekWon = (0, 0);
     if (d.day < dailyDay) return 0;
     if (d.day > dailyDay) {
       dailyDay = d.day;
       dailyBest = dailyStars = 0;
     }
     dailyBest = math.max(dailyBest, s.metres);
-    var paid = 0;
+    var paid = 0, won = 0;
     while (dailyStars < d.stars(s.metres)) {
       dailyStars++;
       allStars++;
+      won++;
       paid += dailyReward(dailyStars, erasUnlocked);
     }
+    if (won > 0) _payWeek(d.day, won);
     gold += paid;
     return paid;
   }
@@ -478,6 +518,7 @@ class Profile {
     if (s.endless) {
       final bonus = roadBonus(s.metres);
       road = math.max(road, s.metres);
+      marksTaken = math.max(marksTaken, s.marks);
       gold += s.gold.round() + bonus;
       return bonus;
     }
@@ -509,6 +550,7 @@ class Profile {
     }
     if (s.endless) {
       road = math.max(road, s.metres);
+      marksTaken = math.max(marksTaken, s.marks);
     } else if (s.stage == null) {
       best[s.era.id] = math.max(best[s.era.id], s.distance);
     }
@@ -535,8 +577,10 @@ class Profile {
     medals = List.filled(allLevels.length, 0);
     losses.clear();
     endless = false;
-    arm = hero = road = 0;
+    arm = hero = road = marksTaken = 0;
     dailyDay = dailyBest = dailyStars = allStars = allKills = allHeads = allBosses = longestStreak = 0;
+    weekId = weekStars = weekTaken = 0;
+    weekWon = (0, 0);
     outfits.fillRange(0, outfits.length, 0);
     _boughtArms.clear();
     _boughtHeroes.clear();
@@ -552,12 +596,13 @@ class Profile {
         'levels': {for (final u in Upgrade.values) u.name: level(u)},
         'stars': stars, 'stage': stage, 'medals': medals, 'hard': hard, 'losses': {for (final e in losses.entries) '${e.key}': e.value}, 'gear': gearStep, 'wears': [...wears.values], 'stuff': stuff, 'newGear': [...newGear],
         'starTaken': starTaken, 'felled': felled, 'bookTaken': bookTaken,
-        'best': best, 'wins': wins, 'era': era, 'road': road, 'endless': endless,
+        'best': best, 'wins': wins, 'era': era, 'road': road, 'marks': marksTaken, 'endless': endless,
         'arm': arm, 'hero': hero, 'outfits': outfits,
         'arms': [..._boughtArms], 'heroes': [..._boughtHeroes], 'clothes': [..._boughtOutfits],
         'missions': [for (final m in missions) m.toJson()],
         'giftStreak': giftStreak, 'giftDay': giftDay,
         'daily': [dailyDay, dailyBest, dailyStars],
+        'week': [weekId, weekStars, weekTaken],
         'all': [allStars, allKills, allHeads, allBosses, longestStreak],
         'lang': lang, 'sound': sound, 'vibration': vibration, 'aimLine': aimLine, 'tutorial': tutorialDone, 'dev': dev,
       };
@@ -643,6 +688,12 @@ class Profile {
         ..dailyBest = best
         ..dailyStars = stars;
     }
+    if (j['week'] case [int id, int stars, int taken]) {
+      p
+        ..weekId = id
+        ..weekStars = stars
+        ..weekTaken = taken.clamp(0, weekGoals.length);
+    }
     if (j['all'] case [int stars, int kills, int heads, int bosses, int streak]) {
       p
         ..allStars = stars
@@ -652,6 +703,7 @@ class Profile {
         ..longestStreak = streak;
     }
     p.road = j['road'] as int;
+    p.marksTaken = (j['marks'] as int? ?? 0).clamp(0, roadMarks.length);
     p.endless = p.roadOpen && (j['endless'] as bool? ?? false);
     p._boughtArms.addAll((j['arms'] as List).cast<int>());
     p._boughtHeroes.addAll((j['heroes'] as List).cast<int>());

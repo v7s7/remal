@@ -351,7 +351,7 @@ class RunGame extends Game {
   void _refreshHud() {
     final b = sim.boss;
     final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
-        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), lesson, held, (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil());
+        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), lesson, held, (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), sim.marks);
     if (now != _hash) {
       _hash = now;
       tick.value++;
@@ -518,6 +518,11 @@ class RunGame extends Game {
         case Ev.newBest:
           _say(Shout.best, app.s.newBest);
           app.sfx.play('pick', volume: 0.7);
+        case Ev.mark:
+          _say(Shout.treasure, app.s.roadMark(roadMarks[sim.marks - 1].$1), '+${e.value.round()}');
+          app.sfx.play('coins', volume: 0.8);
+          app.buzz(2);
+          coinPulse = 1;
         case Ev.stuck:
           if (_bow && _stuck.length < 24) {
             _stuck.add(_Stuck(e.x, e.y, e.angle));
@@ -977,11 +982,16 @@ class RunGame extends Game {
   }
 
   /// Flags in the sand that he walks toward: the three goals of the Daily
-  /// Challenge, and the farthest he ever came on this road.
+  /// Challenge, the marks of the Endless Road that still pay, and the farthest
+  /// he ever came on this road.
   void _drawFlags(Canvas c) {
     if (!sim.endless) return;
     for (final m in daily?.goals ?? const <int>[]) {
       _flag(c, m, goal: true);
+    }
+    // the marks that had not paid him when this run began
+    for (var i = daily == null ? sim.loadout.marks : roadMarks.length; i < roadMarks.length; i++) {
+      _flag(c, roadMarks[i].$1, goal: true);
     }
     if (sim.loadout.bestRoad > 20) _flag(c, sim.loadout.bestRoad, goal: false);
   }

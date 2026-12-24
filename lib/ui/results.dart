@@ -8,6 +8,7 @@ import 'gear_tab.dart';
 import 'kit.dart';
 import 'level_map.dart';
 import 'share_sheet.dart';
+import 'sheets.dart';
 
 /// What the player earned, shown after the last scene.
 class Results extends StatefulWidget {
@@ -67,6 +68,8 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
     final (goal, missing) = app.nextGoal;
     final level = app.profile.level(goal) + 1, daily = r.daily, stage = sim.stage, prize = r.prize, stars = daily?.stars(sim.metres) ?? prize?.stars ?? 0;
     final closest = (sim.closest / unitsPerMetre).floor();
+    // marks of the endless road that this run reached, and their gold (it is in the total)
+    final marksWon = sim.marks - sim.loadout.marks, markGold = [for (var i = sim.loadout.marks; i < sim.marks; i++) roadMarks[i].$2].fold(0, (a, b) => a + b);
     // after a won level: the star prize of its world, when it is at most three stars away
     final starGoal = r.won && stage != null ? app.starGoal(stage.world) : null, starHint = starGoal != null && starGoal.$1 <= 3 ? starGoal : null;
     // a hard world ends with its boss
@@ -133,7 +136,18 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                 const SizedBox(height: 8),
                 _Opened(r.opened),
               ],
-              for (final m in r.missions.take(r.opened.isEmpty && prize?.gear == null ? 2 : 1))
+              if (marksWon > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const StarMark(true, size: 20),
+                    const SizedBox(width: 8),
+                    Flexible(child: Words(s.marksReached(marksWon), size: 15.5, weight: 600, lines: 1)),
+                    const SizedBox(width: 10),
+                    GoldText(markGold, size: 17, plus: true),
+                  ]),
+                ),
+              for (final m in r.missions.take((r.opened.isEmpty && prize?.gear == null ? 2 : 1) - (marksWon > 0 ? 1 : 0)))
                 Padding(
                   padding: const EdgeInsets.only(top: 7),
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -151,6 +165,11 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
               if (!r.won && stage != null && app.profile.ease(stage.index, hard: sim.hard) < 1) ...[
                 const SizedBox(height: 5),
                 Words(s.easier(((1 - app.profile.ease(stage.index, hard: sim.hard)) * 100).round()), size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center),
+              ],
+              // the week's prize: what this run added to it, or how far it is
+              if (daily != null) ...[
+                const SizedBox(height: 8),
+                SizedBox(width: 236, child: WeekBar(day: daily.day, won: r.week)),
               ],
               if (r.opened.isEmpty || stage == null) const SizedBox(height: 9),
               if (r.opened.isEmpty || stage == null) Container(
