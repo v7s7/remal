@@ -25,7 +25,7 @@ class GearDef {
   /// stronger pieces.
   double power(int step) => step <= 0 ? 0 : _base[slot]! * (1 + 0.6 * world) * (step + 2);
 
-  static const _base = {Slot.quiver: 0.03, Slot.boots: 0.03, Slot.guard: 0.015, Slot.skin: 0.04, Slot.glass: 0.04, Slot.vest: 0.05};
+  static const _base = {Slot.quiver: 0.03, Slot.boots: 0.03, Slot.guard: 0.015, Slot.skin: 0.04, Slot.glass: 0.04, Slot.vest: 0.03};
 }
 
 final gear = [for (var i = 0; i < 18; i++) GearDef(i)];

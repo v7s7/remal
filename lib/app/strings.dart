@@ -153,12 +153,13 @@ class S {
 
   /// One line of help the first time an enemy shows up.
   String enemyTip(String id) => switch (id) {
-        'scorpion' => _t('Small and close to the ground', 'صغير وقريب من الأرض'),
+        'scorpion' => _t('Small and close to the ground', 'صغيرة وقريبة من الأرض'),
         'hyena' => _t('Fast. Aim ahead of it', 'سريع، صوّب أمامه'),
         'kite' => _t('It flies. Aim higher', 'تطير، ارفع التصويب'),
         'crow' => _t('Up and down in the air', 'يعلو ويهبط في الهواء'),
         'vulture' => _t('It dives and climbs', 'ينقضّ ثم يرتفع'),
-        'locust' || 'crab' || 'baboon' => _t('It jumps! Shoot when it lands', 'يقفز! أصبه حين ينزل'),
+        'locust' => _t('It jumps! Shoot when it lands', 'تقفز! أصبها حين تنزل'),
+        'crab' || 'baboon' => _t('It jumps! Shoot when it lands', 'يقفز! أصبه حين ينزل'),
         'ibex' || 'bear' || 'big_ibex' || 'big_bear' => _t('It stops, then charges. Shoot the head!', 'يتوقف ثم يهجم، أصب رأسه!'),
         'corsair' => _t('He runs straight at you', 'يركض نحوك مباشرة'),
         'marine' => _t('Slow, but strong', 'بطيء لكنه قوي'),
@@ -171,8 +172,9 @@ class S {
         _ => '',
       };
 
-  /// Bosses have a line of their own in the enemy book.
-  String meetIn(int level) => _t('Meet it in ${levelIn(level)}', 'تلقاه في ${levelIn(level)}');
+  // ---- the enemy book ----
+
+  String meetIn(String id, int level) => _t('Meet it in ${levelIn(level)}', '${const {'locust', 'kite', 'scorpion'}.contains(id) ? 'تلقاها' : 'تلقاه'} في ${levelIn(level)}');
   String beatMore(int n) => _t('Beat $n more', 'اهزم $n بعد');
   String get angry => _t('He is angry!', 'لقد غضب!');
   String easier(int p) => _t('Next try: enemies $p% weaker', 'المحاولة القادمة: الأعداء أضعف $p%');
@@ -184,7 +186,7 @@ class S {
   String get map => _t('Levels', 'المراحل');
   String round(int n) => _t('Round $n', 'الجولة $n');
   String get goalWin => _t('Win the level', 'اكسب المرحلة');
-  String goalHeads(int n) => _t('$n headshots', '${count(n, 'إصابة واحدة', 'إصابتان', 'إصابات', 'إصابة', 'إصابة')} في الرأس');
+  String goalHeads(int n) => _t('Beat $n with a headshot', 'اهزم ${count(n, 'عدوًا واحدًا', 'عدوين', 'أعداء', 'عدوًا', 'عدو')} بإصابة رأس');
   String goalNear(int m) => _t('Nobody closer than ${metres(m)}', 'لا يقترب أحد أكثر من ${metres(m)}');
   String get enemiesHere => _t('Enemies', 'الأعداء');
   String get firstPrize => _t('First win', 'أول فوز');
@@ -229,9 +231,9 @@ class S {
 
   String get vestExtra => _t('Step 5: one more Second Wind', 'الدرجة 5: نَفَس ثانٍ إضافي');
   String setText(int pieces) => switch (pieces) {
-        2 => _t('2: +10% gold', '2: +10% ذهب'),
-        4 => _t('4: +15% damage', '4: +15% ضرر'),
-        _ => _t('6: extra power at the start', '6: قوة إضافية في البداية'),
+        2 => _t('2: +10% gold', 'قطعتان: +10% ذهب'),
+        4 => _t('4: +15% damage', '4 قطع: +15% ضرر'),
+        _ => _t('6: extra power at the start', '6 قطع: قوة إضافية في البداية'),
       };
   String stuffName(int w) => switch (w) {
         0 => _t('Leather', 'جلد'),
@@ -306,6 +308,7 @@ class S {
   String get distance => _t('Distance', 'المسافة');
   String get kills => _t('Defeated', 'المهزومون');
   String get headshots => _t('Headshots', 'إصابات الرأس');
+  String get byHead => _t('By headshot', 'هُزموا بالرأس');
   String get bestStreak => _t('Best streak', 'أفضل سلسلة');
   String shortOfBest(int p) => _t('Only $p% short of your best!', 'كنت على بُعد $p% فقط من أفضل نتيجة!');
   String metresShort(int m) => _t('Only ${metres(m)} short of your best!', 'كنت على بُعد ${metres(m)} فقط من أفضل نتيجة!');

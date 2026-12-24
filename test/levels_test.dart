@@ -57,10 +57,10 @@ void main() {
       }
       expect(known, containsAll(l.foes.keys), reason: 'level ${i + 1}');
       expect(l.length, inInclusiveRange(20, 60));
-      expect(l.stars(won: false, headshots: 999, closest: 999), 0);
-      expect(l.stars(won: true, headshots: 0, closest: 0), 1);
-      expect(l.stars(won: true, headshots: l.heads, closest: 0), 2);
-      expect(l.stars(won: true, headshots: l.heads, closest: l.near.toDouble()), 3);
+      expect(l.stars(won: false, heads: 999, closest: 999), 0);
+      expect(l.stars(won: true, heads: 0, closest: 0), 1);
+      expect(l.stars(won: true, heads: l.heads, closest: 0), 2);
+      expect(l.stars(won: true, heads: l.heads, closest: l.near.toDouble()), 3);
     }
     // on the whole every level is harder than the one three before it
     for (var i = 3; i < allLevels.length; i++) {
@@ -159,7 +159,7 @@ void main() {
         a.step(1 / 60);
       }
       final j = (jsonDecode(jsonEncode(a.toJson())) as Map).cast<String, dynamic>(), b = Sim.fromJson(j, strong);
-      expect([b.stage?.index, b.ease, b.headshots, b.closest], [level, 0.88, a.headshots, closeTo(a.closest, 0.01)]);
+      expect([b.stage?.index, b.ease, b.headKills, b.closest], [level, 0.88, a.headKills, closeTo(a.closest, 0.01)]);
       // arrows in the air are not saved, everything else is
       expect(b.toJson(), a.toJson());
       if (b.phase == Phase.choosing) b.choose(b.offer.first);
@@ -213,8 +213,12 @@ void main() {
     }
     expect(p.ease(0), easeLeast);
     expect(Profile.fromJson((jsonDecode(jsonEncode(p.toJson())) as Map).cast<String, dynamic>()).ease(0), easeLeast);
+    // another level, won or lost, does not take the help away
+    p.payRun(lose(3));
+    expect([p.ease(0), p.ease(3)], [easeLeast, closeTo(1 - easeStep, 1e-9)]);
     p.payRun(play(0));
     expect(p.ease(0), 1);
+    expect(p.ease(3), closeTo(1 - easeStep, 1e-9));
     // the enemies really have less health
     Sim one(double ease) => Sim.level(allLevels[0], loadout: const Loadout(), seed: 5, ease: ease);
     double hp(Sim s) {
@@ -347,17 +351,57 @@ void main() {
     expect(again.wears, p.wears);
 
     final old = {...j}
-      ..removeWhere((k, _) => ['stars', 'gear', 'stuff', 'stage', 'wears', 'newGear', 'lost'].contains(k))
+      ..removeWhere((k, _) => ['stars', 'gear', 'stuff', 'stage', 'wears', 'newGear', 'losses'].contains(k))
       ..['v'] = 2
       ..['wins'] = [2, 0, 0]
-      ..['era'] = 1;
+      ..['era'] = 0;
     final o = Profile.fromJson((jsonDecode(jsonEncode(old)) as Map).cast<String, dynamic>());
     expect(o.gold, 77);
     expect(o.starCount, 10);
-    expect(o.stage, 10);
+    // the old game stayed in the world he had won: home and Play must agree
+    expect([o.stage, o.era], [10, 1]);
     expect(o.levelOpen(10), isTrue);
     expect(o.levelOpen(11), isFalse);
     expect(o.roadOpen, isTrue);
     expect([for (var i = 0; i < 6; i++) o.ownsGear(i)], everyElement(isTrue));
+
+    // a run through the whole second world, saved before there were levels
+    o.payRun(Sim(era: eras[1], loadout: const Loadout(), seed: 1)..phase = Phase.won);
+    expect([o.starsIn(1), o.stage, o.era, o.wins[1]], [10, 20, 2, 1]);
+    expect(o.levelOpen(20), isTrue);
+  });
+
+  test('both goals of every level can be reached, also by somebody very strong', () {
+    // one headshot kills here, so nobody gives more than one
+    for (final l in allLevels) {
+      final runs = [for (var i = 0; i < 14; i++) play(l.index, loadout: Loadout(weapon: 20, rate: 12, arm: i % weapons.length), seed: i * 17 + 3, skill: 1)].where((s) => s.phase == Phase.won);
+      if (runs.isEmpty) continue;
+      expect(runs.map((s) => s.headKills).reduce(math.max), greaterThanOrEqualTo(l.heads), reason: 'level ${l.index + 1}');
+    }
+  });
+
+  test('a level waits for the last treasure, and a boss does not bury it', () {
+    final s = alone(0);
+    s.time = s.length;
+    s.chests.add(Chest(300, 1));
+    s.step(1 / 60);
+    expect(s.phase, Phase.running);
+    for (var i = 0; i < 90 && s.phase == Phase.running; i++) {
+      s.step(1 / 60);
+    }
+    expect([s.phase, s.gold], [Phase.won, greaterThan(0)]);
+    for (var seed = 1; seed < 6; seed++) {
+      final b = play(9, seed: seed);
+      expect([b.phase, b.chests.length], [Phase.won, 0]);
+    }
+  });
+
+  test('no piece promises more than it does', () {
+    for (final g in gear.where((g) => g.slot == Slot.vest)) {
+      double calm(int step) => Worn.of([for (final o in gear) o == g ? step : 0], [g.id]).calm;
+      for (var step = 1; step < gearSteps; step++) {
+        expect(calm(step + 1), greaterThan(calm(step)), reason: '${g.id} step ${step + 1}');
+      }
+    }
   });
 }

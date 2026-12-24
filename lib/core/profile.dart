@@ -63,8 +63,8 @@ class Profile {
   List<int> stars = List.filled(allLevels.length, 0);
   int stage = 0;
 
-  /// The level he lost last, and how many times in a row.
-  int lostAt = -1, losses = 0;
+  /// How many times he lost a level since he last won it.
+  final Map<int, int> losses = {};
 
   /// The step of every piece in [gear] (0 = not his yet), what he wears, and
   /// the material of every world.
@@ -121,8 +121,8 @@ class Profile {
   bool levelOpen(int i) => i == 0 || stars[i - 1] > 0;
 
   /// How strong the enemies of a level are for him: a little weaker after every
-  /// loss in a row, until he wins it.
-  double ease(int i) => i == lostAt ? math.max(easeLeast, 1 - easeStep * losses) : 1;
+  /// loss, until he wins it.
+  double ease(int i) => math.max(easeLeast, 1 - easeStep * (losses[i] ?? 0));
   int get starCount => stars.fold(0, (a, b) => a + b);
   int starsIn(int world) => stars.skip(world * levelsPerWorld).take(levelsPerWorld).fold(0, (a, b) => a + b);
 
@@ -244,12 +244,10 @@ class Profile {
   LevelPrize _payLevel(Sim s) {
     final l = s.stage!, before = stars[l.index], now = s.stars, w = l.world;
     if (now == 0) {
-      losses = lostAt == l.index ? losses + 1 : 1;
-      lostAt = l.index;
+      losses[l.index] = (losses[l.index] ?? 0) + 1;
       return const LevelPrize();
     }
-    lostAt = -1;
-    losses = 0;
+    losses.remove(l.index);
     final first = before == 0, better = math.max(0, now - before);
     stars[l.index] = math.max(before, now);
     final add = (first ? stuffFirst : stuffAgain) + better * stuffStar;
@@ -472,7 +470,11 @@ class Profile {
       era = allLevels[stage].world;
     } else {
       best[i] = math.max(best[i], s.distance);
-      if (s.phase == Phase.won) wins[i]++;
+      if (s.phase == Phase.won) {
+        wins[i]++;
+        _wholeWorld(i);
+        chooseLevel(nextLevel);
+      }
     }
     final bonus = s.phase == Phase.won ? (l == null ? winBonus(i) : levelGold(l.index, first: prize.first)) : lossBonus(s.progress);
     gold += s.gold.round() + bonus;
@@ -509,8 +511,8 @@ class Profile {
     starTaken = List.filled(eras.length, 0);
     felled.clear();
     bookTaken.clear();
-    era = stage = losses = 0;
-    lostAt = -1;
+    era = stage = 0;
+    losses.clear();
     endless = false;
     arm = hero = road = 0;
     dailyDay = dailyBest = dailyStars = allStars = allKills = allHeads = allBosses = longestStreak = 0;
@@ -527,7 +529,7 @@ class Profile {
   Map<String, dynamic> toJson() => {
         'v': 3, 'rng': _rng.state, 'gold': gold,
         'levels': {for (final u in Upgrade.values) u.name: level(u)},
-        'stars': stars, 'stage': stage, 'lost': [lostAt, losses], 'gear': gearStep, 'wears': [...wears.values], 'stuff': stuff, 'newGear': [...newGear],
+        'stars': stars, 'stage': stage, 'losses': {for (final e in losses.entries) '${e.key}': e.value}, 'gear': gearStep, 'wears': [...wears.values], 'stuff': stuff, 'newGear': [...newGear],
         'starTaken': starTaken, 'felled': felled, 'bookTaken': bookTaken,
         'best': best, 'wins': wins, 'era': era, 'road': road, 'endless': endless,
         'arm': arm, 'hero': hero, 'outfits': outfits,
@@ -539,19 +541,28 @@ class Profile {
         'lang': lang, 'sound': sound, 'vibration': vibration, 'aimLine': aimLine, 'tutorial': tutorialDone, 'dev': dev,
       };
 
+  /// A world he won in one run, before there were levels: a star for each of
+  /// its levels, and the pieces that come with them.
+  void _wholeWorld(int w) {
+    for (final l in allLevels.where((l) => l.world == w && stars[l.index] == 0)) {
+      stars[l.index] = 1;
+      stuff[w] += stuffFirst;
+      final g = gearFrom(l.index);
+      if (g != null) _give(g.id);
+    }
+    wearBest();
+    newGear.removeWhere((i) => !wearing(i));
+  }
+
   void _loadLevels(Map<String, dynamic> j) {
     if (j['stars'] is! List) {
       // before there were levels: the worlds he won stay won, with one star for
       // each level and the pieces that come with them
-      for (var i = 0; i < allLevels.length; i++) {
-        if (wins[allLevels[i].world] == 0) break;
-        stars[i] = 1;
-        stuff[allLevels[i].world] += stuffFirst;
-        final g = gearFrom(i);
-        if (g != null) _give(g.id);
+      for (var w = 0; w < eras.length && wins[w] > 0; w++) {
+        _wholeWorld(w);
       }
       stage = nextLevel;
-      wearBest();
+      era = allLevels[stage].world;
       return;
     }
     void into(List<int> to, Object? from) {
@@ -569,9 +580,7 @@ class Profile {
     for (final (to, from) in [(felled, j['felled']), (bookTaken, j['bookTaken'])]) {
       if (from is Map) to.addAll({for (final e in from.entries) if (enemies.containsKey(e.key)) e.key as String: e.value as int});
     }
-    final lost = (j['lost'] as List?)?.cast<int>() ?? const [-1, 0];
-    lostAt = lost[0];
-    losses = lost[1];
+    if (j['losses'] case final Map lost) losses.addAll({for (final e in lost.entries) int.parse(e.key as String): e.value as int});
     for (final i in (j['wears'] as List).cast<int>()) {
       if (i < gear.length) wear(i);
     }

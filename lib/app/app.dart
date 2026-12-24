@@ -211,6 +211,15 @@ class App extends ChangeNotifier {
     return Clipboard.setData(ClipboardData(text: s.dailyMessage('${date.day}/${date.month}', metres, '★' * got + '☆' * (3 - got))));
   }
 
+  /// The same kind of run once more, from the results.
+  void again() {
+    final s = sim!;
+    if (s.stage != null) return playLevel(s.stage!.index);
+    // he may have looked at another world before he went on with this road
+    profile.endless = s.endless;
+    newRun();
+  }
+
   void closeResults() {
     sim = null;
     notifyListeners();

@@ -315,7 +315,7 @@ class RunGame extends Game {
 
   void _refreshHud() {
     final b = sim.boss;
-    final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headshots), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
+    final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
         b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), lesson, held, (coinPulse * 5).ceil());
     if (now != _hash) {
       _hash = now;
@@ -415,15 +415,19 @@ class RunGame extends Game {
         case Ev.clang:
           fx.specks(e.x, e.y, 6, const Color(0xFFFFE28A), 130);
           _feel[e.foe!.uid]?.shield.push(5);
-          app.sfx.play('knock', volume: 0.45);
+          app.sfx.play('clang', volume: 0.7);
         case Ev.shieldBreak:
           fx.crumbs(e.x, e.y);
-          app.sfx.play('rock', volume: 0.6);
+          app.sfx.play('crack', volume: 0.8);
           app.buzz(1);
           _shake(1.4);
         case Ev.falcon || Ev.net:
           _flights.add(_Flight(e.foe!, net: e.type == Ev.net));
           app.sfx.play('whoosh', volume: 0.7);
+        case Ev.land:
+          if (e.x > stageW) break;
+          fx.dust(e.x, sim.groundAt(e.x), 0.25);
+          app.sfx.play('land', volume: 0.5);
         case Ev.angry:
           fx.word(app.s.angry, e.x, e.y + 16, size: 26, color: const Color(0xFFFF6A3D));
           fx.dust(e.x, sim.groundAt(e.x), 1);

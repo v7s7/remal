@@ -20,7 +20,7 @@ class Sfx {
     'bow_release1': 3, 'bow_release2': 3, 'bow_release3': 3, 'bow_draw': 2, 'bow_nock': 2, 'bow_quiver': 2,
     'musket_shot1': 2, 'musket_shot2': 2, 'pump_back': 2, 'pump_fwd': 2,
     'levelup': 1, 'pick': 1, 'mission': 1, 'win': 1, 'gameover': 1, 'boss': 1, 'explosion': 1,
-    'whoosh': 2, 'grit': 1, 'rock': 2, 'knock': 1,
+    'whoosh': 2, 'grit': 1, 'rock': 2, 'knock': 1, 'clang': 2, 'crack': 1, 'land': 2,
     'coin': 5, 'coins': 2, 'upgrade_weapon': 1, 'upgrade_rate': 1, 'upgrade_income': 1, 'tap': 2,
   };
 

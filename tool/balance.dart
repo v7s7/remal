@@ -16,12 +16,20 @@ import 'package:rimal2/core/sim.dart';
 /// dart run tool/balance.dart heroes   every hero in the middle of the game
 /// dart run tool/balance.dart road     metres on the endless road
 /// dart run tool/balance.dart daily    metres in every kind of daily challenge
+/// dart run tool/balance.dart stars    can the goals of every level be reached, weak or strong?
 /// dart run tool/balance.dart whole    the whole game: how many tries every level takes
 Future<void> main(List<String> args) async {
   final what = args.isEmpty ? 'all' : args.first;
   if (what == 'daily') {
     for (var i = 0; i < Daily.kinds; i += 6) {
       final lines = await Future.wait([for (var k = i; k < Daily.kinds && k < i + 6; k++) Isolate.run(() => _daily(k))]);
+      lines.forEach(print);
+    }
+    return;
+  }
+  if (what == 'stars') {
+    for (var w = 0; w < eras.length; w++) {
+      final lines = await Future.wait([for (var n = 0; n < levelsPerWorld; n++) Isolate.run(() => _stars(allLevels[w * levelsPerWorld + n]))]);
       lines.forEach(print);
     }
     return;
@@ -97,7 +105,7 @@ String _whole(double skill) {
         tries[l.index].add(n);
         near[l.index].add(s.closest / unitsPerMetre);
         stars[l.index].add(s.stars);
-        heads[l.index].add(s.headshots);
+        heads[l.index].add(s.headKills);
         arms[l.index].add(p.level(Upgrade.weapon));
         break;
       }
@@ -117,6 +125,32 @@ String _whole(double skill) {
         '  | closest m ${[for (final i in at) mid(near[i]).toStringAsFixed(0)].join(' ')}  | weapon ${[for (final i in at) mid(arms[i])].join(' ')}  | headshots ${[for (final i in at) mid(heads[i])].join(' ')}  | stars ${[for (final i in at) avg(stars[i]).toStringAsFixed(1)].join(' ')}');
   }
   return out.toString();
+}
+
+/// The two goals of a level, for a player as strong as he is when he comes
+/// there, and for one who comes back at the end of the game with any weapon:
+/// how many he beats, how many with a headshot, and how often he gets the star.
+String _stars(LevelDef l) {
+  final line = StringBuffer('level ${l.index + 1} heads ${l.heads} near ${l.near}: ');
+  for (final (name, weapon, gearStep) in [('then', 4 + (l.index * 0.52).round(), 2), ('later', 20, 6)]) {
+    final p = Profile()..reach(name == 'then' ? l.index : allLevels.length, step: gearStep);
+    for (final skill in [0.3, 0.7, 1.0]) {
+      final kills = <int>[], heads = <int>[], near = <double>[];
+      for (var i = 0; i < 48; i++) {
+        final s = runToEnd(Sim.level(l, loadout: Loadout(weapon: weapon, rate: math.min(12, weapon), arm: name == 'then' ? [1, 4, 6][l.world] : i % weapons.length, worn: p.worn), seed: i * 17 + 3), Bot(skill, i * 31 + 5), 1500);
+        if (s.phase != Phase.won) continue;
+        kills.add(s.kills);
+        heads.add(s.headKills);
+        near.add(s.closest / unitsPerMetre);
+      }
+      if (kills.isEmpty) continue;
+      kills.sort();
+      heads.sort();
+      int share(int n) => (n * 100 / kills.length).round();
+      line.write('| $name $skill: beat ${kills.first}-${kills.last}, heads ${heads[heads.length ~/ 4]}-${heads[heads.length ~/ 2]}-${heads.last}, stars ${share(heads.where((h) => h >= l.heads).length)}% ${share(near.where((m) => m >= l.near).length)}% ');
+    }
+  }
+  return line.toString();
 }
 
 /// Four players on some days with the same hero and weapon: how far a quarter,

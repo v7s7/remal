@@ -59,9 +59,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Three worlds with ten levels each: Desert Raids, The Pearl Coast, Sarawat Heights. New enemies
   come one at a time: runners, birds, a giant (level 5), jumpers or shield men, chargers, and the
   boss in level 10. Beating a boss opens the next world.
-- Three stars for a level: win, enough headshots, nobody came too close. 10, 20 and 30 stars of a
+- Three stars for a level: win, enough enemies beaten with a headshot, nobody came too close. Check
+  the goals with `tool/balance.dart stars`: weak and very strong players must both reach them. 10, 20 and 30 stars of a
   world bring gold and material.
-- After every loss in a row the enemies of that level get 6% weaker (at most 42%), and he is told.
+- After every loss the enemies of that level get 6% weaker (at most 42%) until he wins it, and he is
+  told.
 - Gear: 18 pieces in three sets (Traveller, Pearl Diver, Mountain Guard). Each comes from one known
   level, never by chance. Gold and the material of its world improve it, ten steps.
 - The enemy book pays fixed gold for beating enough of each enemy.

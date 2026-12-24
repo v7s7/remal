@@ -139,7 +139,7 @@ class _Page extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
             FittedBox(fit: BoxFit.scaleDown, child: Words(s.enemyName(id), size: 22, big: true)),
-            FittedBox(fit: BoxFit.scaleDown, child: Words(met ? s.enemyTip(id) : s.meetIn(firstMet(id)), size: 15, weight: 600, color: Look.brown)),
+            FittedBox(fit: BoxFit.scaleDown, child: Words(met ? s.enemyTip(id) : s.meetIn(id, firstMet(id)), size: 15, weight: 600, color: Look.brown)),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: InkBar(value: done ? 1 : beaten / goal, height: 15, colors: done || beaten >= goal ? Look.green : Look.amber, fromRight: s.ar)),

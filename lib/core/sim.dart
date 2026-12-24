@@ -36,6 +36,9 @@ enum Ev {
 
   /// A boss gets angry.
   angry,
+
+  /// A jumper is back on the ground.
+  land,
   fresh,
   lap,
   win,
@@ -206,7 +209,7 @@ class Sim {
 
   /// The closest anybody came to him, in game units.
   double closest = stageW;
-  int get stars => stage?.stars(won: phase == Phase.won, headshots: headshots, closest: closest / unitsPerMetre) ?? 0;
+  int get stars => stage?.stars(won: phase == Phase.won, heads: headKills, closest: closest / unitsPerMetre) ?? 0;
 
   /// Powers he may still choose at once.
   int _more = 0;
@@ -234,7 +237,7 @@ class Sim {
   int get round => lap ~/ eras.length + 1;
   double gold = 0, xp = 0, xpNeed = firstLevelXp;
   int fired = 0, landed = 0;
-  int level = 1, kills = 0, headshots = 0, streak = 0, bestStreak = 0, bossKills = 0, secondWinds = 0;
+  int level = 1, kills = 0, headshots = 0, headKills = 0, streak = 0, bestStreak = 0, bossKills = 0, secondWinds = 0;
   int _uid = 1;
   bool bossOut = false, passedBest = false;
 
@@ -365,7 +368,7 @@ class Sim {
       _help(dt);
     }
     _moveChests(dt);
-    final beaten = endless ? loadout.bestRoad > 20 && metres > loadout.bestRoad : loadout.best > 0.02 && progress > loadout.best;
+    final beaten = endless ? loadout.bestRoad > 20 && metres > loadout.bestRoad : stage == null && loadout.best > 0.02 && progress > loadout.best;
     if (!passedBest && beaten) {
       passedBest = true;
       events.add(const SimEvent(Ev.newBest));
@@ -450,8 +453,8 @@ class Sim {
       spawnIn = 2.6;
     }
     if (l.boss == null && p >= 1) {
-      // the road is walked: only those who are still here
-      if (foes.isNotEmpty) return;
+      // the road is walked: only those who are still here, and their treasure
+      if (foes.isNotEmpty || chests.isNotEmpty) return;
       phase = Phase.won;
       events.add(const SimEvent(Ev.win));
       return;
@@ -526,6 +529,7 @@ class Sim {
       if (e.flash > 0) e.flash -= dt;
       final stepBefore = e.step;
       e.step += dt * (e.net > 0 ? 0.15 : (e.slow > 0 ? 0.3 : 1));
+      if (e.def.motion == Motion.hop && (stepBefore / hopEvery + e.seed).floor() != (e.step / hopEvery + e.seed).floor()) events.add(SimEvent(Ev.land, x: e.x, id: e.def.id, foe: e));
       if (e.def.motion == Motion.stomp && (stepBefore / stompEvery(e)).floor() != (e.step / stompEvery(e)).floor()) {
         events.add(SimEvent(Ev.stomp, x: e.x, y: groundAt(e.x), value: e.def.isBoss ? 1 : 0.45));
       }
@@ -816,6 +820,7 @@ class Sim {
     if (e.hp > 0) return;
     e.dead = true;
     kills++;
+    if (head) headKills++;
     felled[e.def.id] = (felled[e.def.id] ?? 0) + 1;
     final earned = daily != null ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul * (e.strong ? strongGold : 1)).round()).toDouble();
     gold += earned;
@@ -834,6 +839,10 @@ class Sim {
         return;
       }
       phase = Phase.won;
+      for (final c in chests) {
+        _open(c);
+      }
+      chests.clear();
       events.add(SimEvent(Ev.win, id: e.def.id, x: e.x));
       return;
     }
@@ -845,20 +854,22 @@ class Sim {
     for (final c in chests) {
       c.x += walkSpeed * dt;
       c.t -= dt;
-      if (c.t <= 0) {
-        final amount = ((c.golden ? treasureGold : chestGold) * goldMul).roundToDouble();
-        gold += amount;
-        events.add(SimEvent(Ev.chestOpen, x: c.x, y: groundAt(c.x), value: amount, head: c.golden));
-      }
+      if (c.t <= 0) _open(c);
     }
     chests.removeWhere((c) => c.t <= 0);
+  }
+
+  void _open(Chest c) {
+    final amount = ((c.golden ? treasureGold : chestGold) * goldMul).roundToDouble();
+    gold += amount;
+    events.add(SimEvent(Ev.chestOpen, x: c.x, y: groundAt(c.x), value: amount, head: c.golden));
   }
 
   // ---- saving ----
 
   Map<String, dynamic> toJson() => {
         'v': 1, 'era': era.id, 'rng': rng.state, 'time': time, 'scroll': scroll, 'aim': aim, 'reload': reload,
-        'spawn': spawnIn, 'gold': gold, 'xp': xp, 'need': xpNeed, 'level': level, 'kills': kills, 'heads': headshots,
+        'spawn': spawnIn, 'gold': gold, 'xp': xp, 'need': xpNeed, 'level': level, 'kills': kills, 'heads': headshots, 'headKills': headKills,
         'streak': streak, 'bestStreak': bestStreak, 'bossOut': bossOut, 'passedBest': passedBest, 'winds': secondWinds, 'uid': _uid,
         'choosing': phase == Phase.choosing,
         'offer': [for (final p in offer) p.name],
@@ -888,6 +899,7 @@ class Sim {
       ..level = j['level'] as int
       ..kills = j['kills'] as int
       ..headshots = j['heads'] as int
+      ..headKills = j['headKills'] as int? ?? 0
       ..streak = j['streak'] as int
       ..bestStreak = j['bestStreak'] as int
       ..bossOut = j['bossOut'] as bool

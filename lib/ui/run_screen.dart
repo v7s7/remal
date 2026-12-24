@@ -267,8 +267,8 @@ class _Hud extends StatelessWidget {
                 child: Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
                   Pic(level == null ? 'ic_marksman' : 'ic_crit', width: 21, height: 21),
                   const SizedBox(width: 6),
-                  // in a level: the headshots for the second star
-                  if (level == null) InkWords('${sim.kills}', size: 18) else InkWords('${sim.headshots}/${level.heads}', size: 18, color: sim.headshots >= level.heads ? Look.gold : Look.cream),
+                  // in a level: how many he beat with a headshot, for the second star
+                  if (level == null) InkWords('${sim.kills}', size: 18) else InkWords('${sim.headKills}/${level.heads}', size: 18, color: sim.headKills >= level.heads ? Look.gold : Look.cream),
                 ]),
               ),
             ]),

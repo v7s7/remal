@@ -46,6 +46,8 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
     final r = widget.result, boss = r.sim.boss;
     if (r.won) return null;
     if (boss != null && boss.hp / boss.maxHp <= 0.5) return app.s.bossLeft(boss.def.id, (boss.hp / boss.maxHp * 100).ceil());
+    // most of a boss is still there: the way he walked says nothing kind
+    if (boss != null && !r.sim.endless) return null;
     if (r.sim.endless) {
       final short = r.bestBefore.round() - r.sim.metres;
       return short > 0 && short <= 60 ? app.s.metresShort(short) : null;
@@ -96,7 +98,7 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                 for (final (i, stat) in [
                   if (stage != null && r.won) _Stat(s.closest, s.metres(closest), gold: closest >= stage.near) else _Stat(s.distance, sim.endless ? s.metres(sim.metres) : '${(sim.distance * 100).floor()}%', best: r.newBest),
                   _Stat(s.kills, '${sim.kills}'),
-                  _Stat(s.headshots, stage != null && r.won ? '${sim.headshots}/${stage.heads}' : '${sim.headshots}', gold: stage != null && r.won && sim.headshots >= stage.heads),
+                  stage != null ? _Stat(s.byHead, '${sim.headKills}/${stage.heads}', gold: r.won && sim.headKills >= stage.heads) : _Stat(s.headshots, '${sim.headshots}'),
                   _Stat(s.bestStreak, '${sim.bestStreak}'),
                 ].indexed)
                   Expanded(child: PopIn(delay: 0.16 + 0.14 * i, from: 0.4, child: stat)),
@@ -169,11 +171,11 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                     flex: 3,
                     child: r.won && stage != null && stage.index + 1 < allLevels.length
                         ? Chunky(height: 56, pulse: true, onTap: () => app.playLevel(stage.index + 1), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.next, size: 26)))
-                        : Chunky(height: 56, pulse: true, onTap: stage == null ? app.newRun : () => app.playLevel(stage.index), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 26))),
+                        : Chunky(height: 56, pulse: true, onTap: app.again, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 26))),
                   ),
-                  if (r.won && stage != null && stars < 3) ...[
+                  if (r.won && stage != null && stars < 3 && stage.index + 1 < allLevels.length) ...[
                     const SizedBox(width: 10),
-                    Expanded(flex: 2, child: Chunky(height: 56, colors: Look.amber, onTap: () => app.playLevel(stage.index), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 21)))),
+                    Expanded(flex: 2, child: Chunky(height: 56, colors: Look.amber, onTap: app.again, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 21)))),
                   ],
                   const SizedBox(width: 10),
                   Expanded(flex: 2, child: Chunky(height: 56, colors: Look.teal, onTap: app.closeResults, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.home, size: 21)))),

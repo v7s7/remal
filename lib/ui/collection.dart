@@ -197,7 +197,9 @@ class _CollectionState extends State<Collection> {
     _arm = p.arm;
     // something new first, then what he wears
     _piece = p.newGear.isNotEmpty ? p.newGear.last : (p.wears.isEmpty ? 0 : p.wears.values.first);
-    p.newGear.remove(_piece);
+    // what he wears already needs no mark
+    p.newGear.removeWhere((i) => i == _piece || p.wearing(i));
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? AppScope.of(context).changed() : null);
     _foe = p.felled.keys.where(p.bookReady).firstOrNull ?? _foe;
   }
 
