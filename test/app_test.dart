@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide Banner;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/app/app.dart';
+import 'package:rimal2/app/share.dart';
 import 'package:rimal2/app/sfx.dart';
 import 'package:rimal2/app/store.dart';
 import 'package:rimal2/app/strings.dart';
@@ -376,14 +377,20 @@ void main() {
     await p.close();
   });
 
-  testWidgets('daily challenge: play, stars, copy, try again, go on later', (t) async {
-    String? copied;
+  testWidgets('daily challenge: play, stars, share, try again, go on later', (t) async {
+    String? copied, words;
+    Uint8List? picture;
+    Rect? from;
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
       return null;
     });
     addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    final p = await Player.open(t, setup: (p) => p.lang = 'en'), d = p.app.dailyToday;
+    final p = await Player.open(t, setup: (p) => p.lang = 'en', share: (png, text, at) async {
+      picture = png;
+      words = text;
+      from = at;
+    }), d = p.app.dailyToday;
     await t.tap(find.text('Daily challenge').last);
     await p.run(0.6);
     expect(find.text('+${dailyReward(3, 1)}'), findsWidgets, reason: 'he sees what every star brings');
@@ -405,13 +412,31 @@ void main() {
     final again = p.app.sim!;
     expect([again.daily, again.phase], [d.day, Phase.running]);
     again.foes.add(Enemy(enemies['hyena']!, heroX + 30, 0, 9, 9, 900, 0.1));
-    await p.run(6, until: () => find.text('Copy for friends').evaluate().isNotEmpty);
+    await p.run(6, until: () => find.text('Share').evaluate().isNotEmpty);
     await p.run(1.5);
     expect([p.app.profile.gold, p.app.profile.starsOn(d.day)], [dailyReward(1, 1), 1]);
-    await t.tap(find.text('Copy for friends').last);
-    await p.run(0.2);
-    expect(copied, allOf(contains('24/12'), contains('★☆☆'), contains('${again.metres} metres')));
-    expect(find.text('Copied!'), findsWidgets);
+    // he sees the picture first, then it goes out with the words and the link
+    await t.tap(find.text('Share').last);
+    await p.run(0.8);
+    expect(find.text('Can you beat me?'), findsWidgets);
+    expect(picture, isNull, reason: 'nothing leaves before he says so');
+    await t.runAsync(() async {
+      await t.tap(find.text('Send').last);
+      for (var i = 0; i < 50 && picture == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+    });
+    await p.run(0.3);
+    expect(picture!.sublist(1, 4), 'PNG'.codeUnits);
+    expect(picture!.length, greaterThan(20000), reason: 'a real picture, 900 dots wide');
+    for (final text in [words, copied]) {
+      expect(text, allOf(contains('24/12'), contains('★☆☆'), contains('${again.metres} metres'), contains(gameLink)));
+    }
+    expect(from!.isEmpty, false, reason: 'an iPad needs to know where the button is');
+    expect(find.textContaining('copied too'), findsWidgets);
+    await t.tap(find.text('Close').last);
+    await p.run(0.5);
+    expect(find.text('Send'), findsNothing);
     await t.tap(find.text('Try again').last);
     await p.run(1);
     expect(p.app.sim, isNot(same(again)));

@@ -78,6 +78,14 @@ class S {
   String get unlockHeroFirst => _t('Get this hero first', 'احصل على البطل أولًا');
   String get damage => _t('Damage', 'الضرر');
   String get speed => _t('Speed', 'السرعة');
+  String get headStat => _t('Headshot', 'إصابة الرأس');
+  String get goldStat => _t('Gold', 'الذهب');
+  String get xpStat => _t('Powers', 'القوى');
+  String get calmStat => _t('Dizzy', 'الدوار');
+  String get strength => _t('Your strength', 'قوتك');
+
+  /// Under the weapons: what he paid for on the home screen is not lost.
+  String everyWeapon(int weapon, int rate) => _t('Weapon Lv $weapon and Fire rate Lv $rate count for every weapon', 'مستوى السلاح $weapon وسرعة الرمي $rate يُحسبان لكل سلاح');
 
   String weaponName(int i) => [
         _t('Hunting bow', 'قوس الصيد'),
@@ -341,11 +349,15 @@ class S {
   String nextGoal(int m) => _t('Goal: ${metres(m)}', 'الهدف: ${metres(m)}');
   String dailyBest(int m) => _t('Your best today: ${metres(m)}', 'أفضل نتيجة لك اليوم: ${metres(m)}');
   String nextStar(int m) => _t('${metres(m)} more to the next star', 'بقي ${metres(m)} للنجمة التالية');
-  String get copyResult => _t('Copy for friends', 'انسخ لأصدقائك');
-  String get copied => _t('Copied!', 'نُسخت!');
+  String get share => _t('Share', 'شارك');
+  String get shareTitle => _t('Show your friends', 'أرِ أصدقاءك');
+  String get send => _t('Send', 'أرسل');
+  String get beatMe => _t('Can you beat me?', 'هل تتخطاني؟');
+  String get shareNote => _t('The words are copied too: paste them with the picture', 'نُسخ النص أيضًا: الصقه مع الصورة');
   String get tryAgain => _t('Try again', 'حاول مجددًا');
   String get loadFailed => _t('Could not load. Check your connection.', 'تعذّر التحميل. تأكد من اتصالك بالإنترنت.');
   String dailyMessage(String date, int m, String stars) => ar ? 'رمال 2 | تحدي اليوم $date\n$stars  قطعت ${count(m, 'مترًا واحدًا', 'مترين', 'أمتار', 'مترًا', 'متر')} 🏹\nهل تتخطاني؟' : 'Rimal 2 | Daily challenge $date\n$stars  I made it $m metres 🏹\nCan you beat me?';
+  String roadMessage(int m) => ar ? 'رمال 2 | الطريق بلا نهاية\nقطعت ${count(m, 'مترًا واحدًا', 'مترين', 'أمتار', 'مترًا', 'متر')} 🏹\nهل تتخطاني؟' : 'Rimal 2 | Endless Road\nI made it $m metres 🏹\nCan you beat me?';
   String get records => _t('My records', 'أرقامي');
   String get roadShort => _t('Longest road', 'أطول طريق');
   String get starsLabel => _t('Stars', 'النجوم');

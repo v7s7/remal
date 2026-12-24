@@ -1,13 +1,15 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps, levels)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps, levels, first)
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rimal2/core/art_data.g.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/gear.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
+import 'package:rimal2/game/golem.dart';
 import 'package:rimal2/game/hero.dart';
 import 'package:rimal2/ui/kit.dart';
 
@@ -534,6 +536,155 @@ void main() {
     });
   }
 
+  // the sand giant: every pose on one sheet, then his steps and a throw in the game
+  if (_set == 'golem') {
+    testWidgets('poses', (t) async {
+      final p = await Player.open(t, ratio: 2);
+      final art = (t.widget(find.byType(ArtScope)) as ArtScope).art;
+      for (var page = 0; page < 4; page++) {
+        await t.pumpWidget(RepaintBoundary(key: Player.key, child: ColoredBox(color: const Color(0xFF8FB7C9), child: CustomPaint(size: Size.infinite, painter: _Giant(art, page)))));
+        await p.shot('golem_poses$page');
+      }
+      await p.close();
+    });
+    for (final (name, act, every, n) in [('walk', 9.0, 1.9 / 12, 12), ('lift', 0.92, 0.075, 16), ('throw', 0.02, 1 / 30, 12)]) {
+      testWidgets(name, (t) async {
+        final p = await Player.open(t, setup: (p) => p
+          ..wins.fillRange(0, 3, 1)
+          ..grant(arm: 1)
+          ..reach(9));
+        p.app.newRun(seed: 5);
+        await p.run(0.4);
+        final sim = p.app.sim!;
+        while (sim.phase == Phase.choosing) {
+          sim.choose(sim.offer.first);
+        }
+        sim.spawnIn = 99;
+        sim.aim = 0.9;
+        sim.foes.add(Enemy(enemies['golem']!, 600, 0, 9000, 9000, 901, 0.2)..act = act + 0.3);
+        await p.run(0.3);
+        for (var i = 0; i < n; i++) {
+          await p.shot('golem_${name}_${i.toString().padLeft(2, '0')}');
+          await p.run(every);
+        }
+        await p.close();
+      });
+    }
+    // he gets angry at half health, and he is beaten with the boulder over his head
+    for (final (name, hp, act, every) in [('angry', 4501.0, 5.0, 0.08), ('fall', 1.0, 0.55, 0.07)]) {
+      testWidgets(name, (t) async {
+        final p = await Player.open(t, setup: (p) => p
+          ..wins.fillRange(0, 3, 1)
+          ..grant(arm: 1)
+          ..reach(9));
+        p.app.newRun(seed: 5);
+        await p.run(0.4);
+        final sim = p.app.sim!;
+        while (sim.phase == Phase.choosing) {
+          sim.choose(sim.offer.first);
+        }
+        sim.spawnIn = 99;
+        sim.aim = 0.9;
+        final b = Enemy(enemies['golem']!, 600, 0, hp, 9000, 901, 0.2)..act = act;
+        sim.foes.add(b);
+        await p.run(0.35);
+        final (x, y) = sim.headOf(b);
+        sim.shots.add(Shot(x - 25, y, 1500, 0, 0));
+        for (var i = 0; i < 12; i++) {
+          await p.shot('golem_${name}_${i.toString().padLeft(2, '0')}');
+          await p.run(every);
+        }
+        await p.close();
+      });
+    }
+  }
+
+  // the first minutes of a new player, and the numbers of upgrades, weapons and gear
+  if (_set == 'first') {
+    for (final lang in ['ar', 'en']) {
+      testWidgets('first minutes $lang', (t) async {
+        final p = await Player.open(t, bot: 0.85, setup: (p) => p.lang = lang);
+        await p.shot('first_home_$lang');
+        await t.tap(find.text(p.app.s.play).last);
+        await p.run(0.9);
+        await p.shot('first_cards_$lang');
+        final sim = p.app.sim!;
+        await p.run(200, until: () => p.game.ended);
+        await p.run(5);
+        await p.shot('first_result_$lang');
+        debugPrint('first $lang: ${sim.phase} stars ${p.app.profile.stars[0]}');
+        await t.tap(find.text(p.app.s.home).last);
+        await p.run(1);
+        await p.shot('first_home2_$lang');
+        await t.tap(find.text(p.app.s.collection).last);
+        await p.run(0.8);
+        await p.shot('first_bag_$lang');
+        await p.close();
+      });
+      testWidgets('a weaker first try $lang', (t) async {
+        final p = await Player.open(t, bot: 0.3, setup: (p) => p.lang = lang);
+        await t.tap(find.text(p.app.s.play).last);
+        await p.run(0.9);
+        final sim = p.app.sim!;
+        await p.run(30, until: () => sim.foes.any((e) => e.x < 700));
+        await p.shot('first_run_$lang');
+        await p.run(200, until: () => p.game.ended);
+        await p.run(5);
+        await p.shot('first_weak_$lang');
+        debugPrint('weak $lang: ${sim.phase} heads ${sim.headKills} closest ${sim.closest}');
+        await p.close();
+      });
+      testWidgets('share $lang', (t) async {
+        final p = await Player.open(t, bot: 0.8, setup: (p) {
+          rich(p);
+          p.lang = lang;
+          p.endless = true;
+        });
+        p.app.newRun(seed: 4);
+        await p.run(1);
+        final sim = p.app.sim!;
+        await p.run(60, until: () => sim.metres > 40);
+        sim.foes.add(Enemy(enemies['hyena']!, heroX + 30, 0, 9999, 9999, 900, 0.1));
+        await p.run(20, until: () => p.game.ended);
+        await p.run(5);
+        await p.shot('share_result_$lang');
+        await t.tap(find.text(p.app.s.share).last);
+        await p.run(1);
+        await p.shot('share_sheet_$lang');
+        await p.close();
+      });
+      testWidgets('numbers $lang', (t) async {
+        final p = await Player.open(t, setup: (p) {
+          rich(p);
+          p.lang = lang;
+          p.reach(17, step: 3);
+          p.gearStep[6] = 5;
+        });
+        await p.shot('num_home_$lang');
+        await t.tap(find.text(p.app.s.collection).last);
+        await p.run(0.8);
+        await t.tap(find.bySemanticsLabel(p.app.s.gearName(6)).last);
+        await p.run(0.3);
+        await p.shot('num_improve_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.gearName(0)).last);
+        await p.run(0.3);
+        await p.shot('num_wear_$lang');
+        await t.tap(find.text(p.app.s.weaponsTab).last);
+        await p.run(0.4);
+        await p.shot('num_weapon_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.weaponName(5)).last);
+        await p.run(0.3);
+        await p.shot('num_gun_$lang');
+        await t.tap(find.text(p.app.s.heroesTab).last);
+        await p.run(0.4);
+        await t.tap(find.bySemanticsLabel(p.app.s.heroName(2)).last);
+        await p.run(0.3);
+        await p.shot('num_hero_$lang');
+        await p.close();
+      });
+    }
+  }
+
   if (_set == 'sizes') {
     const sizes = {
       'small': (Size(667, 375), EdgeInsets.zero),
@@ -558,6 +709,63 @@ void main() {
 }
 
 /// Five heroes by all the moments of a shot, aiming at three heights.
+/// The sand giant in every pose, with the place the rules give his head.
+class _Giant extends CustomPainter {
+  const _Giant(this.art, this.page);
+
+  final Art art;
+  final int page;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final d = enemies['golem']!, g = Golem(d, art[d.art], art['fx_boulder'], spriteSize['fx_boulder']!);
+    for (var i = 0; i < 8; i++) {
+      c.save();
+      if (page == 0) {
+        c.translate(56 + i * 104.0, 300);
+        c.scale(0.78);
+      } else {
+        c.translate(110 + (i % 4) * 208.0, 180 + (i ~/ 4) * 196.0);
+        c.scale(1.06);
+      }
+      switch (page) {
+        case 0:
+          g
+            ..lift = 0
+            ..threw = 9
+            ..rage = 9;
+          g.draw(c, i * GolemPose.stride / 8, 0);
+        case 1:
+          g
+            ..lift = i / 7
+            ..threw = 9;
+          g.draw(c, 0.5, 0);
+        case 2:
+          g
+            ..lift = 0
+            ..threw = i * 0.05;
+          g.draw(c, 0.5, 0);
+        default:
+          g
+            ..lift = 0
+            ..threw = 9
+            ..rage = i * 0.12;
+          g.draw(c, 0.5, 0, flash: i == 7 ? 1 : 0, tint: i >= 5 ? const ColorFilter.mode(Color(0x4DD42A10), BlendMode.srcATop) : null);
+      }
+      final (hx, hy) = ((d.head.$1 - 0.5) * d.w, (d.head.$2 - 1) * d.h);
+      c.drawCircle(Offset(hx, hy), d.headR, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.6
+        ..color = const Color(0xFF00E5FF));
+      c.drawLine(const Offset(-60, 0), const Offset(60, 0), Paint()..color = const Color(0x99000000));
+      c.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Giant old) => true;
+}
+
 class _Poses extends CustomPainter {
   const _Poses(this.art, this.page);
 

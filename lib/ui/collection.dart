@@ -7,11 +7,14 @@ import '../app/app.dart';
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
 import '../core/book.dart';
+import '../core/profile.dart';
+import '../core/sim.dart';
 import '../game/art.dart';
 import '../game/hero.dart';
 import 'book_tab.dart';
 import 'gear_tab.dart';
 import 'kit.dart';
+import 'numbers.dart';
 
 /// A hero with his weapon, standing. It loads his pictures itself and keeps
 /// showing the last one until they are there.
@@ -291,7 +294,7 @@ class _CollectionState extends State<Collection> {
                 title: s.collection,
                 pad: const EdgeInsets.fromLTRB(20, 32, 20, 16),
                 child: Row(children: [
-                  SizedBox(width: 226, child: _Look(hero: _hero, outfit: _outfit, arm: _arm, action: _action(app), over: _page == BagPage.gear ? GearSlots(chosen: _piece, onTap: (i) => _choose(app, i)) : null, instead: _page == BagPage.foes ? BookLook(_foe) : null)),
+                  SizedBox(width: 226, child: _Look(hero: _hero, outfit: _outfit, arm: _arm, action: _action(app), totals: _page == BagPage.foes ? null : Totals(now: p.loadout(p.era), then: _then(p)), over: _page == BagPage.gear ? GearSlots(chosen: _piece, onTap: (i) => _choose(app, i)) : null, instead: _page == BagPage.foes ? BookLook(_foe) : null)),
                   const SizedBox(width: 18),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -335,6 +338,15 @@ class _CollectionState extends State<Collection> {
       ),
     ]);
   }
+
+  /// The hero with what he is looking at: another weapon or hero, a piece he
+  /// could wear, or the next step of the piece he wears.
+  Loadout? _then(Profile p) => switch (_page) {
+        BagPage.weapons => _arm == p.arm ? null : loadoutWith(p, arm: _arm),
+        BagPage.heroes => _hero == p.hero ? null : loadoutWith(p, hero: _hero),
+        BagPage.gear => !p.ownsGear(_piece) ? null : (p.wearing(_piece) ? (p.gearMaxed(_piece) ? null : loadoutWith(p, improve: _piece)) : loadoutWith(p, wear: _piece)),
+        BagPage.foes => null,
+      };
 
   // ---- heroes ----
 
@@ -395,7 +407,7 @@ class _CollectionState extends State<Collection> {
   // ---- weapons ----
 
   Widget _weapons(App app) {
-    final p = app.profile, s = app.s, w = weapons[_arm];
+    final p = app.profile, s = app.s, w = weapons[_arm], mine = loadoutWith(p, arm: _arm);
     final hit = w.damage * w.pellets, strongest = [for (final x in weapons) x.damage * x.pellets].reduce(math.max), quickest = [for (final x in weapons) x.rate].reduce(math.max);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final row in const [0, 4]) ...[
@@ -422,16 +434,23 @@ class _CollectionState extends State<Collection> {
       const SizedBox(height: 8),
       Words(s.weaponName(_arm), size: 25, big: true),
       Words(s.weaponText(_arm), size: 15, lines: 1, color: Look.brown),
-      const SizedBox(height: 7),
+      const SizedBox(height: 5),
+      // the bars compare the weapons; the numbers are his own, with his upgrades
       Row(children: [
         Words(s.damage, size: 14.5, weight: 600),
         const SizedBox(width: 8),
         Expanded(child: InkBar(value: hit / strongest, colors: Look.red, fromRight: s.ar)),
-        const SizedBox(width: 20),
+        const SizedBox(width: 7),
+        SizedBox(width: 34, child: Align(alignment: AlignmentDirectional.centerStart, child: Change(Stat.damage, mine, null, size: 17))),
+        const SizedBox(width: 12),
         Words(s.speed, size: 14.5, weight: 600),
         const SizedBox(width: 8),
         Expanded(child: InkBar(value: w.rate / quickest, colors: Look.teal, fromRight: s.ar)),
+        const SizedBox(width: 7),
+        SizedBox(width: 26, child: Align(alignment: AlignmentDirectional.centerStart, child: Change(Stat.speed, mine, null, size: 17))),
       ]),
+      const SizedBox(height: 3),
+      FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(s.everyWeapon(p.level(Upgrade.weapon), p.level(Upgrade.rate)), size: 13, weight: 600, color: Look.brown)),
     ]);
   }
 
@@ -503,10 +522,13 @@ class _CollectionState extends State<Collection> {
 
 /// The hero as he would go into the next run.
 class _Look extends StatelessWidget {
-  const _Look({required this.hero, required this.outfit, required this.arm, required this.action, this.over, this.instead});
+  const _Look({required this.hero, required this.outfit, required this.arm, required this.action, this.totals, this.over, this.instead});
 
   final int hero, outfit, arm;
   final Widget action;
+
+  /// His numbers, between the picture and the button.
+  final Widget? totals;
 
   /// Drawn over him: the places of his gear.
   final Widget? over;
@@ -535,7 +557,8 @@ class _Look extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        if (totals != null) ...[const SizedBox(height: 7), totals!],
+        SizedBox(height: totals == null ? 10 : 7),
         SizedBox(height: 56, child: Center(child: action)),
       ]);
 }

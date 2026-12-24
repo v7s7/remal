@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/app/app.dart';
 import 'package:rimal2/app/sfx.dart';
+import 'package:rimal2/app/share.dart';
 import 'package:rimal2/app/store.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
@@ -31,7 +32,7 @@ class Player {
   /// Kinds of events since the last clear, see [listen].
   final Set<Ev> heard = {};
 
-  static Future<Player> open(WidgetTester t, {Size size = const Size(844, 390), double ratio = 1.5, EdgeInsets safe = EdgeInsets.zero, void Function(Profile)? setup, double? bot, DateTime? now, bool loading = false}) async {
+  static Future<Player> open(WidgetTester t, {Size size = const Size(844, 390), double ratio = 1.5, EdgeInsets safe = EdgeInsets.zero, void Function(Profile)? setup, double? bot, DateTime? now, bool loading = false, Sharer? share}) async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
     t.view
@@ -51,7 +52,7 @@ class Player {
     setup?.call(profile);
     // a test that begins in a later world has won the levels before it
     if (profile.stage ~/ levelsPerWorld != profile.era) profile.reach(profile.era * levelsPerWorld);
-    final app = App(store: store, profile: profile, sfx: Sfx(available: false), clock: () => now ?? DateTime(2026, 12, 24), botSkill: bot);
+    final app = App(store: store, profile: profile, sfx: Sfx(available: false), clock: () => now ?? DateTime(2026, 12, 24), botSkill: bot, share: share ?? (_, _, _) async {});
     await t.pumpWidget(RepaintBoundary(key: key, child: RimalApp(app: app, art: loading ? null : _art)));
     await t.runAsync(() => precacheImage(Logo.picture, key.currentContext!));
     final p = Player(t, app);

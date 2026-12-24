@@ -7,6 +7,7 @@ import '../core/profile.dart';
 import 'gear_tab.dart';
 import 'kit.dart';
 import 'level_map.dart';
+import 'share_sheet.dart';
 
 /// What the player earned, shown after the last scene.
 class Results extends StatefulWidget {
@@ -21,7 +22,7 @@ class Results extends StatefulWidget {
 class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
   late final AnimationController _count = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
   double _clink = 0;
-  bool _copied = false;
+  bool _sharing = false;
 
   @override
   void initState() {
@@ -78,9 +79,26 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (daily != null || (stage != null && r.won))
+          if (daily != null)
             Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
               for (var i = 0; i < 3; i++) Padding(padding: EdgeInsets.fromLTRB(5, i == 1 ? 0 : 10, 5, 4), child: PopIn(delay: 0.2 + 0.2 * i, from: 0.2, child: StarMark(i < stars, size: 56))),
+            ]),
+          // a level: under each star what it was for, so a missing one says why
+          if (stage != null && r.won)
+            Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final (i, (text, got)) in [(sim.hard ? s.goalHard : s.goalWin, true), (s.goalHeads(stage.heads), sim.headKills >= stage.heads), (s.goalNear(stage.near), closest >= stage.near)].indexed)
+                SizedBox(
+                  width: 190,
+                  child: PopIn(
+                    delay: 0.2 + 0.2 * i,
+                    from: 0.2,
+                    child: Column(children: [
+                      Padding(padding: EdgeInsets.only(top: i == 1 ? 0 : 7), child: StarMark(got, size: 48)),
+                      SizedBox(height: i == 1 ? 7 : 0),
+                      Opacity(opacity: got ? 1 : 0.75, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: 16, width: 3.3, color: got ? Look.cream : const Color(0xFFE2C9A0)))),
+                    ]),
+                  ),
+                ),
             ]),
           if (r.won) InkWords(stage == null || stage.last ? s.victory : s.levelWon, size: stage == null ? 56 : 46, gradient: const [Color(0xFFFFF7C2), Color(0xFFF29A1F)]),
           Panel(
@@ -154,15 +172,7 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                   Expanded(child: Chunky(height: 54, pulse: true, onTap: app.newDaily, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 23)))),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Chunky(
-                      height: 54,
-                      colors: Look.amber,
-                      onTap: () {
-                        app.copyDaily(daily, sim.metres);
-                        setState(() => _copied = true);
-                      },
-                      child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(_copied ? s.copied : s.copyResult, size: 20)),
-                    ),
+                    child: Chunky(height: 54, colors: Look.amber, onTap: () => setState(() => _sharing = true), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.share, size: 23))),
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: Chunky(height: 54, colors: Look.teal, onTap: app.closeResults, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.cont, size: 23)))),
@@ -179,6 +189,11 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                     const SizedBox(width: 10),
                     Expanded(flex: 2, child: Chunky(height: 56, colors: Look.amber, onTap: app.again, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 21)))),
                   ],
+                  // how far he came on the road is worth showing
+                  if (sim.endless) ...[
+                    const SizedBox(width: 10),
+                    Expanded(flex: 2, child: Chunky(height: 56, colors: Look.amber, onTap: () => setState(() => _sharing = true), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.share, size: 21)))),
+                  ],
                   const SizedBox(width: 10),
                   Expanded(flex: 2, child: Chunky(height: 56, colors: Look.teal, onTap: app.closeResults, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.home, size: 21)))),
                 ]),
@@ -186,6 +201,7 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
           ),
         ]))),
       ),
+      Shown(_sharing ? ShareSheet(result: r, onClose: () => setState(() => _sharing = false)) : null),
     ]);
   }
 }
@@ -246,7 +262,8 @@ class _Opened extends StatelessWidget {
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (final part in list.length > 3 ? [list.take(2), list.skip(2)] : [list])
                 Row(children: [
-                  for (final (pic, name) in part) ...[const SizedBox(width: 14), Pic(pic, width: 28, height: 28), const SizedBox(width: 6), Words(name, size: 16, weight: 700)],
+                  // a weapon lies across: it gets more room than an icon
+                  for (final (pic, name) in part) ...[const SizedBox(width: 14), Pic(pic, width: pic.startsWith('wp_') ? 58 : 28, height: 28), const SizedBox(width: 6), Words(name, size: 16, weight: 700)],
                 ]),
             ]),
           ]),

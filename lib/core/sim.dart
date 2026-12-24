@@ -174,6 +174,26 @@ class Loadout {
 
   Loadout wearing({required int arm, required int hero, required int outfit}) =>
       Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn);
+
+  /// The same hero with other upgrade levels or other gear, for "what would
+  /// this change" on the screens.
+  Loadout having({int? weapon, int? rate, int? income, Worn? worn}) => Loadout(
+      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn);
+
+  // The numbers of a run. The screens show the same ones, so what the player
+  // reads is what he gets.
+
+  /// Damage of one hit, before a headshot.
+  double get damage => weapons[arm].damage * weaponMul(weapon) * (1 + worn.damage);
+
+  /// Shots a second. [quick] is the level of Quick Hands in the run.
+  double fireRate([int quick = 0]) => math.min(weapons[arm].cap, weapons[arm].rate * rateMul(rate) * (1 + worn.rate) * (1 + 0.18 * quick)) * (hero == guard ? guardRate : 1);
+
+  /// What a headshot multiplies the damage by. [marksman] is the level of that power.
+  double headMul([int marksman = 0]) => 2 + 0.5 * marksman + weapons[arm].head + worn.head + (hero == knight ? knightHead : 0);
+
+  /// What gold on the way is multiplied by. [trade] is the level of that power.
+  double goldMul([int trade = 0]) => incomeMul(income) * (1 + worn.gold) * (1 + 0.3 * trade) * (hero == nokhatha ? 1 + nokhathaGold : 1);
 }
 
 /// The rules of one run. It knows nothing about pictures, sound or screens, so
@@ -262,9 +282,9 @@ class Sim {
   double get distance => phase == Phase.won ? 1 : progress;
   int get metres => scroll ~/ unitsPerMetre;
   WeaponDef get arm => weapons[loadout.arm];
-  double get damage => arm.damage * weaponMul(loadout.weapon) * (1 + loadout.worn.damage);
-  double get fireRate => math.min(arm.cap, arm.rate * rateMul(loadout.rate) * (1 + loadout.worn.rate) * (1 + 0.18 * power(Power.quick))) * (loadout.hero == guard ? guardRate : 1);
-  double get goldMul => incomeMul(loadout.income) * (1 + loadout.worn.gold) * (1 + 0.3 * power(Power.trade)) * (loadout.hero == nokhatha ? 1 + nokhathaGold : 1);
+  double get damage => loadout.damage;
+  double get fireRate => loadout.fireRate(power(Power.quick));
+  double get goldMul => loadout.goldMul(power(Power.trade));
   double get streakMul => math.min(2, 1 + 0.1 * streak);
   Enemy? get boss {
     for (final e in foes) {
@@ -767,7 +787,7 @@ class Sim {
     landed++;
     var dmg = damage;
     if (head) {
-      dmg *= 2 + 0.5 * power(Power.marksman) + arm.head + loadout.worn.head + (loadout.hero == knight ? knightHead : 0);
+      dmg *= loadout.headMul(power(Power.marksman));
       // a headshot stops a charge
       if (e.rush > 0) {
         e.rush = 0;

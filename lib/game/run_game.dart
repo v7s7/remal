@@ -15,6 +15,7 @@ import '../core/sim.dart';
 import 'art.dart';
 import 'creature.dart';
 import 'effects.dart';
+import 'golem.dart';
 import 'hero.dart';
 import 'scenery.dart';
 import 'shapes.dart';
@@ -31,10 +32,12 @@ class Banner {
 }
 
 class _Body {
-  _Body(this.def, this.x, this.up, this.step, this.seed, this.arrows);
+  _Body(this.def, this.x, this.up, this.step, this.seed, this.arrows, [this.lift = 0]);
 
   final EnemyDef def;
-  final double step, seed;
+
+  /// [lift]: how far the giant had his boulder up when he fell.
+  final double step, seed, lift;
   final List<(double, double, double)> arrows;
   double x, up, t = 0;
   bool thud = false;
@@ -66,6 +69,10 @@ class _Feel {
   /// Second Wind throws everybody back at once; the picture follows quickly.
   double? x;
   double away = 0;
+
+  /// The sand giant: how far his boulder is up, and the seconds since he threw
+  /// one and since he got angry.
+  double lift = 0, threw = 9, rage = 9;
 }
 
 /// His falcon or his net on the way to an enemy.
@@ -171,7 +178,10 @@ class RunGame extends Game {
   set light(bool v) => fx.light = v;
   bool get _bow => sim.arm.isBow;
   bool get ended => sim.phase == Phase.won || sim.phase == Phase.lost;
-  Creature _creature(String id) => _creatures.putIfAbsent(id, () => Creature(enemies[id]!, art[enemies[id]!.art]));
+  Creature _creature(String id) => _creatures.putIfAbsent(id, () {
+        final d = enemies[id]!;
+        return id == 'golem' ? Golem(d, art[d.art], art['fx_boulder'], spriteSize['fx_boulder']!) : Creature(d, art[d.art]);
+      });
 
   double get baseY => h - 92 - (h - stageH) * 0.3;
 
@@ -304,6 +314,7 @@ class RunGame extends Game {
       f.lean.move(dt);
       f.shield.move(dt);
       f.bar += (e.hp / e.maxHp - f.bar) * (1 - math.exp(-5 * dt));
+      if (e.def.id == 'golem') _moveGiant(e, f, dt);
       final every = switch (e.def.motion) { Motion.bound => 0.62, Motion.trot => 0.42, Motion.run => 0.36, _ => 0.0 };
       if (every == 0) continue;
       final foot = (e.step / every + e.seed).floor();
@@ -311,6 +322,23 @@ class RunGame extends Game {
       f.foot = foot;
     }
     if (_feel.length > sim.foes.length + 12) _feel.removeWhere((uid, _) => !sim.foes.any((e) => e.uid == uid));
+  }
+
+  /// The sand giant: every foot that comes down is heard and felt, and his
+  /// arms never jump when a throw is called off.
+  void _moveGiant(Enemy e, _Feel f, double dt) {
+    f.threw += dt;
+    f.rage += dt;
+    f.lift = e.lifting >= f.lift ? e.lifting : math.max(e.lifting, f.lift - 4 * dt);
+    final foot = GolemPose.foot(e.step, e.seed);
+    if (foot != f.foot && f.foot != 0 && e.x < stageW + 40) {
+      final x = e.x + e.def.w * (foot.isEven ? -0.24 : 0.22), g = sim.groundAt(x);
+      fx.dust(x, g, 0.55);
+      fx.step(x, g, 1.5);
+      _shake(1.6);
+      app.sfx.play('land', volume: 0.42);
+    }
+    f.foot = foot;
   }
 
   void _refreshHud() {
@@ -429,6 +457,7 @@ class RunGame extends Game {
           fx.dust(e.x, sim.groundAt(e.x), 0.25);
           app.sfx.play('land', volume: 0.5);
         case Ev.angry:
+          _feel[e.foe?.uid]?.rage = 0;
           fx.word(app.s.angry, e.x, e.y + 16, size: 26, color: const Color(0xFFFF6A3D));
           fx.dust(e.x, sim.groundAt(e.x), 1);
           app.sfx.play('boss', volume: 0.8);
@@ -439,6 +468,9 @@ class RunGame extends Game {
           _rockTold = true;
           app.sfx.play('grit', volume: 0.6);
         case Ev.rock:
+          _feel[sim.boss?.uid]
+            ?..threw = 0
+            ..lift = 0;
           app.sfx.play('whoosh', volume: 0.9);
         case Ev.rockBreak:
           fx.stones(e.x, e.y, 16);
@@ -546,13 +578,16 @@ class RunGame extends Game {
   void _stickIn(SimEvent e) {
     final f = e.foe;
     if (!_bow || f == null) return;
+    final x = e.x - f.x + 4, y = e.y - sim.enemyBase(f);
+    // the sand giant's arms and legs move too far for an arrow to stay in them
+    if (f.def.id == 'golem' && ((x - 4).abs() > f.def.w * 0.2 || y < f.def.h * 0.32)) return;
     final list = _inFoe.putIfAbsent(f.uid, () => []);
-    if (list.length < 4) list.add((e.x - f.x + 4, e.y - sim.enemyBase(f), sim.aim));
+    if (list.length < 4) list.add((x, y, sim.aim));
   }
 
   void _fall(SimEvent e) {
     final f = e.foe!;
-    _bodies.add(_Body(f.def, f.x, e.y - sim.groundAt(e.x), f.step, f.seed, _inFoe.remove(f.uid) ?? const [])..push = f.def.isBoss ? 0 : (e.head ? 150 : 90));
+    _bodies.add(_Body(f.def, f.x, e.y - sim.groundAt(e.x), f.step, f.seed, _inFoe.remove(f.uid) ?? const [], _feel[f.uid]?.lift ?? 0)..push = f.def.isBoss ? 0 : (e.head ? 150 : 90));
     _feel.remove(f.uid);
     if (f.def.flies) fx.feathers(f.x, e.y + f.def.h * 0.5, 9);
     if (_bodies.length > 30) _bodies.removeAt(0);
@@ -774,15 +809,21 @@ class RunGame extends Game {
     _shadow(c, ex, d.w * (d.flies ? 0.5 : 0.8) * (1 - (up / 400).clamp(0, 0.6)), d.flies ? 0.18 : 0.28);
     c.save();
     c.translate(sx(ex), sy(base) + (d.flies ? 0 : 2));
-    final lean = _feel[e.uid]?.lean.at ?? 0;
-    c.rotate(Creature.rock(e) + 0.05 * e.lifting + 0.62 * lean);
+    final feel = _feel[e.uid], lean = feel?.lean.at ?? 0, body = _creature(d.id);
+    // the sand giant moves his own arms and legs, and holds his boulder himself
+    if (body is Golem) {
+      body
+        ..lift = sim.phase == Phase.running ? feel?.lift ?? 0 : 0
+        ..threw = feel?.threw ?? 9
+        ..rage = feel?.rage ?? 9;
+    }
+    c.rotate((body is Golem ? 0 : Creature.rock(e) + 0.05 * e.lifting) + 0.62 * lean);
     final press = Creature.press(e);
     c.scale(1 - 0.9 * lean + 0.6 * press, 1 + 0.55 * lean - press);
-    final boulder = d.throws && sim.phase == Phase.running ? _boulderOf(e) : null;
-    if (boulder != null && d.id == 'chief') _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
-    _creature(d.id).draw(c, e.step, e.seed, flash: (e.flash / hitFlash).clamp(0, 1), tint: e.strong || e.angry ? _strongTint : null);
+    final boulder = d.id == 'chief' && sim.phase == Phase.running ? _boulderOf(e) : null;
+    if (boulder != null) _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
+    body.draw(c, e.step, e.seed, flash: (e.flash / hitFlash).clamp(0, 1), tint: e.strong || e.angry ? _strongTint : null);
     if (e.shield > 0) _shield(c, e);
-    if (boulder != null && d.id != 'chief') _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
     for (final (ax, ay, a) in _inFoe[e.uid] ?? const <(double, double, double)>[]) {
       _arrow(c, ax, -ay, a, sink: 0.7);
     }
@@ -805,18 +846,12 @@ class RunGame extends Game {
     c.restore();
   }
 
-  /// Where a giant holds his boulder, from his feet, and its size. The chief
-  /// always has the next one ready; the golem picks one up from the sand.
+  /// Where the chief holds his boulder, from his feet, and its size. He always
+  /// has the next one ready. The sand giant brings his up himself (`Golem`).
   (double, double, double)? _boulderOf(Enemy e) {
     final (x, y) = sim.rockAt(e);
-    final toX = x - e.x, toY = sim.enemyBase(e) - y, k = smooth(e.lifting);
-    if (e.def.id == 'chief') {
-      final age = throwEvery - e.act;
-      return age < 1 ? null : (toX, toY - 5 * k, math.min(1, (age - 1) * 4));
-    }
-    if (k <= 0) return null;
-    final fromX = -e.def.w * 0.42, fromY = -14.0;
-    return (fromX + (toX - fromX) * k, fromY + (toY - fromY) * k, 0.7 + 0.3 * k);
+    final age = throwEvery - e.act;
+    return age < 1 ? null : (x - e.x, sim.enemyBase(e) - y - 5 * smooth(e.lifting), math.min(1, (age - 1) * 4));
   }
 
   /// Acacia twigs caught in the fur or the clothes.
@@ -912,8 +947,14 @@ class RunGame extends Game {
       c.translate(0, d.h / 2);
     }
     // lights up once, then slowly turns darker while the limbs come to rest
-    final dim = 0.3 * smooth((b.t - 0.08) / 0.32);
-    _creature(d.id).draw(
+    final dim = 0.3 * smooth((b.t - 0.08) / 0.32), body = _creature(d.id);
+    if (body is Golem) {
+      body
+        ..lift = b.lift
+        ..threw = 9
+        ..rage = 9;
+    }
+    body.draw(
       c,
       b.step,
       b.seed,
@@ -1130,7 +1171,8 @@ class RunGame extends Game {
     final holes = [hero];
     if (near != null) {
       final (hx, hy) = sim.headOf(near);
-      final r = near.def.headR * 2.1 + 2 * math.sin(_t * 5);
+      // never smaller than a fingertip: a scorpion's head is tiny
+      final r = math.max(27.0, near.def.headR * 2.1) + 2.5 * math.sin(_t * 5);
       holes.add(Rect.fromCircle(center: Offset(sx(hx), sy(hy)), radius: r));
     }
     final dark = Path()
