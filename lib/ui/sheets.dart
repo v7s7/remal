@@ -64,7 +64,7 @@ String missionPic(MissionKind k) => switch (k) {
       MissionKind.kills => 'ic_heavy',
       MissionKind.headshots => 'ic_marksman',
       MissionKind.streak => 'ic_crit',
-      MissionKind.distance => 'ic_journey',
+      MissionKind.levels => 'ic_journey',
       MissionKind.bosses => 'ic_medal',
       MissionKind.power => 'ic_quick',
     };
@@ -94,7 +94,8 @@ class _Missions extends StatelessWidget {
               ]),
             ),
             const SizedBox(width: 10),
-            GoldText(m.reward, size: 20),
+            // the same width for all, so that the bars are equally long
+            SizedBox(width: 74, child: FittedBox(fit: BoxFit.scaleDown, child: GoldText(m.reward, size: 20))),
           ]),
         ),
       const SizedBox(height: 6),

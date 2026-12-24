@@ -155,6 +155,13 @@ class Effects {
     }
   }
 
+  /// A shield breaks.
+  void crumbs(double x, double y) {
+    for (var i = 0; i < (light ? 5 : 11); i++) {
+      add(Bit(x + _v(-10, 10), y + _v(-14, 14), _v(-60, 120), _v(20, 190), _v(0.4, 0.9), _v(2, 5), color: i.isEven ? const Color(0xFF7A3B22) : const Color(0xFFF2B233), gravity: 460));
+    }
+  }
+
   /// Pieces of a boulder. It often breaks in the air, so its dust has no flat bottom.
   void stones(double x, double y, int n) {
     for (var i = 0; i < (light ? n ~/ 2 : n); i++) {

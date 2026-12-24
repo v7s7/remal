@@ -11,6 +11,7 @@ import '../core/balance.dart';
 import '../core/sim.dart';
 import '../game/run_game.dart';
 import 'kit.dart';
+import 'level_map.dart';
 import 'results.dart';
 import 'sheets.dart';
 
@@ -169,7 +170,9 @@ class _Hud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stage = Stage.of(context), safe = stage.safe, sim = game.sim, s = game.app.s, boss = sim.boss;
+    final stage = Stage.of(context), safe = stage.safe, sim = game.sim, s = game.app.s, boss = sim.boss, level = sim.stage;
+    // who waits at the end of the way
+    final waits = level == null ? sim.era.boss : (level.boss ?? level.giant);
     final top = safe.top + 10;
     return Stack(children: [
       Positioned(
@@ -182,7 +185,7 @@ class _Hud extends StatelessWidget {
             child: SizedBox(
               width: 160,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.eraName(sim.era.id), size: 20)),
+                FittedBox(fit: BoxFit.scaleDown, child: InkWords(level == null ? s.eraName(sim.era.id) : s.levelName(level.index), size: 20)),
                 const SizedBox(height: 3),
                 Row(textDirection: TextDirection.ltr, children: [
                   SizedBox(
@@ -207,9 +210,11 @@ class _Hud extends StatelessWidget {
             Row(textDirection: TextDirection.ltr, children: [
               Expanded(
                 child: Stack(clipBehavior: Clip.none, children: [
-                  InkBar(value: sim.progress, height: 16, colors: Look.amber, fromRight: true, mark: sim.endless ? null : sim.loadout.best),
-                  // the boss waits at the end of the way
-                  Positioned(left: -20, top: -10, child: Pic('en_${sim.era.boss}', height: 35)),
+                  InkBar(value: sim.progress, height: 16, colors: Look.amber, fromRight: true, mark: sim.endless || level != null ? null : sim.loadout.best),
+                  if (waits != null)
+                    Positioned(left: -20, top: -10, child: Pic(enemies[waits]!.art, height: 35))
+                  else
+                    const Positioned(left: -17, top: -9, child: Pic('ic_star', width: 34, height: 34)),
                 ]),
               ),
               const SizedBox(width: 6),
@@ -217,7 +222,7 @@ class _Hud extends StatelessWidget {
             ]),
             if (sim.endless && sim.loadout.bestRoad > 20 && !sim.passedBest && boss == null)
               Padding(padding: const EdgeInsets.only(top: 1), child: InkWords(s.bestRoad(sim.loadout.bestRoad), size: 13, color: Look.gold, width: 3.2))
-            else if (!sim.endless && sim.loadout.best > 0.02 && sim.loadout.best < 0.995 && boss == null)
+            else if (!sim.endless && level == null && sim.loadout.best > 0.02 && sim.loadout.best < 0.995 && boss == null)
               Padding(
                 padding: const EdgeInsets.only(right: 56),
                 child: Align(
@@ -261,9 +266,10 @@ class _Hud extends StatelessWidget {
               Pill(
                 pad: const EdgeInsets.fromLTRB(8, 1, 12, 1),
                 child: Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
-                  const Pic('ic_marksman', width: 19, height: 19),
+                  Pic(level == null ? 'ic_marksman' : 'ic_crit', width: 21, height: 21),
                   const SizedBox(width: 6),
-                  InkWords('${sim.kills}', size: 18),
+                  // in a level: how many he beat with a headshot, for the second star
+                  if (level == null) InkWords('${sim.kills}', size: 18) else InkWords('${sim.headKills}/${level.heads}', size: 18, color: sim.headKills >= level.heads ? Look.gold : Look.cream),
                 ]),
               ),
             ]),
@@ -357,6 +363,7 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
       Shout.treasure => (56.0, const [Color(0xFFFFF7C2), Color(0xFFF29A1F)]),
       Shout.mission => (30.0, const [Color(0xFFE6FFC2), Color(0xFF7DBB38)]),
       Shout.head => (32.0, null),
+      Shout.fresh => (50.0, const [Color(0xFFFFF4DC), Color(0xFFF29A1F)]),
     };
     return AnimatedBuilder(
       animation: _c,
@@ -540,7 +547,8 @@ class _PausePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s;
+    final app = AppScope.of(context), s = app.s, sim = game.sim, level = sim.stage;
+    final near = level != null && sim.closest / unitsPerMetre >= level.near;
     return Stack(alignment: Alignment.center, children: [
       Shade(onTap: onResume),
       PopIn(
@@ -549,7 +557,18 @@ class _PausePanel extends StatelessWidget {
           title: s.paused,
           pad: const EdgeInsets.fromLTRB(28, 40, 28, 26),
           child: Row(children: [
-            const Expanded(child: SettingsList(short: true)),
+            Expanded(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // the stars of this level, as far as they are decided
+                if (level != null) ...[
+                  GoalLine(s.goalWin, on: false),
+                  GoalLine(s.goalHeads(level.heads), on: sim.headKills >= level.heads),
+                  GoalLine(s.goalNear(level.near), on: near, gone: !near),
+                  const SizedBox(height: 9),
+                ],
+                const SettingsList(short: true),
+              ]),
+            ),
             const SizedBox(width: 30),
             SizedBox(
               width: 216,

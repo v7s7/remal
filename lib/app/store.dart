@@ -17,7 +17,11 @@ class Store {
 
   /// False for players: a saved developer switch is then ignored.
   final bool dev;
-  static const _profile = 'rimal2.profile', _run = 'rimal2.run';
+
+  /// A page opened with test options has a save of its own: a test never
+  /// touches what somebody really played.
+  static final _slot = hook.isEmpty ? 'rimal2' : 'rimal2.test';
+  static final _profile = '$_slot.profile', _run = '$_slot.run';
 
   /// Null when the game was never played on this phone.
   Profile? loadProfile() {

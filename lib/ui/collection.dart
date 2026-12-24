@@ -6,8 +6,11 @@ import 'package:flutter/widgets.dart';
 import '../app/app.dart';
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
+import '../core/book.dart';
 import '../game/art.dart';
 import '../game/hero.dart';
+import 'book_tab.dart';
+import 'gear_tab.dart';
 import 'kit.dart';
 
 /// A hero with his weapon, standing. It loads his pictures itself and keeps
@@ -156,12 +159,19 @@ class _FacePaint extends CustomPainter {
   bool shouldRepaint(_FacePaint old) => old.name != name || old.dim != dim;
 }
 
-/// Heroes, outfits and weapons: what they do, what they cost, and how to get them.
+/// The pages of the collection.
+enum BagPage { gear, heroes, weapons, foes }
+
+/// His bag: gear, heroes with their outfits, and weapons. What they do, what
+/// they cost, and how to get them.
 class Collection extends StatefulWidget {
-  const Collection({super.key, required this.onClose, this.weaponsFirst = false});
+  const Collection({super.key, required this.onClose, required this.onLevel, this.page = BagPage.gear});
 
   final VoidCallback onClose;
-  final bool weaponsFirst;
+
+  /// Shows a level on the map.
+  final void Function(int) onLevel;
+  final BagPage page;
 
   @override
   State<Collection> createState() => _CollectionState();
@@ -169,10 +179,12 @@ class Collection extends StatefulWidget {
 
 class _CollectionState extends State<Collection> {
   bool _ready = false, _busy = false;
-  late bool _arms = widget.weaponsFirst;
+  late BagPage _page = widget.page;
+  bool get _arms => _page == BagPage.weapons;
 
   /// What he is looking at now, owned or not.
-  int _hero = 0, _outfit = 0, _arm = 0;
+  int _hero = 0, _outfit = 0, _arm = 0, _piece = 0;
+  String _foe = book.first.first;
 
   @override
   void didChangeDependencies() {
@@ -183,6 +195,12 @@ class _CollectionState extends State<Collection> {
     _hero = p.hero;
     _outfit = p.outfits[p.hero];
     _arm = p.arm;
+    // something new first, then what he wears
+    _piece = p.newGear.isNotEmpty ? p.newGear.last : (p.wears.isEmpty ? 0 : p.wears.values.first);
+    // what he wears already needs no mark
+    p.newGear.removeWhere((i) => i == _piece || p.wearing(i));
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? AppScope.of(context).changed() : null);
+    _foe = p.felled.keys.where(p.bookReady).firstOrNull ?? _foe;
   }
 
   Future<void> _wear(App app) async {
@@ -198,16 +216,34 @@ class _CollectionState extends State<Collection> {
   }
 
   /// Each page shows its own choice together with what he really wears.
-  void _tab(App app, bool arms) => setState(() {
-        _arms = arms;
+  void _tab(App app, BagPage page) => setState(() {
+        _page = page;
         final p = app.profile;
-        if (arms) {
+        if (page != BagPage.heroes) {
           _hero = p.hero;
           _outfit = p.outfits[p.hero];
-        } else {
-          _arm = p.arm;
         }
+        if (page != BagPage.weapons) _arm = p.arm;
       });
+
+  void _choose(App app, int piece) {
+    setState(() => _piece = piece);
+    if (app.profile.newGear.remove(piece)) app.changed();
+  }
+
+  void _takeBook(App app) {
+    if (app.profile.takeBook(_foe) == 0) return;
+    app.sfx.play('coins');
+    app.buzz(2);
+    app.changed();
+  }
+
+  void _improve(App app) {
+    if (!app.profile.improve(_piece)) return;
+    app.sfx.play('upgrade_weapon');
+    app.buzz(2);
+    app.changed();
+  }
 
   void _bought(App app) {
     app.sfx.play('coins');
@@ -255,13 +291,20 @@ class _CollectionState extends State<Collection> {
                 title: s.collection,
                 pad: const EdgeInsets.fromLTRB(20, 32, 20, 16),
                 child: Row(children: [
-                  SizedBox(width: 226, child: _Look(hero: _hero, outfit: _outfit, arm: _arm, action: _action(app))),
+                  SizedBox(width: 226, child: _Look(hero: _hero, outfit: _outfit, arm: _arm, action: _action(app), over: _page == BagPage.gear ? GearSlots(chosen: _piece, onTap: (i) => _choose(app, i)) : null, instead: _page == BagPage.foes ? BookLook(_foe) : null)),
                   const SizedBox(width: 18),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Row(children: [
-                        for (final (i, name) in [s.heroesTab, s.weaponsTab].indexed) ...[
-                          Chunky(height: 42, radius: 12, pad: const EdgeInsets.symmetric(horizontal: 18), colors: _arms == (i == 1) ? Look.teal : Look.grey, onTap: () => _tab(app, i == 1), child: InkWords(name, size: 19)),
+                        for (final page in BagPage.values) ...[
+                          Chunky(
+                            height: 42,
+                            radius: 12,
+                            pad: const EdgeInsets.symmetric(horizontal: 12),
+                            colors: _page == page ? Look.teal : Look.grey,
+                            onTap: () => _tab(app, page),
+                            child: InkWords(switch (page) { BagPage.gear => s.gearTitle, BagPage.heroes => s.heroesTab, BagPage.weapons => s.weaponsTab, BagPage.foes => s.enemiesHere }, size: 19),
+                          ),
                           const SizedBox(width: 8),
                         ],
                         const Spacer(),
@@ -269,7 +312,14 @@ class _CollectionState extends State<Collection> {
                         const SizedBox(width: 14),
                       ]),
                       const SizedBox(height: 9),
-                      Expanded(child: _arms ? _weapons(app) : _heroes(app)),
+                      Expanded(
+                        child: switch (_page) {
+                          BagPage.gear => GearTab(chosen: _piece, onChoose: (i) => _choose(app, i), onImprove: () => _improve(app), onLevel: widget.onLevel),
+                          BagPage.heroes => _heroes(app),
+                          BagPage.weapons => _weapons(app),
+                          BagPage.foes => BookTab(chosen: _foe, onChoose: (id) => setState(() => _foe = id), onTake: () => _takeBook(app)),
+                        },
+                      ),
                     ]),
                   ),
                 ]),
@@ -410,6 +460,22 @@ class _CollectionState extends State<Collection> {
           ]),
         );
     final using = button(s.using, Look.grey, null, extra: const SignIcon(Sign.check, size: 22, color: Color(0xFF8CC63F)));
+    if (_page == BagPage.foes) {
+      // straight to the level where he is met
+      return button(s.showLevel, Look.amber, () => widget.onLevel(firstMet(_foe)));
+    }
+    if (_page == BagPage.gear) {
+      void wear(VoidCallback what) {
+        what();
+        app.sfx.play('bow_nock');
+        app.buzz(1);
+        app.changed();
+      }
+
+      if (!p.ownsGear(_piece)) return p.wearsBest ? closed(s.notYours) : button(s.wearBest, Look.red, () => wear(p.wearBest));
+      if (p.wearing(_piece)) return p.wearsBest ? using : button(s.wearBest, Look.red, () => wear(p.wearBest));
+      return button(s.wear, Look.red, () => wear(() => p.wear(_piece)));
+    }
     if (_arms) {
       final w = weapons[_arm];
       if (p.ownsArm(_arm)) {
@@ -437,10 +503,16 @@ class _CollectionState extends State<Collection> {
 
 /// The hero as he would go into the next run.
 class _Look extends StatelessWidget {
-  const _Look({required this.hero, required this.outfit, required this.arm, required this.action});
+  const _Look({required this.hero, required this.outfit, required this.arm, required this.action, this.over, this.instead});
 
   final int hero, outfit, arm;
   final Widget action;
+
+  /// Drawn over him: the places of his gear.
+  final Widget? over;
+
+  /// Shown in his place.
+  final Widget? instead;
 
   @override
   Widget build(BuildContext context) => Column(children: [
@@ -450,14 +522,15 @@ class _Look extends StatelessWidget {
             position: DecorationPosition.foreground,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(15),
-              child: Stack(fit: StackFit.expand, children: [
+              child: instead ?? Stack(fit: StackFit.expand, children: [
                 const Pic('bg_home', fit: BoxFit.cover, align: Alignment(0.35, 1)),
                 LayoutBuilder(
                   builder: (context, box) => Align(
                     alignment: const Alignment(0, 0.86),
-                    child: HeroView(hero: hero, outfit: outfit, arm: arm, height: math.min(box.maxHeight * 0.78, box.maxWidth * 1.18)),
+                    child: HeroView(hero: hero, outfit: outfit, arm: arm, height: math.min(box.maxHeight * 0.78, box.maxWidth * (over == null ? 1.18 : 0.86))),
                   ),
                 ),
+                ?over,
               ]),
             ),
           ),

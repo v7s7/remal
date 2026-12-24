@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
 import 'balance.dart';
+import 'book.dart';
 import 'daily.dart';
+import 'gear.dart';
+import 'levels.dart';
 import 'rng.dart';
 import 'sim.dart';
 
-enum MissionKind { kills, headshots, streak, distance, bosses, power }
+enum MissionKind { kills, headshots, streak, levels, bosses, power }
 
 class Mission {
   Mission(this.kind, this.tier, [this.done = 0]);
@@ -18,13 +21,13 @@ class Mission {
     MissionKind.kills: [12, 25, 45, 70, 100, 150],
     MissionKind.headshots: [10, 25, 50, 80, 120, 180],
     MissionKind.streak: [5, 8, 12, 16, 20],
-    MissionKind.distance: [40, 60, 80, 100],
+    MissionKind.levels: [2, 5, 9, 14, 20],
     MissionKind.bosses: [1, 2, 3, 5, 8],
     MissionKind.power: [3, 4, 5],
   };
 
   /// These can be done for ever; the others end at their top step.
-  static bool endless(MissionKind k) => k == MissionKind.kills || k == MissionKind.headshots || k == MissionKind.bosses;
+  static bool endless(MissionKind k) => k != MissionKind.streak && k != MissionKind.power;
 
   static bool exists(MissionKind k, int tier) => endless(k) || tier < _ladders[k]!.length;
 
@@ -33,14 +36,14 @@ class Mission {
     return tier < l.length ? l[tier] : l.last + (tier - l.length + 1) * (l.last - l[l.length - 2]);
   }
 
-  int get reward => (kind == MissionKind.bosses ? 40 : 15) + 12 * tier + (kind == MissionKind.distance ? 5 : 0);
+  int get reward => (kind == MissionKind.bosses ? 40 : 15) + 12 * tier + (kind == MissionKind.levels ? 10 : 0);
   bool get complete => done >= target;
 
   /// Counted across runs, or the best of a single run.
   bool get addsUp => endless(kind);
 
   List<Object> toJson() => [kind.name, tier, done];
-  static Mission fromJson(List<dynamic> j) => Mission(MissionKind.values.byName(j[0] as String), j[1] as int, j[2] as int);
+  static Mission fromJson(List<dynamic> j) => j[0] == 'distance' ? Mission(MissionKind.levels, 0) : Mission(MissionKind.values.byName(j[0] as String), j[1] as int, j[2] as int);
 }
 
 /// Whole days, so the gift follows the player's own calendar.
@@ -55,6 +58,22 @@ class Profile {
   final Rng _rng;
   int gold = 0;
   final Map<Upgrade, int> levels = {for (final u in Upgrade.values) u: 0};
+
+  /// Stars of every level, and the level he is on in [era].
+  List<int> stars = List.filled(allLevels.length, 0);
+  int stage = 0;
+
+  /// How many times he lost a level since he last won it.
+  final Map<int, int> losses = {};
+
+  /// The step of every piece in [gear] (0 = not his yet), what he wears, and
+  /// the material of every world.
+  final List<int> gearStep = List.filled(gear.length, 0);
+  final Map<Slot, int> wears = {};
+  final List<int> stuff = List.filled(eras.length, 0);
+
+  /// Pieces he has not looked at yet.
+  final Set<int> newGear = {};
   List<double> best = List.filled(eras.length, 0);
   List<int> wins = List.filled(eras.length, 0);
   int era = 0;
@@ -95,6 +114,149 @@ class Profile {
   }
 
   bool get roadOpen => wins[0] > 0;
+
+  // ---- levels ----
+
+  /// Every level opens the next one.
+  bool levelOpen(int i) => i == 0 || stars[i - 1] > 0;
+
+  /// How strong the enemies of a level are for him: a little weaker after every
+  /// loss, until he wins it.
+  double ease(int i) => math.max(easeLeast, 1 - easeStep * (losses[i] ?? 0));
+  int get starCount => stars.fold(0, (a, b) => a + b);
+  int starsIn(int world) => stars.skip(world * levelsPerWorld).take(levelsPerWorld).fold(0, (a, b) => a + b);
+
+  /// The first level he has not won, or the last one.
+  int get nextLevel {
+    final i = stars.indexOf(0);
+    return i < 0 ? allLevels.length - 1 : i;
+  }
+
+  void chooseLevel(int i) {
+    if (!levelOpen(i)) return;
+    stage = i;
+    era = allLevels[i].world;
+    endless = false;
+  }
+
+  // ---- prizes for stars, and the enemy book ----
+
+  /// How many star prizes of every world he has taken.
+  List<int> starTaken = List.filled(eras.length, 0);
+  bool starReady(int world) => starTaken[world] < starGoals.length && starsIn(world) >= starGoals[starTaken[world]];
+
+  bool get starsWait => [for (var w = 0; w < eras.length; w++) w].any(starReady);
+
+  /// Takes the next prize of a world. Returns its gold and material, or null.
+  (int, int)? takeStars(int world) {
+    if (!starReady(world)) return null;
+    final prize = starPrize(world, starTaken[world]++);
+    gold += prize.$1;
+    stuff[world] += prize.$2;
+    return prize;
+  }
+
+  /// How many of each enemy he has beaten, and the prizes he took for it.
+  final Map<String, int> felled = {}, bookTaken = {};
+  int beaten(String id) => felled[id] ?? 0;
+  int bookStep(String id) => bookTaken[id] ?? 0;
+  bool met(String id) => beaten(id) > 0 || stars[firstMet(id)] > 0;
+  bool bookReady(String id) => bookStep(id) < 3 && beaten(id) >= bookGoals(id)[bookStep(id)];
+  bool get bookWaits => felled.keys.any(bookReady);
+
+  /// Takes the next prize of a page. Returns its gold, or 0.
+  int takeBook(String id) {
+    if (!bookReady(id)) return 0;
+    final n = bookStep(id), pay = bookGold(id, n);
+    bookTaken[id] = n + 1;
+    gold += pay;
+    return pay;
+  }
+
+  // ---- gear ----
+
+  Worn get worn => Worn.of(gearStep, wears.values);
+  bool ownsGear(int i) => gearStep[i] > 0;
+  bool wearing(int i) => wears[gear[i].slot] == i;
+
+  void wear(int i) {
+    if (ownsGear(i)) wears[gear[i].slot] = i;
+  }
+
+  void takeOff(Slot s) => wears.remove(s);
+
+  bool gearMaxed(int i) => gearStep[i] >= gearSteps;
+  bool canImprove(int i) {
+    if (!ownsGear(i) || gearMaxed(i)) return false;
+    final (g, m) = gearCost(gear[i], gearStep[i]);
+    return gold >= g && stuff[gear[i].world] >= m;
+  }
+
+  bool improve(int i) {
+    if (!canImprove(i)) return false;
+    final (g, m) = gearCost(gear[i], gearStep[i]);
+    gold -= g;
+    stuff[gear[i].world] -= m;
+    gearStep[i]++;
+    return true;
+  }
+
+  /// The strongest piece he owns for a place, or null.
+  int? bestFor(Slot s) {
+    int? best;
+    for (final g in gear) {
+      if (g.slot != s || !ownsGear(g.id)) continue;
+      if (best == null || g.power(gearStep[g.id]) > gear[best].power(gearStep[best])) best = g.id;
+    }
+    return best;
+  }
+
+  bool get wearsBest => Slot.values.every((s) => bestFor(s) == wears[s]);
+  void wearBest() {
+    for (final s in Slot.values) {
+      final b = bestFor(s);
+      if (b != null) wears[s] = b;
+    }
+  }
+
+  void _give(int i) {
+    if (ownsGear(i)) return;
+    gearStep[i] = 1;
+    newGear.add(i);
+    wears.putIfAbsent(gear[i].slot, () => i);
+  }
+
+  /// Every level before [n] is won, for tests and pictures: with its gear at
+  /// [step], and [each] stars or a mix of them.
+  void reach(int n, {int step = 1, int? each}) {
+    for (var i = 0; i < n; i++) {
+      final l = allLevels[i], g = gearFrom(i);
+      stars[i] = math.max(stars[i], each ?? 1 + (i * 7 + 3) % 3);
+      stuff[l.world] += 3;
+      if (g != null) gearStep[g.id] = math.max(gearStep[g.id], step);
+      if (l.last) wins[l.world] = math.max(1, wins[l.world]);
+    }
+    wearBest();
+    chooseLevel(math.min(n, allLevels.length - 1));
+  }
+
+  /// Pays what winning a level brings. Returns the new piece and the material.
+  LevelPrize _payLevel(Sim s) {
+    final l = s.stage!, before = stars[l.index], now = s.stars, w = l.world;
+    if (now == 0) {
+      losses[l.index] = (losses[l.index] ?? 0) + 1;
+      return const LevelPrize();
+    }
+    losses.remove(l.index);
+    final first = before == 0, better = math.max(0, now - before);
+    stars[l.index] = math.max(before, now);
+    final add = (first ? stuffFirst : stuffAgain) + better * stuffStar;
+    stuff[w] += add;
+    final piece = first ? gearFrom(l.index) : null;
+    if (piece != null) _give(piece.id);
+    if (first && l.index + 1 < allLevels.length) stage = l.index + 1;
+    return LevelPrize(gear: piece?.id, stuff: add, stars: now, newStars: better, first: first);
+  }
 
   // ---- weapons, heroes and outfits ----
 
@@ -152,6 +314,9 @@ class Profile {
 
   /// Something new that his gold could buy now, for the mark on the button.
   bool get canCollect =>
+      newGear.isNotEmpty ||
+      bookWaits ||
+      wears.values.any(canImprove) ||
       [for (var i = 0; i < weapons.length; i++) if (!ownsArm(i) && weapons[i].price > 0) weapons[i].price, for (var i = 0; i < heroes.length; i++) if (!ownsHero(i) && heroes[i].price > 0) heroes[i].price].any((p) => gold >= p);
 
   Loadout loadout(int era) => Loadout(
@@ -165,6 +330,7 @@ class Profile {
         arm: arm,
         hero: hero,
         outfit: outfits[hero],
+        worn: worn,
       );
 
   // ---- upgrades ----
@@ -275,11 +441,15 @@ class Profile {
 
   // ---- end of a run ----
 
+  /// What the last level he won brought.
+  LevelPrize prize = const LevelPrize();
+
   void _count(Sim s) {
     allKills += s.kills;
     allHeads += s.headshots;
     allBosses += s.bossKills;
     longestStreak = math.max(longestStreak, s.bestStreak);
+    s.felled.forEach((id, n) => felled[id] = beaten(id) + n);
   }
 
   /// Pays a finished run. Returns the bonus on top of the gold it collected.
@@ -292,10 +462,21 @@ class Profile {
       gold += s.gold.round() + bonus;
       return bonus;
     }
-    final i = s.era.id;
-    best[i] = math.max(best[i], s.distance);
-    if (s.phase == Phase.won) wins[i]++;
-    final bonus = s.phase == Phase.won ? winBonus(i) : lossBonus(s.progress);
+    final i = s.era.id, l = s.stage;
+    prize = const LevelPrize();
+    if (l != null) {
+      prize = _payLevel(s);
+      if (s.phase == Phase.won && l.last) wins[i]++;
+      era = allLevels[stage].world;
+    } else {
+      best[i] = math.max(best[i], s.distance);
+      if (s.phase == Phase.won) {
+        wins[i]++;
+        _wholeWorld(i);
+        chooseLevel(nextLevel);
+      }
+    }
+    final bonus = s.phase == Phase.won ? (l == null ? winBonus(i) : levelGold(l.index, first: prize.first)) : lossBonus(s.progress);
     gold += s.gold.round() + bonus;
     return bonus;
   }
@@ -309,7 +490,7 @@ class Profile {
     }
     if (s.endless) {
       road = math.max(road, s.metres);
-    } else {
+    } else if (s.stage == null) {
       best[s.era.id] = math.max(best[s.era.id], s.distance);
     }
     gold += s.gold.round();
@@ -322,7 +503,16 @@ class Profile {
     }
     best = List.filled(eras.length, 0);
     wins = List.filled(eras.length, 0);
-    era = 0;
+    stars = List.filled(allLevels.length, 0);
+    gearStep.fillRange(0, gearStep.length, 0);
+    stuff.fillRange(0, stuff.length, 0);
+    wears.clear();
+    newGear.clear();
+    starTaken = List.filled(eras.length, 0);
+    felled.clear();
+    bookTaken.clear();
+    era = stage = 0;
+    losses.clear();
     endless = false;
     arm = hero = road = 0;
     dailyDay = dailyBest = dailyStars = allStars = allKills = allHeads = allBosses = longestStreak = 0;
@@ -337,8 +527,10 @@ class Profile {
   // ---- saving ----
 
   Map<String, dynamic> toJson() => {
-        'v': 2, 'rng': _rng.state, 'gold': gold,
+        'v': 3, 'rng': _rng.state, 'gold': gold,
         'levels': {for (final u in Upgrade.values) u.name: level(u)},
+        'stars': stars, 'stage': stage, 'losses': {for (final e in losses.entries) '${e.key}': e.value}, 'gear': gearStep, 'wears': [...wears.values], 'stuff': stuff, 'newGear': [...newGear],
+        'starTaken': starTaken, 'felled': felled, 'bookTaken': bookTaken,
         'best': best, 'wins': wins, 'era': era, 'road': road, 'endless': endless,
         'arm': arm, 'hero': hero, 'outfits': outfits,
         'arms': [..._boughtArms], 'heroes': [..._boughtHeroes], 'clothes': [..._boughtOutfits],
@@ -348,6 +540,52 @@ class Profile {
         'all': [allStars, allKills, allHeads, allBosses, longestStreak],
         'lang': lang, 'sound': sound, 'vibration': vibration, 'aimLine': aimLine, 'tutorial': tutorialDone, 'dev': dev,
       };
+
+  /// A world he won in one run, before there were levels: a star for each of
+  /// its levels, and the pieces that come with them.
+  void _wholeWorld(int w) {
+    for (final l in allLevels.where((l) => l.world == w && stars[l.index] == 0)) {
+      stars[l.index] = 1;
+      stuff[w] += stuffFirst;
+      final g = gearFrom(l.index);
+      if (g != null) _give(g.id);
+    }
+    wearBest();
+    newGear.removeWhere((i) => !wearing(i));
+  }
+
+  void _loadLevels(Map<String, dynamic> j) {
+    if (j['stars'] is! List) {
+      // before there were levels: the worlds he won stay won, with one star for
+      // each level and the pieces that come with them
+      for (var w = 0; w < eras.length && wins[w] > 0; w++) {
+        _wholeWorld(w);
+      }
+      stage = nextLevel;
+      era = allLevels[stage].world;
+      return;
+    }
+    void into(List<int> to, Object? from) {
+      for (final (i, v) in (from as List).cast<int>().indexed) {
+        if (i < to.length) to[i] = v;
+      }
+    }
+
+    into(stars, j['stars']);
+    into(gearStep, j['gear']);
+    into(stuff, j['stuff']);
+    stage = (j['stage'] as int).clamp(0, allLevels.length - 1);
+    if (!levelOpen(stage)) stage = nextLevel;
+    if (j['starTaken'] is List) into(starTaken, j['starTaken']);
+    for (final (to, from) in [(felled, j['felled']), (bookTaken, j['bookTaken'])]) {
+      if (from is Map) to.addAll({for (final e in from.entries) if (enemies.containsKey(e.key)) e.key as String: e.value as int});
+    }
+    if (j['losses'] case final Map lost) losses.addAll({for (final e in lost.entries) int.parse(e.key as String): e.value as int});
+    for (final i in (j['wears'] as List).cast<int>()) {
+      if (i < gear.length) wear(i);
+    }
+    newGear.addAll((j['newGear'] as List).cast<int>().where((i) => i < gear.length));
+  }
 
   static Profile fromJson(Map<String, dynamic> j) {
     final p = Profile();
@@ -369,6 +607,7 @@ class Profile {
     p.tutorialDone = j['tutorial'] as bool;
     p.dev = j['dev'] as bool;
     p.era = math.min(j['era'] as int, p.erasUnlocked - 1);
+    p._loadLevels(j);
     if (j['v'] == 1) {
       // in the first version the musket got a new look with every five levels:
       // those muskets stay his
@@ -401,4 +640,13 @@ class Profile {
     p.useHero(j['hero'] as int);
     return p;
   }
+}
+
+/// What winning a level brought, for the results.
+class LevelPrize {
+  const LevelPrize({this.gear, this.stuff = 0, this.stars = 0, this.newStars = 0, this.first = false});
+
+  final int? gear;
+  final int stuff, stars, newStars;
+  final bool first;
 }

@@ -25,9 +25,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `bot.dart` (test players). No Flutter imports. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 30 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `bot.dart` (test players). No Flutter imports. |
 | `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`. |
-| `lib/ui` | Home, collection, sheets, cards, pause, results. `kit.dart` holds the look and the screen transitions. |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results. `kit.dart` holds the look and the screen transitions. |
 | `lib/app` | Words in both languages, sound, saving, app state. |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
@@ -37,25 +37,38 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`), then look in `renders/shots`.
+  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`), then look in `renders/shots`.
   `motion` saves 24 pictures, 1/30 s apart, around a bow shot and a gun shot.
 - Several pictures on one sheet: `node tool/sheets/shotsheet.js name 3 660 home_ar home_en …`.
   `strip.js` does the same for numbered pictures, `contact.js` for `assets/images`. They need
   `npm install` in `tool/art` first.
-- Balance: `dart run tool/balance.dart 0` (or `1`, `2` for the other worlds, `weapons`,
-  `heroes`, `road`, `daily`).
+- Balance: `dart run tool/balance.dart whole` plays the whole game with four players, from clumsy
+  to sharp, and prints the tries for every level. Also `road`, `daily`, `weapons`, `heroes`, and
+  `0`, `1`, `2` for a whole world in one run.
 - Rebuild art: `cd tool/art`, `npm install`, `npm run build`. App icons: `node icons.js`.
 - Browser build with the test hook: `flutter build web --dart-define=HOOK=true`, then
   `node tool/serve.js 8321`. The address options are listed in `lib/app/hook.dart`. Never
-  publish a build made with the hook.
+  publish a build made with the hook. The owner plays at the plain address, so test only with
+  options in it: such a page has its own save. Never clear the storage of the plain page.
 - Android builds started by Claude on the Windows PC can fail with "Unable to establish loopback
   connection". Set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<project>/build/tmp` for that
   command and create the folder first.
 
 ## Game
 
-- Three worlds: Desert Raids, The Pearl Coast, Sarawat Heights. Beating a boss opens the next.
-  Then the Endless Road, where enemies get ×1.42 health in every new world.
+- Three worlds with ten levels each: Desert Raids, The Pearl Coast, Sarawat Heights. New enemies
+  come one at a time: runners, birds, a giant (level 5), jumpers or shield men, chargers, and the
+  boss in level 10. Beating a boss opens the next world.
+- Three stars for a level: win, enough enemies beaten with a headshot, nobody came too close. Check
+  the goals with `tool/balance.dart stars`: weak and very strong players must both reach them. 10, 20 and 30 stars of a
+  world bring gold and material.
+- After every loss the enemies of that level get 6% weaker (at most 42%) until he wins it, and he is
+  told.
+- Gear: 18 pieces in three sets (Traveller, Pearl Diver, Mountain Guard). Each comes from one known
+  level, never by chance. Gold and the material of its world improve it, ten steps.
+- The enemy book pays fixed gold for beating enough of each enemy.
+- Bosses get angry at half health and throw or call sooner.
+- Then the Endless Road, where enemies get ×1.42 health in every new world.
 - Five heroes with three outfits each, and eight weapons. Heroes and outfits cost gold or are
   earned, and they are never drawn by chance.
 - Daily Challenge: everybody gets the same hero, weapon and road that day. Three goals in metres
@@ -112,8 +125,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Sound uses Android's game channel, so the volume keys work and the player's own music keeps
   playing.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
-  (musket), knock-back ×0.2, and the enemy mix. Without upgrades a beginner bot gets 57% of the way
-  in era 1 and 59% in era 2. The original design asked for 45–55% and 40–50%.
+  (musket), knock-back ×0.2, and the enemy mix.
+- The owner finished the old game quickly and asked for a harder one. Now the bots need about 45
+  minutes of pure playing (sharp) to 80 (clumsy) for all 30 levels. A boss takes a clumsy player
+  about 4, 8 and 11 tries. Run `tool/balance.dart whole` after every change to the numbers.
 - **No music**, by the owner's decision. Short sound effects only.
 - Movement has no jumps: hands, aim and feet blend between pictures, and
   `test/motion_test.dart` checks it at the highest fire rate for every hero and weapon. Bows
@@ -121,6 +136,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Panels close through `Shown`, screens change through `StarDoor`. Show and hide new panels the
   same way.
 - `game.calm` follows the phone's "reduce motion" setting: no shaking, zoom or slow motion.
+- Pictures of gear, materials and jumping animals were made with ChatGPT, on a green screen, and are
+  in `art/raw/gear` and `art/raw/foes`. Every animal wears a brown leather mask with gold studs.
 - The green-screen sheets for heroes, foes and the mountain world are in `art/raw/heroes`,
   `art/raw/foes` and `art/raw/mountain`. `tool/art/heroes.js` cuts the heroes and paints
   outfits.

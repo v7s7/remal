@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
+import '../core/gear.dart';
 
 /// The pictures. Scenery, enemies and icons load once behind the logo. The
 /// heroes come in 15 outfits, so only those that are needed are kept.
@@ -20,6 +21,7 @@ class Art extends ChangeNotifier {
   static const _icons = [
     'bow', 'chest', 'chest_open', 'clothes', 'coin', 'crit', 'eagle', 'gift', 'glove', 'gold', 'heavy', 'journey', 'lock', 'marksman', 'medal', //
     'net', 'pierce', 'quick', 'rate', 'road', 'sandstorm', 'scroll', 'shield', 'spyglass', 'tent', 'thorns', 'trade', 'twin', 'weapon', 'wind',
+    'bag', 'buckler', 'map', 'star', 'stuff0', 'stuff1', 'stuff2', //
   ];
 
   /// What the game always needs.
@@ -29,6 +31,7 @@ class Art extends ChangeNotifier {
         for (final k in spriteSize.keys)
           if (!k.startsWith('h_')) k,
         for (final i in _icons) 'ic_$i',
+        for (final g in gear) 'ic_gear${g.id}',
         for (final w in weapons) ...['wp_${w.id}', if (w.isBow) 'wb_${w.id}'],
       ];
 

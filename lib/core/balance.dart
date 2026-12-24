@@ -153,6 +153,8 @@ class EraDef {
     required this.tank,
     required this.flyer,
     required this.boss,
+    required this.jumper,
+    required this.shielded,
     this.even = 1,
   });
 
@@ -162,6 +164,9 @@ class EraDef {
   /// Makes the enemies of every world equally tough, for the endless road.
   final double even;
   final String weak, medium, tank, flyer, boss;
+
+  /// They join on the endless road from the second round on.
+  final String jumper, shielded;
 }
 
 const eras = [
@@ -174,6 +179,8 @@ const eras = [
     tank: 'ibex',
     flyer: 'kite',
     boss: 'golem',
+    jumper: 'locust',
+    shielded: 'marine_s',
   ),
   EraDef(
     id: 1,
@@ -184,6 +191,8 @@ const eras = [
     tank: 'brute',
     flyer: 'crow',
     boss: 'captain',
+    jumper: 'crab',
+    shielded: 'marine_s',
     even: 0.92,
   ),
   EraDef(
@@ -195,6 +204,8 @@ const eras = [
     tank: 'bear',
     flyer: 'vulture',
     boss: 'chief',
+    jumper: 'baboon',
+    shielded: 'brute_s',
     even: 0.85,
   ),
 ];
@@ -222,6 +233,9 @@ const double throwEvery = 6.5, windUp = 0.9, rockFlight = 2.0, rockGravity = 260
 /// The captain calls two of his men this often.
 const double callEvery = 8;
 
+/// With half of its health gone a boss gets angry: it throws or calls sooner.
+const double angryAt = 0.5, angryPace = 0.6;
+
 /// Push-back of a normal hit, as a share of the full shove.
 const double shoveMul = 0.2;
 
@@ -237,7 +251,7 @@ const double thornShare = 0.25;
 const double flyerChance = 0.24, tankChance = 0.50, mediumBase = 0.90, mediumGrow = 0.1;
 double mediumChance(double p) => mediumBase + mediumGrow * p;
 
-enum Motion { skitter, bound, trot, stomp, run, walk, fly }
+enum Motion { skitter, bound, trot, stomp, run, walk, fly, hop }
 
 enum Rank { weak, medium, tank, flyer, boss }
 
@@ -252,9 +266,29 @@ class EnemyDef {
     required this.head,
     required this.headR,
     required this.box,
+    this.pic,
+    this.scale = 1,
+    this.leap = 0,
+    this.sway = 9,
+    this.charges = false,
+    this.shield = 0,
   });
 
   final String id;
+
+  /// The picture of another enemy, for giants and men with shields.
+  final String? pic;
+  final double scale;
+
+  /// How high it jumps, and how far a bird swings up and down.
+  final double leap, sway;
+
+  /// Stops, gives a warning and runs.
+  final bool charges;
+
+  /// What his shield takes before it breaks, as a share of his health.
+  final double shield;
+  String get art => 'en_${pic ?? id}';
   final Rank rank;
   final Motion motion;
   final double hp, speed;
@@ -269,8 +303,8 @@ class EnemyDef {
   /// Solid part of the body as shares of the picture: left, top, right, bottom.
   final (double, double, double, double) box;
 
-  double get w => spriteSize['en_$id']!.$1;
-  double get h => spriteSize['en_$id']!.$2;
+  double get w => spriteSize[art]!.$1 * scale;
+  double get h => spriteSize[art]!.$2 * scale;
   bool get flies => rank == Rank.flyer;
   bool get isBoss => rank == Rank.boss;
 
@@ -284,9 +318,9 @@ const Map<String, EnemyDef> enemies = {
   'hyena': EnemyDef('hyena', Rank.medium, Motion.bound,
       hp: 11, speed: 35, gold: 5, head: (0.14, 0.40), headR: 11, box: (0.10, 0.14, 0.92, 0.96)),
   'ibex': EnemyDef('ibex', Rank.tank, Motion.trot,
-      hp: 36, speed: 20, gold: 12, head: (0.20, 0.61), headR: 11, box: (0.16, 0.26, 0.94, 0.97)),
+      hp: 36, speed: 20, gold: 12, head: (0.20, 0.61), headR: 11, box: (0.16, 0.26, 0.94, 0.97), charges: true),
   'kite': EnemyDef('kite', Rank.flyer, Motion.fly,
-      hp: 5, speed: 50, gold: 3, head: (0.30, 0.58), headR: 8, box: (0.26, 0.44, 0.72, 0.86)),
+      hp: 5, speed: 50, gold: 3, head: (0.30, 0.58), headR: 8, box: (0.26, 0.44, 0.72, 0.86), sway: 20),
   'golem': EnemyDef('golem', Rank.boss, Motion.stomp,
       hp: 195, speed: 10, gold: 60, head: (0.41, 0.165), headR: 13.5, box: (0.14, 0.12, 0.86, 1)),
   'corsair': EnemyDef('corsair', Rank.weak, Motion.run,
@@ -296,7 +330,7 @@ const Map<String, EnemyDef> enemies = {
   'brute': EnemyDef('brute', Rank.tank, Motion.stomp,
       hp: 40, speed: 18, gold: 12, head: (0.475, 0.135), headR: 11, box: (0.18, 0.14, 0.88, 1)),
   'crow': EnemyDef('crow', Rank.flyer, Motion.fly,
-      hp: 8, speed: 52, gold: 3, head: (0.22, 0.60), headR: 7.5, box: (0.14, 0.48, 0.72, 0.92)),
+      hp: 8, speed: 52, gold: 3, head: (0.22, 0.60), headR: 7.5, box: (0.14, 0.48, 0.72, 0.92), sway: 15),
   'captain': EnemyDef('captain', Rank.boss, Motion.stomp,
       hp: 220, speed: 11, gold: 80, head: (0.46, 0.165), headR: 13, box: (0.26, 0.12, 0.78, 1)),
   'jackal': EnemyDef('jackal', Rank.weak, Motion.bound,
@@ -304,12 +338,51 @@ const Map<String, EnemyDef> enemies = {
   'wolf': EnemyDef('wolf', Rank.medium, Motion.bound,
       hp: 13, speed: 36, gold: 6, head: (0.13, 0.35), headR: 11, box: (0.10, 0.12, 0.88, 0.96)),
   'bear': EnemyDef('bear', Rank.tank, Motion.trot,
-      hp: 42, speed: 19, gold: 14, head: (0.13, 0.41), headR: 13, box: (0.10, 0.08, 0.95, 0.97)),
+      hp: 42, speed: 19, gold: 14, head: (0.13, 0.41), headR: 13, box: (0.10, 0.08, 0.95, 0.97), charges: true),
   'vulture': EnemyDef('vulture', Rank.flyer, Motion.fly,
-      hp: 7, speed: 50, gold: 4, head: (0.09, 0.64), headR: 7.5, box: (0.10, 0.40, 0.70, 0.92)),
+      hp: 7, speed: 50, gold: 4, head: (0.09, 0.64), headR: 7.5, box: (0.10, 0.40, 0.70, 0.92), sway: 30),
   'chief': EnemyDef('chief', Rank.boss, Motion.stomp,
       hp: 235, speed: 10.5, gold: 100, head: (0.44, 0.24), headR: 13, box: (0.16, 0.18, 0.86, 1)),
+  // they crouch and leap: hard to hit in the air
+  'locust': EnemyDef('locust', Rank.medium, Motion.hop,
+      hp: 6, speed: 38, gold: 4, head: (0.16, 0.43), headR: 8, box: (0.10, 0.28, 0.90, 0.80), leap: 110),
+  'crab': EnemyDef('crab', Rank.medium, Motion.hop,
+      hp: 12, speed: 32, gold: 5, head: (0.43, 0.37), headR: 8.5, box: (0.05, 0.08, 0.92, 0.88), leap: 70),
+  'baboon': EnemyDef('baboon', Rank.medium, Motion.hop,
+      hp: 14, speed: 38, gold: 6, head: (0.25, 0.39), headR: 9, box: (0.12, 0.10, 0.88, 0.88), leap: 100),
+  // men behind a shield: headshots go past it
+  'marine_s': EnemyDef('marine_s', Rank.medium, Motion.walk,
+      hp: 14, speed: 24, gold: 7, head: (0.44, 0.105), headR: 10, box: (0.10, 0.12, 0.86, 1), pic: 'marine', shield: 0.9),
+  'brute_s': EnemyDef('brute_s', Rank.tank, Motion.stomp,
+      hp: 34, speed: 18, gold: 15, head: (0.475, 0.135), headR: 11, box: (0.18, 0.14, 0.88, 1), pic: 'brute', shield: 0.7),
+  // giants, in the middle of every world
+  'big_ibex': EnemyDef('big_ibex', Rank.tank, Motion.trot,
+      hp: 105, speed: 17, gold: 35, head: (0.20, 0.61), headR: 17, box: (0.16, 0.26, 0.94, 0.97), pic: 'ibex', scale: 1.6, charges: true),
+  'big_brute': EnemyDef('big_brute', Rank.tank, Motion.stomp,
+      hp: 125, speed: 15, gold: 45, head: (0.475, 0.135), headR: 16, box: (0.18, 0.14, 0.88, 1), pic: 'brute', scale: 1.4, shield: 0.4),
+  'big_bear': EnemyDef('big_bear', Rank.tank, Motion.trot,
+      hp: 140, speed: 16, gold: 55, head: (0.13, 0.41), headR: 19, box: (0.10, 0.08, 0.95, 0.97), pic: 'bear', scale: 1.5, charges: true),
 };
+
+/// A jump: how long one takes, and how much of it he crouches on the ground.
+const double hopEvery = 1.5, hopRest = 0.4;
+
+/// A charge: the warning, the run, how much faster, and the pause after it. A
+/// headshot stops it.
+const double chargeWarn = 0.8, chargeRun = 1.0, chargeSpeed = 5.5, chargeEvery = 4.5, chargeFrom = 620;
+
+/// Strong ones on the endless road, from the second round on: every so many
+/// enemies, with this much more health and gold.
+const int strongEvery = 6;
+const double strongHp = 2.5, strongGold = 3;
+
+/// How much tougher every level is than the one before, in each world. He grows
+/// fast at first and slower later, and so do they.
+const levelGrow = [1.215, 1.10, 1.045];
+
+/// After every loss in a row the enemies of a level have this much less
+/// health, but never less than [easeLeast].
+const double easeStep = 0.06, easeLeast = 0.58;
 
 /// Seconds an enemy lights up after a hit.
 const double hitFlash = 0.12;
@@ -363,6 +436,7 @@ int? nextBowLevel(int level) {
 const giftDays = [20, 30, 45, 60, 80, 110, 160];
 int giftAmount(int day, int erasUnlocked) => (giftDays[(day - 1) % 7] * (1 + 0.5 * (erasUnlocked - 1))).round();
 int winBonus(int era) => 25 + 25 * era;
+int levelGold(int level, {required bool first}) => ((first ? 20 : 6) * (1 + 0.18 * level)).round();
 
 /// Treasure is earned, never left to chance: every tenth enemy drops a chest,
 /// and ten headshots in a row bring a golden one.

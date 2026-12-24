@@ -20,7 +20,7 @@ import 'scenery.dart';
 import 'shapes.dart';
 import 'spring.dart';
 
-enum Shout { boss, streak, best, wind, treasure, mission, head, world }
+enum Shout { boss, streak, best, wind, treasure, mission, head, world, fresh }
 
 /// Big words over the fight.
 class Banner {
@@ -54,6 +54,9 @@ class _Stuck {
 /// swings into place again.
 class _Feel {
   final Spring lean = Spring(760, 17);
+
+  /// His shield gives way to a hit.
+  final Spring shield = Spring(900, 22);
 
   /// The health bar follows his real health a little later.
   double bar = 1;
@@ -151,7 +154,7 @@ class RunGame extends Game {
   final Map<int, _Feel> _feel = {};
 
   double _t = 0, _turned = 0, _saveIn = 3, _endT = 0, _lastScroll = 0, _pour = 0, _spill = 0;
-  int _hash = 0, _percent = 0;
+  int _hash = 0;
 
   /// A boulder makes him let go of the string. His arms go back in a moment, not
   /// at once: where they were, and 1-0 how much of that is left.
@@ -168,7 +171,7 @@ class RunGame extends Game {
   set light(bool v) => fx.light = v;
   bool get _bow => sim.arm.isBow;
   bool get ended => sim.phase == Phase.won || sim.phase == Phase.lost;
-  Creature _creature(String id) => _creatures.putIfAbsent(id, () => Creature(enemies[id]!, art['en_$id']));
+  Creature _creature(String id) => _creatures.putIfAbsent(id, () => Creature(enemies[id]!, art[enemies[id]!.art]));
 
   double get baseY => h - 92 - (h - stageH) * 0.3;
 
@@ -299,6 +302,7 @@ class RunGame extends Game {
       f.x = e.x;
       f.away *= math.exp(-9 * dt);
       f.lean.move(dt);
+      f.shield.move(dt);
       f.bar += (e.hp / e.maxHp - f.bar) * (1 - math.exp(-5 * dt));
       final every = switch (e.def.motion) { Motion.bound => 0.62, Motion.trot => 0.42, Motion.run => 0.36, _ => 0.0 };
       if (every == 0) continue;
@@ -311,7 +315,7 @@ class RunGame extends Game {
 
   void _refreshHud() {
     final b = sim.boss;
-    final now = Object.hash(sim.phase, sim.gold.round(), sim.kills, sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
+    final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
         b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), lesson, held, (coinPulse * 5).ceil());
     if (now != _hash) {
       _hash = now;
@@ -394,12 +398,42 @@ class RunGame extends Game {
             app.buzz(3);
           }
         case Ev.boss:
-          _say(Shout.boss, app.s.enemyName(e.id), sim.endless ? app.s.bossOnRoad : app.s.bossGoal);
+          _say(Shout.boss, app.s.enemyName(e.id), !enemies[e.id]!.isBoss ? app.s.enemyTip(e.id) : (sim.endless ? app.s.bossOnRoad : app.s.bossGoal));
           app.sfx.play('boss');
           app.buzz(3);
+        case Ev.fresh:
+          _say(Shout.fresh, app.s.enemyName(e.id), app.s.enemyTip(e.id));
+          app.sfx.play('knock', volume: 0.8);
+        case Ev.warn:
+          fx.word('!', e.x - e.foe!.def.w * 0.3, e.y + 16, size: 40, color: const Color(0xFFFF6A3D));
+          fx.dust(e.x + e.foe!.def.w * 0.3, sim.groundAt(e.x), 0.4);
+          app.sfx.play('grit', volume: 0.7);
+        case Ev.charge:
+          fx.dust(e.x + e.foe!.def.w * 0.4, sim.groundAt(e.x), 0.8);
+          app.sfx.play('whoosh', volume: 0.6);
+          _shake(1.6);
+        case Ev.clang:
+          fx.specks(e.x, e.y, 6, const Color(0xFFFFE28A), 130);
+          _feel[e.foe!.uid]?.shield.push(5);
+          app.sfx.play('clang', volume: 0.7);
+        case Ev.shieldBreak:
+          fx.crumbs(e.x, e.y);
+          app.sfx.play('crack', volume: 0.8);
+          app.buzz(1);
+          _shake(1.4);
         case Ev.falcon || Ev.net:
           _flights.add(_Flight(e.foe!, net: e.type == Ev.net));
           app.sfx.play('whoosh', volume: 0.7);
+        case Ev.land:
+          if (e.x > stageW) break;
+          fx.dust(e.x, sim.groundAt(e.x), 0.25);
+          app.sfx.play('land', volume: 0.5);
+        case Ev.angry:
+          fx.word(app.s.angry, e.x, e.y + 16, size: 26, color: const Color(0xFFFF6A3D));
+          fx.dust(e.x, sim.groundAt(e.x), 1);
+          app.sfx.play('boss', volume: 0.8);
+          app.buzz(2);
+          _shake(5);
         case Ev.windUp:
           if (!_rockTold) _say(Shout.head, app.s.shootRock);
           _rockTold = true;
@@ -456,7 +490,7 @@ class RunGame extends Game {
           _leftAt = _progress;
           scenery = Scenery(art, sim.era.id);
           _fade = 0;
-          _say(Shout.world, app.s.eraName(sim.era.id), app.s.tougher);
+          _say(Shout.world, app.s.eraName(sim.era.id), sim.round > 1 ? app.s.round(sim.round) : app.s.tougher);
           app.sfx.play('explosion', volume: 0.9);
           app.sfx.play('levelup', volume: 0.9);
           app.buzz(3);
@@ -464,7 +498,9 @@ class RunGame extends Game {
           _slow = 0.7;
           if (daily == null) _spill = 1.7;
         case Ev.win:
-          _result = app.finishRunAfter(() => _mission(MissionKind.bosses, 1));
+          _result = app.finishRunAfter(() {
+            if (enemies[e.id]?.isBoss ?? false) _mission(MissionKind.bosses, 1);
+          });
           app.sfx.play('explosion', volume: 0.9);
           app.sfx.play('win', volume: 0.9);
           app.buzz(3);
@@ -485,11 +521,6 @@ class RunGame extends Game {
       _say(Shout.treasure, app.s.starWon, app.s.metres(d.goals[stars - 1]));
       app.sfx.play('mission');
       app.buzz(3);
-    }
-    final p = (sim.progress * 100).floor();
-    if (p > _percent && !ended && !sim.endless) {
-      _percent = p;
-      _mission(MissionKind.distance, p);
     }
   }
 
@@ -745,10 +776,12 @@ class RunGame extends Game {
     c.translate(sx(ex), sy(base) + (d.flies ? 0 : 2));
     final lean = _feel[e.uid]?.lean.at ?? 0;
     c.rotate(Creature.rock(e) + 0.05 * e.lifting + 0.62 * lean);
-    c.scale(1 - 0.9 * lean, 1 + 0.55 * lean);
+    final press = Creature.press(e);
+    c.scale(1 - 0.9 * lean + 0.6 * press, 1 + 0.55 * lean - press);
     final boulder = d.throws && sim.phase == Phase.running ? _boulderOf(e) : null;
     if (boulder != null && d.id == 'chief') _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
-    _creature(d.id).draw(c, e.step, e.seed, flash: (e.flash / hitFlash).clamp(0, 1));
+    _creature(d.id).draw(c, e.step, e.seed, flash: (e.flash / hitFlash).clamp(0, 1), tint: e.strong || e.angry ? _strongTint : null);
+    if (e.shield > 0) _shield(c, e);
     if (boulder != null && d.id != 'chief') _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
     for (final (ax, ay, a) in _inFoe[e.uid] ?? const <(double, double, double)>[]) {
       _arrow(c, ax, -ay, a, sink: 0.7);
@@ -757,6 +790,19 @@ class RunGame extends Game {
     if (e.net > 0) _net(c, e);
     c.restore();
     if (!d.isBoss && e.hp < e.maxHp) _bar(c, sx(ex), sy(base) - d.h - (d.id == 'ibex' ? 6 : 9), math.max(30, d.w * 0.5), e.hp / e.maxHp, _feel[e.uid]?.bar ?? 0);
+  }
+
+  static const _strongTint = ColorFilter.mode(Color(0x4DD42A10), BlendMode.srcATop);
+
+  /// A round shield in front of him. It gives way a little to every hit.
+  void _shield(Canvas c, Enemy e) {
+    final d = e.def, size = math.min(56.0, d.h * 0.5), push = _feel[e.uid]?.shield.at ?? 0;
+    c.save();
+    c.translate(-d.w * 0.3 + 60 * push, -d.h * 0.47);
+    c.rotate(0.05 * math.sin(e.step * 5) + 1.6 * push);
+    c.scale(0.86, 1);
+    _image(c, 'ic_buckler', Rect.fromCenter(center: Offset.zero, width: size, height: size));
+    c.restore();
   }
 
   /// Where a giant holds his boulder, from his feet, and its size. The chief

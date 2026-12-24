@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -8,6 +9,8 @@ import 'package:rimal2/app/sfx.dart';
 import 'package:rimal2/app/store.dart';
 import 'package:rimal2/app/strings.dart';
 import 'package:rimal2/core/balance.dart';
+import 'package:rimal2/core/gear.dart';
+import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/daily.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
@@ -271,8 +274,10 @@ void main() {
       ..lang = 'en'
       ..gold = 1100);
     Finder card(String name) => find.bySemanticsLabel(name).last;
-    await t.tap(find.text('Heroes & weapons').last);
+    await t.tap(find.text('My gear').last);
     await p.run(0.5);
+    await t.tap(find.text('Heroes').last);
+    await p.run(0.3);
     expect(find.text('In use'), findsWidgets);
     // not his yet: its outfits can be looked at, but the hero comes first
     await t.tap(card('The Falconer'));
@@ -341,7 +346,8 @@ void main() {
     await p.run(0.4);
     expect(p.app.sim, isNull);
     expect(p.app.profile.era, 0);
-    p.app.profile.wins[0] = 1;
+    p.app.profile.reach(10);
+    p.app.profile.chooseLevel(9);
     p.app.changed();
     await p.run(0.2);
     await t.tap(find.bySemanticsLabel('Next world').last);
@@ -433,7 +439,7 @@ void main() {
     await p.close();
   });
 
-  for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 8), (1, 'ar', 8), (1, 'en', 0), (2, 'en', 10), (2, 'ar', 0)]) {
+  for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 17), (1, 'ar', 21), (1, 'en', 0), (2, 'en', 25), (2, 'ar', 0)]) {
     testWidgets('a bot plays a whole run: era ${era + 1}, $lang, upgrades $level', (t) async {
       final p = await Player.open(t, ratio: 1, bot: 0.8, setup: (p) => p
         ..lang = lang
@@ -441,7 +447,9 @@ void main() {
         ..era = era
         ..grant(arm: [0, firstGun, 7][era], hero: [0, falconer, knight][era])
         ..levels[Upgrade.weapon] = level
-        ..levels[Upgrade.rate] = level);
+        ..levels[Upgrade.rate] = math.min(level, maxRateLevel)
+        // the last level of the world, with its boss
+        ..reach(era * levelsPerWorld + 9, step: level == 0 ? 1 : 6));
       final gold = p.app.profile.gold;
       p.app.newRun(seed: 11 + era);
       await p.run(0.2);
@@ -453,8 +461,8 @@ void main() {
       expect(sky.r + sky.g + sky.b, greaterThan(0.59), reason: 'the painting must still be behind the results');
       expect(sim.phase, level == 0 ? Phase.lost : Phase.won);
       expect(p.app.profile.gold, greaterThan(gold));
-      expect(find.text(p.app.s.cont), findsWidgets);
-      await t.tap(find.text(p.app.s.cont).last);
+      expect(find.text(level == 0 ? p.app.s.tryAgain : p.app.s.home), findsWidgets);
+      await t.tap(find.text(p.app.s.home).last);
       await p.run(0.6);
       expect(p.app.sim, isNull);
       expect(p.app.saved, isNull);
@@ -479,6 +487,18 @@ void main() {
           await t.tap(find.text(name).last);
           await p.run(0.4);
           if (name == p.app.s.collection) {
+            for (var i = 0; i < gear.length; i++) {
+              await t.tap(find.bySemanticsLabel(p.app.s.gearName(i)).last);
+              await p.run(0.05);
+            }
+            await t.tap(find.text(p.app.s.enemiesHere).last);
+            await p.run(0.05);
+            for (final id in enemies.keys) {
+              await t.tap(find.bySemanticsLabel(p.app.s.enemyName(id)).last);
+              await p.run(0.05);
+            }
+            await t.tap(find.text(p.app.s.heroesTab).last);
+            await p.run(0.05);
             for (var i = 0; i < heroes.length; i++) {
               await t.tap(find.bySemanticsLabel(p.app.s.heroName(i)).last);
               await p.run(0.05);
@@ -493,6 +513,18 @@ void main() {
           await t.binding.handlePopRoute();
           await p.run(0.1);
         }
+        await t.tap(find.text(p.app.s.map).last);
+        await p.run(0.4);
+        for (var w = 0; w < eras.length; w++) {
+          for (var i = w * levelsPerWorld; i < (w + 1) * levelsPerWorld; i++) {
+            await t.tap(find.bySemanticsLabel(p.app.s.levelName(i)).last);
+            await p.run(0.05);
+          }
+          if (w < 2) await t.tap(find.bySemanticsLabel(p.app.s.nextWorld).last);
+          await p.run(0.1);
+        }
+        await t.binding.handlePopRoute();
+        await p.run(0.3);
         for (var i = 0; i < 3; i++) {
           await t.tap(find.bySemanticsLabel(p.app.s.nextWorld).last);
           await p.run(0.4);
@@ -645,6 +677,7 @@ void main() {
       await p.run(0.5);
       p.app.sim!.choose(p.app.sim!.offer.first);
       expect(p.game.calm, isTrue);
+      p.app.sim!.spawnIn = 99;
       p.game.banner.value = Banner(Shout.wind, 'HELLO');
       await p.run(1);
       final fade = t.widget<Opacity>(find.ancestor(of: find.text('HELLO').last, matching: find.byType(Opacity)).first);

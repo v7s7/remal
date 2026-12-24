@@ -1,4 +1,5 @@
 import '../core/balance.dart';
+import '../core/gear.dart';
 import '../core/profile.dart';
 
 /// All text in the game, in English and Arabic.
@@ -43,6 +44,7 @@ class S {
   String bestRoad(int m) => _t('Best: ${metres(m)}', 'أفضل مسافة: ${metres(m)}');
   String metres(int m) => _t('$m m', '$m م');
   String continueRun(int era, int p) => _t('Continue: ${eraName(era)} $p%', 'متابعة: ${eraName(era)} $p%');
+  String continueLevel(int i) => _t('Continue: ${levelIn(i)}', 'متابعة: ${levelIn(i)}');
   String continueRoad(int m) => _t('Continue: $road ${metres(m)}', 'متابعة: $road ${metres(m)}');
 
   String eraName(int e) => switch (e) {
@@ -54,7 +56,7 @@ class S {
   String get nextWorld => _t('Next world', 'العالم التالي');
   String get previousWorld => _t('Previous world', 'العالم السابق');
   String get road => _t('Endless Road', 'الطريق بلا نهاية');
-  String get roadText => _t('How far can you go?', 'إلى أين تصل؟');
+  String get roadText => _t('How far?', 'إلى أين تصل؟');
   String get tougher => _t('The enemies get tougher', 'الأعداء صاروا أقوى');
 
   String upgradeName(Upgrade u) => switch (u) {
@@ -65,7 +67,7 @@ class S {
 
   // ---- heroes and weapons ----
 
-  String get collection => _t('Heroes & weapons', 'الأبطال والأسلحة');
+  String get collection => _t('My gear', 'عتادي');
   String get heroesTab => _t('Heroes', 'الأبطال');
   String get weaponsTab => _t('Weapons', 'الأسلحة');
   String get outfits => _t('Outfits', 'الأزياء');
@@ -138,8 +140,117 @@ class S {
         'bear' => _t('Bear', 'الدب'),
         'vulture' => _t('Vulture', 'النسر'),
         'chief' => _t('Bandit Chief', 'زعيم قطّاع الطرق'),
+        'locust' => _t('Giant Locust', 'الجرادة العملاقة'),
+        'crab' => _t('Reef Crab', 'سلطعون الشعاب'),
+        'baboon' => _t('Baboon', 'قرد الرُّبّاح'),
+        'marine_s' => _t('Shield Marine', 'البحّار ذو الترس'),
+        'brute_s' => _t('Shield Clubman', 'صاحب الترس'),
+        'big_ibex' => _t('Great Ibex', 'الوعل العملاق'),
+        'big_brute' => _t('Giant Clubman', 'العملاق صاحب الهراوة'),
+        'big_bear' => _t('Great Bear', 'الدب العملاق'),
         _ => _t('Crow', 'الغراب'),
       };
+
+  /// One line of help the first time an enemy shows up.
+  String enemyTip(String id) => switch (id) {
+        'scorpion' => _t('Small and close to the ground', 'صغيرة وقريبة من الأرض'),
+        'hyena' => _t('Fast. Aim ahead of it', 'سريع، صوّب أمامه'),
+        'kite' => _t('It flies. Aim higher', 'تطير، ارفع التصويب'),
+        'crow' => _t('Up and down in the air', 'يعلو ويهبط في الهواء'),
+        'vulture' => _t('It dives and climbs', 'ينقضّ ثم يرتفع'),
+        'locust' => _t('It jumps! Shoot when it lands', 'تقفز! أصبها حين تنزل'),
+        'crab' || 'baboon' => _t('It jumps! Shoot when it lands', 'يقفز! أصبه حين ينزل'),
+        'ibex' || 'bear' || 'big_ibex' || 'big_bear' => _t('It stops, then charges. Shoot the head!', 'يتوقف ثم يهجم، أصب رأسه!'),
+        'corsair' => _t('He runs straight at you', 'يركض نحوك مباشرة'),
+        'marine' => _t('Slow, but strong', 'بطيء لكنه قوي'),
+        'marine_s' || 'brute_s' || 'big_brute' => _t('A shield! Shoot over it, at the head', 'معه ترس! صوّب فوقه على الرأس'),
+        'brute' => _t('Many hits, or a few to the head', 'يحتاج إصابات كثيرة، أو قليلة في الرأس'),
+        'jackal' => _t('They come in groups', 'تأتي في جماعات'),
+        'wolf' => _t('Very fast', 'سريع جدًا'),
+        'golem' || 'chief' => _t('Shoot the boulders out of the air', 'أصب الصخور وهي في الهواء'),
+        'captain' => _t('He calls his men again and again', 'ينادي رجاله مرة بعد مرة'),
+        _ => '',
+      };
+
+  // ---- the enemy book ----
+
+  String meetIn(String id, int level) => _t('Meet it in ${levelIn(level)}', '${const {'locust', 'kite', 'scorpion'}.contains(id) ? 'تلقاها' : 'تلقاه'} في ${levelIn(level)}');
+  String beatMore(int n) => _t('Beat $n more', 'اهزم $n بعد');
+  String get angry => _t('He is angry!', 'لقد غضب!');
+  String easier(int p) => _t('Next try: enemies $p% weaker', 'المحاولة القادمة: الأعداء أضعف $p%');
+
+  // ---- levels ----
+
+  String levelName(int i) => _t('Level ${i % 10 + 1}', 'المرحلة ${i % 10 + 1}');
+  String levelIn(int i) => _t('${eraName(i ~/ 10)} · Level ${i % 10 + 1}', '${eraName(i ~/ 10)} · المرحلة ${i % 10 + 1}');
+  String get map => _t('Levels', 'المراحل');
+  String round(int n) => _t('Round $n', 'الجولة $n');
+  String get goalWin => _t('Win the level', 'اكسب المرحلة');
+  String goalHeads(int n) => _t('Beat $n with a headshot', 'اهزم ${count(n, 'عدوًا واحدًا', 'عدوين', 'أعداء', 'عدوًا', 'عدو')} بإصابة رأس');
+  String goalNear(int m) => _t('Nobody closer than ${metres(m)}', 'لا يقترب أحد أكثر من ${metres(m)}');
+  String get enemiesHere => _t('Enemies', 'الأعداء');
+  String get firstPrize => _t('First win', 'أول فوز');
+  String get locked => _t('Win the level before it', 'اكسب المرحلة التي قبلها');
+  String get levelWon => _t('LEVEL WON!', 'فزت بالمرحلة!');
+  String get next => _t('Next level', 'المرحلة التالية');
+  String get closest => _t('Closest', 'أقرب عدو');
+  String almost(int p) => _t('Only $p% was left!', 'بقي $p% فقط!');
+  String get levelBonus => _t('Level bonus', 'مكافأة المرحلة');
+  String newEnemy(String id) => _t('New: ${enemyName(id)}', 'جديد: ${enemyName(id)}');
+
+  // ---- gear ----
+
+  String get gearTitle => _t('Gear', 'العتاد');
+  String slotName(Slot s) => switch (s) {
+        Slot.quiver => _t('Quiver', 'الجعبة'),
+        Slot.boots => _t('Boots', 'الحذاء'),
+        Slot.guard => _t('Arm guard', 'واقي الذراع'),
+        Slot.skin => _t('Water skin', 'القِربة'),
+        Slot.glass => _t('Spyglass', 'المنظار'),
+        Slot.vest => _t('Vest', 'الصديرية'),
+      };
+  String setName(int w) => switch (w) {
+        0 => _t('Traveller', 'الرحّالة'),
+        1 => _t('Pearl Diver', 'الغوّاص'),
+        _ => _t('Mountain Guard', 'حارس الجبل'),
+      };
+  String gearName(int i) => _t(
+      '${setName(gear[i].world)} ${slotName(gear[i].slot).toLowerCase()}',
+      '${switch (gear[i].slot) { Slot.quiver => 'جعبة', Slot.boots => 'حذاء', Slot.guard => 'واقي', Slot.skin => 'قِربة', Slot.glass => 'منظار', Slot.vest => 'صديرية' }} ${setName(gear[i].world)}');
+  String gearText(Slot s, double v) {
+    final p = '${(v * 100).round()}%';
+    return switch (s) {
+      Slot.quiver => _t('+$p damage', '+$p ضرر'),
+      Slot.boots => _t('+$p faster powers', '+$p سرعة القوى'),
+      Slot.guard => _t('+$p fire rate', '+$p سرعة رمي'),
+      Slot.skin => _t('+$p gold', '+$p ذهب'),
+      Slot.glass => _t('+$p headshot damage', '+$p ضرر الرأس'),
+      Slot.vest => _t('$p shorter dizziness', 'دوار أقصر $p'),
+    };
+  }
+
+  String get vestExtra => _t('Step 5: one more Second Wind', 'الدرجة 5: نَفَس ثانٍ إضافي');
+  String setText(int pieces) => switch (pieces) {
+        2 => _t('2: +10% gold', 'قطعتان: +10% ذهب'),
+        4 => _t('4: +15% damage', '4 قطع: +15% ضرر'),
+        _ => _t('6: extra power at the start', '6 قطع: قوة إضافية في البداية'),
+      };
+  String stuffName(int w) => switch (w) {
+        0 => _t('Leather', 'جلد'),
+        1 => _t('Pearls', 'لؤلؤ'),
+        _ => _t('Iron', 'حديد'),
+      };
+  String gearWhere(int level) => _t('Win ${eraName(level ~/ 10)}, level ${level % 10 + 1}', 'اكسب ${eraName(level ~/ 10)}، المرحلة ${level % 10 + 1}');
+  String step(int n) => _t('Step $n', 'الدرجة $n');
+  String get improve => _t('Improve', 'طوّر');
+  String get wear => _t('Wear', 'البس');
+  String get takeOff => _t('Take off', 'اخلع');
+  String get worn => _t('Worn', 'ملبوس');
+  String get wearBest => _t('Wear the best', 'البس الأفضل');
+  String get newGear => _t('New gear!', 'عتاد جديد!');
+  String get notYours => _t('Not yours yet', 'ليس عندك بعد');
+  String get showLevel => _t('Show the level', 'أين المرحلة؟');
+  String get again => _t('Every win', 'كل فوز');
   String get bossGoal => _t('Defeat it to win the era', 'اهزمه لتفوز بالعصر');
   String get bossOnRoad => _t('Defeat it to go on', 'اهزمه لتُكمل الطريق');
   String get shootRock => _t('Shoot the boulder!', 'أصب الصخرة قبل أن تصل!');
@@ -197,19 +308,20 @@ class S {
   String get distance => _t('Distance', 'المسافة');
   String get kills => _t('Defeated', 'المهزومون');
   String get headshots => _t('Headshots', 'إصابات الرأس');
+  String get byHead => _t('By headshot', 'بإصابة رأس');
   String get bestStreak => _t('Best streak', 'أفضل سلسلة');
   String shortOfBest(int p) => _t('Only $p% short of your best!', 'كنت على بُعد $p% فقط من أفضل نتيجة!');
   String metresShort(int m) => _t('Only ${metres(m)} short of your best!', 'كنت على بُعد ${metres(m)} فقط من أفضل نتيجة!');
   String bossLeft(String id, int p) => _t('The ${enemyName(id)} had only $p% health left!', 'لم يبقَ لدى ${enemyName(id)} سوى $p% من صحته!');
   String canAfford(Upgrade u, int l) => _t('You can afford ${upgradeName(u)} Lv $l now!', 'يمكنك الآن شراء ${upgradeName(u)} مستوى $l!');
-  String moreGold(int n, Upgrade u, int l) => _t('Only $n more gold for ${upgradeName(u)} Lv $l', 'بقي $n ذهب فقط لشراء ${upgradeName(u)} مستوى $l');
+  String moreGold(int n, Upgrade u, int l) => _t('Only $n more gold for ${upgradeName(u)} Lv $l', 'ينقصك $n من الذهب لشراء ${upgradeName(u)} مستوى $l');
   String get missionDone => _t('Mission complete!', 'اكتملت المهمة!');
 
   String mission(MissionKind k, int n) => switch (k) {
         MissionKind.kills => _t('Defeat $n enemies', 'اهزم ${count(n, 'عدوًّا واحدًا', 'عدوّين', 'أعداء', 'عدوًّا', 'عدو')}'),
         MissionKind.headshots => _t('Land $n headshots', 'أصب ${count(n, 'رأسًا واحدًا', 'رأسين', 'رؤوس', 'رأسًا', 'رأس')}'),
         MissionKind.streak => _t('Reach a $n× headshot streak', 'أصب ${count(n, 'رأسًا', 'رأسين متتاليين', 'رؤوس متتالية', 'رأسًا على التوالي', 'رأس على التوالي')}'),
-        MissionKind.distance => _t('Reach $n% of the way', 'اقطع $n% من الطريق'),
+        MissionKind.levels => _t(n == 1 ? 'Win a level' : 'Win $n levels', 'اكسب ${count(n, 'مرحلة واحدة', 'مرحلتين', 'مراحل', 'مرحلة', 'مرحلة')}'),
         MissionKind.bosses => _t(n == 1 ? 'Defeat a boss' : 'Defeat $n bosses', 'اهزم ${count(n, 'زعيمًا واحدًا', 'زعيمين', 'زعماء', 'زعيمًا', 'زعيم')}'),
         MissionKind.power => _t('Reach power level $n', 'صِل إلى مستوى القوة $n'),
       };
@@ -233,7 +345,7 @@ class S {
   String get starsLabel => _t('Stars', 'النجوم');
   String get bossesLabel => _t('Bosses beaten', 'الزعماء المهزومون');
 
-  String get giftTitle => _t('Daily caravan', 'قافلة اليوم');
+  String get giftTitle => _t('Daily gift', 'هدية اليوم');
   String day(int n) => _t('Day $n', 'اليوم $n');
   String get claim => _t('Claim', 'استلم');
   String get claimed => _t('Come back tomorrow', 'عُد إلينا غدًا');

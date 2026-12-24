@@ -1,8 +1,10 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps, levels)
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/balance.dart';
+import 'package:rimal2/core/gear.dart';
+import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
@@ -23,8 +25,9 @@ void main() {
           p.era = era;
           p.best[era] = 0.62;
           p.grant(arm: [1, 4, 6][era], hero: [0, 2, 4][era], outfit: [0, 1, 0][era]);
-          p.levels[Upgrade.weapon] = 5 + era;
-          p.levels[Upgrade.rate] = 3 + era;
+          p.levels[Upgrade.weapon] = 13 + 4 * era;
+          p.levels[Upgrade.rate] = 12;
+          p.reach(era * levelsPerWorld + 9, step: 4);
         });
         p.app.newRun(seed: 21);
         await p.run(0.2);
@@ -33,7 +36,7 @@ void main() {
         await p.shot('run${era}_a');
         await p.run(60, until: () => sim.kills > 3 && sim.foes.any((e) => e.x < 620));
         await p.shot('run${era}_b');
-        await p.run(60, until: () => sim.time > sim.era.length * 0.62 && sim.foes.length > 2);
+        await p.run(60, until: () => sim.time > sim.length * 0.62 && sim.foes.length > 2);
         await p.shot('run${era}_c');
         await p.run(60, until: () => sim.boss != null);
         await p.run(0.9);
@@ -67,6 +70,84 @@ void main() {
     p.missions = [Mission(MissionKind.kills, 1, 14), Mission(MissionKind.streak, 0, 3), Mission(MissionKind.bosses, 0)];
   }
 
+  // levels, the map, his gear, and the enemies that jump, charge and hide
+  if (_set == 'levels') {
+    for (final lang in ['ar', 'en']) {
+      testWidgets('map $lang', (t) async {
+        final p = await Player.open(t, setup: (p) {
+          rich(p);
+          p.lang = lang;
+          p.reach(17, step: 3);
+          p.gearStep[7] = 0;
+          p.wears.remove(Slot.boots);
+          p.gearStep[6] = 5;
+          p.newGear.add(8);
+          p.felled.addAll({'scorpion': 212, 'hyena': 64, 'kite': 31, 'locust': 18, 'ibex': 9, 'big_ibex': 1, 'golem': 2, 'corsair': 44, 'marine': 12});
+          p.bookTaken.addAll({'scorpion': 2, 'hyena': 1});
+        });
+        await p.shot('home_$lang');
+        await t.tap(find.text(p.app.s.map).last);
+        await p.run(0.8);
+        await p.shot('map_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.nextWorld).last);
+        await p.run(0.5);
+        await p.shot('map_closed_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.close).last);
+        await p.run(0.4);
+        await t.tap(find.text(p.app.s.collection).last);
+        await p.run(0.8);
+        await p.shot('gear_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.gearName(6)).last);
+        await p.run(0.3);
+        await p.shot('gear_worn_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.gearName(16)).last);
+        await p.run(0.3);
+        await p.shot('gear_closed_$lang');
+        await t.tap(find.text(p.app.s.enemiesHere).last);
+        await p.run(0.5);
+        await p.shot('book_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.enemyName('golem')).last);
+        await p.run(0.5);
+        await p.shot('book_boss_$lang');
+        await t.tap(find.bySemanticsLabel(p.app.s.enemyName('vulture')).last);
+        await p.run(0.5);
+        await p.shot('book_closed_$lang');
+        await t.tap(find.text(p.app.s.showLevel).last);
+        await p.run(0.8);
+        await t.tap(find.bySemanticsLabel(p.app.s.previousWorld).last);
+        await p.run(0.3);
+        await t.tap(find.bySemanticsLabel(p.app.s.previousWorld).last);
+        await p.run(0.5);
+        await p.shot('map_prize_$lang');
+        await p.close();
+      });
+    }
+    for (final (at, id) in [(5, 'locust'), (7, 'ibex'), (4, 'big_ibex'), (13, 'crab'), (15, 'marine_s'), (14, 'big_brute'), (23, 'baboon'), (24, 'big_bear')]) {
+      testWidgets('level $at $id', (t) async {
+        final p = await Player.open(t, bot: 0.35, setup: (p) => p
+          ..lang = at.isEven ? 'en' : 'ar'
+          ..reach(at)
+          ..dev = true
+          ..levels[Upgrade.weapon] = 3 + at ~/ 2);
+        p.app.newRun(seed: 7);
+        await p.run(0.2);
+        final sim = p.app.sim!;
+        Enemy? one() => sim.foes.where((e) => e.def.id == id).firstOrNull;
+        await p.run(60, until: () => one() != null);
+        await p.run(1);
+        await p.shot('level${at}_a');
+        for (var i = 0; i < 4; i++) {
+          await p.run(id.startsWith('big') || id == 'ibex' ? 1.3 : 0.55);
+          await p.shot('level${at}_${'bcde'[i]}');
+        }
+        await p.run(120, until: () => p.game.ended);
+        await p.run(5);
+        await p.shot('level${at}_result');
+        await p.close();
+      });
+    }
+  }
+
   // frame by frame around one shot
   if (_set == 'motion') {
     for (final (name, arm, era, hero) in [('bow', 2, 0, 0), ('gun', 6, 2, 4)]) {
@@ -75,13 +156,14 @@ void main() {
           p.wins.fillRange(0, 3, 1);
           p.era = era;
           p.grant(arm: arm, hero: hero);
-          p.levels[Upgrade.weapon] = 6;
-          p.levels[Upgrade.rate] = 4;
+          p.levels[Upgrade.weapon] = 14;
+          p.levels[Upgrade.rate] = 8;
+          p.reach(era * levelsPerWorld + 9, step: 4);
         });
         p.app.newRun(seed: 21);
         await p.run(0.2);
         final sim = p.app.sim!;
-        await p.run(60, until: () => sim.time > sim.era.length * 0.55 && sim.foes.any((e) => e.x < 640 && e.def.w > 60) && sim.sinceShot < 0.02);
+        await p.run(60, until: () => sim.time > sim.length * 0.55 && sim.foes.any((e) => e.x < 640 && e.def.w > 60) && sim.sinceShot < 0.02);
         for (var i = 0; i < 24; i++) {
           await p.shot('motion_${name}_${i.toString().padLeft(2, '0')}');
           await p.run(1 / 30);
@@ -98,11 +180,14 @@ void main() {
         ..wins.fillRange(0, 3, 1)
         ..era = era
         ..grant(arm: arm)
-        ..levels[Upgrade.weapon] = 30);
+        ..levels[Upgrade.weapon] = 30
+        ..reach(era * levelsPerWorld + 9));
       p.app.newRun(seed: 5);
       await p.run(0.4);
       final sim = p.app.sim!;
-      sim.choose(sim.offer.first);
+      while (sim.phase == Phase.choosing) {
+        sim.choose(sim.offer.first);
+      }
       sim.spawnIn = 999;
       await p.run(4, until: () => sim.phase == Phase.running);
       return p;
@@ -148,6 +233,25 @@ void main() {
       await p.run(20, until: () => sim.stun > 0);
       await film(p, 'rock', 12, every: 1 / 30);
     });
+    // what the levels brought: a jump, a charge, a shield that breaks
+    for (final (name, id, x) in [('hop', 'locust', 560.0), ('crab', 'crab', 560.0), ('baboon', 'baboon', 560.0), ('charge', 'ibex', 590.0), ('shield', 'marine_s', 470.0), ('strong', 'wolf', 520.0)]) {
+      testWidgets(name, (t) async {
+        final p = await start(t, era: id == 'crab' ? 1 : (id == 'baboon' ? 2 : 0)), sim = p.app.sim!;
+        sim.aim = 0.9;
+        final d = enemies[id]!, e = Enemy(d, x, 0, 900, 900, 901, 0.0)
+          ..shield = d.shield > 0 ? 1 : 0
+          ..act = 0.1
+          ..strong = name == 'strong';
+        sim.foes.add(e);
+        await p.run(0.1);
+        for (var i = 0; i < 12; i++) {
+          if (name == 'shield' && i == 4) sim.shots.add(Shot(e.x - 60, sim.enemyBase(e) + d.h * 0.45, 1500, 0, 0));
+          await p.shot('jump_${name}_${i.toString().padLeft(2, '0')}');
+          await p.run(name == 'shield' ? 0.05 : (name == 'charge' ? 0.16 : 0.125));
+        }
+        await p.close();
+      });
+    }
     testWidgets('victory', (t) async {
       final p = await start(t), sim = p.app.sim!;
       final b = Enemy(enemies['golem']!, 600, 0, 1, 9, 901, 0.2);
@@ -183,6 +287,8 @@ void main() {
         }
         await t.tap(find.text(p.app.s.collection).last);
         await p.run(0.8);
+        await t.tap(find.text(p.app.s.heroesTab).last);
+        await p.run(0.4);
         await p.shot('heroes_$lang');
         await t.tap(find.bySemanticsLabel(p.app.s.heroName(3)).last);
         await p.run(0.3);

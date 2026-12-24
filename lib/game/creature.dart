@@ -58,6 +58,10 @@ class Creature {
       case Motion.skitter:
         final leg = legs(0.45), tail = v < 0.4 ? (0.4 - v) * w * 0.22 * _wave(step / 1.7 + seed) : 0.0;
         return (leg * w * 0.024 * math.sin(step * 34 + u * 22) + tail, -leg * h * 0.04 * math.max(0, math.sin(step * 30 + u * 17)));
+      case Motion.hop:
+        // legs gather under the body, then stretch out behind and in front
+        final h0 = (step / hopEvery + seed) % 1, air = h0 < hopRest ? 0.0 : math.sin(math.pi * (h0 - hopRest) / (1 - hopRest));
+        return (legs(0.45) * w * (0.22 * air - 0.08) * (u - 0.5) * 2, 0);
       case Motion.fly:
         final flap = 0.5 - 0.5 * _wave(step / 0.52 + seed);
         return (0, v < 0.5 ? (0.5 - v) * h * 0.62 * flap : 0);
@@ -92,6 +96,18 @@ class Creature {
     mesh.dispose();
   }
 
+  /// How much it is pressed together: before a jump, after one, and while it
+  /// gathers its strength for a charge.
+  static double press(Enemy e) {
+    if (e.warning) {
+      final left = e.rush - chargeRun, t = math.min((chargeWarn - left) / 0.2, left / 0.14).clamp(0.0, 1.0), k = t * t * (3 - 2 * t);
+      return k * (0.08 + 0.012 * math.sin(e.rush * 38));
+    }
+    if (e.def.motion != Motion.hop) return 0;
+    final t = Sim.hopAt(e) / hopRest;
+    return t >= 1 ? 0 : 0.17 * math.sin(math.pi * t);
+  }
+
   /// Rocking of the whole body, in radians.
   static double rock(Enemy e) => switch (e.def.motion) {
         // nose up on the way up, nose down on the way down, level on the ground
@@ -99,6 +115,11 @@ class Creature {
         Motion.stomp => 0.03 * _wave(e.step / (e.def.isBoss ? 1.9 : 1.24)),
         Motion.run => -0.05 + 0.02 * _wave(e.step / 0.36),
         Motion.walk => 0.02 * _wave(e.step / 1.0 + e.seed),
+        // nose up while it rises, nose down while it comes down
+        Motion.hop => () {
+            final t = (Sim.hopAt(e) - hopRest) / (1 - hopRest);
+            return t <= 0 ? 0.0 : 0.26 * _wave(t);
+          }(),
         _ => 0,
       };
 }
