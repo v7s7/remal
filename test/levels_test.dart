@@ -396,6 +396,64 @@ void main() {
     }
   });
 
+  test('hard levels open with the boss, pay one medal, and count their own losses', () {
+    Profile copy(Profile p) => Profile.fromJson((jsonDecode(jsonEncode(p.toJson())) as Map).cast<String, dynamic>());
+    Sim end(int i, Phase how) => Sim.level(allLevels[i], loadout: const Loadout(), seed: 1, hard: true)..phase = how;
+    final p = Profile()..reach(9);
+    p.chooseLevel(3, hard: true);
+    expect([p.hardOpen(0), p.hard], [false, false]);
+    p.reach(12);
+    p.chooseLevel(3, hard: true);
+    expect([p.hardOpen(0), p.hardOpen(1), p.hard], [true, false, true]);
+    expect(copy(p).hard, isTrue);
+
+    p.payRun(end(3, Phase.lost));
+    expect([p.ease(3), p.ease(3, hard: true)], [1, closeTo(1 - easeStep, 1e-9)]);
+    expect(copy(p).ease(3, hard: true), closeTo(1 - easeStep, 1e-9));
+
+    final gold = p.gold, stuff = p.stuff[0], stars = p.stars[3];
+    p.payRun(end(3, Phase.won));
+    expect([p.prize.medal, p.medalsIn(0), p.ease(3, hard: true)], [true, 1, 1]);
+    expect(p.gold - gold, medalGold(3));
+    expect(p.stuff[0] - stuff, stuffMedal + math.max(0, p.stars[3] - stars) * stuffStar);
+    expect([p.stage, p.hard], [4, true], reason: 'on to the next hard level');
+    p.payRun(end(3, Phase.won));
+    expect([p.prize.medal, p.medalsIn(0)], [false, 1]);
+    expect(copy(p).medals, p.medals);
+    // the boss is the last one, and a normal level is never played on hard
+    p.payRun(end(9, Phase.won));
+    expect([p.stage, p.hard], [9, false]);
+
+    // the enemies are really stronger, and every sixth one more than that
+    double hp(bool hard) {
+      final s = alone(2);
+      final t = Sim.level(allLevels[2], loadout: const Loadout(), seed: 5, hard: hard);
+      while (t.phase == Phase.choosing) {
+        t.choose(t.offer.first);
+      }
+      while (t.foes.isEmpty) {
+        t.step(1 / 60);
+      }
+      expect(s.hard, isFalse);
+      return t.foes.first.maxHp;
+    }
+
+    expect(hp(true) / hp(false), closeTo(allLevels[2].hard, 0.01));
+    var strongOnes = 0;
+    final seen = <int>{};
+    final run = Sim.level(allLevels[2], loadout: strong, seed: 3, hard: true), bot = Bot(0.9, 3);
+    for (var i = 0; i < 60 * 200 && run.phase != Phase.won && run.phase != Phase.lost; i++) {
+      bot.play(run, 1 / 60);
+      run.step(1 / 60);
+      for (final e in run.foes) {
+        if (seen.add(e.uid) && e.strong) strongOnes++;
+      }
+    }
+    expect([run.phase, strongOnes], [Phase.won, greaterThan(1)]);
+    // saved in the middle, it is still a hard one
+    expect(Sim.fromJson((jsonDecode(jsonEncode(end(3, Phase.running).toJson())) as Map).cast<String, dynamic>(), const Loadout()).hard, isTrue);
+  });
+
   test('no piece promises more than it does', () {
     for (final g in gear.where((g) => g.slot == Slot.vest)) {
       double calm(int step) => Worn.of([for (final o in gear) o == g ? step : 0], [g.id]).calm;

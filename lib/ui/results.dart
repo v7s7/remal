@@ -66,6 +66,8 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
     final (goal, missing) = app.nextGoal;
     final level = app.profile.level(goal) + 1, daily = r.daily, stage = sim.stage, prize = r.prize, stars = daily?.stars(sim.metres) ?? prize?.stars ?? 0;
     final closest = (sim.closest / unitsPerMetre).floor();
+    // a hard world ends with its boss
+    final next = r.won && stage != null && (sim.hard ? !stage.last : stage.index + 1 < allLevels.length);
     return Stack(alignment: Alignment.center, children: [
       const Shade(alpha: 0.66),
       if (r.won) const IgnorePointer(child: OverflowBox(maxWidth: 1200, maxHeight: 1200, child: Rays(size: 1000))),
@@ -126,9 +128,9 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                 const SizedBox(height: 9),
                 Words(near, size: 17, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center),
               ],
-              if (!r.won && stage != null && app.profile.ease(stage.index) < 1) ...[
+              if (!r.won && stage != null && app.profile.ease(stage.index, hard: sim.hard) < 1) ...[
                 const SizedBox(height: 5),
-                Words(s.easier(((1 - app.profile.ease(stage.index)) * 100).round()), size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center),
+                Words(s.easier(((1 - app.profile.ease(stage.index, hard: sim.hard)) * 100).round()), size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center),
               ],
               if (r.opened.isEmpty || stage == null) const SizedBox(height: 9),
               if (r.opened.isEmpty || stage == null) Container(
@@ -169,11 +171,11 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                 Row(children: [
                   Expanded(
                     flex: 3,
-                    child: r.won && stage != null && stage.index + 1 < allLevels.length
-                        ? Chunky(height: 56, pulse: true, onTap: () => app.playLevel(stage.index + 1), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.next, size: 26)))
+                    child: next
+                        ? Chunky(height: 56, pulse: true, onTap: () => app.playLevel(stage.index + 1, hard: sim.hard), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.next, size: 26)))
                         : Chunky(height: 56, pulse: true, onTap: app.again, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 26))),
                   ),
-                  if (r.won && stage != null && stars < 3 && stage.index + 1 < allLevels.length) ...[
+                  if (next && stars < 3) ...[
                     const SizedBox(width: 10),
                     Expanded(flex: 2, child: Chunky(height: 56, colors: Look.amber, onTap: app.again, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.tryAgain, size: 21)))),
                   ],
@@ -210,6 +212,12 @@ class _Prizes extends StatelessWidget {
           ]),
           const SizedBox(width: 24),
         ],
+        if (prize.medal) ...[
+          const PopIn(delay: 0.5, from: 0.2, child: Pic('ic_medal', width: 54, height: 54)),
+          const SizedBox(width: 9),
+          Words(s.newMedal, size: 20, big: true),
+          const SizedBox(width: 24),
+        ],
         Pic(stuffPic(world), width: 40, height: 40),
         const SizedBox(width: 7),
         InkWords('+${prize.stuff}', size: 24),
@@ -234,7 +242,13 @@ class _Opened extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Row(children: [
             Words(AppScope.of(context).s.opened, size: 17, big: true, color: const Color(0xFFB02B17)),
-            for (final (pic, name) in list) ...[const SizedBox(width: 14), Pic(pic, width: 32, height: 32), const SizedBox(width: 6), Words(name, size: 16, weight: 700)],
+            // two rows when there is much to say, so that it stays readable
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final part in list.length > 3 ? [list.take(2), list.skip(2)] : [list])
+                Row(children: [
+                  for (final (pic, name) in part) ...[const SizedBox(width: 14), Pic(pic, width: 28, height: 28), const SizedBox(width: 6), Words(name, size: 16, weight: 700)],
+                ]),
+            ]),
           ]),
         ),
       );

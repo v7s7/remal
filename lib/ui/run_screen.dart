@@ -185,7 +185,7 @@ class _Hud extends StatelessWidget {
             child: SizedBox(
               width: 160,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(fit: BoxFit.scaleDown, child: InkWords(level == null ? s.eraName(sim.era.id) : s.levelName(level.index), size: 20)),
+                FittedBox(fit: BoxFit.scaleDown, child: InkWords(level == null ? s.eraName(sim.era.id) : s.levelName(level.index, hard: sim.hard), size: 20)),
                 const SizedBox(height: 3),
                 Row(textDirection: TextDirection.ltr, children: [
                   SizedBox(
@@ -561,7 +561,7 @@ class _PausePanel extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 // the stars of this level, as far as they are decided
                 if (level != null) ...[
-                  GoalLine(s.goalWin, on: false),
+                  GoalLine(sim.hard ? s.goalHard : s.goalWin, on: false, medal: sim.hard),
                   GoalLine(s.goalHeads(level.heads), on: sim.headKills >= level.heads),
                   GoalLine(s.goalNear(level.near), on: near, gone: !near),
                   const SizedBox(height: 9),

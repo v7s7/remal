@@ -122,6 +122,47 @@ void main() {
         await p.close();
       });
     }
+    for (final lang in ['ar', 'en']) {
+      testWidgets('hard $lang', (t) async {
+        final p = await Player.open(t, bot: 0.95, setup: (p) => p
+          ..lang = lang
+          ..reach(13, step: 6)
+          ..medals.setAll(0, [1, 1, 1, 0, 1])
+          ..levels[Upgrade.weapon] = 15
+          ..levels[Upgrade.rate] = 12);
+        await t.tap(find.text(p.app.s.map).last);
+        await p.run(0.8);
+        await t.tap(find.bySemanticsLabel(p.app.s.previousWorld).last);
+        await p.run(0.4);
+        await t.tap(find.bySemanticsLabel(p.app.s.levelName(3)).last);
+        await p.run(0.4);
+        await p.shot('hard_off_$lang');
+        await t.tap(find.text(p.app.s.hard).last);
+        await p.run(0.4);
+        await p.shot('hard_map_$lang');
+        await t.tap(find.text(p.app.s.play).last);
+        await p.run(1);
+        await p.run(40, until: () => p.app.sim!.foes.any((e) => e.strong && e.x < 860));
+        await p.shot('hard_run_$lang');
+        await p.run(120, until: () => p.app.sim!.phase == Phase.won || p.app.sim!.phase == Phase.lost);
+        await p.run(3);
+        await p.shot('hard_result_$lang');
+        await p.close();
+      });
+      testWidgets('boss won $lang', (t) async {
+        final p = await Player.open(t, bot: 1, setup: (p) => p
+          ..lang = lang
+          ..reach(9, step: 6)
+          ..chooseLevel(9)
+          ..levels[Upgrade.weapon] = 26
+          ..levels[Upgrade.rate] = 12);
+        p.app.newRun(seed: 5);
+        await p.run(200, until: () => p.app.sim!.phase == Phase.won || p.app.sim!.phase == Phase.lost);
+        await p.run(4);
+        await p.shot('boss_won_$lang');
+        await p.close();
+      });
+    }
     for (final (at, id) in [(5, 'locust'), (7, 'ibex'), (4, 'big_ibex'), (13, 'crab'), (15, 'marine_s'), (14, 'big_brute'), (23, 'baboon'), (24, 'big_bear')]) {
       testWidgets('level $at $id', (t) async {
         final p = await Player.open(t, bot: 0.35, setup: (p) => p

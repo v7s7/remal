@@ -179,7 +179,7 @@ class Loadout {
 /// The rules of one run. It knows nothing about pictures, sound or screens, so
 /// a bot can play thousands of runs in a test.
 class Sim {
-  Sim({required this.era, required this.loadout, required int seed, this.endless = false, this.daily, this.stage, this.ease = 1, int? first})
+  Sim({required this.era, required this.loadout, required int seed, this.endless = false, this.daily, this.stage, this.ease = 1, this.hard = false, int? first})
       : rng = Rng(seed),
         _first = first ?? era.id {
     secondWinds = (loadout.hero == guard ? 1 : 0) + loadout.worn.winds;
@@ -188,7 +188,7 @@ class Sim {
   }
 
   /// A level of a world.
-  factory Sim.level(LevelDef l, {required Loadout loadout, required int seed, double ease = 1}) => Sim(era: eras[l.world], loadout: loadout, seed: seed, stage: l, ease: ease);
+  factory Sim.level(LevelDef l, {required Loadout loadout, required int seed, double ease = 1, bool hard = false}) => Sim(era: eras[l.world], loadout: loadout, seed: seed, stage: l, ease: ease, hard: hard);
 
   /// Changes on the endless road.
   EraDef era;
@@ -203,6 +203,9 @@ class Sim {
 
   /// Below 1 the enemies of a level are weaker, after he lost it a few times.
   final double ease;
+
+  /// A level played once more with stronger enemies, for a medal.
+  final bool hard;
 
   /// Seconds of walking until the boss or the last enemy.
   double get length => stage?.length ?? era.length;
@@ -426,8 +429,8 @@ class Sim {
   // ---- enemies ----
 
   void _add(EnemyDef def, double x) {
-    final strong = endless && round > 1 && !def.isBoss && ++_came % strongEvery == 0;
-    final hp = def.hp * ((stage == null ? null : stage!.tough * ease) ?? (endless ? roadHp(eras[_first], era, lap) : era.hpMul)) * (strong ? strongHp : 1);
+    final strong = (hard || endless && round > 1) && !def.isBoss && ++_came % strongEvery == 0;
+    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (endless ? roadHp(eras[_first], era, lap) : era.hpMul)) * (strong ? strongHp : 1);
     final e = Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, _uid++, rng.next())
       ..shield = def.shield * hp
       ..maxShield = def.shield * hp
@@ -461,7 +464,7 @@ class Sim {
     }
     spawnIn -= dt;
     if (spawnIn > 0) return;
-    final gap = (bossOut ? 3.4 : math.max(1.25, 3.6 - 2.3 * p)) / l.crowd;
+    final gap = (bossOut ? 3.4 : math.max(1.25, 3.6 - 2.3 * p)) / l.crowd / (hard ? hardCrowd : 1);
     spawnIn = gap * rng.range(0.8, 1.2);
     if (l.fresh != null && p < freshUntil) {
       if (!_freshSeen) events.add(SimEvent(Ev.fresh, id: l.fresh!));
@@ -877,7 +880,7 @@ class Sim {
         'foes': [for (final e in foes) e.toJson()],
         'chests': [for (final c in chests) [c.x, c.t, c.golden]],
         'arm': loadout.arm, 'hero': loadout.hero, 'outfit': loadout.outfit,
-        'endless': endless, 'daily': daily, 'stage': stage?.index, 'ease': ease, 'closest': closest, 'more': _more, 'fresh': _freshSeen, 'giant': _giantOut, 'came': _came, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn, 'felled': felled,
+        'endless': endless, 'daily': daily, 'stage': stage?.index, 'ease': ease, 'hard': hard, 'closest': closest, 'more': _more, 'fresh': _freshSeen, 'giant': _giantOut, 'came': _came, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn, 'felled': felled,
       };
 
   /// Puts a saved run back, ready for the 3-second countdown.
@@ -885,7 +888,7 @@ class Sim {
     // he goes on with the hero and the weapon he left with; runs from the first
     // version had a musket on the coast and a bow in the desert
     final worn = loadout.wearing(arm: j['arm'] as int? ?? (j['era'] == 1 ? firstGun : 0), hero: j['hero'] as int? ?? 0, outfit: j['outfit'] as int? ?? 0);
-    final s = Sim(era: eras[j['era'] as int], loadout: worn, seed: 1, endless: j['endless'] as bool? ?? false, daily: j['daily'] as int?, stage: j['stage'] == null ? null : allLevels[j['stage'] as int], ease: _d(j['ease'] ?? 1), first: j['first'] as int? ?? 0);
+    final s = Sim(era: eras[j['era'] as int], loadout: worn, seed: 1, endless: j['endless'] as bool? ?? false, daily: j['daily'] as int?, stage: j['stage'] == null ? null : allLevels[j['stage'] as int], hard: j['hard'] as bool? ?? false, ease: _d(j['ease'] ?? 1), first: j['first'] as int? ?? 0);
     s.rng.state = j['rng'] as int;
     s
       ..time = _d(j['time'])

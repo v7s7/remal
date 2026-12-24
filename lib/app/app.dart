@@ -134,13 +134,13 @@ class App extends ChangeNotifier {
   void newRun({int? seed}) {
     _dropSaved();
     final road = profile.endless && profile.roadOpen, n = seed ?? _clock().microsecondsSinceEpoch % 0x7fffffff, level = allLevels[profile.stage];
-    sim = road ? Sim(era: eras[0], loadout: profile.loadout(0), seed: n, endless: true) : Sim.level(level, loadout: profile.loadout(level.world), seed: n, ease: profile.ease(level.index));
+    sim = road ? Sim(era: eras[0], loadout: profile.loadout(0), seed: n, endless: true) : Sim.level(level, loadout: profile.loadout(level.world), seed: n, ease: profile.ease(level.index, hard: profile.hard), hard: profile.hard);
     changed();
   }
 
   /// Straight into a level, from the results.
-  void playLevel(int i) {
-    profile.chooseLevel(i);
+  void playLevel(int i, {bool hard = false}) {
+    profile.chooseLevel(i, hard: hard);
     newRun();
   }
 
@@ -178,7 +178,7 @@ class App extends ChangeNotifier {
     sim = null;
     if (s.daily != null) return newDaily();
     profile.endless = s.endless;
-    if (s.stage != null) profile.chooseLevel(s.stage!.index);
+    if (s.stage != null) profile.chooseLevel(s.stage!.index, hard: s.hard);
     newRun();
   }
 
@@ -201,6 +201,7 @@ class App extends ChangeNotifier {
         if (era + 1 < eras.length) ('ic_journey', s.eraName(era + 1)),
         if (era == 0) ('ic_road', s.road),
         if (era == 0) ('ic_weapon', s.weaponName(firstGun)),
+        ('ic_crit', s.hardLevels),
         for (final (i, h) in heroes.indexed)
           if (h.afterEra == era) ('ic_medal', s.heroName(i)),
       ];
@@ -214,7 +215,7 @@ class App extends ChangeNotifier {
   /// The same kind of run once more, from the results.
   void again() {
     final s = sim!;
-    if (s.stage != null) return playLevel(s.stage!.index);
+    if (s.stage != null) return playLevel(s.stage!.index, hard: s.hard);
     // he may have looked at another world before he went on with this road
     profile.endless = s.endless;
     newRun();

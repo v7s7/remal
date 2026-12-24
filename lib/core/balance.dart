@@ -438,6 +438,17 @@ int giftAmount(int day, int erasUnlocked) => (giftDays[(day - 1) % 7] * (1 + 0.5
 int winBonus(int era) => 25 + 25 * era;
 int levelGold(int level, {required bool first}) => ((first ? 20 : 6) * (1 + 0.18 * level)).round();
 
+/// Hard levels: open when the boss of their world is beaten. More health, a
+/// strong one among every [strongEvery], and they come a little closer together.
+/// The health is this many times the normal one in the first and in the last
+/// level of a world: he hardly gets stronger on the way, so it rises slowly.
+const hardHp = [(6.5, 2.0), (2.7, 1.35), (1.6, 1.15)];
+const double hardCrowd = 1.1;
+
+/// The first win brings a medal and this, every other win twice what the
+/// normal level brings.
+int medalGold(int level) => levelGold(level, first: true) * 3;
+
 /// Treasure is earned, never left to chance: every tenth enemy drops a chest,
 /// and ten headshots in a row bring a golden one.
 const int chestEvery = 10, streakForTreasure = 10;

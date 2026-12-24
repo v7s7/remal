@@ -473,7 +473,7 @@ class _PlayColumn extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 InkWords(run == null ? s.play : s.newRun, size: run != null ? 30 : (road || !open ? 44 : 37)),
-                if (!road && open) Transform.translate(offset: const Offset(0, -5), child: InkWords(s.levelName(p.stage), size: 18, color: const Color(0xFFFFE9A0), width: 3)),
+                if (!road && open) Transform.translate(offset: const Offset(0, -5), child: InkWords(s.levelName(p.stage, hard: p.hard), size: 18, color: const Color(0xFFFFE9A0), width: 3)),
               ]),
             ),
           ),

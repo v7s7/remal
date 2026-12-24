@@ -16,6 +16,7 @@ import 'package:rimal2/core/sim.dart';
 /// dart run tool/balance.dart heroes   every hero in the middle of the game
 /// dart run tool/balance.dart road     metres on the endless road
 /// dart run tool/balance.dart daily    metres in every kind of daily challenge
+/// dart run tool/balance.dart hard     tries for every hard level, right after its world
 /// dart run tool/balance.dart stars    can the goals of every level be reached, weak or strong?
 /// dart run tool/balance.dart whole    the whole game: how many tries every level takes
 Future<void> main(List<String> args) async {
@@ -24,6 +25,12 @@ Future<void> main(List<String> args) async {
     for (var i = 0; i < Daily.kinds; i += 6) {
       final lines = await Future.wait([for (var k = i; k < Daily.kinds && k < i + 6; k++) Isolate.run(() => _daily(k))]);
       lines.forEach(print);
+    }
+    return;
+  }
+  if (what == 'hard') {
+    for (final lines in await Future.wait([for (final skill in [0.0, 0.3, 0.7, 1.0]) Isolate.run(() => _whole(skill, hard: true))])) {
+      print(lines);
     }
     return;
   }
@@ -60,19 +67,19 @@ Future<void> main(List<String> args) async {
 
 /// New players who spend their gold and material after every run: how many
 /// tries every level takes, and how far they get on the endless road after it.
-String _whole(double skill) {
+String _whole(double skill, {bool hard = false}) {
   const players = 16, most = 30;
   final tries = [for (final _ in allLevels) <int>[]], near = [for (final _ in allLevels) <double>[]], stars = [for (final _ in allLevels) <int>[]], heads = [for (final _ in allLevels) <int>[]], arms = [for (final _ in allLevels) <int>[]];
   final minutes = <double>[], first = <int>[], tenth = <int>[], weapon = <int>[];
   for (var i = 0; i < players; i++) {
     final p = Profile(seed: i + 1);
     var seed = i * 977 + 11, time = 0.0;
-    Sim run({LevelDef? level}) {
+    Sim run({LevelDef? level, bool hard = false}) {
       final era = level?.world ?? 0;
       final bow = [for (final w in weapons) if (w.isBow && w.atLevel <= p.level(Upgrade.weapon)) w.id].last;
       final load = p.loadout(era).wearing(arm: bow, hero: 0, outfit: 0);
       seed += 31;
-      final s = runToEnd(level != null ? Sim.level(level, loadout: load, seed: seed, ease: p.ease(level.index)) : Sim(era: eras[0], loadout: load, seed: seed, endless: true), Bot(skill, seed * 7 + 13), 1500);
+      final s = runToEnd(level != null ? Sim.level(level, loadout: load, seed: seed, ease: p.ease(level.index, hard: hard), hard: hard) : Sim(era: eras[0], loadout: load, seed: seed, endless: true), Bot(skill, seed * 7 + 13), 1500);
       p.payRun(s);
       for (var w = 0; w < eras.length; w++) {
         p.takeStars(w);
@@ -97,11 +104,18 @@ String _whole(double skill) {
       }
     }
 
-    for (final l in allLevels) {
+    // with [hard]: every world once, then its hard levels, then the next world
+    final order = [
+      for (var w = 0; w < eras.length; w++)
+        for (final again in [false, if (hard) true])
+          for (final l in allLevels.where((l) => l.world == w)) (l, again),
+    ];
+    for (final (l, again) in order) {
       for (var n = 1; ; n++) {
-        final s = run(level: l);
+        final s = run(level: l, hard: again);
         time += s.time;
         if (s.phase != Phase.won && n < most) continue;
+        if (again != hard) break;
         tries[l.index].add(n);
         near[l.index].add(s.closest / unitsPerMetre);
         stars[l.index].add(s.stars);

@@ -66,6 +66,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   told.
 - Gear: 18 pieces in three sets (Traveller, Pearl Diver, Mountain Guard). Each comes from one known
   level, never by chance. Gold and the material of its world improve it, ten steps.
+- Hard mode: when the boss of a world is beaten, its levels can be played on hard for a medal, gold
+  and material. More health (`hardHp`), and every sixth enemy is a strong one with a red tint. Check
+  it with `tool/balance.dart hard`: a sharp player needs at most about 6 tries for a level.
 - The enemy book pays fixed gold for beating enough of each enemy.
 - Bosses get angry at half health and throw or call sooner.
 - Then the Endless Road, where enemies get ×1.42 health in every new world.

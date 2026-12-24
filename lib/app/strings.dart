@@ -181,7 +181,12 @@ class S {
 
   // ---- levels ----
 
-  String levelName(int i) => _t('Level ${i % 10 + 1}', 'المرحلة ${i % 10 + 1}');
+  String levelName(int i, {bool hard = false}) => _t('Level ${i % 10 + 1}${hard ? ' · Hard' : ''}', 'المرحلة ${i % 10 + 1}${hard ? ' · صعب' : ''}');
+  String get normal => _t('Normal', 'عادي');
+  String get hard => _t('Hard', 'صعب');
+  String get hardLevels => _t('Hard levels', 'المراحل الصعبة');
+  String get goalHard => _t('Win against stronger enemies', 'اغلب أعداءً أقوى');
+  String get newMedal => _t('New medal!', 'وسام جديد!');
   String levelIn(int i) => _t('${eraName(i ~/ 10)} · Level ${i % 10 + 1}', '${eraName(i ~/ 10)} · المرحلة ${i % 10 + 1}');
   String get map => _t('Levels', 'المراحل');
   String round(int n) => _t('Round $n', 'الجولة $n');

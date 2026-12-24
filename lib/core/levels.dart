@@ -37,6 +37,9 @@ class LevelDef {
   /// Health of its enemies, as a share of what stands in [enemies].
   double get tough => levelTough(index);
 
+  /// How many times that on hard.
+  double get hard => hardHp[world].$1 * math.pow(hardHp[world].$2 / hardHp[world].$1, n / (levelsPerWorld - 1));
+
   int stars({required bool won, required int heads, required double closest}) => !won ? 0 : 1 + (heads >= this.heads ? 1 : 0) + (closest >= near ? 1 : 0);
 }
 
