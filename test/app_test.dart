@@ -1,18 +1,43 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' hide Banner;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rimal2/app/app.dart';
+import 'package:rimal2/app/sfx.dart';
+import 'package:rimal2/app/store.dart';
 import 'package:rimal2/app/strings.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/daily.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
+import 'package:rimal2/game/art.dart';
+import 'package:rimal2/game/run_game.dart';
+import 'package:rimal2/main.dart';
 import 'package:rimal2/ui/collection.dart';
 import 'package:rimal2/ui/home_screen.dart';
 import 'package:rimal2/ui/kit.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart';
+
+class _LoggingStore extends Store {
+  _LoggingStore(super.prefs);
+
+  final log = <String>[];
+
+  @override
+  Future<void> saveProfile(Profile p) {
+    log.add('profile');
+    return super.saveProfile(p);
+  }
+
+  @override
+  Future<void> clearRun() {
+    log.add('clear');
+    return super.clearRun();
+  }
+}
 
 /// These tests play the real app: real screens, pictures, fonts and saving.
 void main() {
@@ -477,6 +502,201 @@ void main() {
         await p.close();
       }
     }
+  });
+
+  testWidgets('a continued run is paid once, also after dying or restarting', (t) async {
+    final p = await Player.open(t), app = p.app;
+    for (final restart in [false, true]) {
+      app.newRun(seed: 3);
+      app.sim!.gold = 50;
+      app.leaveRun();
+      app.continueRun();
+      expect(app.saved, isNull, reason: 'it is being played again');
+      expect(app.store.loadRun(app.profile), isNotNull, reason: 'killing the app now loses nothing');
+      final before = app.profile.gold;
+      var paid = 50;
+      if (restart) {
+        app.restartRun();
+      } else {
+        paid += app.finishRunAfter(() {}).bonus;
+        app.closeResults();
+        expect(app.saved, isNull);
+        app.newRun(seed: 4);
+      }
+      expect(app.profile.gold, before + paid);
+      app.closeResults();
+    }
+    await p.run(0.8);
+    await p.close();
+  });
+
+  testWidgets('a saved developer switch is ignored in the build players get', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await Store(prefs).saveProfile(Profile()..dev = true);
+    expect(Store(prefs).loadProfile()!.dev, isTrue, reason: 'debug and test-hook builds keep it');
+    final release = Store(prefs, dev: false).loadProfile()!;
+    expect([release.dev, release.loadout(0).invincible], [false, false]);
+  });
+
+  testWidgets('back on another day: the old challenge is paid and the gift is ready', (t) async {
+    final p = await Player.open(t, setup: (p) => p.lang = 'en'), store = p.app.store, profile = p.app.profile;
+    late Art art;
+    await t.runAsync(() async => art = await Art.load(everything: true));
+    var now = DateTime(2026, 12, 24, 23);
+    final app = App(store: store, profile: profile, sfx: Sfx(available: false), clock: () => now);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(RimalApp(app: app, art: art));
+    await p.run(0.3);
+    profile.claimGift(app.today);
+    app.newDaily();
+    app.sim!.gold = 0;
+    app.sim!.scroll = app.dailyToday.goals[0] * unitsPerMetre + 5;
+    app.leaveRun();
+    await p.run(1);
+    final gold = profile.gold;
+    expect(find.textContaining('Continue: '), findsWidgets);
+    void back() {
+      for (final s in const [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    back();
+    await p.run(0.3);
+    expect(app.saved, isNotNull, reason: 'still the same day');
+    now = DateTime(2026, 12, 25, 8);
+    back();
+    await p.run(0.3);
+    expect(app.saved, isNull);
+    expect(profile.gold, gold + dailyReward(1, 1));
+    expect(store.loadProfile()!.gold, profile.gold);
+    expect(find.textContaining('Continue: '), findsNothing);
+    expect(profile.giftReady(app.today), isTrue);
+    // a run that is open is left alone
+    app.newDaily();
+    final open = app.sim;
+    now = DateTime(2026, 12, 26, 8);
+    app.wake();
+    expect(app.sim, same(open));
+    app.leaveRun();
+    await p.run(1);
+    await p.close();
+  });
+
+  testWidgets('the profile is saved before a finished run is forgotten', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _LoggingStore(await SharedPreferences.getInstance());
+    var day = DateTime(2026, 12, 24);
+    final app = App(store: store, profile: Profile(), sfx: Sfx(available: false), clock: () => day);
+    app.newRun(seed: 3);
+    store.log.clear();
+    app.finishRunAfter(() {});
+    expect(store.log, ['profile', 'clear']);
+    app.closeResults();
+    app.newDaily();
+    app.leaveRun();
+    day = DateTime(2026, 12, 25);
+    store.log.clear();
+    app.wake();
+    expect(store.log, ['profile', 'clear']);
+  });
+
+  testWidgets('a clock that was once ahead does not lock the gift for long', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = Store(await SharedPreferences.getInstance()), today = dayNumber(DateTime(2026, 12, 24));
+    final profile = Profile()
+      ..giftDay = today + 400
+      ..dailyDay = today + 400;
+    App(store: store, profile: profile, sfx: Sfx(available: false), clock: () => DateTime(2026, 12, 24));
+    expect([profile.giftDay, profile.dailyDay], [today, today]);
+    expect(store.loadProfile()!.giftDay, today, reason: 'saved, or it would lock again tomorrow');
+  });
+
+  testWidgets('hero pictures stay while the screen that draws them fades out', (t) async {
+    final p = await Player.open(t, setup: (p) => p.grant(hero: falconer)), app = p.app;
+    late Art art;
+    await t.runAsync(() async => art = await Art.load(extra: {for (final h in [0, falconer]) ...[...Art.show(h, 0), ...Art.fight(h, 0)]}));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(RimalApp(app: app, art: art));
+    await p.run(0.3);
+    app.newRun(seed: 3);
+    await p.run(1.5);
+    app.leaveRun();
+    await p.run(1);
+    app.profile.useHero(0);
+    app.continueRun();
+    await p.run(1.5);
+    // restarting takes the chosen hero, while the old run is still on screen
+    app.restartRun();
+    await p.run(0.5);
+    expect(art.has(Art.heroPic(falconer, 0, 'low1')), isTrue);
+    await p.run(1);
+    expect(art.has(Art.heroPic(falconer, 0, 'low1')), isFalse);
+    await p.close();
+  });
+
+  testWidgets('reduce motion on either phone, and messages that still stay', (t) async {
+    for (final features in const [FakeAccessibilityFeatures(reduceMotion: true), FakeAccessibilityFeatures(disableAnimations: true)]) {
+      t.platformDispatcher.accessibilityFeaturesTestValue = features;
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final p = await Player.open(t);
+      p.app.newRun(seed: 3);
+      await p.run(0.5);
+      p.app.sim!.choose(p.app.sim!.offer.first);
+      expect(p.game.calm, isTrue);
+      p.game.banner.value = Banner(Shout.wind, 'HELLO');
+      await p.run(1);
+      final fade = t.widget<Opacity>(find.ancestor(of: find.text('HELLO').last, matching: find.byType(Opacity)).first);
+      expect(fade.opacity, 1);
+      await p.close();
+    }
+  });
+
+  testWidgets('words keep their outline paint between builds', (t) async {
+    final p = await Player.open(t, setup: (p) => p.lang = 'en');
+    List<Paint?> paints() => [for (final w in t.widgetList<Text>(find.text('PLAY'))) w.style!.foreground];
+    final first = paints();
+    p.app.changed();
+    await p.run(0.2);
+    expect(paints(), first);
+    await p.close();
+  });
+
+  testWidgets('a second finger takes over the aim without a jump', (t) async {
+    final p = await Player.open(t);
+    p.app.newRun(seed: 3);
+    await p.run(0.5);
+    final sim = p.app.sim!..choose(p.app.sim!.offer.first);
+    await p.run(0.3);
+    final first = await t.startGesture(const Offset(600, 200), pointer: 1);
+    await first.moveBy(const Offset(0, -30));
+    final second = await t.startGesture(const Offset(200, 300), pointer: 2);
+    final aim = sim.aim;
+    await second.moveBy(const Offset(0, -20));
+    expect(sim.aim, aim, reason: 'the first finger still aims');
+    await first.up();
+    await second.moveBy(const Offset(0, -2));
+    expect(sim.aim - aim, inExclusiveRange(0, 0.02));
+    await second.up();
+    await p.close();
+  });
+
+  testWidgets('a slow phone is remembered for the next run', (t) async {
+    final p = await Player.open(t);
+    p.app.newRun(seed: 3);
+    await p.run(0.5);
+    expect(p.game.light, isFalse);
+    p.app.slowPhone = true;
+    p.app.restartRun();
+    await p.run(1);
+    expect(p.game.light, isTrue);
+    await p.close();
+  });
+
+  testWidgets('a headshot streak is counted in good Arabic', (t) async {
+    String said(int n) => const S(true).streak(n).replaceAll('\u200E', '');
+    expect([said(5), said(10), said(15), said(20)], ['5 رؤوس متتالية!', '10 رؤوس متتالية!', '15 رأسًا متتاليًا!', '20 رأسًا متتاليًا!']);
   });
 
   testWidgets('the picture is drawn with the right letters', (t) async {

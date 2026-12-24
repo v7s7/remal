@@ -268,7 +268,7 @@ class Scenery {
   }
 
   /// Dark plants and rocks close to the camera.
-  void inFront(Canvas c, double w, double h, double scroll) {
+  void inFront(Canvas c, double w, double h, double scroll, {double alpha = 1}) {
     final off = scroll * 1.75;
     _row(w, off, 760, 5.5, (i, x) {
       final name = _t.front[(_hash(i, 1.1) * _t.front.length).floor()], img = art[name];
@@ -280,6 +280,7 @@ class Scenery {
         Rect.fromLTWH(x - pw * s / 2, h - ph * s * 0.52, pw * s, ph * s),
         Paint()
           ..filterQuality = FilterQuality.medium
+          ..color = Color.fromRGBO(255, 255, 255, alpha)
           ..colorFilter = const ColorFilter.mode(Color(0xD93A1A12), BlendMode.srcATop),
       );
     });

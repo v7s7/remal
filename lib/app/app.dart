@@ -40,12 +40,7 @@ class App extends ChangeNotifier {
   App({required this.store, required this.profile, required this.sfx, DateTime Function()? clock, this.botSkill}) : _clock = clock ?? DateTime.now {
     sfx.enabled = profile.sound;
     saved = store.loadRun(profile);
-    // yesterday's challenge is over
-    if (saved?.daily != null && saved!.daily != today) {
-      profile.payCollected(saved!);
-      saved = null;
-      store.clearRun();
-    }
+    _newDay();
   }
 
   final Store store;
@@ -63,9 +58,33 @@ class App extends ChangeNotifier {
   Sim? saved;
   List<Mission> _done = [];
 
+  /// The phone missed frames in an earlier run. Kept while the app is open.
+  bool slowPhone = false;
+
   S get s => S(profile.lang == 'ar');
   int get today => dayNumber(_clock());
   Bot? newBot() => botSkill == null ? null : Bot(botSkill!, 5);
+
+  /// Yesterday's challenge is over, and days from a wrong clock are forgotten.
+  void _newDay() {
+    if (saved?.daily != null && saved!.daily != today) {
+      profile.payCollected(saved!);
+      saved = null;
+      // the profile first: closing the app in between must not lose the gold
+      store.saveProfile(profile);
+      store.clearRun();
+    }
+    // after paying: an old run must not bring the wrong day back
+    if (profile.forgetFutureDays(today)) store.saveProfile(profile);
+  }
+
+  /// The app is back, perhaps on another day. A run that is open goes on and
+  /// is counted when it ends.
+  void wake() {
+    if (sim != null) return;
+    _newDay();
+    notifyListeners();
+  }
 
   void changed() {
     store.saveProfile(profile);
@@ -121,6 +140,8 @@ class App extends ChangeNotifier {
     // built again, so upgrades bought since then count
     final day = old.daily;
     sim = Sim.fromJson(old.toJson(), day == null ? profile.loadout(old.era.id) : Daily(day).loadout(best: profile.bestOn(day), aimLine: profile.aimLine));
+    // it is being played now; the stored copy stays until the next save
+    saved = null;
     _done = [];
     notifyListeners();
   }
@@ -160,8 +181,8 @@ class App extends ChangeNotifier {
     if (!s.endless) countMission(MissionKind.distance, (s.distance * 100).floor());
     final firstWin = !s.endless && s.phase == Phase.won && profile.wins[s.era.id] == 0;
     final bonus = profile.payRun(s);
-    store.clearRun();
     store.saveProfile(profile);
+    store.clearRun();
     return RunResult(s, bonus: bonus, missions: [..._done], newBest: now > before && before > 0.02, bestBefore: before, opened: firstWin ? _openedBy(s.era.id) : const [], starsBefore: stars);
   }
 

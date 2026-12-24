@@ -153,10 +153,14 @@ class EraDef {
     required this.tank,
     required this.flyer,
     required this.boss,
+    this.even = 1,
   });
 
   final int id;
   final double hpMul, length;
+
+  /// Makes the enemies of every world equally tough, for the endless road.
+  final double even;
   final String weak, medium, tank, flyer, boss;
 }
 
@@ -180,6 +184,7 @@ const eras = [
     tank: 'brute',
     flyer: 'crow',
     boss: 'captain',
+    even: 0.92,
   ),
   EraDef(
     id: 2,
@@ -190,14 +195,21 @@ const eras = [
     tank: 'bear',
     flyer: 'vulture',
     boss: 'chief',
+    even: 0.85,
   ),
 ];
 
 // ---- the endless road: world after world until he is overrun ----
 
-/// Later laps skip the quiet beginning, and every lap multiplies the health of
-/// the enemies, so even the best player's run ends after some minutes.
-const double lapStart = 0.3, lapHp = 1.42;
+/// Later laps skip the quiet beginning. Every new world is harder than the one
+/// before it, also when he comes back to a world he knows: more health, faster
+/// feet, less time between enemies, and bosses who act more often.
+const double lapStart = 0.3, lapHp = 1.5;
+double lapSpeed(int lap) => math.min(1.45, 1 + 0.04 * lap);
+double lapGap(int lap) => math.max(0.6, math.pow(0.95, lap).toDouble());
+
+/// Health of the enemies on the road, as a share of what stands in [enemies].
+double roadHp(EraDef first, EraDef now, int lap) => first.hpMul / first.even * now.even * math.pow(lapHp, lap);
 const double unitsPerMetre = 10;
 int roadBonus(int metres) => 2 + metres ~/ 20;
 

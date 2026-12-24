@@ -584,5 +584,20 @@ void main() {
       p.wins = [1, 1, 1];
       expect(p.ownsHero(guard), isTrue);
     });
+
+    test('a day from a clock that was ahead becomes today, already claimed', () {
+      final p = Profile()
+        ..giftDay = 130
+        ..dailyDay = 102
+        ..dailyStars = 2;
+      expect(p.forgetFutureDays(101), isTrue);
+      expect([p.giftDay, p.dailyDay], [101, 102], reason: 'one day ahead is a traveller, not a fault');
+      expect(p.giftReady(101), isFalse);
+      expect(p.giftReady(102), isTrue);
+      p.dailyDay = 500;
+      expect(p.forgetFutureDays(101), isTrue);
+      expect([p.dailyDay, p.starsOn(101)], [101, 2]);
+      expect(p.forgetFutureDays(101), isFalse);
+    });
   });
 }

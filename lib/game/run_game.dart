@@ -58,6 +58,11 @@ class _Feel {
   /// The health bar follows his real health a little later.
   double bar = 1;
   int foot = 0;
+
+  /// Where he was a moment ago, and how far from his real place he is drawn. A
+  /// Second Wind throws everybody back at once; the picture follows quickly.
+  double? x;
+  double away = 0;
 }
 
 /// His falcon or his net on the way to an enemy.
@@ -106,13 +111,21 @@ class RunGame extends Game {
   Scenery? _left;
   double _fade = 1;
 
+  /// How far the run was one step ago, and when he left the last world.
+  double _progress = 0, _leftAt = 1;
+
   /// Changes whenever a number in the HUD changes.
   final ValueNotifier<int> tick = ValueNotifier(0);
   final ValueNotifier<Banner?> banner = ValueNotifier(null);
 
   double w = stageW, h = stageH;
   EdgeInsets safe = EdgeInsets.zero;
-  bool held = false;
+  bool get held => _held;
+  bool _held = false;
+  set held(bool v) {
+    _held = v;
+    if (!v && paused) resumeEngine();
+  }
 
   /// Set by the keyboard: -1, 0 or 1.
   int keyAim = 0;
@@ -139,6 +152,10 @@ class RunGame extends Game {
 
   double _t = 0, _turned = 0, _saveIn = 3, _endT = 0, _lastScroll = 0, _pour = 0, _spill = 0;
   int _hash = 0, _percent = 0;
+
+  /// A boulder makes him let go of the string. His arms go back in a moment, not
+  /// at once: where they were, and 1-0 how much of that is left.
+  double _heldString = 0, _letGo = 0, _reload = 0;
   RunResult? _result;
   bool _reported = false, _rockTold = false, _down = false;
   double coinPulse = 0;
@@ -195,7 +212,8 @@ class RunGame extends Game {
   @override
   void update(double dt) {
     dt = math.min(dt, 0.05);
-    _t += dt;
+    // while the game is paused rain, sand and wind stand still as well
+    if (!held) _t += dt;
     if (!held) {
       if (keyAim != 0) _turn(keyAim * 0.95 * dt);
       if (_bot != null && _reported == false) {
@@ -205,7 +223,7 @@ class RunGame extends Game {
       _checkLesson();
       if (!lesson) {
         _slow = math.max(0, _slow - dt);
-        var left = dt * (_slow > 0 || (ended && _endT < 1.3) ? 0.4 : 1);
+        var left = dt * (!calm && (_slow > 0 || (ended && _endT < 1.3)) ? 0.4 : 1);
         while (left > 1e-6) {
           final step = math.min(left, 1 / 60);
           sim.step(step);
@@ -213,6 +231,9 @@ class RunGame extends Game {
           _moveBodies(step);
           _moveFlights(step);
           _moveFeel(step);
+          _progress = sim.progress;
+          _reload = sim.reload;
+          _letGo = math.max(0, _letGo - step / 0.3);
           left -= step;
         }
       }
@@ -225,7 +246,8 @@ class RunGame extends Game {
         }
       }
       if (_left != null) {
-        _fade += dt / 1.6;
+        // two worlds at once are heavy, so a slow phone does it faster
+        _fade += dt / (light ? 0.7 : 1.6);
         if (_fade >= 1) _left = null;
       }
       final scrolled = sim.scroll - _lastScroll;
@@ -255,6 +277,8 @@ class RunGame extends Game {
       }
     }
     _refreshHud();
+    // paused and everything at rest: nothing to draw until he goes on
+    if (held && _walk == 0 && _tremble == 0 && coinPulse == 0 && (_zoom - _zoomTo).abs() < 1e-3 && [_camera, _recoil, _rise].every((s) => s.at == 0 && s.speed == 0)) pauseEngine();
   }
 
   /// Shakes the ground: 1 is a small knock, 10 a falling giant.
@@ -272,6 +296,8 @@ class RunGame extends Game {
     if (sim.freeze > 0) return;
     for (final e in sim.foes) {
       final f = _feel.putIfAbsent(e.uid, () => _Feel()..bar = e.hp / e.maxHp);
+      f.x = e.x;
+      f.away *= math.exp(-9 * dt);
       f.lean.move(dt);
       f.bar += (e.hp / e.maxHp - f.bar) * (1 - math.exp(-5 * dt));
       final every = switch (e.def.motion) { Motion.bound => 0.62, Motion.trot => 0.42, Motion.run => 0.36, _ => 0.0 };
@@ -389,6 +415,10 @@ class RunGame extends Game {
           app.sfx.play('rock', volume: 0.8);
           app.buzz(1);
         case Ev.rockLand:
+          if (sim.stun > 0) {
+            _heldString = _reload;
+            _letGo = 1;
+          }
           fx.stones(e.x, e.y, 14);
           fx.dust(e.x, sim.groundAt(e.x), 1);
           app.sfx.play('rock');
@@ -404,6 +434,10 @@ class RunGame extends Game {
           _say(Shout.streak, app.s.streak(e.value.round()));
         case Ev.secondWind:
           _say(Shout.wind, app.s.secondWind);
+          for (final foe in sim.foes) {
+            final f = _feel[foe.uid], x = f?.x;
+            if (x != null) f!.away += x - foe.x;
+          }
           fx.wind(sim.groundAt(heroX));
           app.sfx.play('upgrade_rate');
           app.buzz(3);
@@ -419,6 +453,7 @@ class RunGame extends Game {
         case Ev.lap:
           _mission(MissionKind.bosses, 1);
           _left = scenery;
+          _leftAt = _progress;
           scenery = Scenery(art, sim.era.id);
           _fade = 0;
           _say(Shout.world, app.s.eraName(sim.era.id), app.s.tougher);
@@ -511,13 +546,12 @@ class RunGame extends Game {
       b.x += b.push * dt;
       b.push *= math.exp(-6 * dt);
       final fallTime = b.def.isBoss ? 0.9 : 0.42;
-      if (b.def.flies && b.up > 0) {
-        b.up -= (60 + b.t * 520) * dt;
-        if (b.up <= 0) {
-          b.up = 0;
-          fx.dust(b.x, sim.groundAt(b.x), 0.4);
-        }
-      } else if (!b.thud && b.t >= fallTime * 0.85) {
+      final high = b.up > 0;
+      if (high) {
+        b.up = math.max(0, b.up - (60 + b.t * 520) * dt);
+        if (b.def.flies && b.up == 0) fx.dust(b.x, sim.groundAt(b.x), 0.4);
+      }
+      if (!(b.def.flies && high) && !b.thud && b.t >= fallTime * 0.85) {
         b.thud = true;
         final x = b.x + (_human(b.def) ? b.def.h * 0.4 : 0);
         fx.dust(x, sim.groundAt(x), b.def.isBoss ? 2.2 : 0.7);
@@ -561,7 +595,7 @@ class RunGame extends Game {
   @override
   void render(Canvas canvas) {
     final c = canvas;
-    final jolt = (calm ? 0.25 : 1) * 11 * _tremble * _tremble, push = calm ? 0.0 : _camera.at;
+    final jolt = calm ? 0.0 : 11 * _tremble * _tremble, push = calm ? 0.0 : _camera.at;
     final dx = -push + jolt * (0.6 * math.sin(_t * 67) + 0.4 * math.sin(_t * 109 + 2)), dy = 0.35 * push + jolt * 0.7 * (0.6 * math.sin(_t * 83 + 1) + 0.4 * math.sin(_t * 121));
     c.save();
     c.translate(dx, dy);
@@ -610,7 +644,7 @@ class RunGame extends Game {
     }
     // the counter keeps its place while the camera moves
     fx.render(c, sx, sy, _zoomAt + (counter - Offset(dx, dy) - _zoomAt) / _zoom);
-    if (!light) (_left != null && _fade < 0.5 ? _left! : scenery).inFront(c, w, h, sim.scroll);
+    if (!light) (_left != null && _fade < 0.5 ? _left! : scenery).inFront(c, w, h, sim.scroll, alpha: _left == null ? 1 : (2 * _fade - 1).abs());
     if (_left != null && _fade < 0.5) {
       _left!.air.near(c, w, h, baseY, _t, 1 - 2 * _fade, light: light);
     } else {
@@ -624,7 +658,7 @@ class RunGame extends Game {
 
   void _drawWorld(Canvas c, Scenery s) {
     // the rain in the mountains hides the sun
-    s.behind(c, w, h, baseY, sim.scroll, _t, sun: s.air.world == 2 ? 1 - 0.75 * smooth((sim.progress - 0.3) / 0.25) : 1);
+    s.behind(c, w, h, baseY, sim.scroll, _t, sun: s.air.world == 2 ? 1 - 0.75 * smooth(((s == _left ? _leftAt : sim.progress) - 0.3) / 0.25) : 1);
     s.ground(c, w, h, baseY, sim.scroll, _ox);
   }
 
@@ -705,10 +739,10 @@ class RunGame extends Game {
   }
 
   void _drawFoe(Canvas c, Enemy e) {
-    final d = e.def, base = sim.enemyBase(e), up = base - sim.groundAt(e.x);
-    _shadow(c, e.x, d.w * (d.flies ? 0.5 : 0.8) * (1 - (up / 400).clamp(0, 0.6)), d.flies ? 0.18 : 0.28);
+    final d = e.def, ex = e.x + (_feel[e.uid]?.away ?? 0), up = sim.enemyBase(e) - sim.groundAt(e.x), base = sim.groundAt(ex) + up;
+    _shadow(c, ex, d.w * (d.flies ? 0.5 : 0.8) * (1 - (up / 400).clamp(0, 0.6)), d.flies ? 0.18 : 0.28);
     c.save();
-    c.translate(sx(e.x), sy(base) + (d.flies ? 0 : 2));
+    c.translate(sx(ex), sy(base) + (d.flies ? 0 : 2));
     final lean = _feel[e.uid]?.lean.at ?? 0;
     c.rotate(Creature.rock(e) + 0.05 * e.lifting + 0.62 * lean);
     c.scale(1 - 0.9 * lean, 1 + 0.55 * lean);
@@ -722,7 +756,7 @@ class RunGame extends Game {
     if (e.sting > 0) _thorns(c, e);
     if (e.net > 0) _net(c, e);
     c.restore();
-    if (!d.isBoss && e.hp < e.maxHp) _bar(c, sx(e.x), sy(base) - d.h - (d.id == 'ibex' ? 6 : 9), math.max(30, d.w * 0.5), e.hp / e.maxHp, _feel[e.uid]?.bar ?? 0);
+    if (!d.isBoss && e.hp < e.maxHp) _bar(c, sx(ex), sy(base) - d.h - (d.id == 'ibex' ? 6 : 9), math.max(30, d.w * 0.5), e.hp / e.maxHp, _feel[e.uid]?.bar ?? 0);
   }
 
   /// Where a giant holds his boulder, from his feet, and its size. The chief
@@ -820,14 +854,15 @@ class RunGame extends Game {
     if (_human(d)) {
       _shadow(c, b.x + d.h * 0.4 * e, d.w * 0.7 + d.h * 0.4 * e);
       // falls on his back, away from the hero
-      c.translate(sx(b.x) + d.w * 0.2 * e, sy(g) - ((d.box.$3 - 0.5) * d.w - 2) * e - (d.isBoss ? 0 : 13 * math.sin(math.pi * t)));
+      c.translate(sx(b.x) + d.w * 0.2 * e, sy(g + b.up) - ((d.box.$3 - 0.5) * d.w - 2) * e - (d.isBoss ? 0 : 13 * math.sin(math.pi * t)));
       c.rotate(e * 1.5);
     } else {
       _shadow(c, b.x, d.w * 0.8);
-      // rolls over, legs in the air
-      c.translate(sx(b.x), sy(g + math.max(0, b.up)) - d.h / 2 - 15 * math.sin(math.pi * t) + 5 * e);
-      c.rotate(d.flies ? -0.25 * e : 0.05 * e);
-      c.scale(1, math.cos(math.pi * e));
+      // rears up and falls over on its back, legs in the air. Turned on the spot,
+      // its middle is as high as its lowest corner needs
+      final a = (math.pi + (d.flies ? -0.25 : 0.05)) * e, half = math.cos(a).abs() * d.h / 2 + math.sin(a).abs() * d.w * 0.42;
+      c.translate(sx(b.x), sy(g + b.up) - half - 6 * math.sin(math.pi * t) + 5 * e);
+      c.rotate(a);
       c.translate(0, d.h / 2);
     }
     // lights up once, then slowly turns darker while the limbs come to rest
@@ -864,23 +899,42 @@ class RunGame extends Game {
   }
 
   /// What his arms do at this moment.
-  Arms get _arms => _bow ? Arms.bow(sim.reload, fresh: sim.fired == 0, rate: sim.fireRate) : Arms.gun(sim.sinceShot, 1 / sim.fireRate);
+  Arms get _arms => _bow ? Arms.bow(math.max(sim.reload, _heldString * smooth(_letGo)), fresh: sim.fired == 0, rate: sim.fireRate) : Arms.gun(sim.sinceShot, 1 / sim.fireRate);
+
+  /// He puts his feet together at [_cheer], jumps three times and stands.
+  static const _cheer = 2 / 3, _cheered = 8 / 3;
 
   void _drawHero(Canvas c) {
     final x = sx(heroX), y = sy(sim.groundAt(heroX)) + 2;
     if (sim.phase == Phase.lost) return _drawLoss(c, x, y);
-    if (sim.phase == Phase.won && _endT > 0.55) {
-      final jump = 16 * math.sin(math.pi * ((_endT * 1.5) % 1)).abs() * (_endT < 2.6 ? 1 : 0);
-      _shadow(c, heroX, 52 - jump * 0.7);
-      c.save();
-      c.translate(x, y - jump);
-      // a little pressed together when he lands
-      final land = 0.05 * math.pow(1 - jump / 16, 4) * (_endT < 2.6 ? 1 : 0);
-      c.scale(1 + land, 1 - land);
-      hero.win(c);
+    final k = sim.phase == Phase.won ? smooth((_endT - _cheer + 0.12) / 0.12) : 0.0;
+    if (k <= 0) return _drawArcher(c, x, y);
+    if (k >= 1) return _drawCheer(c, x, y);
+    // one picture dissolves into the other, and is never seen through
+    final area = Rect.fromLTRB(x - 90, y - 190, x + 120, y + 20);
+    void part(double alpha, void Function(Canvas, double, double) draw) {
+      c.saveLayer(area, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+      draw(c, x, y);
       c.restore();
-      return;
     }
+
+    part(math.min(1, 2 - 2 * k), _drawArcher);
+    part(math.min(1, 2 * k), _drawCheer);
+  }
+
+  void _drawCheer(Canvas c, double x, double y) {
+    final jumps = _endT >= _cheer && _endT < _cheered, jump = jumps ? 16 * math.sin(math.pi * ((_endT * 1.5) % 1)) : 0.0;
+    _shadow(c, heroX, 52 - jump * 0.7);
+    c.save();
+    c.translate(x, y - jump);
+    // a little pressed together when he lands
+    final land = jumps ? 0.05 * math.pow(1 - jump / 16, 4) * smooth((_endT - _cheer) / 0.1) * smooth((_cheered - _endT) / 0.1) : 0.0;
+    c.scale(1 + land, 1 - land);
+    hero.win(c);
+    c.restore();
+  }
+
+  void _drawArcher(Canvas c, double x, double y) {
     _shadow(c, heroX, 56);
     final dizzy = sim.stun > 0 && !ended;
     final bob = 1.2 * _walk * -math.cos(4 * math.pi * _phase) + 0.8 * (1 - _walk) * math.sin(_t * 2.2);

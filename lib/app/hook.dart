@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+
 import '../core/balance.dart';
 import 'app.dart';
 
@@ -10,6 +12,9 @@ import 'app.dart';
 /// `screen` can also be a sheet (`daily`, `missions`, `gift`, `settings`) or
 /// `today`, which starts the daily challenge.
 const hookOn = bool.fromEnvironment('HOOK');
+
+/// Players never get the developer switch.
+const devTools = kDebugMode || hookOn;
 
 Map<String, String> get hook => hookOn ? Uri.base.queryParameters : const {};
 

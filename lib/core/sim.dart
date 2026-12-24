@@ -175,8 +175,9 @@ class Sim {
   /// Seconds he is still dizzy from a boulder, and until his falcon or net.
   double stun = 0, helpIn = 3;
 
-  /// Bosses beaten on the endless road.
+  /// Bosses beaten on the endless road, and how often he has been in this world.
   int lap = 0;
+  int get round => lap ~/ eras.length + 1;
   double gold = 0, xp = 0, xpNeed = firstLevelXp;
   int fired = 0, landed = 0;
   int level = 1, kills = 0, headshots = 0, streak = 0, bestStreak = 0, bossKills = 0, secondWinds = 0;
@@ -354,7 +355,7 @@ class Sim {
   // ---- enemies ----
 
   void _add(EnemyDef def, double x) {
-    final hp = def.hp * era.hpMul * math.pow(lapHp, lap);
+    final hp = def.hp * (endless ? roadHp(eras[_first], era, lap) : era.hpMul);
     foes.add(Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, _uid++, rng.next()));
   }
 
@@ -368,7 +369,7 @@ class Sim {
     }
     spawnIn -= dt;
     if (spawnIn > 0) return;
-    final gap = bossOut ? 3.6 : math.max(1.3, 4.6 - 3.6 * p);
+    final gap = (bossOut ? 3.6 : math.max(1.3, 4.6 - 3.6 * p)) * lapGap(lap);
     spawnIn = gap * rng.range(0.75, 1.25);
     String id;
     if (p > 0.35 && rng.chance(flyerChance)) {
@@ -387,7 +388,7 @@ class Sim {
   void _moveFoes(double dt) {
     final storm = 1 - 0.12 * power(Power.sandstorm);
     for (final e in foes) {
-      var v = e.def.speed * enemySpeedScale * storm;
+      var v = e.def.speed * enemySpeedScale * storm * lapSpeed(lap);
       if (e.slow > 0) {
         e.slow -= dt;
         v *= 0.3;
@@ -450,7 +451,7 @@ class Sim {
     b.act -= dt;
     if (!b.def.throws) {
       if (b.act > 0) return;
-      b.act = callEvery;
+      b.act = callEvery * lapGap(lap);
       if (foes.length > 7) return;
       events.add(SimEvent(Ev.call, x: b.x, id: b.def.id));
       _add(enemies[era.weak]!, spawnX);
@@ -463,7 +464,7 @@ class Sim {
     }
     if (before >= windUp && b.act < windUp) events.add(SimEvent(Ev.windUp, x: b.x, y: enemyBase(b) + b.def.h, id: b.def.id));
     if (b.act > 0) return;
-    b.act = throwEvery;
+    b.act = throwEvery * lapGap(lap);
     final (x, y) = rockAt(b);
     final ty = groundAt(heroX) + 45;
     rocks.add(Rock(x, y, (heroX + 8 - x) / rockFlight, (ty - y) / rockFlight + rockGravity * rockFlight / 2));

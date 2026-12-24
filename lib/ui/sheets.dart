@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
+import '../app/hook.dart';
 import '../core/balance.dart';
 import '../core/daily.dart';
 import '../core/profile.dart';
@@ -47,7 +48,7 @@ class SideSheet extends StatelessWidget {
               PositionedDirectional(
                 top: -10,
                 end: -10,
-                child: Chunky(onTap: onClose, width: 42, height: 44, radius: 21, pad: EdgeInsets.zero, label: 'X', child: const SignIcon(Sign.close, size: 18)),
+                child: Chunky(onTap: onClose, width: 42, height: 44, radius: 21, pad: EdgeInsets.zero, label: s.close, child: const SignIcon(Sign.close, size: 18)),
               ),
             ]),
           ),
@@ -390,18 +391,19 @@ class _SettingsListState extends State<SettingsList> {
             child: InkWords(_sure == null ? s.reset : s.resetSure, size: 18),
           ),
           const SizedBox(height: 4),
-          _row(
-            s.dev,
-            Toggle(
-              label: s.dev,
-              on: p.dev,
-              onTap: () {
-                p.dev = !p.dev;
-                app.changed();
-              },
+          if (devTools)
+            _row(
+              s.dev,
+              Toggle(
+                label: s.dev,
+                on: p.dev,
+                onTap: () {
+                  p.dev = !p.dev;
+                  app.changed();
+                },
+              ),
             ),
-          ),
-          if (p.dev)
+          if (devTools && p.dev)
             Row(children: [
               Expanded(
                 child: Chunky(

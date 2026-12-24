@@ -156,6 +156,9 @@ class InkWords extends StatelessWidget {
   final double? width;
   final TextAlign align;
 
+  /// Kept: a new Paint at each build would make the text be laid out again.
+  static final _outlines = <(Color, double, double), TextStyle>{};
+
   @override
   Widget build(BuildContext context) {
     final dir = flow(text), thick = width ?? (size < 24 ? 1.2 + size * 0.12 : size * 0.18);
@@ -168,13 +171,16 @@ class InkWords extends StatelessWidget {
         child: fill,
       );
     }
-    TextStyle line(Color c, double w) => lalezar(size).copyWith(
-          color: null,
-          foreground: Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = w
-            ..strokeJoin = StrokeJoin.round
-            ..color = c,
+    TextStyle line(Color c, double w) => _outlines.putIfAbsent(
+          (c, w, size),
+          () => lalezar(size).copyWith(
+            color: null,
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = w
+              ..strokeJoin = StrokeJoin.round
+              ..color = c,
+          ),
         );
     return Stack(
       alignment: Alignment.center,
@@ -230,14 +236,17 @@ class _PanelPainter extends CustomPainter {
         c.drawPath(star8(Offset(x, y), 13), faint);
       }
     }
-    c.drawRRect(
-      sheet,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 9
-        ..color = const Color(0x4DB87333)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
-    );
+    // a soft shade along the inner edge: plain strokes on top of each other,
+    // because a blurred one is slow on Impeller
+    for (final (width, alpha) in const [(30.0, 4), (27.0, 2), (24.0, 3), (21.0, 4), (18.0, 5), (15.0, 6), (12.0, 6), (9.0, 6), (6.0, 5), (3.0, 2)]) {
+      c.drawRRect(
+        sheet,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = const Color(0x00B87333).withAlpha(alpha),
+      );
+    }
     c.restore();
     for (final k in [Offset(r.left, r.top), Offset(r.right, r.top), Offset(r.left, r.bottom), Offset(r.right, r.bottom)]) {
       final at = Offset(k.dx + (k.dx < s.width / 2 ? 1 : -1) * radius * 0.52, k.dy + (k.dy < s.height / 2 ? 1 : -1) * radius * 0.52);
@@ -262,9 +271,12 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = CustomPaint(
-      painter: _PanelPainter(radius, leather),
-      child: Container(width: width, height: height, padding: pad, child: child),
+    // its own layer: the frame is costly and never changes
+    final body = RepaintBoundary(
+      child: CustomPaint(
+        painter: _PanelPainter(radius, leather),
+        child: Container(width: width, height: height, padding: pad, child: child),
+      ),
     );
     if (title == null) return body;
     return Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [body, Positioned(top: -20, child: Ribbon(title!))]);
@@ -445,18 +457,21 @@ class _ChunkyState extends State<Chunky> with SingleTickerProviderStateMixin {
           scale: _down ? 0.95 : 1,
           duration: Duration(milliseconds: _down ? 60 : 260),
           curve: _down ? Curves.easeOut : Curves.easeOutBack,
-          child: AnimatedBuilder(
-          animation: _glow,
-          builder: (context, child) => CustomPaint(painter: _ButtonPainter(on ? widget.colors : Look.grey, down, widget.radius, widget.pulse ? 0.35 + 0.65 * _glow.value : 0), child: child),
-          child: SizedBox(
-            width: widget.width,
-            height: widget.height,
-            child: Padding(
-              padding: widget.pad.add(EdgeInsets.only(top: down, bottom: _ButtonPainter.lip)),
-              child: Center(widthFactor: widget.width == null ? 1 : null, child: widget.child),
+          // the glow repaints only the button, not the screen
+          child: RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _glow,
+              builder: (context, child) => CustomPaint(painter: _ButtonPainter(on ? widget.colors : Look.grey, down, widget.radius, widget.pulse ? 0.35 + 0.65 * _glow.value : 0), child: child),
+              child: SizedBox(
+                width: widget.width,
+                height: widget.height,
+                child: Padding(
+                  padding: widget.pad.add(EdgeInsets.only(top: down, bottom: _ButtonPainter.lip)),
+                  child: Center(widthFactor: widget.width == null ? 1 : null, child: widget.child),
+                ),
+              ),
             ),
           ),
-        ),
         ),
       ),
     );
@@ -773,7 +788,9 @@ class _RaysState extends State<Rays> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => RotationTransition(turns: _c, child: CustomPaint(size: Size.square(widget.size), painter: _RayPainter(widget.color)));
+  // the inner layer is drawn once and only turned; the outer keeps the turning
+  // from repainting the screen
+  Widget build(BuildContext context) => RepaintBoundary(child: RotationTransition(turns: _c, child: RepaintBoundary(child: CustomPaint(size: Size.square(widget.size), painter: _RayPainter(widget.color)))));
 }
 
 class _RayPainter extends CustomPainter {
@@ -819,7 +836,8 @@ class PopIn extends StatelessWidget {
           final k = Curves.easeOutBack.transform(t);
           return Opacity(opacity: math.min(1, t * 2.5), child: Transform.translate(offset: Offset(0, rise * (1 - k)), child: Transform.scale(scale: from + (1 - from) * k, child: child)));
         },
-        child: child,
+        // drawn once, then only moved and faded
+        child: RepaintBoundary(child: child),
       );
 }
 

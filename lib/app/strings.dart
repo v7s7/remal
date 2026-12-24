@@ -24,6 +24,7 @@ class S {
   }
 
   String get version => _t('Rimal 2 v8', 'رمال 2 الإصدار 8');
+  String get close => _t('Close', 'إغلاق');
   String get play => _t('PLAY', 'العب');
   String get newRun => _t('NEW RUN', 'جولة جديدة');
   String get resume => _t('Resume', 'متابعة');
@@ -175,7 +176,7 @@ class S {
         Power.wind => _t('Survive being overrun once', 'تنجو مرة واحدة إذا وصل إليك العدو'),
       };
 
-  String streak(int n) => _t('$n× HEADSHOT STREAK!', '$n رؤوس متتالية!');
+  String streak(int n) => _t('$n× HEADSHOT STREAK!', '${count(n, 'رأس واحد', 'رأسان متتاليان', 'رؤوس متتالية', 'رأسًا متتاليًا', 'رأس متتالٍ')}!');
   String get newBest => _t('NEW BEST!', 'رقم قياسي جديد!');
   String get treasure => _t('SKILL TREASURE!', 'كنز المهارة!');
   String get chestRule => _t('Every 10th enemy drops a chest. 10 headshots in a row bring a golden one.', 'كل عاشر عدو يترك صندوقًا، و10 إصابات رأس متتالية تأتي بصندوق ذهبي.');
