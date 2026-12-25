@@ -25,6 +25,7 @@ daily challenge. It works offline and has no ads and no purchases.
 - هل يتبع التصويب إصبعك جيدًا؟
 - اخرج في وسط المرحلة ثم ارجع. هل تكمل من مكانك؟
 - هل تسمع الأصوات؟ وهل يسخن الهاتف؟
+- جديد: اضغط على صورتك في الشاشة الرئيسية، ثم «احفظ تقدمك»، وادخل بحساب Apple أو Google. هل ينجح الدخول؟
 - إذا رأيت خطأ، خذ لقطة شاشة وأرسلها من TestFlight.
 
 **English**
@@ -34,6 +35,8 @@ daily challenge. It works offline and has no ads and no purchases.
 - Does the aim follow your finger well?
 - Leave in the middle of a level and come back. Does it go on where you were?
 - Do you hear the sounds? Does the phone get hot?
+- New: tap your picture on the home screen, then "Save my progress", and sign in with Apple or Google.
+  Does it work?
 - If something looks wrong, take a screenshot and send it from TestFlight.
 
 ## Beta App Review
