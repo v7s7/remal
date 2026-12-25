@@ -46,8 +46,8 @@ daily challenge. It works offline and has no ads and no purchases.
   the phone. The friends' lists are optional: only when a player makes or joins a group does the game
   send his chosen nickname, his character and his scores to our own small server. Signing in with Apple or
   Google is optional too (tap the picture on the home screen, then "Save my progress"): it only keeps a copy of his progress,
-  and we store no email and no real name. "Delete my account and data" on the same page removes everything. No
-  contacts, location or tracking. Level 1 starts with the Play button.
+  and we store no email and no real name. "Delete my account and data" on the same page removes all of it from our
+  server. No contacts, location or tracking. Level 1 starts with the Play button.
 - Encryption: none (`ITSAppUsesNonExemptEncryption` is false).
 
 ## Sending a new build (Mac only)
