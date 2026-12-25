@@ -10,7 +10,16 @@ CREATE TABLE IF NOT EXISTS players (
   road INTEGER NOT NULL DEFAULT 0,   -- his furthest metres ever, his stars, his duels won
   stars INTEGER NOT NULL DEFAULT 0,
   wins INTEGER NOT NULL DEFAULT 0,
-  made INTEGER NOT NULL
+  made INTEGER NOT NULL,
+  -- for the lists of the countries and the world (world.js). Who has no country is in none of them
+  landed INTEGER NOT NULL DEFAULT 0, -- the day he chose his country
+  top INTEGER NOT NULL DEFAULT 0,    -- the stars the server believes, and how far they may grow (lim) on a day
+  lim INTEGER NOT NULL DEFAULT 0,
+  limday INTEGER NOT NULL DEFAULT 0,
+  week INTEGER NOT NULL DEFAULT 0,   -- the last week that brought new stars, and what he had before it
+  base INTEGER NOT NULL DEFAULT 0,
+  hide INTEGER NOT NULL DEFAULT 0,   -- who sees his name: 0 all, 1 word filter, 2 reported, 3 taken away, 4 fine
+  land TEXT NOT NULL DEFAULT ''      -- two letters, ISO 3166-1. It comes last: the server takes it as the sign that all is there
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS groups (
@@ -84,4 +93,30 @@ CREATE TABLE IF NOT EXISTS saves (
   rev INTEGER NOT NULL,
   day INTEGER NOT NULL,
   save TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- Finished lists as JSON: 'all' for the world, and one for every country.
+CREATE TABLE IF NOT EXISTS boards (
+  name TEXT PRIMARY KEY,
+  at INTEGER NOT NULL DEFAULT 0,     -- only for 'all': when they were counted, and for how long they hold
+  wait INTEGER NOT NULL DEFAULT 0,
+  week INTEGER NOT NULL DEFAULT 0,
+  body TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- Which country plays which in a week. Every match is here twice, once from each side.
+CREATE TABLE IF NOT EXISTS matches (
+  week INTEGER NOT NULL,
+  land TEXT NOT NULL,
+  foe TEXT NOT NULL,
+  PRIMARY KEY (week, land)
+) WITHOUT ROWID;
+
+-- Names that players reported: once for each player and reporter.
+CREATE TABLE IF NOT EXISTS reports (
+  who TEXT NOT NULL,
+  reporter TEXT NOT NULL,
+  name TEXT NOT NULL,
+  day INTEGER NOT NULL,
+  PRIMARY KEY (who, reporter)
 ) WITHOUT ROWID;
