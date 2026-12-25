@@ -73,8 +73,8 @@ checks the best runs before medals go out. The lists of stars for countries and 
 The owner left the choice to Claude on 25 December 2026. Why: progress is only on the phone. Who deletes the game or buys
 a new phone starts from zero, and loses his groups and medals.
 
-- **Nobody has to sign in.** The game starts as before. One button in the profile, "Save my progress" («احفظ تقدمك»), and
-  after the first boss a red sign on his picture until he has opened that page once. Apple's rule 5.1.1 also wants a game
+- **Nobody has to sign in.** The game starts as before. One button in the profile, "Save my progress" («احفظ تقدمك»), a line in
+  the settings, and after the first boss a small window that asks once and goes away with "Later". Apple's rule 5.1.1 also wants a game
   without a wall at the door.
 - **Apple and Google, no email and password.** On the iPhone both (rule 4.8: who offers Google must offer an equal private
   way, and that is Apple), on Android Google. Passwords need emails, resets and support. On the web page there is none.
@@ -125,8 +125,9 @@ The address players see is a Google Group of the game. Its mail goes to the owne
 
 - A limit of requests for each player: today there is none.
 - The database can go back to any minute of the last 7 days (free plan). A weekly copy on the Mac would reach further.
-- Before strangers see each other: the word filter and reporting are built (below). Blocking, a contact address and the
-  privacy page (`web/privacy.html`: his country, and who reported whom) are missing.
+- Before strangers see each other (Apple's rule 1.2): the word filter, reporting (it also hides the name on his own phone), a contact
+  address (settings, "Write to us") and the text of the privacy page (`web/privacy.html`) are built. The page goes online with
+  `tool/site.js publish`, before the lists are switched on.
 - Web address of our own, and the $5 plan before points of strangers bring medals.
 
 ### Leaderboards

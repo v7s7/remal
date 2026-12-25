@@ -18,6 +18,7 @@ import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
 import 'package:rimal2/game/run_game.dart';
 import 'package:rimal2/main.dart';
+import 'package:rimal2/ui/profile_page.dart';
 import 'package:rimal2/ui/collection.dart';
 import 'package:rimal2/ui/gear_tab.dart';
 import 'package:rimal2/ui/home_screen.dart';
@@ -607,6 +608,10 @@ void main() {
           if (name == p.app.s.profile) {
             await t.tap(find.text(p.app.s.frames).last);
             await p.run(0.4);
+            // Back closes the small window first, then the page
+            await t.binding.handlePopRoute();
+            await p.run(0.4);
+            expect(find.byType(ProfilePage), findsOneWidget);
           }
           await t.binding.handlePopRoute();
           await p.run(0.3);

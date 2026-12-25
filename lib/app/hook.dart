@@ -12,8 +12,8 @@ import 'app.dart';
 /// `?era=2&hero=3&outfit=1&arm=6&road=1&screen=collection`; `dev=1` cannot lose.
 /// `level=14` has won every level before it; `gear=6` owns all their gear at
 /// that step; `page=heroes` opens his bag there and `screen=map` the levels.
-/// `screen` can also be a sheet (`daily`, `missions`, `gift`, `settings`, `duel`,
-/// `profile`), `today`, which starts the daily challenge, or `fight`, a duel
+/// `screen` can also be a page or a sheet (`SheetKind`: `daily`, `missions`, `gift`,
+/// `settings`, `duel`, `profile`, `shop`, `upgrades`, `leaders`, `land`, `account`), `today`, which starts the daily challenge, or `fight`, a duel
 /// against `trainer=3`. `name`, `frame` and `trainers` set his profile. A page with any of these keeps
 /// its own save, so a test never touches real progress.
 const hookOn = bool.fromEnvironment('HOOK');

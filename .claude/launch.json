@@ -29,6 +29,16 @@
         "8787"
       ],
       "port": 8787
+    },
+    {
+      "name": "rimal-world",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server/dev.js",
+        "8787",
+        "on"
+      ],
+      "port": 8787
     }
   ]
 }

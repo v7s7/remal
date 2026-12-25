@@ -56,12 +56,13 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  Timer? _sure;
+  Timer? _sure, _sureLists;
   bool _told = false;
 
   @override
   void dispose() {
     _sure?.cancel();
+    _sureLists?.cancel();
     super.dispose();
   }
 
@@ -72,9 +73,18 @@ class _SettingsPageState extends State<SettingsPage> {
     app.resetProgress();
   }
 
+  /// Who plays for a country without a group or a login finds it only here.
+  Future<void> _forget(App app) async {
+    if (_sureLists == null) return setState(() => _sureLists = Timer(const Duration(seconds: 4), () => setState(() => _sureLists = null)));
+    _sureLists!.cancel();
+    setState(() => _sureLists = null);
+    await app.online!.forget();
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), p = app.profile, s = app.s, cloud = app.cloud, land = landOf[p.land];
+    final app = AppScope.of(context), p = app.profile, s = app.s, cloud = app.cloud, land = landOf[p.land], online = app.online;
     Widget list(String title, List<Widget> lines) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Align(alignment: AlignmentDirectional.centerStart, child: Words(title, size: 20, big: true)),
@@ -127,7 +137,18 @@ class _SettingsPageState extends State<SettingsPage> {
             ]),
           ]),
           const SizedBox(height: 3),
-          QuietButton(_sure == null ? s.reset : s.resetSure, onTap: () => _reset(app), color: const Color(0xFFB3261E), line: _sure == null),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            QuietButton(_sure == null ? s.reset : s.resetSure, onTap: () => _reset(app), color: const Color(0xFFB3261E), line: _sure == null),
+            // with a login it is on the page of his account
+            if (online != null && !(cloud?.on ?? false))
+              ListenableBuilder(
+                listenable: online,
+                builder: (context, _) => online.takesPart
+                    ? QuietButton(_sureLists == null ? s.forgetMe : s.sure, onTap: online.busy ? null : () => _forget(app), color: const Color(0xFFB3261E), line: _sureLists == null)
+                    : const SizedBox.shrink(),
+              ),
+          ]),
+          if (online?.trouble case final t? when online!.takesPart) Words(s.trouble(t), size: 15, weight: 700, color: const Color(0xFFB3261E)),
           if (devTools) const _DevTools(),
         ]),
       ),

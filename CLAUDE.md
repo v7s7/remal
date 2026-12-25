@@ -25,9 +25,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
 | `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `machines` (the light of the machines in world 7). |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results, `duel` (all of a duel), `profile_card` (his profile and that of a friend), `friends` (lists, groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `numbers.dart` the numbers of upgrades and gear. |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), `shop` (weapons, heroes, upgrades), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
@@ -39,9 +39,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`, `pause`, `friends`, `login`), then look in `renders/shots`.
+  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`, `pause`, `friends`, `login`, `pages`), then look in `renders/shots`.
   `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
+  `pages` shows every full page; `--dart-define=ONLY=ar` (or `en`, `tab`, `up` for an upright phone) takes one part of it.
   `door` shows the star door half open and the three power cards.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
@@ -61,6 +62,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   the public names and secrets of `tool/friends.dart` on the real server.
 - Rebuild art: `cd tool/art`, `npm install`, `npm run build`. App icons: `node icons.js`. A full build writes some old
   pictures again with other bytes: put those back with `git checkout`, so that a commit holds only real changes.
+  Flags: `node flags.js` draws `assets/flags` from `art/raw/flags`.
 - Browser build with the test hook: `flutter build web --dart-define=HOOK=true`, then
   `node tool/serve.js 8321`. The address options are listed in `lib/app/hook.dart`. Never
   publish a build made with the hook. The owner plays at the plain address, so test only with
@@ -117,7 +119,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Friends' lists (hidden in a build without the address of the server, `apiAddress` in `lib/app/online.dart`): the week counts points on
   the road of the day (duel rules, 3 counted tries, best 5 days of 7), the month the furthest metres on the Endless
   Road. They bring medals, never gold. `ladder.dart` and `server/lists.js` hold the same numbers.
-- Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. It is on since build 10:
+- Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. A small window asks once, after the
+  first boss, and "Later" ends it. It is on since build 10:
   the button is there only with `APPLE_LOGIN`, `GOOGLE_WEB` and `GOOGLE_IOS` in the build command, never on the web page. How
   it works and what is missing: `docs/online.md`. Anything new in `Profile.toJson` that belongs to one phone or is secret goes into
   `_ofPhone` in `cloud.dart`.
@@ -129,6 +132,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `server/README.md`). Stars are not checked, so these lists never bring gold or medals. A new level or another way to win stars
   changes `mostStars` in `server/world.js`.
 - Countries are shown with their flag (the owner's wish). Saudi Arabia and Iraq get a palm tree in place of the holy words.
+  He chooses his country himself, once in 30 days. Without the lists of the world on the server the page shows only his friends.
+  A reported name is hidden on his phone at once (`Profile.hidden`).
 
 ## Look
 
@@ -187,8 +192,14 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Movement has no jumps: hands, aim and feet blend between pictures, and
   `test/motion_test.dart` checks it at the highest fire rate for every hero and weapon. Bows
   faster than 3.3 shots a second skip the reach to the quiver.
+- The pages were chosen by the owner from designs on 26 December 2026: Home with a leather bar (shop, gear, upgrades, leaders,
+  levels), his picture at the top, a world card and one big Play button. What opens from the bar is a full page (`GamePage`), not a
+  panel; `SheetKind.page` says which. Pages lie on each other in `HomeScreenState`, and Back goes one step back.
+- Leaders: the first three stand on steps, the others in a list, his own line always below with what is missing to the next one.
+  Countries stand there with flags. A stranger has no duel button, only "Report".
+- Gear: he taps a place on the hero, then one of the seven pieces for it. Shop: one weapon large, the others in a row with their power.
 - Lists, challenge and profile stay simple (the owner: "simple and clean, not too advanced"). A line of a list is place,
-  picture, name and one number; a tap on it opens the friend's profile. A profile has four lines: furthest metres on the
+  picture, name and one number; a tap on it opens the friend's profile. A profile has four boxes: furthest metres on the
   Endless Road, medals, stars, duels won. One red button on a screen, at most one line that explains. Anything new
   goes behind a tap, not into the line.
 - Friends are called «ربعي» or «أصدقائي», never «رفاجي» (the owner's word).

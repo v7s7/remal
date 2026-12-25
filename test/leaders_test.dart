@@ -63,6 +63,16 @@ void main() {
     // kept, also after a restart
     expect(p.app.store.loadProfile()!.land, 'om');
     expect(p.app.online!.me, me);
+    // and he can take himself out again, without a group or a login
+    t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.settings);
+    await p.run(0.5);
+    await t.tap(find.text(p.app.s.forgetMe).last);
+    await p.run(0.2);
+    expect(p.app.profile.land, 'om', reason: 'asks once more');
+    await t.tap(find.text(p.app.s.sure).last);
+    await p.run(0.5);
+    expect(lists.asked.map((a) => a.$1), contains('/v1/delete'));
+    expect((p.app.profile.land, p.app.online!.takesPart, find.text(p.app.s.forgetMe).evaluate().length), ('', false, 0));
     await p.close();
   });
 
