@@ -1,15 +1,18 @@
 // Real recordings for the sounds listed in `recipes`, cut and mixed from the
-// CC0 packs "RPG Audio" and "Impact Sounds" by Kenney (www.kenney.nl). The
-// recordings used are in tool/sfx/kenney. Needs ffmpeg. Run: node tool/sfx/real.js
+// CC0 packs "RPG Audio" and "Impact Sounds" by Kenney (tool/sfx/kenney), and
+// from the free recordings of a bow, a gun, a dog and a falcon in tool/sfx/free.
+// Where they come from: assets/sfx/CREDITS.md. Needs ffmpeg. Run: node tool/sfx/real.js
 // The other sounds are still made by make.js, which leaves these alone.
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
-const R = 32000, SRC = path.join(__dirname, 'kenney'), OUT = path.join(__dirname, '..', '..', 'assets', 'sfx');
+const R = 32000, SRC = ['kenney', 'free'].map((d) => path.join(__dirname, d)), OUT = path.join(__dirname, '..', '..', 'assets', 'sfx');
 
-// name: [loudness, lift, [recording, starts at, gain, from, to] ...]
+// name: [loudness, lift, [recording, starts at, gain, from, to, speed, floor] ...]
 // Loudness is in dB and counts only what a phone speaker can play (above
 // about 300 Hz). Lift makes the bright part of a dull recording stronger, so a
 // heavy thud is still heard on a phone. "from" and "to" are seconds inside the
 // recording. Without them it starts where the sound starts and runs to its end.
+// Speed 0.9 plays it slower and deeper; nothing under the floor (Hz) is kept,
+// which takes the wind out of a recording made outside.
 const recipes = {
   coin: [-26, 0, ['handleCoins2', 0, 1, 0.035, 0.16]],
   coins: [-23, 0, ['handleCoins', 0, 1]],
@@ -26,6 +29,26 @@ const recipes = {
   mission: [-27, 0, ['bookFlip2', 0, 1], ['bookClose', 0.36, 0.25]],
   pump_back: [-27, 0, ['metalClick', 0, 1, 0.07, 0.24]],
   pump_fwd: [-27, 0, ['metalLatch', 0, 1]],
+  // the string of a real bow, the thump of its wood, then the air behind the arrow
+  bow_release1: [-22, 0.4, ['archery', 0, 1, 0.124, 0.36], ['impactPlank_medium_001', 0.002, 0.45, 0, 0.16, 0.76], ['knifeSlice2', 0.014, 0.32, 0.2, 0.42, 0.95]],
+  bow_release2: [-22, 0.4, ['archery', 0, 1, 0.674, 0.9], ['impactPlank_medium_001', 0.002, 0.45, 0, 0.16, 0.72], ['knifeSlice2', 0.014, 0.34, 0.2, 0.42, 0.9]],
+  bow_release3: [-22, 0.4, ['archery', 0, 1, 0.674, 0.9, 0.92], ['impactPlank_medium_001', 0.002, 0.45, 0, 0.16, 0.68], ['knifeSlice2', 0.014, 0.32, 0.2, 0.42, 0.86]],
+  // leather and wood under tension
+  bow_draw: [-32, 1, ['handleSmallLeather', 0, 1, 0.12, 0.29, 0.55]],
+  // a real shot in the open, with its echo from the plain
+  musket_shot1: [-20, 0.8, ['shotgun', 0, 1, 0, 1.05], ['metalClick', 0, 0.25, 0.07, 0.2]],
+  musket_shot2: [-20, 0.8, ['shotgun', 0, 1, 0, 1.05, 0.9], ['impactPlank_medium_001', 0.004, 0.2]],
+  // an arrow or a ball that finds somebody, and one that finds the head
+  hit: [-29, 1.5, ['impactSoft_heavy_003', 0, 1, 0, 0.24, 1.5], ['impactWood_light_001', 0.004, 0.35, 0, 0.08]],
+  head: [-24, 1, ['impactWood_light_003', 0, 1, 0, 0.12, 1.25], ['impactSoft_heavy_003', 0.004, 0.8, 0, 0.22, 1.4], ['impactMetal_medium_000', 0.006, 0.16, 0, 0.16, 1.4]],
+  // a peregrine: a short call and the long one, then four quick ones
+  falcon1: [-22, 0, ['falcon', 0, 1, 8.98, 10.06, 1, 900]],
+  falcon2: [-22, 0, ['falcon', 0, 1, 7.4, 8.42, 1, 900]],
+  // two barks, one bark
+  dog1: [-21, 0.6, ['dog', 0, 1, 1.47, 1.76, 1.06, 180], ['dog', 0.27, 0.95, 2.69, 2.95, 1.06, 180]],
+  dog2: [-21, 0.6, ['dog', 0, 1, 1.47, 1.8, 1.12, 180]],
+  // two powers come together: a blade is drawn and strikes once
+  combo: [-20, 0.5, ['drawKnife3', 0, 1.6], ['impactMetal_heavy_000', 0.3, 1], ['impactPlank_medium_001', 0.3, 0.5]],
   bow_nock: [-27, 1, ['impactWood_light_001', 0, 1, 0, 0.09]],
   bow_quiver: [-27, 1, ['handleSmallLeather', 0, 1]],
   // a hammer on one piece of metal, then the blade is drawn
@@ -34,9 +57,10 @@ const recipes = {
 };
 
 const cache = {};
+const file = (name) => SRC.flatMap((d) => ['.ogg', '.flac'].map((e) => path.join(d, name + e))).find((f) => fs.existsSync(f));
 function pcm(name) {
   if (cache[name]) return cache[name];
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', path.join(SRC, name + '.ogg'), '-ac', '1', '-ar', String(R), '-f', 's16le', '-'], { maxBuffer: 1 << 28 });
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file(name), '-ac', '1', '-ar', String(R), '-f', 's16le', '-'], { maxBuffer: 1 << 28 });
   if (r.status !== 0 || !r.stdout.length) throw new Error('ffmpeg could not read ' + name + ': ' + (r.error || r.stderr));
   const a = new Float32Array(r.stdout.length >> 1);
   for (let i = 0; i < a.length; i++) a[i] = r.stdout.readInt16LE(i * 2) / 32768;
@@ -44,10 +68,13 @@ function pcm(name) {
 }
 const top = (a) => { let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return m; };
 // the part of a recording that is used, with soft ends so nothing clicks
-function part(name, from, to) {
+function part(name, from, to, speed = 1, floor = 0) {
   const a = pcm(name), m = top(a);
   let s = from === undefined ? Math.max(0, a.findIndex((v) => Math.abs(v) > 0.04 * m) - Math.round(0.003 * R)) : Math.round(from * R);
-  const e = to === undefined ? a.length : Math.min(a.length, Math.round(to * R)), o = Float32Array.from(a.subarray(s, e));
+  const e = to === undefined ? a.length : Math.min(a.length, Math.round(to * R)), raw = a.subarray(s, e);
+  const o = speed === 1 ? Float32Array.from(raw) : new Float32Array(Math.floor((raw.length - 1) / speed));
+  if (speed !== 1) for (let i = 0; i < o.length; i++) { const x = i * speed, k = Math.floor(x); o[i] = raw[k] + (raw[k + 1] - raw[k]) * (x - k); }
+  if (floor) for (let n = 0; n < 4; n++) o.set(hp(o, floor));
   const fin = Math.min(o.length, Math.round(0.002 * R)), fout = Math.min(o.length, Math.round((to === undefined ? 0.01 : 0.03) * R));
   for (let i = 0; i < fin; i++) o[i] *= i / fin;
   for (let i = 0; i < fout; i++) o[o.length - 1 - i] *= i / fout;
@@ -67,7 +94,7 @@ function loud(a) {
 // one sharp peak may not keep the whole sound quiet: the highest part is pressed
 const HOLD = 0.4, FULL = 0.89, press = (v) => { const x = Math.abs(v); return x < HOLD ? v : Math.sign(v) * (HOLD + (FULL - HOLD) * Math.tanh((x - HOLD) / (FULL - HOLD))); };
 function build(name) {
-  const [level, lift, ...parts] = recipes[name], cut = parts.map(([f, , , from, to]) => part(f, from, to));
+  const [level, lift, ...parts] = recipes[name], cut = parts.map(([f, , , from, to, speed, floor]) => part(f, from, to, speed, floor));
   let o = new Float32Array(Math.max(...parts.map(([, at], i) => Math.round(at * R) + cut[i].length)));
   parts.forEach(([, at, gain], i) => { const k = Math.round(at * R); for (let j = 0; j < cut[i].length; j++) o[k + j] += cut[i][j] * gain; });
   // no rumble that only uses up room, and the lift

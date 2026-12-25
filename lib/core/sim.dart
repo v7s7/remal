@@ -18,6 +18,12 @@ enum Ev {
   chestOpen,
   boss,
   levelUp,
+
+  /// Two of his powers go together from now on.
+  combo,
+
+  /// Thorns jump on to the next enemy.
+  thorn,
   streak,
   secondWind,
   newBest,
@@ -165,6 +171,9 @@ class Enemy {
   /// It is the hunter's dog that holds it, not a net.
   bool hound = false;
 
+  /// Seconds his shots still hurt it more, because his helper has touched it.
+  double marked = 0;
+
   /// The tracker's first hit has found it.
   bool known = false;
 
@@ -188,6 +197,7 @@ class Enemy {
         if (def.trick != Trick.none) 'c': clock,
         if (sticky > 0) 'sy': sticky,
         if (hound) 'hd': true,
+        if (marked > 0) 'mk': marked,
         if (known) 'k': true,
         if (strong) 'big': true,
         if (angry) 'an': true,
@@ -206,6 +216,7 @@ class Enemy {
     ..clock = _d(j['c'] ?? 0)
     ..sticky = _d(j['sy'] ?? 0)
     ..hound = j['hd'] as bool? ?? false
+    ..marked = _d(j['mk'] ?? 0)
     ..known = j['k'] as bool? ?? false
     ..strong = j['big'] as bool? ?? false
     ..angry = j['an'] as bool? ?? false
@@ -215,7 +226,7 @@ class Enemy {
 double _d(Object? v) => (v as num).toDouble();
 
 class Shot {
-  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false, this.bounce = 0, this.light = false}) : power = light ? rayPower : 1;
+  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false, this.bounce = 0, this.light = false, this.hammer = false}) : power = light ? rayPower : 1;
 
   double x, y, vx, vy;
   int pierce;
@@ -228,8 +239,8 @@ class Shot {
   int bounce;
   double power;
 
-  /// An arrow of light.
-  final bool light;
+  /// An arrow of light, and a shot that throws back (Combo.hammer).
+  final bool light, hammer;
 
   /// It has just changed its way and stands where it struck.
   bool turned = false;
@@ -268,7 +279,7 @@ class _Soon {
 
 /// Everything one run needs to know about the player's permanent progress.
 class Loadout {
-  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.marks = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn(), this.fair = false});
+  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.marks = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn(), this.fair = false, this.lent = false});
 
   /// Upgrade levels.
   final int weapon, rate, income;
@@ -291,22 +302,31 @@ class Loadout {
   final bool fair;
   bool _is(int h) => !fair && hero == h;
 
+  /// The weapon is not his own: in the Daily Challenge everybody gets the same one.
+  /// There, and in a duel, its power on the ladder does not count, so goals, old
+  /// links and the trainers stay as they are.
+  final bool lent;
+  bool get _ladder => !fair && !lent;
+
   /// The animal or the net of his hero.
   Helper? get helper => fair ? null : switch (hero) { falconer => Helper.falcon, nokhatha => Helper.net, hunter => Helper.hound, _ => null };
 
   Loadout wearing({required int arm, required int hero, required int outfit}) =>
-      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn, fair: fair);
+      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn, fair: fair, lent: lent);
 
   /// The same hero with other upgrade levels or other gear, for "what would
   /// this change" on the screens.
   Loadout having({int? weapon, int? rate, int? income, Worn? worn}) => Loadout(
-      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn, fair: fair);
+      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn, fair: fair, lent: lent);
 
   // The numbers of a run. The screens show the same ones, so what the player
   // reads is what he gets.
 
   /// Damage of one hit, before a headshot.
-  double get damage => weapons[arm].damage * weaponMul(weapon) * (1 + worn.damage);
+  double get damage => weapons[arm].damage * (_ladder ? weapons[arm].might : 1) * weaponMul(weapon) * (1 + worn.damage);
+
+  /// What his falcon or his dog does in one hit. They get stronger with his weapon.
+  double helpDamage(double hit) => hit * weaponMul(weapon) * (_ladder ? weaponPower(arm) / weaponPower(0) : 1);
 
   /// Shots a second. [quick] is the level of Quick Hands in the run.
   double fireRate([int quick = 0]) => math.min(weapons[arm].cap, weapons[arm].rate * rateMul(rate) * (1 + worn.rate) * (1 + 0.18 * quick)) * (_is(guard) ? guardRate : 1);
@@ -424,6 +444,19 @@ class Sim {
   /// A daily challenge and a duel bring no gold on the way.
   bool get paid => daily == null && !duel;
   int power(Power p) => powers[p] ?? 0;
+
+  /// Whether two of his powers go together. Never in a duel.
+  bool has(Combo c) => !duel && power(c.a) > 0 && power(c.b) > 0;
+
+  /// Whether one more step of Quick Hands still makes him faster. Every weapon has a
+  /// highest speed, and a card without any use is no choice.
+  bool get _quicker => loadout.fireRate(power(Power.quick) + 1) > loadout.fireRate(power(Power.quick)) * 1.05;
+
+  /// The combos that this power would bring now.
+  List<Combo> brings(Power p) => [for (final c in Combo.values) if (c.has(p) && !duel && power(p) == 0 && power(c.other(p)) > 0) c];
+
+  /// Seconds between two visits of his helper.
+  double get helpEvery => switch (loadout.helper) { Helper.net => netEvery, Helper.hound => houndEvery, _ => falconEvery } * exact.power(callShare, power(Power.call));
   double get progress => math.min(bossOut || time >= length ? 0.99 : 1, time / length);
 
   /// 0-1 for screens: a won run counts as the whole way.
@@ -484,19 +517,28 @@ class Sim {
   void _offer() {
     final pool = [
       for (final p in Power.values)
-        if (power(p) < p.max && (p != Power.eagle || loadout.aimLine && !duel) && (p != Power.trade || paid)) p,
+        if (power(p) < p.max && (p != Power.eagle || loadout.aimLine && !duel) && (p != Power.trade || paid) && (p != Power.quick || duel || _quicker) && (!p.helps || loadout.helper != null)) p,
     ];
     offer = [];
     while (offer.length < 3 && pool.isNotEmpty) {
       offer.add(pool.removeAt(cardRng.below(pool.length)));
     }
+    // whoever walks with a falcon or a dog finds something for it every second time
+    final his = [for (final p in pool) if (p.helps) p];
+    if (level.isOdd && his.isNotEmpty && !offer.any((p) => p.helps)) offer[cardRng.below(offer.length)] = his[cardRng.below(his.length)];
     phase = offer.isEmpty ? Phase.running : Phase.choosing;
   }
 
   void choose(Power p) {
     if (phase != Phase.choosing || !offer.contains(p)) return;
+    final fresh = brings(p);
     powers[p] = power(p) + 1;
     if (duel) picks.add(p.index);
+    // he sees at once what he has chosen for it
+    if (p.helps) helpIn = math.min(helpIn, 1);
+    for (final c in fresh) {
+      events.add(SimEvent(Ev.combo, id: c.name, x: heroX, y: groundAt(heroX) + waistY));
+    }
     if (p == Power.wind) secondWinds++;
     offer = [];
     if (_more > 0) {
@@ -613,6 +655,9 @@ class Sim {
   int _volley = 0;
   bool get rayNext => arm.ray > 0 && (_volley + 1) % arm.ray == 0;
 
+  /// Shots and headshots, for the combos that count them.
+  int _blows = 0, _heads = 0;
+
   /// Shots of the double barrel that still follow the first one.
   int _again = 0;
   double _againIn = 0;
@@ -630,17 +675,18 @@ class Sim {
     }
     final n = 1 + power(Power.twin), w = arm, light = rayNext;
     if (w.ray > 0) _volley++;
+    final fan = has(Combo.volley) ? volleyFan : twinFan, blow = !more && ++_blows % hammerEvery == 0 && has(Combo.hammer);
     fired += n;
     final (x, y) = muzzle(aim);
     for (var i = 0; i < n; i++) {
       // the first shot always goes exactly where he aims, extras fan out
-      final mid = aim + (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * 0.085;
+      final mid = aim + (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * fan;
       for (var k = 0; k < w.pellets; k++) {
         final a = mid + (k == 0 ? 0 : (k.isOdd ? 1 : -1) * ((k + 1) ~/ 2) * pelletSpread);
-        shots.add(Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + power(Power.pierce), side: k > 0, bounce: w.bounce, light: light));
+        shots.add(Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + power(Power.pierce), side: k > 0, bounce: w.bounce, light: light, hammer: blow));
       }
     }
-    events.add(SimEvent(Ev.shot, x: x, y: y, angle: aim, value: light ? 1 : 0));
+    events.add(SimEvent(Ev.shot, x: x, y: y, angle: aim, value: light ? 1 : (blow ? 2 : 0)));
   }
 
   // ---- enemies ----
@@ -650,7 +696,7 @@ class Sim {
   void _add(EnemyDef def, double x, {bool called = false}) {
     final rng = called ? hitRng : this.rng;
     final strong = (hard || endless && round > 1) && !def.isBoss && ++_came % strongEvery == 0;
-    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? duelHp(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap) : era.hpMul))) * (strong ? strongHp : 1);
+    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? duelHp(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent) : era.hpMul))) * (strong ? strongHp : 1);
     final e = Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, _uid++, rng.next())
       ..shield = def.shield * hp
       ..maxShield = def.shield * hp
@@ -799,7 +845,7 @@ class Sim {
   }
 
   void _moveFoes(double dt) {
-    final storm = 1 - 0.12 * power(Power.sandstorm);
+    final storm = 1 - 0.12 * power(Power.sandstorm), briar = has(Combo.briar);
     final led = foes.any((e) => e.def.trick == Trick.banner && e.x < stageW);
     for (final e in foes) {
       var v = e.def.speed * enemySpeedScale * storm * lapSpeed(lap);
@@ -808,6 +854,8 @@ class Sim {
         e.sticky -= dt;
         v *= stickySpeed;
       }
+      if (e.marked > 0) e.marked -= dt;
+      if (briar && e.sting > 0) v *= 1 - briarSlow;
       if (e.slow > 0) {
         e.slow -= dt;
         v *= 0.3;
@@ -1108,14 +1156,16 @@ class Sim {
       if (h.t > 0) continue;
       for (final e in foes) {
         if (e.uid != h.uid || e.dead || e.hidden) continue;
+        final claw = power(Power.claw), hold = 1 + clawHold * claw;
+        if (has(Combo.marked)) e.marked = markedTime;
         if (h.helper == Helper.net) {
-          e.net = e.def.isBoss ? netHoldBoss : netHold;
+          e.net = (e.def.isBoss ? netHoldBoss : netHold) * hold;
           continue;
         }
-        final dog = h.helper == Helper.hound, hurt = (dog ? houndHit : falconHit) * weaponMul(loadout.weapon);
+        final dog = h.helper == Helper.hound, hurt = loadout.helpDamage(dog ? houndHit : falconHit) * (1 + clawHit * claw);
         e.flash = hitFlash;
         if (dog) {
-          e.net = e.def.isBoss ? houndHoldBoss : houndHold;
+          e.net = (e.def.isBoss ? houndHoldBoss : houndHold) * hold;
           e.hound = true;
         } else {
           e.slow = 0.5;
@@ -1132,17 +1182,28 @@ class Sim {
     helpIn -= dt;
     if (helpIn > 0) return;
     final net = helper == Helper.net, dog = helper == Helper.hound;
+    // with a second falcon, net or dog the next one is taken too
+    final taken = <int>{};
+    for (var n = has(Combo.pair) ? 2 : 1; n > 0; n--) {
+      final best = _prey(net: net, dog: dog, not: taken);
+      if (best == null) break;
+      taken.add(best.uid);
+      _soon.add(_Soon(net ? netFlight : (dog ? houndTime(best.front) : falconFlight), best.uid, helper));
+      events.add(SimEvent(net ? Ev.net : (dog ? Ev.hound : Ev.falcon), x: best.x, y: enemyBase(best) + best.def.h * 0.6, foe: best));
+    }
+    if (taken.isNotEmpty) helpIn = helpEvery;
+  }
+
+  /// Whom his helper takes next.
+  Enemy? _prey({required bool net, required bool dog, required Set<int> not}) {
     Enemy? best;
     for (final e in foes) {
-      if (e.x > stageW - 60 || e.hidden || e.fake || (net && (e.front > heroX + netRange || e.net > 0)) || (dog && (e.def.flies || e.front > heroX + houndRange || e.net > 0))) continue;
+      if (not.contains(e.uid) || e.x > stageW - 60 || e.hidden || e.fake || (net && (e.front > heroX + netRange || e.net > 0)) || (dog && (e.def.flies || e.front > heroX + houndRange || e.net > 0))) continue;
       // the falcon likes birds best, then whoever is closest
-      bool first(Enemy a, Enemy b) => helper == Helper.falcon && a.def.flies != b.def.flies ? a.def.flies : a.front < b.front;
+      bool first(Enemy a, Enemy b) => !net && !dog && a.def.flies != b.def.flies ? a.def.flies : a.front < b.front;
       if (best == null || first(e, best)) best = e;
     }
-    if (best == null) return;
-    helpIn = net ? netEvery : (dog ? houndEvery : falconEvery);
-    _soon.add(_Soon(net ? netFlight : (dog ? houndTime(best.front) : falconFlight), best.uid, helper));
-    events.add(SimEvent(net ? Ev.net : (dog ? Ev.hound : Ev.falcon), x: best.x, y: enemyBase(best) + best.def.h * 0.6, foe: best));
+    return best;
   }
 
   /// How long the dog runs to somebody at [x].
@@ -1262,6 +1323,7 @@ class Sim {
     var dmg = damage * s.power;
     if (loadout._is(tracker) && !e.known) dmg *= trackerFirst;
     e.known = true;
+    if (e.marked > 0) dmg *= 1 + markedMore;
     if (e.rolled) dmg *= rollHurt;
     if (e.def.trick == Trick.refill) e.clock = 0;
     if (arm.sticky > 0) e.sticky = math.max(e.sticky, arm.sticky * (e.def.isBoss ? 0.4 : 1));
@@ -1283,15 +1345,16 @@ class Sim {
     } else if (!s.side) {
       streak = 0;
     }
-    final crit = hitRng.chance(0.15 * power(Power.crit));
-    if (crit) dmg *= 2.2;
+    final steady = head && !s.side && ++_heads % steadyEvery == 0 && has(Combo.steady);
+    final crit = hitRng.chance(0.15 * power(Power.crit)) || steady;
+    if (crit) dmg *= critHit;
     if (power(Power.thorns) > 0) {
       e.sting = 3;
       e.stingDps = damage * thornShare * power(Power.thorns);
     }
     e.slow = 0.12;
     e.flash = hitFlash;
-    final heavy = 1 + 1.3 * power(Power.heavy);
+    final heavy = (1 + 1.3 * power(Power.heavy)) * (s.hammer ? hammerPush : 1);
     e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy * arm.push;
     if (!head && e.shield > 0) {
       e.shield -= dmg;
@@ -1339,7 +1402,7 @@ class Sim {
     for (final o in foes) {
       if (o.of == e.uid && !o.dead) _pop(o);
     }
-    final earned = !paid ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul * (e.strong ? strongGold : 1)).round()).toDouble();
+    final earned = !paid ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul * (e.strong ? strongGold : 1) * (head && has(Combo.prize) ? 1 + prizeGold : 1)).round()).toDouble();
     gold += earned;
     xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold)) * (1 + loadout.worn.xp);
     events.add(SimEvent(Ev.kill, x: e.x, y: enemyBase(e), value: duel ? won.toDouble() : earned, id: e.def.id, head: head, foe: e));
@@ -1365,9 +1428,24 @@ class Sim {
       events.add(SimEvent(Ev.win, id: e.def.id, x: e.x));
       return;
     }
+    if (e.sting > 0 && has(Combo.thicket)) _jump(e);
     // in a duel the clocks of both runs must agree, so nothing stops them
     if (!duel) freeze = head ? 0.07 : 0.035;
     if (kills % chestEvery == 0 && paid) _drop(e.x);
+  }
+
+  /// The thorns of [e] jump on to whoever is closest to it.
+  void _jump(Enemy e) {
+    Enemy? to;
+    for (final o in foes) {
+      if (o.dead || o.hidden || o.fake || o.sting > 0 || (o.x - e.x).abs() > thicketRange || o.x > stageW) continue;
+      if (to == null || (o.x - e.x).abs() < (to.x - e.x).abs()) to = o;
+    }
+    if (to == null) return;
+    to
+      ..sting = 3
+      ..stingDps = e.stingDps;
+    events.add(SimEvent(Ev.thorn, x: e.x, y: enemyBase(e) + e.def.h * 0.5, foe: to));
   }
 
   void _moveChests(double dt) {
@@ -1399,6 +1477,7 @@ class Sim {
         'arm': loadout.arm, 'hero': loadout.hero, 'outfit': loadout.outfit,
         'endless': endless, 'daily': daily, 'stage': stage?.index, 'ease': ease, 'hard': hard, 'closest': closest, 'more': _more, 'fresh': _freshSeen, 'giant': _giantOut, 'came': _came, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn, 'felled': felled,
         if (_volley > 0) 'volley': _volley,
+        if (!duel) 'blows': [_blows, _heads],
       };
 
   /// Puts a saved run back, ready for the 3-second countdown.
@@ -1433,6 +1512,8 @@ class Sim {
       ..bossKills = j['bossKills'] as int? ?? 0
       ..helpIn = _d(j['help'] ?? 3)
       .._volley = j['volley'] as int? ?? 0
+      .._blows = (j['blows'] as List?)?[0] as int? ?? 0
+      .._heads = (j['blows'] as List?)?[1] as int? ?? 0
       ..closest = _d(j['closest'] ?? stageW)
       .._more = j['more'] as int? ?? 0
       .._freshSeen = j['fresh'] as bool? ?? false

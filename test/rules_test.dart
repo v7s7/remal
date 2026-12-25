@@ -9,6 +9,7 @@ import 'package:rimal2/core/duel.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
+import 'package:rimal2/ui/numbers.dart';
 
 Sim started({int era = 0, int seed = 1, Loadout loadout = const Loadout()}) {
   final s = Sim(era: eras[era], loadout: loadout, seed: seed);
@@ -256,8 +257,9 @@ void main() {
     });
 
     test('they differ: head damage, piercing, three balls, blast', () {
-      double lost(int arm, {bool head = false, int foe = 0}) {
-        final s = plain(loadout: Loadout(arm: arm));
+      // [lent]: the weapon itself, without its place on the ladder
+      double lost(int arm, {bool head = false, int foe = 0, bool lent = true}) {
+        final s = plain(loadout: Loadout(arm: arm, lent: lent));
         final foes = [put(s, 'marine', 380), put(s, 'marine', 440)];
         final (x, y) = head ? s.headOf(foes[0]) : (foes[0].x, s.groundAt(380) + 25);
         shootAt(s, x, y);
@@ -275,6 +277,85 @@ void main() {
       expect(lost(5, foe: 1), closeTo(3, 1e-9));
       expect(lost(6), closeTo(0.68 * 3, 1e-9));
       expect(lost(7, foe: 1), closeTo(0.75, 1e-9));
+      for (final (arm, foe) in [(0, 0), (3, 1), (5, 1), (6, 0), (7, 1)]) {
+        expect(lost(arm, foe: foe, lent: false), closeTo(lost(arm, foe: foe) * weapons[arm].might, 1e-9), reason: 'his own weapon $arm');
+      }
+    });
+
+    test('every weapon has its place on the ladder of power, and a dearer one is stronger', () {
+      const ladder = [0, 1, 4, 5, 2, 6, 3, 7, 8, 10, 9, 11, 12];
+      expect([for (final i in ladder) weaponPower(i)], [40, 44, 48, 56, 60, 66, 72, 80, 86, 94, 102, 112, 124]);
+      expect(ladder.toSet(), hasLength(weapons.length));
+      final bought = [for (final w in weapons) if (w.price > 0) w]..sort((a, b) => a.price.compareTo(b.price));
+      expect([for (final w in bought) w.id], [5, 6, 7, 10, 9]);
+      for (var i = 1; i < bought.length; i++) {
+        expect(bought[i].power, greaterThan(bought[i - 1].power), reason: 'weapon ${bought[i].id}');
+      }
+      for (final w in weapons) {
+        expect(w.might, greaterThan(0.99), reason: 'nobody lost strength when the ladder came: weapon ${w.id}');
+        expect(w.might * w.raw, closeTo(w.power / 40, 1e-9), reason: 'weapon ${w.id}');
+      }
+    });
+
+    test('the ladder is true in a run: against tough enemies a stronger weapon wins more', () {
+      int wins(int arm) => [
+            for (var i = 0; i < 80; i++)
+              runToEnd(Sim.level(allLevels[20 + i % 10], loadout: Loadout(weapon: 17, rate: 12, arm: arm), seed: i * 17 + 3, ease: 0.7), Bot(0.5, i * 31 + 5), 600).phase,
+          ].where((p) => p == Phase.won).length;
+      // 400 runs give 8, 40, 68, 94 and 141
+      final won = [for (final arm in [0, 2, 7, 9, 12]) wins(arm)];
+      for (var i = 1; i < won.length; i++) {
+        expect(won[i], greaterThan(won[i - 1]), reason: '$won');
+      }
+    });
+
+    test('in a duel and in the Daily Challenge the ladder does not count', () {
+      final seen = <int>{};
+      for (var seed = 0; seed < duelArms; seed++) {
+        final l = duelSim(seed, hero: 0, outfit: 0).loadout;
+        seen.add(l.arm);
+        expect(l.damage, weapons[l.arm].damage * weaponMul(l.weapon), reason: 'duel $seed');
+      }
+      expect(seen, hasLength(duelArms));
+      for (var day = Daily.futureFrom; day < Daily.futureFrom + Daily.kinds; day++) {
+        final d = Daily(day), l = d.start().loadout;
+        expect(l.damage, weapons[d.arm].damage * weaponMul(l.weapon), reason: 'day $day');
+        expect(l.helpDamage(1), weaponMul(l.weapon), reason: 'day $day');
+        // also after a break, and with something else in his hands
+        final again = Sim.fromJson((jsonDecode(jsonEncode(d.start().toJson())) as Map).cast<String, dynamic>(), d.loadout(best: 0, aimLine: true));
+        expect([again.damage, again.loadout.having().lent], [l.damage, true]);
+      }
+      expect(const Loadout(arm: 9).damage, closeTo(weapons[9].damage * weapons[9].might, 1e-9), reason: 'his own counts');
+      // the health on the road of the day is the one its goals were made for
+      expect(roadHp(eras[0], eras[0], 3, lent: true), 3.375);
+      expect(roadHp(eras[0], eras[0], 0, lent: false), 1);
+      expect(roadHp(eras[0], eras[0], 3, lent: false), greaterThan(3.375));
+    });
+
+    test('the screen shows the damage that a run does, with every weapon', () {
+      final p = Profile()..levels[Upgrade.weapon] = 6;
+      p.reach(24, step: 3);
+      for (final w in weapons) {
+        final shown = loadoutWith(p, arm: w.id);
+        final s = plain(loadout: shown), e = put(s, 'marine', 420, hp: 1e6);
+        final hit = shootAt(s, e.x, s.groundAt(e.x) + 25).firstWhere((v) => v.type == Ev.hit);
+        expect(hit.head, isFalse);
+        expect(hit.value * w.pellets * 10, closeTo(shown.stat(Stat.damage), 1e-6), reason: 'weapon ${w.id}');
+      }
+      expect(loadoutWith(p, arm: 9).stat(Stat.damage), closeTo(loadoutWith(p, arm: 0).stat(Stat.damage) * 0.95 * weapons[9].might, 1e-6));
+    });
+
+    test('the strongest weapon he owns', () {
+      final p = Profile();
+      expect(p.bestArm, 0);
+      p.levels[Upgrade.weapon] = 10;
+      expect(p.bestArm, 2);
+      p.gold = 600;
+      expect(p.buyArm(5), isTrue);
+      expect(p.bestArm, 2, reason: 'the long musket is weaker than the bow he has');
+      p.gold = 3000;
+      expect(p.buyArm(7), isTrue);
+      expect(p.bestArm, 7);
     });
 
     test('the outer balls of a scatter gun never break a headshot streak', () {
@@ -796,6 +877,11 @@ void main() {
       final s = play(7, most: 60), d = Daily(7);
       final again = Sim.fromJson((jsonDecode(jsonEncode(s.toJson())) as Map).cast<String, dynamic>(), d.loadout(best: 0, aimLine: true));
       expect([again.daily, again.endless, again.loadout.hero, again.loadout.arm, again.metres], [7, true, d.hero, d.arm, s.metres]);
+    });
+
+    test('it is still the same challenge that its goals were made for', () {
+      final metres = [for (final k in [1, 3, 9, 14, 17]) runToEnd(Daily(Daily.futureFrom + k).start(), Bot(0.8, 9), 1500).metres];
+      expect(metres, [361, 349, 527, 965, 792], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
     });
 
     test('the goals rise, and good players can reach them', () {

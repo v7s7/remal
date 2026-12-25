@@ -1,11 +1,25 @@
-import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Where friends find the game. For now the page for testers; the store link
 /// takes its place when the game is out.
 const gameLink = 'https://v7s7.github.io/remal/';
+
+/// What the game knows about a player, and where to write to. The address is
+/// the one on that page.
+const privacyLink = '${gameLink}privacy.html', mailLink = 'mailto:rimal2-game@googlegroups.com?subject=Rimal%202';
+
+/// Opens the browser or the mail program of the phone.
+Future<void> openLink(String link) async {
+  try {
+    await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+  } catch (e) {
+    debugPrint('Could not open $link: $e');
+  }
+}
 
 /// A link that opens a duel. The code stands behind the # so that it never
 /// reaches the server.

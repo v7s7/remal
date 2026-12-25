@@ -11,8 +11,9 @@ Path star8(Offset at, double r, [double turn = 0]) {
   return p..close();
 }
 
-/// Numbers and Latin words always run left to right, also in Arabic.
-TextDirection flow(String text) => RegExp(r'[\u0600-\u06FF]').hasMatch(text) ? TextDirection.rtl : TextDirection.ltr;
+/// Numbers and Latin words always run left to right, also in Arabic. A name
+/// between the marks U+2068 and U+2069 does not decide it.
+TextDirection flow(String text) => RegExp(r'[\u0600-\u06FF]').hasMatch(text.replaceAll(RegExp('\u2068[^\u2069]*\u2069'), '')) ? TextDirection.rtl : TextDirection.ltr;
 
 /// 0-1 with a soft start and end.
 double smooth(double t) => t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t));

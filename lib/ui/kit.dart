@@ -568,7 +568,7 @@ class _ChunkyState extends State<Chunky> with SingleTickerProviderStateMixin {
   }
 }
 
-enum Sign { pause, gear, lock, check, close, play, next, back }
+enum Sign { pause, gear, lock, check, close, play, next, back, edit, plus, flag }
 
 /// Simple drawn signs, so no icon font is needed.
 class SignIcon extends StatelessWidget {
@@ -638,6 +638,29 @@ class _SignPainter extends CustomPainter {
           ..lineTo(18, 18)
           ..moveTo(18, 6)
           ..lineTo(6, 18);
+      case Sign.plus:
+        stroke = Path()
+          ..moveTo(12, 5)
+          ..lineTo(12, 19)
+          ..moveTo(5, 12)
+          ..lineTo(19, 12);
+      case Sign.edit:
+        p
+          ..moveTo(4, 20)
+          ..lineTo(5.4, 14.6)
+          ..lineTo(15.4, 4.6)
+          ..lineTo(19.4, 8.6)
+          ..lineTo(9.4, 18.6)
+          ..close();
+      case Sign.flag:
+        p
+          ..moveTo(7.4, 4)
+          ..lineTo(20, 4)
+          ..lineTo(16.6, 8.6)
+          ..lineTo(20, 13.2)
+          ..lineTo(7.4, 13.2)
+          ..close()
+          ..addRRect(RRect.fromLTRBR(4, 3, 7, 21.5, const Radius.circular(1.4)));
     }
     Paint line(Color col, double w) => Paint()
       ..style = PaintingStyle.stroke

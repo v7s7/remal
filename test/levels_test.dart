@@ -384,9 +384,14 @@ void main() {
 
   test('both goals of every level can be reached, also by somebody very strong', () {
     // one headshot kills here, so nobody gives more than one
+    final worn = (Profile()..reach(allLevels.length, step: 6)).worn;
     for (final l in allLevels) {
-      final runs = [for (var i = 0; i < 14; i++) play(l.index, loadout: Loadout(weapon: 20, rate: 12, arm: i % weapons.length), seed: i * 17 + 3, skill: 1)].where((s) => s.phase == Phase.won);
-      if (runs.isEmpty) continue;
+      final runs = <Sim>[];
+      for (var i = 0; i < 60 && runs.length < 10; i++) {
+        final s = play(l.index, loadout: Loadout(weapon: 20, rate: 12, arm: i % weapons.length, worn: worn), seed: i * 17 + 3, skill: 1);
+        if (s.phase == Phase.won) runs.add(s);
+      }
+      expect(runs.length, greaterThan(3), reason: 'level ${l.index + 1} is too hard to say anything');
       expect(runs.map((s) => s.headKills).reduce(math.max), greaterThanOrEqualTo(l.heads), reason: 'level ${l.index + 1}');
     }
   });

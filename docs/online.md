@@ -58,22 +58,23 @@ player; without storage and without live matches). Matches stay recorded runs: t
 
 The rules of the game, compiled to JavaScript, can play a run again and check its points. That takes about
 140 ms for a duel (measured in Node on the M1 Mac), and the free plan allows 10 ms for a request. So on the
-free plan only friends see each other. The lists for countries and the world, and medals, need the paid plan
-($5 a month), which checks the best runs before medals go out.
+free plan nobody checks points. Lists of points for strangers, and medals in them, need the paid plan ($5 a month), which
+checks the best runs before medals go out. The lists of stars for countries and the world do not: see below.
 
 - ديوانية: a private group by code, with one table for the week. It works with four people, so it comes
   before teams and team war.
 - Leaderboards, below. First for friends, then country and world, then the league of 30.
 - Friends are called «ربعي» or «أصدقائي».
-- No open chat, only ready phrases. Countries by name, not by flag: a flag can carry the Shahada.
+- No open chat, only ready phrases. Countries with name and flag (the owner asked for flags on 26 December 2026). Saudi
+  Arabia and Iraq get a palm tree in place of the holy words.
 
 ### Login and saved progress (built; the server is ready since 25 December 2026)
 
 The owner left the choice to Claude on 25 December 2026. Why: progress is only on the phone. Who deletes the game or buys
 a new phone starts from zero, and loses his groups and medals.
 
-- **Nobody has to sign in.** The game starts as before. One button in the profile, "Save my progress" («احفظ تقدمك»), and
-  after the first boss a red sign on his picture until he has opened that page once. Apple's rule 5.1.1 also wants a game
+- **Nobody has to sign in.** The game starts as before. One button in the profile, "Save my progress" («احفظ تقدمك»), a line in
+  the settings, and after the first boss a small window that asks once and goes away with "Later". Apple's rule 5.1.1 also wants a game
   without a wall at the door.
 - **Apple and Google, no email and password.** On the iPhone both (rule 4.8: who offers Google must offer an equal private
   way, and that is Apple), on Android Google. Passwords need emails, resets and support. On the web page there is none.
@@ -124,7 +125,10 @@ The address players see is a Google Group of the game. Its mail goes to the owne
 
 - A limit of requests for each player: today there is none.
 - The database can go back to any minute of the last 7 days (free plan). A weekly copy on the Mac would reach further.
-- Web address of our own, the $5 plan with checked runs, a word filter, reporting and blocking: before strangers see each other.
+- Before strangers see each other (Apple's rule 1.2): the word filter, reporting (it also hides the name on his own phone), a contact
+  address (settings, "Write to us") and the text of the privacy page (`web/privacy.html`) are built. The page goes online with
+  `tool/site.js publish`, before the lists are switched on.
+- Web address of our own, and the $5 plan before points of strangers bring medals.
 
 ### Leaderboards
 
@@ -141,7 +145,7 @@ or month. Many lists make every list weak, so there are two, and medals.
 
 **Online for the page for testers since 25 December 2026** (free plan, an account that only the game uses): the friends'
 lists of the week and the month, groups with a link (`#g=CODE`), medals, and the server in `server/`. A game built
-without the address of the server shows nothing of it. Country, world and the frame of the month come later.
+without the address of the server shows nothing of it. The frame of the month comes later.
 
 - The week is for skill, the month for those who play a lot. Both are behind the button «ربعي»
   with three tabs: week, month, 1 against 1.
@@ -156,15 +160,46 @@ without the address of the server shows nothing of it. Country, world and the fr
 - Days go by the phone; the server takes a day until a day after its week ended, and gives the medals then.
 - Nobody signs up. The game makes a number and a secret for itself when he joins his first group. The server
   knows his chosen name, his look and his points, and he can delete all of it in the game.
-- Views of both: ربعي first, my country, the world. Always the two above and the two below him, with what is
-  missing to pass the next one. World: the first ten and his own place.
-- Medals in the lists of country and world: best 5% gold, next 15% silver, next 30% bronze; the first three while fewer than 20 play. Lists
-  start again, medals stay in the profile.
-- Countries: average of their best 20 players, from 20 players on. He chooses his country. Names, no flags.
+- Later, for points of strangers: medals for the best 5% (gold), the next 15% (silver) and the next 30% (bronze). Lists start
+  again, medals stay in the profile.
 - Headshots in a row and duels won are records in the profile, not lists. Duels won would be easy to fake
   between two friends.
 - As soon as strangers see each other's names, Apple's rule 1.2 asks for a word filter, a way to report and
   to block, and a contact address.
+
+### Countries and the world (the server is built, switched off)
+
+The owner chose it on 26 December 2026: four tabs (friends, my country, the world, the countries) and a match of two countries
+every week. The score is the number of stars. Code: `server/world.js`, switch: `WORLD` in `server/wrangler.toml`.
+
+- **His stars:** three for a level, one for its medal on hard, three a day from the Daily Challenge. The server takes
+  at most 280 and three for every day since 25 December 2026, with one day more because a phone may already be in tomorrow.
+- **He chooses his country**, the first time at once, then once in 30 days. Without one he sees the lists and is in none.
+- **Countries:** the average of their best 20 players, from 20 players on. Until then the page says how many are missing.
+- **The match:** new stars since Sunday, the average of the best 20 of each side. Neighbours in strength, never the same pair
+  two weeks in a row when there are others, and with an odd number another one rests every week. A country that reaches 20
+  in the middle of a week waits for a second one or for Sunday. Stars he brings along (first visit, new country) are not new.
+- **Names** of strangers go through a word filter, in Arabic and English. Three reports about the same name hide it from
+  everybody else until the owner has looked: `server/README.md` has the commands.
+- **Cheating.** The phone sends its own stars, and nobody plays the runs again, on no plan. Stopped: more stars than the game
+  has; more than 90 new ones a day (three days together after a pause); winning the same stars twice; bringing stars to another
+  country; one player in two countries. Not stopped: a changed game that sends the full number: it stands at the top
+  after two to four days. Somebody who makes many players: 20 of them carry a small country. So these lists bring no gold and
+  no medals.
+- **Free plan or $5?** The star lists can start on the free plan. A finished list is stored and holds for ten minutes, his place
+  comes from the number of players with more stars, and nobody is counted again when somebody looks.
+
+| Measured with Cloudflare's own engine on the Mac | rows read | rows written |
+|---|---|---|
+| a sync, without groups | 5 to 7 | 0, or 1 when he has new stars (as before) |
+| a look without a country | 3 to 4 | 0 |
+| one count of all lists, for every player with a country | about 5 | one for each country with news |
+
+All counts together read at most 2 of the 5 million free rows a day. Up to about 2,800 players with a country the lists are
+new every 10 minutes, with 10,000 every 35 minutes, with 100,000 every 6 hours. What ends first is the number of requests, as
+before: about 6,600 players a day with 15 requests each, then the rows written (about 8,300 with 12). Our own part takes
+0.3 ms of the 10 allowed, a count 2.5 ms (M1, 100,000 players; Cloudflare's computers may need two or three times that). The
+$5 plan is for more players than that, not for honest stars.
 
 Why 3 tries: computer players (skill 0.8 against 0.6) played a week 6,000 times. When the weaker one had
 30 tries a day and the better one 3, the better one won 0% of the weeks by metres and 8% by duel points. With

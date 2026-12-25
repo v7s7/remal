@@ -14,6 +14,8 @@ import 'package:rimal2/core/sim.dart';
 ///
 /// dart run tool/balance.dart 0        world 1 (0, 1 or 2; nothing = all)
 /// dart run tool/balance.dart weapons  every weapon in the middle of the game
+/// dart run tool/balance.dart power    how much health every weapon can beat, against the power it shows
+///                                     (power raw: without the ladder, for [WeaponDef.raw])
 /// dart run tool/balance.dart heroes   every hero in the middle of the game
 /// dart run tool/balance.dart road     metres on the endless road
 /// dart run tool/balance.dart daily    metres in every kind of daily challenge
@@ -21,6 +23,7 @@ import 'package:rimal2/core/sim.dart';
 /// dart run tool/balance.dart hard     tries for every hard level, right after its world
 /// dart run tool/balance.dart stars    can the goals of every level be reached, weak or strong?
 /// dart run tool/balance.dart whole    the whole game: how many tries every level takes
+///                                     (whole free: for players who never buy a gun)
 Future<void> main(List<String> args) async {
   final what = args.isEmpty ? 'all' : args.first;
   if (what == 'duel') {
@@ -39,6 +42,10 @@ Future<void> main(List<String> args) async {
     for (final a in arms.entries) {
       print('weapon ${a.key}: ${a.value.reduce((x, y) => x + y) ~/ a.value.length} points for player 6');
     }
+    return;
+  }
+  if (what == 'power') {
+    await _powers(raw: args.contains('raw'));
     return;
   }
   if (what == 'daily') {
@@ -62,7 +69,7 @@ Future<void> main(List<String> args) async {
     return;
   }
   if (what == 'whole') {
-    final lines = await Future.wait([for (final skill in [0.0, 0.3, 0.7, 1.0]) Isolate.run(() => _whole(skill))]);
+    final lines = await Future.wait([for (final skill in [0.0, 0.3, 0.7, 1.0]) Isolate.run(() => _whole(skill, free: args.contains('free')))]);
     lines.forEach(print);
     return;
   }
@@ -74,7 +81,7 @@ Future<void> main(List<String> args) async {
       for (final era in [0, 2, 4])
         for (var h = 0; h < heroes.length; h++) ('world ${era + 1} ${heroes[h].id}', era, Loadout(weapon: 3 + 2 * era, rate: 3 + era, hero: h), false)
     else if (what == 'road')
-      for (final (w, r) in [(2, 2), (6, 5), (10, 8), (15, 12), (22, 12)]) ('road weapon $w rate $r', 0, Loadout(weapon: w, rate: r), true)
+      for (final (w, r, arm) in [(2, 2, 0), (6, 5, 1), (10, 8, 5), (15, 12, 6), (22, 12, 9), (22, 12, 12)]) ('road weapon $w rate $r power ${weaponPower(arm)}', 0, Loadout(weapon: w, rate: r, arm: arm), true)
     else
       for (final era in what == 'all' ? [for (final e in eras) e.id] : [int.parse(what)])
         for (final (w, r) in [(0, 0), (2, 2), (4, 3), (6, 5), (9, 7)]) ('world ${era + 1} weapon $w rate $r', era, Loadout(weapon: w, rate: r, arm: era == 1 ? firstGun : 0), false),
@@ -85,19 +92,56 @@ Future<void> main(List<String> args) async {
   }
 }
 
+/// What a weapon is worth: the health of the enemies at which it wins half of the
+/// levels, in every world, for two players. The first bow is 40.
+Future<void> _powers({required bool raw}) async {
+  print('weapon | shows | is worth | world 1 to ${eras.length}');
+  final all = <List<double>>[];
+  for (var arm = 0; arm < weapons.length; arm++) {
+    all.add(await Future.wait([for (var w = 0; w < eras.length; w++) Isolate.run(() => _health(arm, w, raw))]));
+    String shown(double v) => (40 * v).toStringAsFixed(raw ? 1 : 0).padLeft(4);
+    final now = [for (var w = 0; w < eras.length; w++) math.exp(all[arm][w] - all[0][w])];
+    final mean = math.exp(now.map(math.log).reduce((a, b) => a + b) / now.length);
+    print('${'$arm'.padLeft(6)} | ${'${weaponPower(arm)}'.padLeft(5)} | ${shown(mean).padLeft(8)} | ${now.map(shown).join(' ')} | ${mean.toStringAsFixed(3)}');
+  }
+}
+
+/// He walks the ten levels of a world again and again. After a win the enemies get
+/// a little more health, after a loss a little less, so it settles where he wins
+/// every other time. Returns the logarithm of that health.
+double _health(int arm, int world, bool raw) {
+  const runs = 300, settle = 40;
+  var sum = 0.0;
+  for (final skill in [0.3, 0.7]) {
+    var h = 0.0, seen = 0.0;
+    for (var i = 0; i < runs; i++) {
+      final l = allLevels[world * levelsPerWorld + i % levelsPerWorld], level = 4 + (l.index * 0.52).round();
+      final load = Loadout(weapon: level, rate: math.min(maxRateLevel, level), arm: arm, worn: (Profile()..reach(l.index, step: 2)).worn, lent: raw);
+      final s = runToEnd(Sim.level(l, loadout: load, seed: i * 17 + 3, ease: math.exp(h)), Bot(skill, i * 31 + 5), 1500);
+      h += (s.phase == Phase.won ? 1 : -1) * (i < settle ? 0.2 : 0.07);
+      if (i >= settle) seen += h;
+    }
+    sum += seen / (runs - settle) / 2;
+  }
+  return sum;
+}
+
 /// New players who spend their gold and material after every run: how many
 /// tries every level takes, and how far they get on the endless road after it.
-String _whole(double skill, {bool hard = false}) {
+/// They take the strongest weapon they own, and buy the next stronger gun as soon
+/// as they have the gold, unless they play [free].
+String _whole(double skill, {bool hard = false, bool free = false}) {
   const players = 16, most = 30;
-  final tries = [for (final _ in allLevels) <int>[]], near = [for (final _ in allLevels) <double>[]], stars = [for (final _ in allLevels) <int>[]], heads = [for (final _ in allLevels) <int>[]], arms = [for (final _ in allLevels) <int>[]];
-  final minutes = <double>[], first = <int>[], tenth = <int>[], weapon = <int>[];
+  final tries = [for (final _ in allLevels) <int>[]], near = [for (final _ in allLevels) <double>[]], stars = [for (final _ in allLevels) <int>[]], heads = [for (final _ in allLevels) <int>[]], arms = [for (final _ in allLevels) <int>[]], power = [for (final _ in allLevels) <int>[]];
+  final minutes = <double>[], early = <double>[], first = <int>[], tenth = <int>[], weapon = <int>[];
+  var walls = 0;
   for (var i = 0; i < players; i++) {
     final p = Profile(seed: i + 1);
     var seed = i * 977 + 11, time = 0.0;
     Sim run({LevelDef? level, bool hard = false}) {
       final era = level?.world ?? 0;
-      final bow = [for (final w in weapons) if (w.isBow && w.id < firstGun && w.atLevel <= p.level(Upgrade.weapon)) w.id].last;
-      final load = p.loadout(era).wearing(arm: bow, hero: 0, outfit: 0);
+      p.useArm(p.bestArm);
+      final load = p.loadout(era).wearing(arm: p.arm, hero: 0, outfit: 0);
       seed += 31;
       final s = runToEnd(level != null ? Sim.level(level, loadout: load, seed: seed, ease: p.ease(level.index, hard: hard), hard: hard) : Sim(era: eras[0], loadout: load, seed: seed, endless: true), Bot(skill, seed * 7 + 13), 1500);
       p.payRun(s);
@@ -114,6 +158,8 @@ String _whole(double skill, {bool hard = false}) {
       while (true) {
         final g = [for (final g in p.wears.values) if (p.canImprove(g)) g];
         final u = [for (final u in Upgrade.values) if (p.canBuy(u)) u]..sort((a, b) => p.cost(a).compareTo(p.cost(b)));
+        final guns = [for (final w in weapons) if (!free && w.price > 0 && w.power > weaponPower(p.bestArm)) w]..sort((a, b) => a.price.compareTo(b.price));
+        if (guns.isNotEmpty && p.buyArm(guns.first.id)) continue;
         if (g.isNotEmpty) {
           p.improve(g.first);
         } else if (u.isNotEmpty) {
@@ -136,11 +182,14 @@ String _whole(double skill, {bool hard = false}) {
         time += s.time;
         if (s.phase != Phase.won && n < most) continue;
         if (again != hard) break;
+        if (s.phase != Phase.won) walls++;
         tries[l.index].add(n);
         near[l.index].add(s.closest / unitsPerMetre);
         stars[l.index].add(s.stars);
         heads[l.index].add(s.headKills);
         arms[l.index].add(p.level(Upgrade.weapon));
+        power[l.index].add(weaponPower(p.bestArm));
+        if (l.index == 29) early.add(time / 60);
         break;
       }
     }
@@ -152,11 +201,11 @@ String _whole(double skill, {bool hard = false}) {
   }
   T mid<T extends num>(List<T> l) => (l..sort())[l.length ~/ 2];
   double avg(List<num> l) => l.fold<double>(0, (a, b) => a + b) / l.length;
-  final out = StringBuffer('skill $skill: ${mid(minutes).toStringAsFixed(0)} min, weapon ${mid(weapon)}, road ${mid(first)} m, best of six ${mid(tenth)} m\n');
+  final out = StringBuffer('skill $skill: ${mid(minutes).toStringAsFixed(0)} min (${mid(early).toStringAsFixed(0)} for the first 30 levels), weapon ${mid(weapon)}, road ${mid(first)} m, best of six ${mid(tenth)} m, not won after $most tries: $walls of ${players * allLevels.length}\n');
   for (var w = 0; w < eras.length; w++) {
     final at = [for (var n = 0; n < levelsPerWorld; n++) w * levelsPerWorld + n];
     out.writeln('  world ${w + 1} tries ${[for (final i in at) avg(tries[i]).toStringAsFixed(1)].join(' ')}  = ${at.fold(0.0, (a, i) => a + avg(tries[i])).toStringAsFixed(0)}, most ${at.map((i) => tries[i].reduce(math.max)).reduce(math.max)}'
-        '  | closest m ${[for (final i in at) mid(near[i]).toStringAsFixed(0)].join(' ')}  | weapon ${[for (final i in at) mid(arms[i])].join(' ')}  | headshots ${[for (final i in at) mid(heads[i])].join(' ')}  | stars ${[for (final i in at) avg(stars[i]).toStringAsFixed(1)].join(' ')}');
+        '  | closest m ${[for (final i in at) mid(near[i]).toStringAsFixed(0)].join(' ')}  | weapon ${[for (final i in at) mid(arms[i])].join(' ')}  | power ${[for (final i in at) mid(power[i])].join(' ')}  | headshots ${[for (final i in at) mid(heads[i])].join(' ')}  | stars ${[for (final i in at) avg(stars[i]).toStringAsFixed(1)].join(' ')}');
   }
   return out.toString();
 }
@@ -171,7 +220,7 @@ String _stars(LevelDef l) {
     for (final skill in [0.3, 0.7, 1.0]) {
       final kills = <int>[], heads = <int>[], near = <double>[];
       for (var i = 0; i < 48; i++) {
-        final s = runToEnd(Sim.level(l, loadout: Loadout(weapon: weapon, rate: math.min(12, weapon), arm: name == 'then' ? [1, 4, 6, 7, 8, 9, 10][l.world] : i % weapons.length, worn: p.worn), seed: i * 17 + 3), Bot(skill, i * 31 + 5), 1500);
+        final s = runToEnd(Sim.level(l, loadout: Loadout(weapon: weapon, rate: math.min(12, weapon), arm: name == 'then' ? [1, 6, 10, 9, 9, 9, 11][l.world] : i % weapons.length, worn: p.worn), seed: i * 17 + 3), Bot(skill, i * 31 + 5), 1500);
         if (s.phase != Phase.won) continue;
         kills.add(s.kills);
         heads.add(s.headKills);

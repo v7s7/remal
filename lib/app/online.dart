@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../core/balance.dart';
 import '../core/duel.dart';
 import '../core/ladder.dart';
+import '../core/lands.dart';
 import '../core/profile.dart';
 import 'store.dart';
 
@@ -21,40 +22,112 @@ enum Board { week, month }
 /// [out]: his login is not known (any more).
 enum Trouble { offline, old, full, tooMany, gone, out, server }
 
-/// One friend in a group, as the server knows him.
-class Friend {
-  Friend(Map<String, dynamic> j)
+/// Somebody in a list, as the server knows him.
+class Ranked {
+  Ranked(Map<String, dynamic> j)
       : id = j['id'] as String,
         name = cleanName(j['name'] as String),
         hero = _within(j['hero'], heroes.length),
         outfit = _within(j['outfit'], outfitPrices.length),
         frame = _within(j['frame'], frameNames.length),
-        week = j['week'] as int,
-        played = j['played'] as int,
-        today = j['today'] as int,
-        metres = j['metres'] as int,
         road = j['road'] as int? ?? 0,
         stars = j['stars'] as int? ?? 0,
         wins = j['wins'] as int? ?? 0,
-        medals = (j['medals'] as List).cast<int>(),
-        last = (j['last'] as List).cast<int>();
+        land = _land(j['land']),
+        medals = (j['medals'] as List? ?? const [0, 0, 0]).cast<int>();
 
   /// A newer game may have heroes that this one does not know.
   static int _within(Object? v, int n) => v is int && v >= 0 && v < n ? v : 0;
+  static String _land(Object? v) => v is String && landOf.containsKey(v) ? v : '';
 
-  final String id, name;
-  final int hero, outfit, frame, week, played, today, metres;
+  final String id, name, land;
+  final int hero, outfit, frame;
 
   /// Furthest metres ever on the Endless Road, stars, and duels won.
   final int road, stars, wins;
 
   /// First, second and third places of all weeks and months, in all his groups.
   final List<int> medals;
+}
+
+/// One friend in a group.
+class Friend extends Ranked {
+  Friend(super.j)
+      : week = j['week'] as int,
+        played = j['played'] as int,
+        today = j['today'] as int,
+        metres = j['metres'] as int,
+        last = (j['last'] as List).cast<int>();
+
+  final int week, played, today, metres;
 
   /// His place in the last week and the last month, 0 for none.
   final List<int> last;
 
   int score(Board b) => b == Board.week ? week : metres;
+}
+
+/// The best of a country or of the world, and where he stands in it.
+class Top {
+  Top(Map<String, dynamic> j)
+      : at = j['at'] as int? ?? 0,
+        count = j['count'] as int? ?? 0,
+        next = switch (j['next']) { {'name': final String name, 'need': final int need} => (cleanName(name), need), _ => null },
+        best = [for (final r in j['top'] as List) Ranked(r as Map<String, dynamic>)];
+
+  /// His place, or 0 while he has no star or has not chosen a country.
+  final int at, count;
+
+  /// Who is just above him, and how many stars are missing to pass him.
+  final (String name, int need)? next;
+  final List<Ranked> best;
+}
+
+/// Two countries against each other for a week: the new stars of the best 20
+/// players of each. His own country is always the first.
+class Match {
+  Match(Map<String, dynamic> j)
+      : a = j['a'] as String,
+        b = j['b'] as String,
+        x = j['x'] as int,
+        y = j['y'] as int,
+        days = j['days'] as int,
+        best = [for (final side in j['best'] as List) [for (final r in side as List) Ranked(r as Map<String, dynamic>)]];
+
+  final String a, b;
+  final int x, y, days;
+  final List<List<Ranked>> best;
+}
+
+/// The lists of his country, of the world and of the countries.
+class World {
+  World(Map<String, dynamic> j)
+      : land = Ranked._land(j['land']),
+        stars = j['stars'] as int?,
+        mine = j['mine'] == null ? null : Top(j['mine'] as Map<String, dynamic>),
+        all = Top(j['all'] as Map<String, dynamic>),
+        lands = [
+          for (final l in j['lands'] as List)
+            if (l case {'land': final String land, 'stars': final int stars} when landOf.containsKey(land)) (land, stars),
+        ],
+        need = switch (j['few']) { {'need': final int n} => n, _ => 0 },
+        match = switch (j['match']) { final Map<String, dynamic> m when landOf.containsKey(m['a']) && landOf.containsKey(m['b']) => Match(m), _ => null };
+
+  final String land;
+
+  /// His stars as the server counts them: after many at once it needs a few
+  /// days. His place and what is missing to the next one go with this number.
+  final int? stars;
+  final Top? mine;
+  final Top all;
+
+  /// The average stars of the best players of every country, from the top.
+  final List<(String land, int stars)> lands;
+
+  /// So many players his country needs before it stands among the countries,
+  /// or 0 when it does.
+  final int need;
+  final Match? match;
 }
 
 class Group {
@@ -107,6 +180,16 @@ class Online extends ChangeNotifier {
 
   List<Group> groups = [];
 
+  /// Null while this server has no lists of the world.
+  World? world;
+
+  /// Everybody in his groups once, by stars.
+  List<Ranked> get friends => {for (final g in groups) for (final f in g.friends) f.id: f as Ranked}.values.toList()..sort((a, b) => b.stars != a.stars ? b.stars - a.stars : b.road - a.road);
+
+  /// He is in a group or plays for a country. Of anybody else the server
+  /// knows nothing.
+  bool get takesPart => groups.isNotEmpty || profile.land.isNotEmpty;
+
   /// His own medals, as the server counted them.
   List<int> get medals => [for (final g in groups) ...g.friends].where((f) => f.id == me).firstOrNull?.medals ?? const [0, 0, 0];
 
@@ -117,7 +200,7 @@ class Online extends ChangeNotifier {
 
   /// The list he looks at.
   Group? get group => groups.where((g) => g.code == _l.group).firstOrNull ?? groups.firstOrNull;
-  void look(Group g) {
+  void choose(Group g) {
     _l.group = g.code;
     store.saveProfile(profile);
     notifyListeners();
@@ -126,8 +209,10 @@ class Online extends ChangeNotifier {
   void _read(Map<String, dynamic> j) {
     try {
       final got = [for (final g in j['groups'] as List) Group(g as Map<String, dynamic>)];
+      final lists = j['world'] == null ? null : World(j['world'] as Map<String, dynamic>);
       listDay = j['day'] as int;
       groups = got;
+      world = lists;
     } catch (e) {
       debugPrint('Could not read the lists: $e');
     }
@@ -145,7 +230,7 @@ class Online extends ChangeNotifier {
     store.saveProfile(profile);
   }
 
-  Map<String, dynamic> get _me => {'name': profile.name, 'hero': profile.hero, 'outfit': profile.outfits[profile.hero], 'frame': profile.frame, 'road': profile.road, 'stars': profile.starCount, 'wins': profile.duelsWon};
+  Map<String, dynamic> get _me => {'name': profile.name, 'hero': profile.hero, 'outfit': profile.outfits[profile.hero], 'frame': profile.frame, 'road': profile.road, 'stars': profile.starTotal, 'wins': profile.duelsWon, 'land': profile.land};
 
   Map<String, dynamic> _news() => {
         'rules': duelRules,
@@ -166,12 +251,57 @@ class Online extends ChangeNotifier {
   /// Sends what is new and brings the lists. [now] does not wait: normally
   /// nothing is asked twice within 20 seconds.
   Future<void> sync({bool now = false}) {
-    // who is in no group has nothing to send and nobody to look at
-    if (groups.isEmpty && !now) return Future.value();
+    if (!takesPart && !now) return Future.value();
     final last = _asked;
-    if (!now && !_l.unsent && last != null && DateTime.now().difference(last).inSeconds < 20) return Future.value();
+    if (!now && !_l.unsent && _said == profile.starTotal && last != null && DateTime.now().difference(last).inSeconds < 20) return Future.value();
     return _next ??= _send('/v1/sync', {});
   }
+
+  /// The stars that the server knows.
+  int _said = -1;
+
+  /// Opens the lists. Who takes no part looks at them without a word about
+  /// himself.
+  Future<void> look() async {
+    if (takesPart) return sync();
+    _waiting++;
+    notifyListeners();
+    final (j, why) = await _ask('/v1/world');
+    _waiting--;
+    // he may have chosen his country in the meantime
+    if (!takesPart) {
+      // a server without these lists does not know the question: no trouble,
+      // the page then shows his friends
+      trouble = why == Trouble.offline ? why : null;
+      try {
+        if (j != null) world = j['world'] == null ? null : World(j['world'] as Map<String, dynamic>);
+      } catch (e) {
+        debugPrint('Could not read the lists of the world: $e');
+      }
+    }
+    notifyListeners();
+  }
+
+  /// He chose his country, and is in its list from now on.
+  Future<void> playFor(String land) {
+    profile.chooseLand(land, today());
+    store.saveProfile(profile);
+    return sync(now: true);
+  }
+
+  /// A name that hurts somebody: this phone shows it no more, and the server
+  /// hears about it. True when that has arrived: who takes no part himself only
+  /// hides it here.
+  Future<bool> report(Ranked who) async {
+    profile.hide(who.id);
+    store.saveProfile(profile);
+    notifyListeners();
+    if (_l.id.isEmpty) return false;
+    return (await ask('/v1/report', {'who': who.id, 'why': 'name'})).$1 != null;
+  }
+
+  /// How somebody in a list is called, or '' when he has no name here.
+  String nameOf(Ranked who) => profile.hidden.contains(who.id) ? '' : who.name;
 
   /// Everything that changes something answers with all his lists.
   Future<bool> _send(String path, Map<String, dynamic> more) {
@@ -196,7 +326,10 @@ class Online extends ChangeNotifier {
       _asked = DateTime.now();
       if (path == '/v1/delete') {
         groups = [];
+        world = null;
+        profile.land = '';
       } else {
+        _said = (news['me'] as Map)['stars'] as int;
         // only what was really in this letter: he may have played on meanwhile
         for (final d in news['days'] as List) {
           final mine = _l.days[(d as Map)['day']];
@@ -204,9 +337,11 @@ class Online extends ChangeNotifier {
         }
         if (news['month'] case {'month': final int m, 'metres': final int to} when m == _l.month && to == _l.metres) _l.monthSent = true;
         _read(j);
+        // the server counts the days between two countries too
+        if (world?.land case final land? when land.isNotEmpty) profile.land = land;
       }
       store
-        ..saveLists(groups.isEmpty ? null : j)
+        ..saveLists(takesPart ? j : null)
         ..saveProfile(profile);
     }
     notifyListeners();
@@ -251,7 +386,7 @@ class Online extends ChangeNotifier {
     final had = {for (final g in groups) g.code};
     if (!await _send(path, more)) return false;
     final g = groups.where((g) => code == null ? !had.contains(g.code) : g.code == code).firstOrNull;
-    if (g != null) look(g);
+    if (g != null) choose(g);
     return true;
   }
 
@@ -270,6 +405,9 @@ class Online extends ChangeNotifier {
   /// This phone is nobody again.
   void part() {
     groups = [];
+    world = null;
+    // signed out, he would stand in his country's list a second time
+    profile.land = '';
     store.saveLists(null);
     _l.id = _l.key = _l.group = '';
     // a new start sends what he has again

@@ -25,13 +25,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
 | `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `machines` (the light of the machines in world 7). |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results, `duel` (all of a duel), `profile_card` (his profile and that of a friend), `friends` (lists, groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `numbers.dart` the numbers of upgrades and gear. |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), `shop` (weapons, heroes, upgrades), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
-| `server` | The server of the friends' lists (Cloudflare Worker, D1), online for the page for testers. See its README. |
+| `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`, switched off). See its README. |
 | `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. |
 
 ## Commands
@@ -39,10 +39,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`, `pause`, `friends`, `login`), then look in `renders/shots`.
+  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `pause`, `friends`, `login`, `pages`), then look in `renders/shots`.
   `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
-  `door` shows the star door half open and the three power cards.
+  `pages` shows every full page; `--dart-define=ONLY=ar` (or `en`, `tab`, `up` for an upright phone) takes one part of it.
+  `door` shows the star door half open and the three power cards. `cards` shows the cards for the falcon, the dog and the net, pairs of
+  powers, and what they do.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
   `motion` saves 24 pictures, 1/30 s apart, around a bow shot and a gun shot.
@@ -50,17 +52,19 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `strip.js` does the same for numbered pictures, `contact.js` for `assets/images`. They need
   `npm install` in `tool/art` first.
 - Balance: `dart run tool/balance.dart whole` plays the whole game with four players, from clumsy
-  to sharp, and prints the tries for every level. Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
+  to sharp, and prints the tries for every level (`whole free`: players who never buy a gun). `power` shows how
+  strong every weapon really is. Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
   `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
-- The server: `node --test server/lists.test.js server/login.test.js`; how to play against the server on this computer is in
+- The server: `node --test server/lists.test.js server/login.test.js server/world.test.js`; how to play against the server on this computer is in
   `server/README.md`. `tool/site.js` builds the page for testers with the real server
   (`https://rimal-lists.rimal2.workers.dev`); an app for phones needs
   `--dart-define=API=https://rimal-lists.rimal2.workers.dev` in its build command, or it has no lists. Never test with
   the public names and secrets of `tool/friends.dart` on the real server.
 - Rebuild art: `cd tool/art`, `npm install`, `npm run build`. App icons: `node icons.js`. A full build writes some old
   pictures again with other bytes: put those back with `git checkout`, so that a commit holds only real changes.
+  Flags: `node flags.js` draws `assets/flags` from `art/raw/flags`.
 - Browser build with the test hook: `flutter build web --dart-define=HOOK=true`, then
   `node tool/serve.js 8321`. The address options are listed in `lib/app/hook.dart`. Never
   publish a build made with the hook. The owner plays at the plain address, so test only with
@@ -86,7 +90,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Three stars for a level: win, enough enemies beaten with a headshot, nobody came too close. Check
   the goals with `tool/balance.dart stars`: weak and very strong players must both reach them. 10, 20 and 30 stars of a
   world bring gold and material.
-- After every loss the enemies of that level get 6% weaker (at most 42%) until he wins it, and he is
+- After every loss the enemies of that level get 6% weaker (at most 60%, so nobody is stuck for ever) until he wins it, and he is
   told.
 - Gear: 42 pieces in seven sets (Traveller, Pearl Diver, Mountain Guard, Night Walker, Incense Trader, Master Smith, Inventor). Each comes from one known
   level, never by chance. Gold and the material of its world improve it, ten steps.
@@ -95,9 +99,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   it with `tool/balance.dart hard`: a sharp player needs at most about 6 tries for a level.
 - The enemy book pays fixed gold for beating enough of each enemy.
 - Bosses get angry at half health and throw or call sooner.
-- Then the Endless Road, where enemies get ×1.42 health in every new world.
+- Then the Endless Road, where enemies get about ×1.6 health in every new world (×1.42 in the Daily Challenge, where
+  the weapon stays the same).
 - Seven heroes with three outfits each, and thirteen weapons. Heroes and outfits cost gold or are
   earned, and they are never drawn by chance.
+- Every weapon is stronger than the one before it on a fixed ladder, so a dearer gun is worth its gold. Weapon and shown
+  power: 0:40, 1:44, 4:48, 5:56, 2:60, 6:66, 3:72, 7:80, 8:86, 10:94, 9:102, 11:112, 12:124. The number is a promise:
+  with 80 he beats enemies with twice the health that he beats with 40.
 - Daily Challenge: everybody gets the same hero, weapon and road that day. Three goals in metres
   with fixed gold, paid once a day. No gold on the way and no treasure, so progress gives no
   advantage. The table is in `daily.dart`; goals come from `tool/balance.dart daily`.
@@ -117,7 +125,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Friends' lists (hidden in a build without the address of the server, `apiAddress` in `lib/app/online.dart`): the week counts points on
   the road of the day (duel rules, 3 counted tries, best 5 days of 7), the month the furthest metres on the Endless
   Road. They bring medals, never gold. `ladder.dart` and `server/lists.js` hold the same numbers.
-- Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. It is on since build 10:
+- Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. A small window asks once, after the
+  first boss, and "Later" ends it. It is on since build 10:
   the button is there only with `APPLE_LOGIN`, `GOOGLE_WEB` and `GOOGLE_IOS` in the build command, never on the web page. How
   it works and what is missing: `docs/online.md`. Anything new in `Profile.toJson` that belongs to one phone or is secret goes into
   `_ofPhone` in `cloud.dart`.
@@ -125,6 +134,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   Google for everybody who opens the page.
 - The server is online since 25 December 2026, on the free plan of an account that only the game uses. The plan for many
   players is in `docs/online.md`.
+- Lists of countries and world: by stars, off until the owner says yes (`WORLD` in `server/wrangler.toml`; the database first, see
+  `server/README.md`). Stars are not checked, so these lists never bring gold or medals. A new level or another way to win stars
+  changes `mostStars` in `server/world.js`.
+- Countries are shown with their flag (the owner's wish). Saudi Arabia and Iraq get a palm tree in place of the holy words.
+  He chooses his country himself, once in 30 days. Without the lists of the world on the server the page shows only his friends.
+  A reported name is hidden on his phone at once (`Profile.hidden`).
 
 ## Look
 
@@ -176,15 +191,28 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   playing.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
-- The owner finished the old game quickly and asked for a harder one. Now the bots need about 45
-  minutes of pure playing (sharp) to 80 (clumsy) for the first 30 levels, and 125 to 234 for all 70. A boss takes a clumsy player
-  about 4, 8 and 11 tries. Run `tool/balance.dart whole` after every change to the numbers.
+- The owner finished the old game quickly and asked for a harder one. Now the bots need about 43
+  minutes of pure playing (sharp) to 76 (clumsy) for the first 30 levels, and 129 to 232 for all 70. The first three bosses take a
+  clumsy player about 4, 6 and 6 tries. Who never buys a gun gets through too, but needs 152 to 256 minutes. Run
+  `tool/balance.dart whole` after every change to the numbers.
+- The ladder of the weapons is in `weapons` in `balance.dart`: `power` is the shown number (`weaponPower(id)`), `raw` how strong
+  the weapon is without help, measured by `tool/balance.dart power raw`, and `might` follows from both and multiplies
+  the damage in `Loadout.damage`. After a change of a weapon's numbers measure `raw` again.
+- The ladder does not count where everybody gets the same weapon: in duels and the friends' road (`Loadout.fair`) and in the
+  Daily Challenge (`Loadout.lent`). So old links, the trainers and the daily goals stay good. The enemies climb with
+  the weapons only in levels (`_ladder` in `levels.dart`) and on his own Endless Road (`lapHpOwn`).
 - **No music**, by the owner's decision. Short sound effects only.
 - Movement has no jumps: hands, aim and feet blend between pictures, and
   `test/motion_test.dart` checks it at the highest fire rate for every hero and weapon. Bows
   faster than 3.3 shots a second skip the reach to the quiver.
+- The pages were chosen by the owner from designs on 26 December 2026: Home with a leather bar (shop, gear, upgrades, leaders,
+  levels), his picture at the top, a world card and one big Play button. What opens from the bar is a full page (`GamePage`), not a
+  panel; `SheetKind.page` says which. Pages lie on each other in `HomeScreenState`, and Back goes one step back.
+- Leaders: the first three stand on steps, the others in a list, his own line always below with what is missing to the next one.
+  Countries stand there with flags. A stranger has no duel button, only "Report".
+- Gear: he taps a place on the hero, then one of the seven pieces for it. Shop: one weapon large, the others in a row with their power.
 - Lists, challenge and profile stay simple (the owner: "simple and clean, not too advanced"). A line of a list is place,
-  picture, name and one number; a tap on it opens the friend's profile. A profile has four lines: furthest metres on the
+  picture, name and one number; a tap on it opens the friend's profile. A profile has four boxes: furthest metres on the
   Endless Road, medals, stars, duels won. One red button on a screen, at most one line that explains. Anything new
   goes behind a tap, not into the line.
 - Friends are called «ربعي» or «أصدقائي», never «رفاجي» (the owner's word).
@@ -225,6 +253,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The iPhone's renderer keeps no picture of a layer: it draws everything on the screen again in every
   frame. So the frame of a `Panel` is painted once into a picture (`_PanelPainter` in `kit.dart`), and
   `StarDoor` holds the old screen still as one picture while the next opens over it (`_Still`).
+- Powers for his falcon, net or dog (`Power.claw`, `Power.call`): only a hero who has one is offered them, at least one in every second
+  offer, and the card shows the animal itself. New powers go to the end of the enum, because a duel link stores their number.
+- Two powers that go together (`Combo` in `balance.dart`): both from the first step are enough. The card shows it before he chooses
+  (gold plate with the other power), a banner says it once, and the pause screen keeps the pairs. A pair makes a run 4 to 18% longer, a card for the animal about as much as Weak Spot or Thorn Tips.
+  Never in a duel. No card is offered that would do nothing (Quick Hands at the highest speed of the weapon).
 - The three power cards take the finger themselves (`_Cards` in `run_screen.dart`), not through a tap
   recognizer: that one drops a tap whose finger moved 18 points, which a thumb in a hurry does. A
   touch counts when it begins 0.3 s after the cards came and slides less than 48 points.
@@ -251,9 +284,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   before it could touch him. The real one has a shadow.
 - Every world begins its background painting at the start (`Scenery.from`). Further on the painting is mirrored, and
   there were two suns in the sky.
-- 17 sound effects are real CC0 recordings by Kenney, cut and mixed by `tool/sfx/real.js` (needs
-  ffmpeg; the list is in `assets/sfx/CREDITS.md`). The other 13 (bow, musket, wind, the long thuds)
-  are still made by `tool/sfx/make.js`. Loudness is set for a phone speaker: only what is above about
+- The sound effects are real free recordings, cut and mixed by `tool/sfx/real.js` (needs ffmpeg): the packs of Kenney, and a real bow,
+  gun, dog and falcon in `tool/sfx/free`. Every source is in `assets/sfx/CREDITS.md`. Only 7 (wind, sand, the long thuds and the signs
+  of a win or a loss) are still made by `tool/sfx/make.js`. The falcon and the dog are heard at most every 6 seconds. Loudness is set for a phone speaker: only what is above about
   300 Hz counts, and a dull thud gets its bright part lifted.
 - In a browser the pictures load 12 at a time and each is asked for three times: on a weak
   connection requests get lost when hundreds start together. When one still fails, the loading

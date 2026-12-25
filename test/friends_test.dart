@@ -9,12 +9,12 @@ import 'package:rimal2/app/store.dart';
 import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/duel.dart';
 import 'package:rimal2/core/ladder.dart';
-import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/ui/friends.dart';
 import 'package:rimal2/ui/home_screen.dart';
-import 'package:rimal2/ui/profile_card.dart';
+import 'package:rimal2/ui/medal.dart';
+import 'package:rimal2/ui/profile_page.dart';
 import 'package:rimal2/ui/sheets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -45,9 +45,13 @@ void main() {
     addTearDown(() => m.setMockMethodCallHandler(SystemChannels.platform, null));
     String? words;
     final p = await Player.open(t, setup: (p) => p.lang = 'en', online: lists.call, share: (_, text, _) async => words = text);
-    await t.tap(find.text('My friends').last);
+    await t.tap(find.text('Leaders').last);
     await p.run(0.8);
-    expect(lists.asked, isEmpty, reason: 'who is in no group is not on the server either');
+    // he looks at the lists of the world, and says nothing about himself
+    expect([for (final (path, body) in lists.asked) (path, body.length)], [('/v1/world', 0)]);
+    expect(p.app.profile.ladder.id, '', reason: 'who is in no group is not on the server either');
+    await t.tap(find.text('Invite').last);
+    await p.run(0.8);
     await t.tap(find.text('New group').last);
     await p.run(0.3);
     await t.tap(find.text('Next').last);
@@ -108,11 +112,11 @@ void main() {
     await t.tap(find.text('Abood').last);
     await p.run(0.4);
     expect(find.text('2310 m'), findsWidgets);
-    expect(find.text('58/${allLevels.length * 3}'), findsWidgets);
-    expect([for (final m in t.widgetList<Medal>(find.byType(Medal))) m.count], [2, 1, 0]);
-    await t.tap(find.text('Back').last);
-    await p.run(0.3);
-    expect(find.text('+ Invite'), findsWidgets);
+    expect(find.text('58'), findsWidgets);
+    expect([for (final m in t.widgetList<Medal>(find.descendant(of: find.byType(OtherPage), matching: find.byType(Medal)))) m.count], [2, 1, 0]);
+    await t.tap(find.bySemanticsLabel('Back').last);
+    await p.run(0.4);
+    expect(find.text('+ Invite').hitTestable(), findsWidgets);
     await p.close();
   });
 
@@ -145,7 +149,9 @@ void main() {
       p.name = 'Aziz';
     });
     await p.app.online!.join('ABCD23');
-    await t.tap(find.text('My friends').last);
+    await t.tap(find.text('Leaders').last);
+    await p.run(0.6);
+    await t.tap(find.text('Week and month').last);
     await p.run(1);
     await t.tap(find.text('Try 1 of 3').last);
     await p.run(1);

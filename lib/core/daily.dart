@@ -24,7 +24,7 @@ class Daily {
 
   int stars(int metres) => goals.where((g) => metres >= g).length;
 
-  Loadout loadout({required int best, required bool aimLine}) => Loadout(weapon: _d.$4, rate: _d.$5, bestRoad: best, aimLine: aimLine, arm: arm, hero: hero, outfit: outfit);
+  Loadout loadout({required int best, required bool aimLine}) => Loadout(weapon: _d.$4, rate: _d.$5, bestRoad: best, aimLine: aimLine, arm: arm, hero: hero, outfit: outfit, lent: true);
 
   Sim start({int best = 0, bool aimLine = true}) => Sim(era: eras[era], loadout: loadout(best: best, aimLine: aimLine), seed: seed, endless: true, daily: day);
 
@@ -41,21 +41,21 @@ class Daily {
   /// one star, half of the middling players two, a quarter of the good ones all.
   static const _days = [
     (0, 1, 1, 4, 4, 0, [200, 650, 950]),
-    (1, 0, 4, 4, 4, 1, [200, 400, 750]),
+    (1, 0, 4, 4, 4, 1, [200, 350, 600]),
     (3, 2, 2, 5, 4, 2, [250, 400, 650]),
-    (2, 1, 6, 5, 4, 1, [300, 700, 950]),
+    (2, 1, 6, 5, 4, 1, [300, 600, 850]),
     (4, 0, 3, 4, 4, 0, [300, 750, 900]),
     (0, 2, 7, 5, 4, 2, [200, 350, 600]),
-    (1, 2, 0, 4, 4, 0, [250, 600, 850]),
+    (1, 2, 0, 4, 4, 0, [250, 500, 850]),
     (3, 1, 5, 4, 4, 1, [300, 650, 950]),
-    (2, 2, 3, 5, 4, 2, [250, 500, 750]),
+    (2, 2, 3, 5, 4, 2, [200, 450, 750]),
     (4, 1, 6, 4, 4, 0, [300, 750, 900]),
     (1, 1, 2, 5, 4, 2, [250, 350, 650]),
     (5, 0, 8, 6, 5, 3, [150, 400, 800]),
     (0, 0, 10, 6, 5, 4, [150, 300, 500]),
     (6, 0, 1, 6, 5, 5, [150, 250, 400]),
     (3, 0, 11, 6, 5, 3, [200, 600, 850]),
-    (5, 1, 9, 6, 5, 4, [150, 250, 450]),
+    (5, 1, 9, 6, 5, 4, [150, 220, 300]),
     (6, 2, 7, 6, 5, 5, [100, 250, 350]),
     (4, 2, 12, 6, 5, 6, [150, 300, 400]),
     (1, 0, 9, 6, 5, 6, [100, 200, 250]),

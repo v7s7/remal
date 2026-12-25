@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
-import 'collection.dart';
 import '../game/art.dart';
+import 'figures.dart';
 import 'kit.dart';
 
 /// His result as a picture for friends. He sees it before it goes out, then

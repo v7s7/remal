@@ -20,7 +20,7 @@ String saveText(Profile p) {
   return jsonEncode(j);
 }
 
-const _ofPhone = ['lang', 'sound', 'vibration', 'aimLine', 'dev'];
+const _ofPhone = ['lang', 'sound', 'vibration', 'aimLine', 'dev', 'hidden'];
 
 /// The other way round. [here] is the player on this phone.
 Profile readSave(String text, Profile here) {
@@ -47,6 +47,9 @@ class Cloud extends ChangeNotifier {
     _rev = j?['rev'] as int? ?? 0;
     _sent = j?['sent'] as String? ?? '';
     seen = j?['seen'] == true;
+    _asked = j?['asked'] as int? ?? 0;
+    _times = j?['times'] as int? ?? 0;
+    savedAt = switch (j?['at']) { final int at => DateTime.fromMillisecondsSinceEpoch(at), _ => null };
     _store.onSaved = _soon;
     look();
   }
@@ -74,6 +77,26 @@ class Cloud extends ChangeNotifier {
   bool busy = false;
   Trouble? trouble;
 
+  /// This iPhone knows no Apple account. The page says what to do.
+  bool noApple = false;
+
+  /// When the server took his progress the last time.
+  DateTime? savedAt;
+
+  /// The day he was asked the last time, and how often he said "later".
+  int _asked = 0, _times = 0;
+
+  /// The small window after the first boss: he has something to lose now. Never
+  /// at the door, three days apart, and three times at most.
+  bool get asks => !on && !busy && other == null && ways.isNotEmpty && _me.wins[0] > 0 && _times < 3 && online.today() - _asked >= 3;
+  void later() {
+    _asked = online.today();
+    _times++;
+    seen = true;
+    _keep();
+    _tell();
+  }
+
   /// Another phone has saved something else. He sees both and chooses.
   Profile? other;
 
@@ -86,11 +109,12 @@ class Cloud extends ChangeNotifier {
   /// lose and does not know this page yet.
   bool get calls => other != null || !on && !seen && _me.wins[0] > 0;
 
-  void _keep() => _store.saveCloud({'way': way?.name, 'rev': _rev, 'sent': _sent, 'seen': seen});
+  void _keep() => _store.saveCloud({'way': way?.name, 'rev': _rev, 'sent': _sent, 'seen': seen, 'asked': _asked, 'times': _times, 'at': savedAt?.millisecondsSinceEpoch});
   void _tell() => _over ? null : notifyListeners();
 
   void open() {
     trouble = null;
+    noApple = false;
     // what the page says is true now, not from the last time
     save();
     if (seen) return;
@@ -163,6 +187,7 @@ class Cloud extends ChangeNotifier {
     _rev = 0;
     _sent = '';
     other = null;
+    savedAt = null;
     _keep();
   }
 
@@ -170,9 +195,12 @@ class Cloud extends ChangeNotifier {
     if (busy) return;
     busy = true;
     trouble = null;
+    noApple = false;
     _tell();
     try {
       trouble = await what();
+    } on NoAppleAccount {
+      noApple = true;
     } catch (e) {
       debugPrint('Sign-in: $e');
       trouble = Trouble.server;
@@ -210,6 +238,7 @@ class Cloud extends ChangeNotifier {
       return Trouble.server;
     }
     _sent = text;
+    savedAt = DateTime.now();
     _keep();
     return null;
   }

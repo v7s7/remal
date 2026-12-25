@@ -18,6 +18,30 @@ class FakeLists {
   final List<(String path, Map<String, dynamic> body)> asked = [];
   bool down = false;
 
+  /// Everybody who plays for a country. Null: this server has no lists of the
+  /// world, like the real one before they were switched on.
+  List<Map<String, dynamic>>? people;
+
+  /// This many make a country a part of the countries.
+  int enough = 3;
+  Map<String, dynamic>? match;
+
+  static Map<String, dynamic> citizen(String id, String name, String land, int stars, {int hero = 0, int outfit = 0, int frame = 0, int road = 0, int wins = 0, List<int> medals = const [0, 0, 0]}) =>
+      {'id': id, 'name': name, 'land': land, 'stars': stars, 'hero': hero, 'outfit': outfit, 'frame': frame, 'road': road, 'wins': wins, 'medals': medals};
+
+  Map<String, dynamic>? _world(String me, [String? land]) {
+    final all = people;
+    if (all == null) return null;
+    Map<String, dynamic> top(Iterable<Map<String, dynamic>> of) {
+      final list = [...of]..sort((a, b) => (b['stars'] as int) - (a['stars'] as int)), at = list.indexWhere((p) => p['id'] == me);
+      return {'at': at + 1, 'count': list.length, 'next': at < 1 ? null : {'name': list[at - 1]['name'], 'need': (list[at - 1]['stars'] as int) - (list[at]['stars'] as int) + 1}, 'top': list.take(50).toList()};
+    }
+
+    final mine = land ?? all.where((p) => p['id'] == me).firstOrNull?['land'] as String? ?? '', count = {for (final p in all) p['land'] as String: all.where((q) => q['land'] == p['land']).length};
+    final lands = [for (final MapEntry(key: l, value: n) in count.entries) if (n >= enough) {'land': l, 'count': n, 'stars': all.where((p) => p['land'] == l).fold(0, (a, p) => a + (p['stars'] as int)) ~/ n}]..sort((a, b) => (b['stars'] as int) - (a['stars'] as int));
+    return {'land': mine, 'mine': mine.isEmpty ? null : top(all.where((p) => p['land'] == mine)), 'all': top(all), 'lands': lands, 'few': mine.isEmpty || count[mine]! >= enough ? null : {'count': count[mine], 'need': enough}, 'match': match};
+  }
+
   /// The accounts: Apple's or Google's word for him, and what is saved.
   final Map<String, ({String player, int rev, String? save})> logins = {};
 
@@ -58,13 +82,21 @@ class FakeLists {
       return say({'rev': logins[at.key]!.rev});
     }
     if (q.method == 'GET') {
+      if (path == '/v1/world') return say({'day': 0, 'world': _world('')});
       if (path == '/v1/run') return runs[q.url.queryParameters['player']] == null ? say({'error': 'run'}, 404) : say({'run': runs[q.url.queryParameters['player']], 'points': 1});
       final g = groups[parts[3]];
       return g == null ? say({'error': 'group'}, 404) : say({'name': g['name'], 'owner': (g['members'] as List).firstOrNull?['name'] ?? '', 'count': (g['members'] as List).length});
     }
     final me = q.headers['Authorization']!.split(' ')[1].split('.').first, who = body['me'] as Map<String, dynamic>, day = body['day'] as int;
     List members(String code) => groups[code]!['members'] as List;
+    if (path == '/v1/report') return say({'told': true});
+    if (people case final all? when who['land'] != '') {
+      all
+        ..removeWhere((p) => p['id'] == me)
+        ..add({'id': me, 'medals': [0, 0, 0], ...who});
+    }
     if (path == '/v1/delete') {
+      people?.removeWhere((p) => p['id'] == me);
       logins.removeWhere((_, l) => l.player == me);
       for (final g in groups.keys) {
         members(g).removeWhere((m) => m['id'] == me);
@@ -93,6 +125,6 @@ class FakeLists {
         if (body['month'] case {'month': final int at, 'metres': final int to} when at == monthOf(day)) m['metres'] = to;
       }
     }
-    return say({'day': day, 'groups': [for (final g in groups.values) if ((g['members'] as List).any((m) => m['id'] == me)) g]});
+    return say({'day': day, 'groups': [for (final g in groups.values) if ((g['members'] as List).any((m) => m['id'] == me)) g], 'world': _world(me)});
   }
 }

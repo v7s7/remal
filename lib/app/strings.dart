@@ -1,6 +1,8 @@
 import '../core/balance.dart';
 import '../core/gear.dart';
+import '../core/lands.dart';
 import '../core/profile.dart';
+import '../core/sim.dart' show Helper;
 import 'online.dart';
 
 /// All text in the game, in English and Arabic.
@@ -14,6 +16,10 @@ class S {
   /// A number with its sign. Invisible marks around it keep "11%" from turning
   /// into "%11" inside Arabic text.
   static final _number = RegExp(r'[+-]?\d[\d.,]*[%×]?');
+
+  /// An Arabic name inside English words must not turn the whole line around.
+  static String _by(String name) => _arabic.hasMatch(name) ? '\u2068$name\u2069' : name;
+  static final _arabic = RegExp(r'[\u0600-\u06FF]');
 
   /// Arabic nouns change with the number in front of them.
   static String count(int n, String one, String two, String few, String many, String hundred) {
@@ -34,7 +40,7 @@ class S {
   String get missions => _t('Missions', 'المهام');
   String get gift => _t('Daily gift', 'هدية اليوم');
   String get settings => _t('Settings', 'الإعدادات');
-  String get upgrades => _t('Upgrades', 'التطويرات');
+  String get upgrades => _t('Upgrades', 'التطوير');
   String get level => _t('Lv', 'مستوى');
   String get max => _t('MAX', 'الأقصى');
 
@@ -361,7 +367,12 @@ class S {
   String levelUp(int l) => _t('Power level $l', 'مستوى القوة $l');
 
   String get myPowers => _t('Your powers', 'قواك في هذه الجولة');
-  String powerName(Power p) => switch (p) {
+  static final _claw = '${(clawHit * 100).round()}%', _hold = '${(clawHold * 100).round()}%', _call = '${((1 / callShare - 1) * 100).round()}%';
+
+  /// [h] is what the hero has with him: a falcon, a net or a dog.
+  String powerName(Power p, [Helper? h]) => switch (p) {
+        Power.claw => switch (h) { Helper.net => _t('Strong Net', 'شبكة متينة'), Helper.hound => _t('Strong Bite', 'عضّة قوية'), _ => _t('Sharp Talons', 'مخالب حادّة') },
+        Power.call => switch (h) { Helper.net => _t('Quick Net', 'شبكة سريعة'), Helper.hound => _t('Quick Saluki', 'سلوقي سريع'), _ => _t('Quick Falcon', 'صقر سريع') },
         Power.twin => _t('Twin Shot', 'الرمية المزدوجة'),
         Power.pierce => _t('Piercing', 'الاختراق'),
         Power.thorns => _t('Thorn Tips', 'رؤوس شائكة'),
@@ -375,10 +386,20 @@ class S {
         Power.wind => _t('Second Wind', 'النَّفَس الثاني'),
       };
 
-  String powerText(Power p) => switch (p) {
+  String powerText(Power p, [Helper? h]) => switch (p) {
+        Power.claw => switch (h) {
+            Helper.net => _t('Your net holds $_hold longer', 'شبكتك تمسك العدو مدة أطول بنسبة $_hold'),
+            Helper.hound => _t('Your dog bites $_claw harder and holds $_hold longer', 'عضّة كلبك أقوى بنسبة $_claw ويمسك أطول بنسبة $_hold'),
+            _ => _t('Your falcon hits $_claw harder', 'ضربة صقرك أقوى بنسبة $_claw'),
+          },
+        Power.call => switch (h) {
+            Helper.net => _t('Your net flies $_call more often', 'ترمي شبكتك أكثر بنسبة $_call'),
+            Helper.hound => _t('Your dog attacks $_call more often', 'كلبك يهجم أكثر بنسبة $_call'),
+            _ => _t('Your falcon attacks $_call more often', 'صقرك ينقضّ أكثر بنسبة $_call'),
+          },
         Power.twin => _t('One more shot each time, fanned out', 'رمية إضافية كل مرة، تنتشر كالمروحة'),
         Power.pierce => _t('Shots pass through one more enemy', 'تخترق الرمية عدوًّا إضافيًّا'),
-        Power.thorns => _t('Acacia thorns hurt for 3 more seconds', 'شوك السَّمُر يؤلم العدو 3 ثوانٍ إضافية'),
+        Power.thorns => _t('Acacia thorns add 75% damage over 3 seconds', 'شوك السَّمُر يضيف 75% ضررًا خلال 3 ثوانٍ'),
         Power.crit => _t('15% more of your hits are huge', '15% إضافية من إصاباتك ضربات هائلة'),
         Power.marksman => _t('Headshots do +0.5× damage', 'إصابة الرأس أقوى بمقدار 0.5×'),
         Power.quick => _t('Shoot 18% faster', 'رمي أسرع بنسبة 18%'),
@@ -387,6 +408,32 @@ class S {
         Power.trade => _t('+30% gold', '+30% ذهب'),
         Power.eagle => _t('Aim line is 75% longer', 'خط التصويب أطول بنسبة 75%'),
         Power.wind => _t('Survive being overrun once', 'تنجو مرة واحدة إذا وصل إليك العدو'),
+      };
+
+  String comboName(Combo c, [Helper? h]) => switch (c) {
+        Combo.volley => _t('Tight Volley', 'رشقة متقاربة'),
+        Combo.thicket => _t('Spreading Thorns', 'شوك منتشر'),
+        Combo.briar => _t('Thorn Storm', 'عاصفة الشوك'),
+        Combo.steady => _t('Steady Hand', 'اليد الثابتة'),
+        Combo.hammer => _t('Hammer Blow', 'ضربة المطرقة'),
+        Combo.prize => _t("Marksman's Prize", 'جائزة القنّاص'),
+        Combo.pair => switch (h) { Helper.net => _t('Two Nets', 'شبكتان'), Helper.hound => _t('Two Salukis', 'سلوقيّان'), _ => _t('Two Falcons', 'صقران') },
+        Combo.marked => _t('Marked Prey', 'طريدة مكشوفة'),
+      };
+
+  String comboText(Combo c, [Helper? h]) => switch (c) {
+        Combo.volley => _t('Your shots fly close together', 'رمياتك تطير متقاربة'),
+        Combo.thicket => _t('Thorns jump to the next enemy', 'الشوك ينتقل إلى أقرب عدو'),
+        Combo.briar => _t('Thorns slow enemies by 25%', 'الشوك يبطئ العدو بنسبة 25%'),
+        Combo.steady => _t('Every 4th headshot is huge', 'كل رابع إصابة رأس ضربة هائلة'),
+        Combo.hammer => _t('Every 5th shot throws them back', 'كل خامس رمية تقذف العدو بعيدًا'),
+        Combo.prize => _t('+50% gold for headshots', '+50% ذهب من إصابات الرأس'),
+        Combo.pair => switch (h) { Helper.net => _t('Two nets fly at once', 'ترمي شبكتين معًا'), Helper.hound => _t('A second dog runs along', 'يركض معه كلب ثانٍ'), _ => _t('A second falcon comes along', 'يأتي معه صقر ثانٍ') },
+        Combo.marked => switch (h) {
+            Helper.net => _t('+50% damage to whoever it caught', '+50% ضرر على من أمسكته الشبكة'),
+            Helper.hound => _t('+50% damage to whoever he bit', '+50% ضرر على من عضّه كلبك'),
+            _ => _t('+50% damage to whoever it struck', '+50% ضرر على من ضربه صقرك'),
+          },
       };
 
   String streak(int n) => _t('$n× HEADSHOT STREAK!', '${count(n, 'رأس واحد', 'رأسان متتاليان', 'رؤوس متتالية', 'رأسًا متتاليًا', 'رأس متتالٍ')}!');
@@ -464,7 +511,7 @@ class S {
   String get duelRule => _t('90 seconds. Most points win.', 'دقيقة ونصف، والأكثر نقاطًا يفوز.');
   String get friends => _t('My friends', 'ربعي');
   String get withFriend => _t('Against a friend', 'ضد ربعك');
-  String against(String name) => _t('Against $name', 'ضد $name');
+  String against(String name) => _t('Against ${_by(name)}', 'ضد $name');
   String get playAndSend => _t('Play and send', 'العب وأرسل');
   String get pasteLink => _t('Got a link? Paste it', 'وصلك رابط؟ الصقه هنا');
   String get noLink => _t('Copy the link first, then tap here', 'انسخ الرابط أولًا، ثم اضغط هنا');
@@ -475,13 +522,13 @@ class S {
   String get trainersDone => _t('You beat every trainer', 'غلبت كل المدربين');
   String points(int n) => _t(n == 1 ? '1 point' : '$n points', count(n, 'نقطة واحدة', 'نقطتان', 'نقاط', 'نقطة', 'نقطة'));
   String toBeat(int n) => _t('To beat: ${points(n)}', 'اغلب ${points(n)}');
-  String inviteFrom(String name) => name.isEmpty ? _t('A friend challenges you', 'واحد من ربعك يتحداك') : _t('$name challenges you', '$name يتحداك');
+  String inviteFrom(String name) => name.isEmpty ? _t('A friend challenges you', 'واحد من ربعك يتحداك') : _t('${_by(name)} challenges you', '$name يتحداك');
   String get accept => _t('Accept', 'اقبل التحدي');
   String get oldLink => _t('This duel comes from another version of the game. Update the game, or ask for a new link.', 'هذا التحدي من نسخة أخرى من اللعبة. حدّث اللعبة أو اطلب رابطًا جديدًا.');
   String get you => _t('You', 'أنت');
   String get friend => _t('Friend', 'صديقك');
   String get timeUp => _t('TIME!', 'انتهى الوقت!');
-  String rivalFell(String name) => _t('$name has fallen', 'سقط $name');
+  String rivalFell(String name) => _t('${_by(name)} has fallen', 'سقط $name');
   String rivalStays(int n) => _t('${points(n)} to beat', 'اغلب ${points(n)}');
   String get duelWon => _t('YOU WIN!', 'فزت!');
   String get duelLost => _t('NEXT TIME', 'المرة الجاية لك');
@@ -498,7 +545,7 @@ class S {
   String get newFrame => _t('A new frame!', 'إطار جديد!');
   String get profile => _t('My profile', 'ملفي');
   String get yourName => _t('Your name', 'اسمك');
-  String get nameHint => _t('Your friends see it', 'يظهر لربعك');
+  String get nameHint => _t('Your friends and the lists show it', 'يظهر لربعك وفي القوائم');
   String get frames => _t('Frames', 'الإطارات');
   String frameName(int f) => _t(const ['No frame', 'Royal shemagh', 'Rose silk', 'Arabic shal'][f], const ['بلا إطار', 'الشماغ الملكي', 'الحرير الوردي', 'الشال العربي'][f]);
   String frameHow(int f) => switch (f) { 1 => _t('Beat trainer 5', 'اغلب المدرب 5'), 2 => _t('7 gifts in a row', '7 هدايا متتالية'), 3 => _t('Beat trainer 10', 'اغلب المدرب 10'), _ => '' };
@@ -511,6 +558,7 @@ class S {
 
   String get week => _t('Week', 'الأسبوع');
   String get month => _t('Month', 'الشهر');
+  String get weekAndMonth => _t('Week and month', 'الأسبوع والشهر');
   String get dayRoad => _t('Road of the day', 'طريق اليوم');
   String get weekRule => _t('Every day a new road, the same for all of you', 'كل يوم طريق جديد، نفسه لكل ربعك');
   String get monthRule => _t('The farthest on the Endless Road wins', 'الأبعد في الطريق بلا نهاية هو الأول');
@@ -520,11 +568,11 @@ class S {
   String tryCounts(int n, int all) => _t('Try $n of $all counts. Leaving or restarting ends it, without points', 'المحاولة $n من $all محسوبة. الخروج أو الإعادة ينهيها بلا نقاط');
   String todayBest(int n) => _t('Today: $n', 'اليوم: $n');
   String get myBest => _t('Your best', 'أفضل رقم لك');
-  String pass(String score, String name) => _t('$score to pass $name', 'باقي $score وتسبق $name');
-  String passed(String name) => _t('You beat $name today!', 'سبقت $name اليوم!');
+  String pass(String score, String name) => _t('$score to pass ${_by(name)}', 'باقي $score وتسبق $name');
+  String passed(String name) => _t('You beat ${_by(name)} today!', 'سبقت $name اليوم!');
   String get onTop => _t('You are first. Keep your place!', 'أنت الأول، حافظ على مكانك!');
   String endsIn(int days) => days == 1 ? _t('Last day!', 'آخر يوم!') : _t('Ends in $days days', 'تنتهي القائمة بعد ${count(days, 'يوم', 'يومين', 'أيام', 'يومًا', 'يوم')}');
-  String lastBest(String name, {required bool month}) => month ? _t('First last month: $name', 'الأول في الشهر الماضي: $name') : _t('First last week: $name', 'الأول في الأسبوع الماضي: $name');
+  String lastBest(String name, {required bool month}) => month ? _t('First last month: ${_by(name)}', 'الأول في الشهر الماضي: $name') : _t('First last week: ${_by(name)}', 'الأول في الأسبوع الماضي: $name');
   String get newBestToday => _t('YOUR BEST TODAY!', 'أفضل محاولة اليوم!');
   String get roadDone => _t('ROAD WALKED', 'أكملت الطريق');
 
@@ -539,13 +587,13 @@ class S {
   String get leaveGroup => _t('Leave this group', 'اخرج من المجموعة');
   String get forgetMe => _t('Delete my data from the lists', 'احذف بياناتي من القوائم');
   String get sure => _t('Sure? Tap again', 'متأكد؟ اضغط مرة ثانية');
-  String takeOut(String name) => _t('Take $name out', 'أخرج $name');
+  String takeOut(String name) => _t('Take ${_by(name)} out', 'أخرج $name');
   String get create => _t('Create', 'أنشئ');
   String get goOn => _t('Next', 'التالي');
   String get back => _t('Back', 'رجوع');
   String get offline => _t('No connection. Check your internet.', 'لا يوجد اتصال. تأكد من الإنترنت.');
   String get join => _t('Join', 'انضم');
-  String joinTo(String owner) => owner.isEmpty ? _t('You are invited to a group', 'وصلتك دعوة إلى مجموعة') : _t('$owner invites you to a group', '$owner يدعوك إلى مجموعة');
+  String joinTo(String owner) => owner.isEmpty ? _t('You are invited to a group', 'وصلتك دعوة إلى مجموعة') : _t('${_by(owner)} invites you to a group', '$owner يدعوك إلى مجموعة');
   String inIt(int n) => _t(n == 1 ? '1 player' : '$n players', count(n, 'لاعب واحد', 'لاعبان', 'لاعبين', 'لاعبًا', 'لاعب'));
   String groupMessage(String name) => ar ? 'رمال 2 | ادخل «$name» ونتنافس 🏹\nكل يوم طريق جديد، ونشوف من الأول هالأسبوع:' : 'Rimal 2 | Join "$name" and compete with us 🏹\nA new road every day. Who is first this week?';
   String trouble(Trouble t) => switch (t) {
@@ -574,6 +622,80 @@ class S {
   String get otherGoes => _t('The other one is deleted.', 'التقدم الآخر يُحذف.');
   String keepTrouble(Trouble t) => switch (t) { Trouble.offline => offline, Trouble.old => _t('Update the game first', 'حدّث اللعبة أولًا'), _ => trouble(t) };
 
+  /// The small window after the first boss.
+  String youBeat(String boss) => _t('You beat the ${enemyName(boss)}!', 'هزمت ${enemyName(boss)}!');
+  String keepStars(int n) => _t('Save your progress, so that your ${starsOf(n)} are never lost.', 'احفظ تقدمك حتى لا تضيع ${starsOf(n)} جمعتها.');
+  String get notNow => _t('Later', 'لاحقًا');
+  String get onlyHere => _t('All of this is on this phone only', 'كل هذا على هذا الهاتف فقط');
+  String get metresLabel => _t('Metres', 'أمتار');
+  String get noApple => _t('This phone has no Apple Account', 'هذا الهاتف ليس عليه حساب Apple');
+  String get noAppleHow => _t("Add one in the phone's settings, then try again.", 'أضفه من إعدادات الهاتف، ثم حاول مرة ثانية.');
+  String get noAppleGoogle => _t("Add one in the phone's settings, or sign in with Google.", 'أضفه من إعدادات الهاتف، أو ادخل بحساب Google.');
+  String get keptHow => _t('On a new phone, sign in with the same account.', 'إذا غيّرت هاتفك، ادخل بالحساب نفسه.');
+  String get lastSaved => _t('Last saved', 'آخر حفظ');
+  String ago(Duration d) => d.inMinutes < 1
+      ? _t('Just now', 'الآن')
+      : d.inHours < 1
+          ? _t('${d.inMinutes} min ago', 'قبل ${count(d.inMinutes, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة', 'دقيقة')}')
+          : d.inDays < 1
+              ? _t(d.inHours == 1 ? '1 hour ago' : '${d.inHours} hours ago', 'قبل ${count(d.inHours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة', 'ساعة')}')
+              : _t(d.inDays == 1 ? '1 day ago' : '${d.inDays} days ago', 'قبل ${count(d.inDays, 'يوم', 'يومين', 'أيام', 'يومًا', 'يوم')}');
+
+  // ---- the lists of the countries ----
+
+  String get leaders => _t('Leaders', 'المتصدرون');
+  String get worldTab => _t('World', 'العالم');
+  String get landsTab => _t('Countries', 'الدول');
+  String get myLand => _t('My country', 'دولتي');
+  String landName(Land l) => ar ? l.ar : l.en;
+  String starsOf(int n) => _t(n == 1 ? '1 star' : '$n stars', count(n, 'نجمة واحدة', 'نجمتان', 'نجوم', 'نجمة', 'نجمة'));
+  String placeIn(int n, String land) => _t('Place $n in $land', 'المركز $n في $land');
+  String placeShort(int n) => _t('Place $n', 'المركز $n');
+  String get placeHere => _t('Your place in your country', 'مركزك في دولتك');
+  String get placeWorld => _t('Your place in the world', 'مركزك في العالم');
+  String get firstStar => _t('Win a star to be in the list', 'اكسب نجمة لتدخل القائمة');
+  String get waits => _t('Waits for a player', 'ينتظر لاعبًا');
+  String get waitsLand => _t('Waits for a country', 'ينتظر دولة');
+  String get player => _t('Player', 'لاعب');
+  String get inviteOne => _t('Invite a friend', 'ادعُ صديقًا');
+  String get pickLand => _t('Choose your country', 'اختر دولتك');
+  String get pickLandToEnter => _t('Choose your country to be in the list', 'اختر دولتك لتدخل القائمة');
+  String get whichLand => _t('Which country do you play for?', 'لأي دولة تلعب؟');
+  String get landHow => _t('Your stars count for your country. Everybody in the list sees your name, your hero and your stars.', 'نجومك تُحسب لبلدك. كل من في القائمة يرى اسمك وبطلك ونجومك.');
+  String get landRule => _t('Your stars count for it. You can change it once a month.', 'نجومك تُحسب لها، واسمك يظهر في قائمتها. يمكنك تغييرها مرة كل شهر.');
+  String landLater(int days) => _t('You can change it in ${days == 1 ? '1 day' : '$days days'}.', 'يمكنك تغييرها بعد ${count(days, 'يوم', 'يومين', 'أيام', 'يومًا', 'يوم')}.');
+  String get choose => _t('Choose', 'تمام');
+  String get arabLands => _t('Arab countries', 'الدول العربية');
+  String get otherLands => _t('Others', 'دول أخرى');
+  String get findLand => _t('Search for a country', 'ابحث عن دولة');
+  String firstOnes(String land) => _t('You are the first in $land', 'أنتم أول اللاعبين في $land');
+  String needPlayers(String land, int n) => _t('With $n players, $land joins the countries.', 'عند $n لاعبًا تدخل $land قائمة الدول.');
+  String get landsSoon => _t('A country is here as soon as it has 20 players. Yours could be the first.', 'تدخل الدولة هنا عندما يصير فيها 20 لاعبًا. دولتك قد تكون الأولى.');
+  String get averageRule => _t('Average stars of the 20 best players of each country', 'متوسط نجوم أفضل 20 لاعبًا من كل دولة');
+  String versus(String a, String b) => _t('$a against $b', '$a ضد $b');
+  String get against2 => _t('vs', 'ضد');
+  String get matchRule => _t('New stars of this week, of the 20 best players of each', 'نجوم هذا الأسبوع لأفضل 20 لاعبًا من كل دولة');
+  String matchEnds(int days) => days <= 1 ? _t('Last day!', 'آخر يوم!') : _t('Ends in $days days', 'ينتهي التحدي بعد ${count(days, 'يوم', 'يومين', 'أيام', 'يومًا', 'يوم')}');
+  String playFor(String land) => _t('Play for $land', 'العب ${land.startsWith('ال') ? 'لل${land.substring(2)}' : 'لـ$land'}');
+  String get report => _t('Report', 'إبلاغ');
+  String get reportSure => _t('Is the name bad? Tap again', 'الاسم سيئ؟ اضغط مرة ثانية');
+  String get reported => _t('Hidden here. We will look at it', 'أخفينا الاسم عندك، وسنراجعه');
+  String get hiddenHere => _t('Hidden on this phone', 'أخفينا الاسم في هاتفك');
+  String get landMessage => ar ? 'رمال 2 | العب معي واجمع النجوم لدولتنا 🏹' : 'Rimal 2 | Play with me and collect stars for our country 🏹';
+  String levelsWon(int n) => _t(n == 1 ? '1 level won' : '$n levels won', n == 0 ? 'لم تفز بمرحلة بعد' : 'فزت بـ${count(n, 'مرحلة واحدة', 'مرحلتين', 'مراحل', 'مرحلة', 'مرحلة')}');
+
+  // ---- the shop ----
+
+  String get shop => _t('Shop', 'المتجر');
+  String get power => _t('Power', 'القوة');
+  String stronger(int percent) => _t('+$percent% stronger', 'أقوى +$percent%');
+  String armNow(int i, int power) => _t('Your weapon now: ${weaponName(i)}, power $power', 'سلاحك الآن: ${weaponName(i)}، قوته $power');
+  String heroNow(int i) => _t('Your hero now: ${heroName(i)}', 'بطلك الآن: ${heroName(i)}');
+  String get outfitsHow => _t('A new look. The power stays the same.', 'شكل جديد، والقوة تبقى كما هي.');
+  String outfitNo(int n) => _t('Outfit $n', 'الزي $n');
+  String get allYours => _t('You have everything here', 'كل ما هنا صار لك');
+  String stepOf(int n, int all) => _t('Step $n/$all', 'الدرجة $n/$all');
+
   // ---- the gift ----
 
 String inRow(int n) => _t('Days in a row: $n', 'أيام متتالية: $n');
@@ -592,9 +714,16 @@ String inRow(int n) => _t('Days in a row: $n', 'أيام متتالية: $n');
   String get vibration => _t('Vibration', 'الاهتزاز');
   String get aimLine => _t('Aim line', 'خط التصويب');
   String get language => _t('Language', 'اللغة');
-  String get showTutorial => _t('Show the tutorial again', 'عرض الشرح مرة أخرى');
+  String get showTutorial => _t('Show the tutorial again', 'اعرض الشرح من جديد');
+  String get theGame => _t('The game', 'اللعبة');
+  String get accountHelp => _t('Account and help', 'الحساب والمساعدة');
+  String get account => _t('My account', 'حسابي');
+  String get isSaved => _t('Saved', 'محفوظ');
+  String get notSaved => _t('Not saved', 'غير محفوظ');
+  String get privacy => _t('Privacy', 'الخصوصية');
+  String get writeUs => _t('Write to us', 'راسلنا');
   String get tutorialReset => _t('It will show on your next run', 'سيظهر في جولتك القادمة');
-  String get reset => _t('Reset all progress', 'مسح كل التقدم');
+  String get reset => _t('Start the game from zero', 'ابدأ اللعبة من الصفر');
   String get resetSure => _t('Tap again to erase everything', 'اضغط مرة أخرى لمسح كل شيء');
   String get dev => _t('Dev mode (invincible)', 'وضع المطوّر (بلا خسارة)');
   String get devGold => _t('+5000 gold', '+5000 ذهب');

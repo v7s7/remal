@@ -4,19 +4,25 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
+import '../app/online.dart';
 import '../core/balance.dart';
-import '../core/ladder.dart';
+import '../core/lands.dart';
 import '../core/levels.dart';
-import '../core/sim.dart';
 import '../game/air.dart';
 import 'collection.dart';
 import 'duel.dart';
+import 'figures.dart';
 import 'friends.dart';
-import '../game/art.dart';
+import 'keep_page.dart';
 import 'kit.dart';
+import 'land_page.dart';
+import 'leaders.dart';
 import 'level_map.dart';
-import 'numbers.dart';
+import 'pages.dart';
+import 'profile_page.dart';
+import 'settings.dart';
 import 'sheets.dart';
+import 'shop.dart';
 
 /// The place after the last world: the endless road.
 final int roadPage = eras.length;
@@ -34,8 +40,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class HomeScreenState extends State<HomeScreen> {
-  late SheetKind? _sheet = widget.sheet;
-  late bool _collection = widget.collection, _map = widget.map;
+  /// What is open, one on top of the other. Back closes the last one.
+  late final List<SheetKind> _open = [?widget.sheet, if (widget.collection) SheetKind.bag];
+  late bool _map = widget.map;
 
   /// The level the map opens with, or null for where he is.
   int? _level;
@@ -46,8 +53,20 @@ class HomeScreenState extends State<HomeScreen> {
   /// The world he is looking at, which may still be closed.
   int? _page;
 
-  /// For tests and pictures.
-  void show(SheetKind kind) => setState(() => _sheet = kind);
+  /// Somebody from a list, with his place in his country.
+  (Ranked, int)? _who;
+
+  /// The list he had open before he looked at something else.
+  Side? _side;
+
+  /// Opens a sheet or a page on top of what is there.
+  void show(SheetKind kind) => setState(() {
+        _open
+          ..remove(kind)
+          ..add(kind);
+      });
+
+  final _profile = GlobalKey<ProfilePageState>();
 
   /// Closes what is open. Returns false when nothing was.
   bool back() {
@@ -56,13 +75,17 @@ class HomeScreenState extends State<HomeScreen> {
       app.closeInvite();
       return true;
     }
-    if (_reveal == null && !_collection && !_map && _sheet == null) return false;
+    if (_reveal == null && _who == null && !_map && _open.isEmpty) return false;
+    if (_who == null && _open.lastOrNull == SheetKind.profile && (_profile.currentState?.back() ?? false)) return true;
     setState(() {
       if (_reveal != null) {
         _reveal = null;
+      } else if (_who != null) {
+        _who = null;
+      } else if (_map) {
+        _map = false;
       } else {
-        _sheet = null;
-        _collection = _map = false;
+        if (_open.removeLast() == SheetKind.leaders) _side = null;
       }
     });
     return true;
@@ -98,251 +121,185 @@ class HomeScreenState extends State<HomeScreen> {
 
   void _openMap([int? level]) => setState(() {
         _level = level;
-        _collection = false;
+        _open.clear();
         _map = true;
       });
 
+  /// Somebody from a list. His own line opens his own page.
+  void _meet(Ranked who, [int place = 0]) => who.id == AppScope.read(context).online!.me ? show(SheetKind.profile) : setState(() => _who = (who, place));
+
+  Widget? _pageOf(App app, SheetKind? kind) => switch (kind) {
+        SheetKind.shop => ShopPage(onBack: back, onBag: () => setState(() => _open.last = SheetKind.bag)),
+        SheetKind.bag => Collection(page: widget.page, onLevel: _openMap, onClose: back),
+        SheetKind.upgrades => UpgradePage(onBack: back, onBuy: (u) => _buy(app, u)),
+        SheetKind.profile => ProfilePage(key: _profile, onBack: back, onLand: () => show(SheetKind.land), onKeep: () => show(SheetKind.account)),
+        SheetKind.settings => SettingsPage(onBack: back, onLand: () => show(SheetKind.land), onAccount: () => show(SheetKind.account)),
+        SheetKind.account when app.cloud != null => AccountPage(app.cloud!, onBack: back),
+        SheetKind.land when app.online != null => LandPage(onBack: back),
+        SheetKind.leaders when app.online != null => LeadersPage(
+            side: _side,
+            onBack: back,
+            onWho: _meet,
+            onLand: () => show(SheetKind.land),
+            onFriends: () => show(SheetKind.friends),
+            onMatch: () {
+              _side = Side.lands;
+              show(SheetKind.match);
+            },
+          ),
+        SheetKind.match when app.online?.world?.match != null => MatchPage(app.online!.world!.match!, onBack: back),
+        _ => null,
+      };
+
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), stage = Stage.of(context), safe = stage.safe, size = stage.size;
+    final app = AppScope.of(context), stage = Stage.of(context), safe = stage.safe, size = stage.size, s = app.s;
     final p = app.profile, page = _page ?? (p.endless ? roadPage : p.era), open = page == roadPage ? p.roadOpen : page < p.erasUnlocked;
-    final left = safe.left + 18, right = safe.right + 18, middle = (left + 312 + size.width - right - 236) / 2, row = math.min(2 * (middle - left - 312) - 18, 400.0);
-    final foot = safe.bottom + 72, tall = math.min(size.height - foot - safe.top - 96, 330.0);
+    final left = math.max(18.0, safe.left + 6), right = math.max(18.0, safe.right + 6), foot = _Bar.height + safe.bottom * 0.6;
+    final logo = (size.height * 0.2).clamp(80.0, 130.0), tall = math.min(size.height - foot - safe.top - logo - 34, 330.0);
+    // a page covers everything, a sheet only lies on what is there
+    final shown = _open.reversed.where((k) => k.page).map((k) => _pageOf(app, k)).nonNulls.firstOrNull, sheet = _open.isEmpty || _open.last.page ? null : _open.last, covered = shown != null || _who != null;
+    final invited = app.invite != null || app.oldInvite || app.groupInvite != null, idle = !invited && _open.isEmpty && _reveal == null && _who == null && !_map;
     // expand: what opens on top must never decide how big the screen is
-    // the logo takes the room that the panel and the buttons below it leave
-    final logo = (size.height - safe.vertical - 14 - 54 - 10 - 240 - 9).clamp(76.0, 165.0);
     return PopScope(
-      canPop: app.invite == null && !app.oldInvite && app.groupInvite == null && _sheet == null && _reveal == null && !_collection && !_map,
+      canPop: idle,
       child: Stack(fit: StackFit.expand, children: [
-      const Positioned.fill(child: Pic('bg_home', fit: BoxFit.cover, align: _EveningPainter.align)),
-      const Positioned.fill(child: _Evening()),
-      // the hero at full draw, breathing
-      Positioned(
-        left: middle - tall * 0.36,
-        bottom: foot,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _collection = true),
-          child: HeroView(hero: p.hero, outfit: p.outfits[p.hero], arm: p.arm, height: tall),
-        ),
-      ),
-      Positioned(
-        left: middle - 116,
-        width: 232,
-        bottom: safe.bottom + 14,
-        child: _SideButton(pic: 'ic_bag', text: app.s.collection, badge: p.canCollect, onTap: () => setState(() => _collection = true)),
-      ),
-      // the two games that are the same for everybody, side by side
-      Positioned(
-        left: middle - row / 2,
-        width: row,
-        top: safe.top + 12,
-        child: Row(children: [
-          Expanded(child: _DailyButton(onTap: () => setState(() => _sheet = SheetKind.daily))),
-          const SizedBox(width: 9),
-          Expanded(child: _SideButton(pic: 'ic_medal', text: app.online == null ? app.s.duel : app.s.friends, height: 50, badge: (app.online?.groups.isNotEmpty ?? false) && p.ladder.triesLeft(app.today) == ladderTries, onTap: () => setState(() => _sheet = app.online == null ? SheetKind.duel : SheetKind.friends))),
-        ]),
-      ),
-      Positioned(left: left + (312 - logo * Logo.shape) / 2, top: safe.top + 5, child: Logo(height: logo)),
-      Positioned(left: left, top: safe.top + logo + 9, width: 312, child: _Upgrades(onBuy: (u) => _buy(app, u))),
-      Positioned(
-        left: left,
-        width: 312,
-        bottom: safe.bottom + 14,
-        child: Row(children: [
-          Expanded(child: _SideButton(pic: 'ic_scroll', text: app.s.missions, onTap: () => setState(() => _sheet = SheetKind.missions))),
-          const SizedBox(width: 10),
-          Expanded(child: _SideButton(pic: 'ic_gift', text: app.s.gift, badge: app.profile.giftReady(app.today), onTap: () => setState(() => _sheet = SheetKind.gift))),
-        ]),
-      ),
-      Positioned(
-        right: right,
-        top: safe.top + 14,
-        child: Row(textDirection: TextDirection.ltr, children: [
-          // his own picture opens his profile
-          Semantics(
-            button: true,
-            label: app.s.profile,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                app.tap();
-                setState(() => _sheet = SheetKind.profile);
-              },
-              child: Stack(clipBehavior: Clip.none, children: [
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 40)),
-                if (app.cloud?.calls ?? false) const Positioned(top: -9, right: 1, child: ExcludeSemantics(child: _Bang())),
+        // nothing moves and nothing is drawn under a page
+        Visibility(
+          visible: !covered,
+          maintainState: true,
+          child: Stack(fit: StackFit.expand, children: [
+            const Positioned.fill(child: Pic('bg_home', fit: BoxFit.cover, align: _EveningPainter.align)),
+            const Positioned.fill(child: _Evening()),
+            Positioned(top: safe.top + 6, left: 0, right: 0, child: Center(child: Logo(height: logo))),
+            // the hero at full draw, breathing
+            Positioned(
+              left: size.width / 2 - tall * 0.36,
+              bottom: foot + 13,
+              child: Semantics(
+                button: true,
+                label: s.collection,
+                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => show(SheetKind.bag), child: HeroView(hero: p.hero, outfit: p.outfits[p.hero], arm: p.arm, height: tall)),
+              ),
+            ),
+            PositionedDirectional(start: s.ar ? right : left, top: safe.top + 12, child: _Who(onTap: () => show(SheetKind.profile))),
+            PositionedDirectional(
+              end: s.ar ? left : right,
+              top: safe.top + 14,
+              child: Row(children: [
+                Pill(pad: const EdgeInsets.fromLTRB(8, 4, 14, 4), color: const Color(0xB3260E06), child: CountingGold(p.gold, size: 24)),
+                const SizedBox(width: 11),
+                Chunky(label: s.settings, width: 48, height: 50, radius: 15, pad: EdgeInsets.zero, colors: Look.teal, onTap: () => show(SheetKind.settings), child: const SignIcon(Sign.gear, size: 26)),
               ]),
             ),
-          ),
-          Pill(pad: const EdgeInsets.fromLTRB(8, 4, 14, 4), child: CountingGold(app.profile.gold, size: 24)),
-          const SizedBox(width: 10),
-          Chunky(
-            label: app.s.settings,
-            width: 46,
-            height: 48,
-            radius: 15,
-            pad: EdgeInsets.zero,
-            colors: Look.teal,
-            onTap: () => setState(() => _sheet = SheetKind.settings),
-            child: const SignIcon(Sign.gear, size: 25),
-          ),
-        ]),
-      ),
-      Positioned(right: right, top: safe.top + 74, width: 236, child: _PlaceChooser(page: page, open: open, onPage: (i) => _look(app, i), onMap: _openMap)),
-      Positioned(right: right, bottom: safe.bottom + 14, width: 236, child: _PlayColumn(page: page, open: open, onMap: _openMap)),
-      Shown(_sheet == null ? null : SideSheet(kind: _sheet!, onClose: () => setState(() => _sheet = null))),
-      Shown(app.invite == null && !app.oldInvite ? null : const DuelInvite()),
-      Shown(app.groupInvite == null ? null : GroupInvite(onJoined: () => setState(() => _sheet = SheetKind.friends))),
-      Shown(!_collection ? null : Collection(page: widget.page, onLevel: _openMap, onClose: () => setState(() => _collection = false))),
-      Shown(!_map ? null : LevelMap(level: _level, onClose: () => setState(() => _map = false))),
-      Shown(_reveal == null
-          ? null
-          : _Reveal(
-              arm: _reveal!,
-              onClose: () => setState(() => _reveal = null),
-              onUse: () {
-                p.useArm(_reveal!);
-                app.changed();
-                setState(() => _reveal = null);
-              },
-            )),
-    ]));
-  }
-}
-
-// ---- upgrades ----
-
-class _Upgrades extends StatelessWidget {
-  const _Upgrades({required this.onBuy});
-
-  final void Function(Upgrade) onBuy;
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context), p = app.profile, s = app.s, now = p.loadout(p.era);
-    // what the row is about, and the hero with one more level of it
-    (Stat, Loadout) next(Upgrade u) => switch (u) {
-          Upgrade.weapon => (Stat.damage, now.having(weapon: now.weapon + 1)),
-          Upgrade.rate => (Stat.speed, now.having(rate: now.rate + 1)),
-          Upgrade.income => (Stat.gold, now.having(income: now.income + 1)),
-        };
-    return Panel(
-      pad: const EdgeInsets.fromLTRB(20, 14, 18, 14),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        for (final (i, u) in Upgrade.values.indexed) ...[
-          if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: 3), child: SizedBox(height: 1.4, width: double.infinity, child: ColoredBox(color: Color(0x406B3A1C)))),
-          SizedBox(
-            height: 66,
-            child: Row(children: [
-              Pic(switch (u) { Upgrade.weapon => 'ic_weapon', Upgrade.rate => 'ic_rate', Upgrade.income => 'ic_gold' }, width: 50, height: 50),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(s.upgradeName(u), size: 21, big: true)),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Words('${s.level} ${p.level(u)}', size: 13.5, weight: 600, color: Look.brown),
-                      if (u == Upgrade.weapon) ...[const SizedBox(width: 7), _FiveBars(p.level(u))],
-                    ]),
-                  ),
-                  // the number he has now; it jumps when he buys a level
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Words(statName(s, next(u).$1), size: 13.5, weight: 600, color: Look.brown),
-                      const SizedBox(width: 5),
-                      PopIn(key: ValueKey(p.level(u)), from: 1.6, child: Change(next(u).$1, now, null, size: 16.5)),
-                    ]),
-                  ),
-                ]),
-              ),
-              const SizedBox(width: 8),
-              Semantics(
-                label: s.upgradeName(u),
-                child: Chunky(
-                  width: 98,
-                  height: 52,
-                  quiet: true,
-                  colors: Look.green,
-                  pad: const EdgeInsets.symmetric(horizontal: 7),
-                  onTap: p.canBuy(u) ? () => onBuy(u) : null,
-                  // what one more level adds, over what it costs
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: p.maxed(u)
-                        ? InkWords(s.max, size: 19)
-                        : Column(mainAxisSize: MainAxisSize.min, children: [
-                            InkWords(gainText(s, next(u).$1, now.stat(next(u).$1), next(u).$2.stat(next(u).$1)), size: 16, width: 3.2, color: const Color(0xFFEFFFC4)),
-                            GoldText(p.cost(u), size: 19),
-                          ]),
-                  ),
-                ),
-              ),
-            ]),
-          ),
-        ],
+            PositionedDirectional(
+              end: (s.ar ? left : right) + 2,
+              top: safe.top + 76,
+              bottom: foot + 8,
+              width: 92,
+              child: Column(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                _Round('ic_gift', s.gift, bang: p.giftReady(app.today), onTap: () => show(SheetKind.gift)),
+                // a new road every day: the sign stays until he has walked today's
+                _Round('ic_flag', s.daily, bang: p.dailyDay != app.today, onTap: () => show(SheetKind.daily)),
+                _Round('ic_scroll', s.missions, onTap: () => show(SheetKind.missions)),
+              ]),
+            ),
+            PositionedDirectional(
+              start: s.ar ? right : left,
+              bottom: foot + 15,
+              width: 262,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                _Place(page: page, open: open, onPage: (i) => _look(app, i), onMap: _openMap),
+                const SizedBox(height: 11),
+                _Play(page: page, open: open),
+              ]),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: _Bar([
+                ('ic_trade', s.shop, false, () => show(SheetKind.shop)),
+                ('ic_bag', s.collection, p.canCollect, () => show(SheetKind.bag)),
+                ('ic_weapon', s.upgrades, Upgrade.values.any(p.canBuy), () => show(SheetKind.upgrades)),
+                if (app.online != null) ('ic_medal', s.leaders, false, () => show(SheetKind.leaders)) else ('ic_crit', s.duel, false, () => show(SheetKind.duel)),
+                ('ic_map', s.map, p.starsWait, _openMap),
+              ]),
+            ),
+          ]),
+        ),
+        Shown(shown),
+        Shown(sheet == null ? null : SideSheet(kind: sheet, onClose: back, onWho: _meet)),
+        // from a page or from the sheet of the friends, so it lies above both
+        Shown(_who == null ? null : OtherPage(_who!.$1, place: _who!.$2, onBack: back)),
+        Shown(!_map ? null : LevelMap(level: _level, onClose: back)),
+        Shown(app.cloud != null && idle && app.cloud!.asks ? KeepWindow(app.cloud!) : null),
+        Shown(app.invite == null && !app.oldInvite ? null : const DuelInvite()),
+        Shown(app.groupInvite == null ? null : GroupInvite(onJoined: () => show(SheetKind.friends))),
+        Shown(_reveal == null
+            ? null
+            : _Reveal(
+                arm: _reveal!,
+                onClose: back,
+                onUse: () {
+                  p.useArm(_reveal!);
+                  app.changed();
+                  back();
+                },
+              )),
       ]),
     );
   }
 }
 
-/// Five small bars that fill up toward the next bow.
-class _FiveBars extends StatelessWidget {
-  const _FiveBars(this.level);
+// ---- what stands around the hero ----
 
-  final int level;
-
-  @override
-  Widget build(BuildContext context) {
-    final full = nextBowLevel(level) == null ? 5 : level % 5;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < 5; i++)
-        Container(
-          width: 11,
-          height: 8,
-          margin: const EdgeInsetsDirectional.only(end: 3),
-          decoration: BoxDecoration(
-            color: i < full ? const Color(0xFFF2A32B) : const Color(0xFFD9BE8F),
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(color: Look.ink, width: 1.5),
-          ),
-        ),
-    ]);
-  }
-}
-
-/// The daily challenge with the stars he has today.
-class _DailyButton extends StatelessWidget {
-  const _DailyButton({required this.onTap});
+/// He himself: his picture, his name, and his country with his place in it.
+class _Who extends StatelessWidget {
+  const _Who({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), got = app.profile.starsOn(app.today);
-    return Stack(clipBehavior: Clip.none, children: [
-      Chunky(
-        height: 50,
-        width: double.infinity,
-        radius: 16,
-        colors: Look.teal,
-        pad: const EdgeInsets.symmetric(horizontal: 9),
-        onTap: onTap,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            InkWords(app.s.daily, size: 19),
-            Transform.translate(offset: const Offset(0, -3), child: Row(children: [for (var i = 0; i < 3; i++) StarMark(i < got, size: 16)])),
-          ]),
-        ),
+    final app = AppScope.of(context), p = app.profile, s = app.s, land = landOf[p.land], at = app.online?.world?.mine?.at ?? 0;
+    return Semantics(
+      container: true,
+      button: true,
+      label: s.profile,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          app.tap();
+          onTap();
+        },
+        child: Stack(clipBehavior: Clip.none, children: [
+          Container(
+            height: 60,
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 20, 0),
+            decoration: BoxDecoration(color: const Color(0xA6260E06), borderRadius: BorderRadius.circular(30)),
+            child: Row(children: [
+              Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 38),
+              const SizedBox(width: 17),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 132),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FittedBox(fit: BoxFit.scaleDown, child: InkWords(p.name.isEmpty ? s.profile : p.name, size: 20, width: 3.4)),
+                  const SizedBox(height: 1),
+                  if (land != null)
+                    FittedBox(fit: BoxFit.scaleDown, child: Row(children: [Flag(land.code, size: 19), const SizedBox(width: 7), Words(at > 0 ? s.placeShort(at) : s.landName(land), size: 14.5, weight: 600, color: const Color(0xFFFFE9A0))]))
+                  else
+                    Stars(p.starTotal, size: 16, color: const Color(0xFFFFE9A0)),
+                ]),
+              ),
+            ]),
+          ),
+          if (app.cloud?.calls ?? false) const PositionedDirectional(top: -6, start: -4, child: _Bang()),
+        ]),
       ),
-      // a new road every day: the sign stays until he has walked today's
-      if (app.profile.dailyDay != app.today) const Positioned(top: -12, right: -9, child: _Bang()),
-    ]);
+    );
   }
 }
 
@@ -352,47 +309,144 @@ class _Bang extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 27,
-        height: 27,
+        width: 25,
+        height: 25,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: Look.red[1], shape: BoxShape.circle, border: Border.all(color: Look.cream, width: 2.4), boxShadow: const [BoxShadow(color: Color(0x66200C04), blurRadius: 3, offset: Offset(0, 2))]),
-        child: Text('!', style: lalezar(18, color: Look.cream).copyWith(height: 1)),
+        decoration: BoxDecoration(color: Look.red[1], shape: BoxShape.circle, border: Border.all(color: Look.ink, width: 2.2)),
+        child: Text('!', style: lalezar(17, color: Look.cream).copyWith(height: 1)),
       );
 }
 
-class _SideButton extends StatelessWidget {
-  const _SideButton({required this.pic, required this.text, required this.onTap, this.badge = false, this.height = 54});
+/// Sinks a little under the finger.
+class _Press extends StatefulWidget {
+  const _Press({required this.label, required this.onTap, required this.child});
 
-  final String pic, text;
-  final VoidCallback? onTap;
-
-  /// Something waits there for him.
-  final bool badge;
-  final double height;
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
-        Chunky(
-          height: height,
-          width: double.infinity,
-          colors: Look.amber,
-          pad: const EdgeInsets.symmetric(horizontal: 8),
-          onTap: onTap,
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Pic(pic, width: height * 0.67, height: height * 0.67),
-            const SizedBox(width: 6),
-            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: 20))),
-          ]),
+  State<_Press> createState() => _PressState();
+}
+
+class _PressState extends State<_Press> {
+  bool _down = false;
+
+  void _set(bool v) => setState(() => _down = v);
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        label: widget.label,
+        excludeSemantics: true,
+        onTap: widget.onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _set(true),
+          onTapCancel: () => _set(false),
+          onTapUp: (_) => _set(false),
+          onTap: () {
+            AppScope.of(context)
+              ..tap()
+              ..buzz(0);
+            widget.onTap();
+          },
+          child: AnimatedScale(scale: _down ? 0.92 : 1, duration: Duration(milliseconds: _down ? 60 : 220), curve: _down ? Curves.easeOut : Curves.easeOutBack, child: widget.child),
         ),
-        if (badge) const Positioned(top: -12, right: -9, child: _Bang()),
-      ]);
+      );
+}
+
+/// A picture on a cream tile with its name below.
+class _Round extends StatelessWidget {
+  const _Round(this.pic, this.text, {required this.onTap, this.bang = false});
+
+  final String pic, text;
+  final VoidCallback onTap;
+  final bool bang;
+
+  @override
+  Widget build(BuildContext context) => _Press(
+        label: text,
+        onTap: onTap,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Stack(clipBehavior: Clip.none, children: [
+            Container(
+              width: 60,
+              height: 60,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF7DF), Color(0xFFF1D7A0)]),
+                borderRadius: BorderRadius.circular(17),
+                border: Border.all(color: Look.ink, width: 2.6),
+                boxShadow: const [BoxShadow(color: Color(0x66200C04), offset: Offset(0, 3))],
+              ),
+              child: Pic(pic),
+            ),
+            if (bang) const PositionedDirectional(top: -8, end: -8, child: _Bang()),
+          ]),
+          const SizedBox(height: 2),
+          FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: 17, width: 3.4)),
+        ]),
+      );
+}
+
+/// The leather bar along the bottom: the way to every page.
+class _Bar extends StatelessWidget {
+  const _Bar(this.items);
+
+  static const height = 72.0;
+
+  final List<(String pic, String text, bool bang, VoidCallback onTap)> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final safe = Stage.of(context).safe;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      const SizedBox(height: 2, width: double.infinity, child: ColoredBox(color: Look.ink)),
+      const SizedBox(height: 2, width: double.infinity, child: ColoredBox(color: seam)),
+      Container(
+        height: height - 4 + safe.bottom * 0.6,
+        padding: EdgeInsets.fromLTRB(math.max(10, safe.left), 0, math.max(10, safe.right), safe.bottom * 0.6),
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: barColors)),
+        child: Row(children: [
+          for (final (i, (pic, text, bang, onTap)) in items.indexed) ...[
+            if (i > 0) const SizedBox(width: 2, height: 40, child: ColoredBox(color: Color(0x80C98A2E))),
+            Expanded(
+              child: _Press(
+                label: text,
+                onTap: onTap,
+                child: SizedBox(
+                  height: double.infinity,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(children: [
+                          Stack(clipBehavior: Clip.none, children: [Pic(pic, width: 46, height: 46), if (bang) const PositionedDirectional(top: -7, end: -7, child: _Bang())]),
+                          const SizedBox(width: 9),
+                          InkWords(text, size: 20, width: 3.8),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    ]);
+  }
 }
 
 // ---- worlds and play ----
 
-/// One world at a time, as a painted card with arrows.
-class _PlaceChooser extends StatelessWidget {
-  const _PlaceChooser({required this.page, required this.open, required this.onPage, required this.onMap});
+/// The world he plays in, with his stars there. The arrows go to the next one
+/// and to the Endless Road; a tap opens the levels.
+class _Place extends StatelessWidget {
+  const _Place({required this.page, required this.open, required this.onPage, required this.onMap});
 
   final int page;
   final bool open;
@@ -402,181 +456,114 @@ class _PlaceChooser extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s, road = page == roadPage, pages = eras.length + 1;
-    final last = road ? 0 : page;
     void go(int by) {
       final next = (page + by).clamp(0, pages - 1);
       if (next != page) onPage(next);
     }
 
-    Widget arrow(int by) => PositionedDirectional(
-          start: by < 0 ? -7 : null,
-          end: by > 0 ? -7 : null,
-          top: 0,
-          bottom: 14,
-          child: Center(
-            child: Chunky(
-              width: 36,
-              height: 44,
-              radius: 13,
-              pad: EdgeInsets.zero,
-              colors: Look.amber,
-              label: by < 0 ? s.previousWorld : s.nextWorld,
-              onTap: () => go(by),
-              child: SignIcon((by > 0) == s.ar ? Sign.back : Sign.next, size: 21),
-            ),
+    Widget arrow(int by) {
+      final can = by < 0 ? page > 0 : page < pages - 1;
+      return Opacity(
+        opacity: can ? 1 : 0.25,
+        child: Semantics(
+          button: true,
+          enabled: can,
+          label: by < 0 ? s.previousWorld : s.nextWorld,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: can
+                ? () {
+                    app.tap();
+                    go(by);
+                  }
+                : null,
+            child: SizedBox(width: 38, height: 74, child: Center(child: SignIcon((by > 0) == s.ar ? Sign.back : Sign.next, size: 23, color: Look.gold))),
           ),
-        );
-    final String name = road ? s.road : s.eraName(page);
+        ),
+      );
+    }
+
     final String? closed = open ? null : s.beatToOpen(eras[road ? 0 : page - 1].boss);
+    final mark = road && open && p.marksTaken < roadMarks.length ? roadMarks[p.marksTaken] : null;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: road || !open ? null : onMap,
       onHorizontalDragEnd: (d) {
         final v = d.primaryVelocity ?? 0;
         if (v.abs() > 60) go((v < 0) == s.ar ? -1 : 1);
       },
-      child: SizedBox(
-        height: 152,
-        child: Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(
-            bottom: 16,
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), border: Border.all(color: Look.ink, width: 3)),
-              child: Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), boxShadow: const [BoxShadow(color: Color(0x77200C04), blurRadius: 5, offset: Offset(0, 4))]),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
-                  child: Stack(key: ValueKey(page), fit: StackFit.expand, children: [
-                    Pic(Art.painting(last), fit: BoxFit.cover, align: const Alignment(0.5, 0.3)),
-                    PositionedDirectional(
-                      end: road ? 10 : 12,
-                      bottom: road ? 34 : -8,
-                      child: Opacity(opacity: open ? 1 : 0.75, child: road ? const Pic('ic_road', height: 62) : Pic('en_${eras[page].boss}', height: 108, tint: open ? null : const Color(0xCC3A1D0E))),
-                    ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [Color.fromRGBO(50, 18, 10, open ? 0.74 : 0.86), Color.fromRGBO(50, 18, 10, open ? 0 : 0.45)]),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(35, 8, 92, 8),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Words(road ? s.roadText : s.eraNumber(page), size: 13, weight: 600, color: Look.gold, lines: 2),
-                        FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: InkWords(name, size: 22, width: 4)),
-                        if (closed != null) ...[
-                          const SizedBox(height: 3),
-                          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            const SignIcon(Sign.lock, size: 21),
-                            const SizedBox(width: 6),
-                            Expanded(child: Words(closed, size: 13, weight: 600, color: Look.cream, lines: 3)),
-                          ]),
-                        ] else if (!road)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 3),
-                            child: Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
-                              const StarMark(true, size: 21),
-                              const SizedBox(width: 5),
-                              InkWords('${p.starsIn(page)}/${levelsPerWorld * 3}', size: 18),
-                              if (p.wins[page] > 0) const Padding(padding: EdgeInsets.only(left: 6), child: Pic('ic_medal', width: 25, height: 25)),
-                            ]),
-                          ),
-                      ]),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-          if (page > 0) arrow(-1),
-          if (page < pages - 1) arrow(1),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (var i = 0; i < pages; i++) Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: CustomPaint(size: const Size(12, 12), painter: _Dot(i == page))),
+      child: Container(
+        height: 78,
+        decoration: BoxDecoration(color: const Color(0xA6260E06), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x66E9B654), width: 1.6)),
+        child: Row(children: [
+          arrow(-1),
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FittedBox(fit: BoxFit.scaleDown, child: InkWords(road ? s.road : s.eraName(page), size: 21, width: 3.6)),
+              const SizedBox(height: 1),
+              if (closed != null)
+                FittedBox(fit: BoxFit.scaleDown, child: Row(children: [const SignIcon(Sign.lock, size: 16), const SizedBox(width: 6), Words(closed, size: 13.5, weight: 600, color: Look.cream)]))
+              else if (road) ...[
+                FittedBox(fit: BoxFit.scaleDown, child: Words(s.bestRoad(p.road), size: 14, weight: 600, color: Look.cream)),
+                // the next flag that still pays
+                if (mark != null) FittedBox(fit: BoxFit.scaleDown, child: Row(children: [Words(s.nextMark(mark.$1), size: 13, weight: 600, color: Look.gold), const SizedBox(width: 6), GoldText(mark.$2, size: 14, plus: true)])),
+              ] else
+                Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+                  const Pic('ic_star', width: 21, height: 21),
+                  const SizedBox(width: 6),
+                  InkWords('${p.starsIn(page)}/${levelsPerWorld * 3}', size: 17, width: 3, color: const Color(0xFFFFE9A0)),
+                  if (p.wins[page] > 0) const Padding(padding: EdgeInsets.only(left: 7), child: Pic('ic_medal', width: 23, height: 23)),
+                ]),
             ]),
           ),
+          const SizedBox(width: 6),
+          Pic(road ? 'ic_road' : 'ic_map', width: 42, height: 42),
+          arrow(1),
         ]),
       ),
     );
   }
 }
 
-class _Dot extends CustomPainter {
-  const _Dot(this.on);
-
-  final bool on;
-
-  @override
-  void paint(Canvas c, Size s) {
-    final at = s.center(Offset.zero);
-    c.drawPath(star8(at, on ? 7.4 : 5), Paint()..color = Look.ink);
-    c.drawPath(star8(at, on ? 5.2 : 3), Paint()..color = on ? Look.gold : const Color(0xFFD9BE8F));
-  }
-
-  @override
-  bool shouldRepaint(_Dot old) => old.on != on;
-}
-
-class _PlayColumn extends StatelessWidget {
-  const _PlayColumn({required this.page, required this.open, required this.onMap});
+/// The one red button, and above it the run he left halfway.
+class _Play extends StatelessWidget {
+  const _Play({required this.page, required this.open});
 
   final int page;
   final bool open;
-  final VoidCallback onMap;
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s, run = app.saved, road = page == roadPage;
-    return Column(children: [
+    return Column(mainAxisSize: MainAxisSize.min, children: [
       if (run != null) ...[
         Chunky(
-          height: 48,
+          height: 46,
           width: double.infinity,
           colors: Look.teal,
           pad: const EdgeInsets.symmetric(horizontal: 9),
           onTap: app.continueRun,
           child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(run.daily != null ? s.continueDaily(run.metres) : run.endless ? s.continueRoad(run.metres) : (run.stage != null ? s.continueLevel(run.stage!.index) : s.continueRun(run.era.id, (run.progress * 100).floor())), size: 18)),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 9),
       ],
       Chunky(
-        height: run == null ? 88 : 74,
+        height: run == null ? 98 : 80,
         width: double.infinity,
         radius: 20,
         pulse: open,
         onTap: open ? app.newRun : null,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (run == null) ...[SignIcon(open ? Sign.play : Sign.lock, size: 32), const SizedBox(width: 12)],
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                InkWords(run == null ? s.play : s.newRun, size: run != null ? 30 : (road || !open ? 44 : 37)),
-                if (!road && open) Transform.translate(offset: const Offset(0, -5), child: InkWords(s.levelName(p.stage, hard: p.hard), size: 18, color: const Color(0xFFFFE9A0), width: 3)),
-              ]),
-            ),
-          ),
-        ]),
-      ),
-      const SizedBox(height: 6),
-      if (road)
-        Pill(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Words(s.bestRoad(p.road), size: 15, weight: 600, color: Look.cream),
-            // the next flag that still pays
-            if (p.marksTaken < roadMarks.length)
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Words(s.nextMark(roadMarks[p.marksTaken].$1), size: 14, weight: 600, color: Look.gold),
-                const SizedBox(width: 7),
-                GoldText(roadMarks[p.marksTaken].$2, size: 15, plus: true),
-              ]),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              InkWords(run == null ? s.play : s.newRun, size: run != null ? 31 : (road || !open ? 46 : 41)),
+              if (!road && open) Transform.translate(offset: const Offset(0, -4), child: InkWords(s.levelName(p.stage, hard: p.hard), size: 20, color: const Color(0xFFFFE9A0), width: 3)),
+            ]),
+            if (run == null) ...[const SizedBox(width: 18), open ? Transform.flip(flipX: s.ar, child: const SignIcon(Sign.play, size: 32)) : const SignIcon(Sign.lock, size: 32)],
           ]),
-        )
-      else
-        _SideButton(height: 44, pic: 'ic_map', text: s.map, badge: open && p.starsWait, onTap: open ? onMap : null),
+        ),
+      ),
     ]);
   }
 }

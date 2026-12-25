@@ -1,25 +1,33 @@
-# The server of the friends' lists
+# The server of the lists
 
 Plain JavaScript, nothing to install. The rules are in `docs/online.md`.
 
 | File | What it is |
 |---|---|
-| `lists.js` | Everything: groups, the list of the week and of the month, medals. |
+| `lists.js` | The friends: groups, the list of the week and of the month, medals. |
+| `world.js` | The strangers: his country, the world, the countries, the match of the week, reports. Off without `WORLD = "on"`. |
+| `lands.js`, `words.js` | The codes of all countries, and the word filter for names. |
 | `worker.js` | What Cloudflare starts: it hands every request to `lists.js`. |
 | `login.js` | Checks the signed letters of Apple and Google, and tells Apple when an account is deleted. |
 | `schema.sql` | The tables. |
 | `d1.js`, `dev.js` | The same server on this computer, with the SQLite of Node (24 or newer). |
-| `lists.test.js`, `login.test.js` | Its tests. |
+| `crowd.js` | 401 made-up players in 13 countries for the server on this computer, never for a real one. |
+| `lists.test.js`, `login.test.js`, `world.test.js` | Its tests. |
 
 ## On this computer
 
-    node --test server/lists.test.js server/login.test.js
+    node --test server/lists.test.js server/login.test.js server/world.test.js
     node server/dev.js 8787
     dart run tool/friends.dart            four computer friends, prints #g=CODE
     flutter build web --dart-define=HOOK=true --dart-define=API=http://localhost:8787
     node tool/serve.js 8321
 
 Then open `http://localhost:8321/?lang=ar&fresh=1&tutorial=0#g=CODE`.
+
+With the lists of countries and world, and test players in them:
+
+    node server/dev.js 8787 build/world.db on      (or WORLD=on before the command)
+    node server/crowd.js
 
 ## Online
 
@@ -40,6 +48,50 @@ Without these settings the server lets nobody sign in, and everything else works
 
 The first time: the three new tables of `schema.sql` (`logins`, `phones`, `saves`) before the deploy. The file only makes
 what is not there yet: `npx wrangler d1 execute rimal-lists --remote --file schema.sql`.
+
+## The countries and the world
+
+The switch is `WORLD = "on"` in `[vars]` of `wrangler.toml`. Without it the server asks and answers as before, also when
+the tables below are not there. The order for the live database, from this folder. Every step is safe while the old code
+runs, and nothing that players have is changed:
+
+1. The new tables:
+
+       npx wrangler d1 execute rimal-lists --remote --command "CREATE TABLE IF NOT EXISTS boards (name TEXT PRIMARY KEY, at INTEGER NOT NULL DEFAULT 0, wait INTEGER NOT NULL DEFAULT 0, week INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS matches (week INTEGER NOT NULL, land TEXT NOT NULL, foe TEXT NOT NULL, PRIMARY KEY (week, land)) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS reports (who TEXT NOT NULL, reporter TEXT NOT NULL, name TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (who, reporter)) WITHOUT ROWID;"
+
+2. The new columns. A second time it only says "duplicate column name":
+
+       npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE players ADD COLUMN landed INTEGER NOT NULL DEFAULT 0; ALTER TABLE players ADD COLUMN top INTEGER NOT NULL DEFAULT 0; ALTER TABLE players ADD COLUMN lim INTEGER NOT NULL DEFAULT 0; ALTER TABLE players ADD COLUMN limday INTEGER NOT NULL DEFAULT 0; ALTER TABLE players ADD COLUMN week INTEGER NOT NULL DEFAULT 0; ALTER TABLE players ADD COLUMN base INTEGER NOT NULL DEFAULT 0; ALTER TABLE players ADD COLUMN hide INTEGER NOT NULL DEFAULT 0;"
+
+3. `land` on its own and last. The server takes this column as the sign that everything else is there:
+
+       npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE players ADD COLUMN land TEXT NOT NULL DEFAULT ''"
+
+4. Look: `npx wrangler d1 execute rimal-lists --remote --command "PRAGMA table_info(players)"` shows 18 columns, `land` last.
+5. Take the `#` away before `WORLD = "on"`, run the tests, `npx wrangler deploy`. Back again: put the `#` there and deploy.
+   What was stored stays, and deleting an account still takes it away.
+
+### Reported names
+
+Three different players have to report the same name. Then everybody else sees "Player" until the owner has looked, also
+when the name is changed meanwhile. In this folder, with `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`:
+
+- Who waits (only reads):
+
+      npx wrangler d1 execute rimal-lists --remote --command "SELECT p.id, p.name AS name_now, r.name AS reported, COUNT(*) AS reports, MAX(r.day) AS day FROM players p JOIN reports r ON r.who = p.id WHERE p.hide = 2 GROUP BY p.id, r.name ORDER BY day DESC"
+
+- The name is bad, take it away (he still sees it, others do not; another name is judged anew). The reports stay: should he
+  go back to the old name, one more report hides it.
+
+      npx wrangler d1 execute rimal-lists --remote --command "UPDATE players SET hide = 3 WHERE id = 'ID'"
+
+- The name is fine, keep it (reports and the word filter cannot hide it again until he changes it). The id goes in twice:
+
+      npx wrangler d1 execute rimal-lists --remote --command "UPDATE players SET hide = 4 WHERE id = 'ID'; DELETE FROM reports WHERE who = 'ID'"
+
+The lists show it with their next count, usually within ten minutes.
+
+The server cannot tell whether three reporters are three people: a player costs nothing to make. So look before a name goes.
 
 ## From nothing (how it was made)
 
@@ -66,7 +118,9 @@ keeps only the SHA-256 of the key.
 | | |
 |---|---|
 | `GET /v1/groups/CODE` | name, owner and size of a group, before joining |
-| `POST /v1/sync` | his name and look, new points and metres; answers with all his lists |
+| `POST /v1/sync` | his name and look, new points and metres; answers with all his lists. With `WORLD` on also `me.land` (his country, two small letters, or `''`), and the answer holds `world` |
+| `GET /v1/world?land=bh` | the same `world` for somebody without a country, without `Authorization`; `at` is 0 and `next` is null. A phone may keep it for a minute. With `WORLD` off: `world: null` |
+| `POST /v1/report` | `who` (an id) and `why: 'name'`; answers `ok: true`. Only with `WORLD` on |
 | `POST /v1/groups` | a new group |
 | `POST /v1/groups/CODE/join`, `/leave`, `/remove` | the owner may take somebody out |
 | `GET /v1/run?player=…&day=…` | the run of a friend, to walk beside him |
@@ -75,11 +129,27 @@ keeps only the SHA-256 of the key.
 | `POST /v1/save` | `rev` (the last one this phone saw) and `save`. When another phone was faster nothing is written: `other: true` and the newer save come back |
 | `POST /v1/delete` | forgets everything about him, the login and the save too; with `apple` (a fresh code) Apple hears of it |
 
+What `world` holds:
+
+| | |
+|---|---|
+| `land`, `stars` | the country and the stars that the server counts for him, `''` and 0 without a country |
+| `mine`, `all` | his country and the world: `at` (his place), `count`, `next` (`name` and `need`), `top` (the first ten). `mine` is null without a country |
+| `lands` | the countries with 20 players or more: `land`, `stars` (average of the best 20), `count` |
+| `few` | `count` and `need` while his country is too small, otherwise null |
+| `match` | `a` (his country), `b`, `x`, `y` (average new stars of the best 20 of this week), `days`, `best` (three rows for each side, their `stars` are the new ones, at first 0). Null without a match |
+
+Every answer that brings the groups brings `world` too, because the app reads them all the same way.
+
 ## Limits
 
 - 30 people in a group, 5 groups a player, 3 better runs a day. A save has at most 12,000 letters.
 - Free plan: 100,000 requests and 5 million rows read a day, 10 ms for one request. Then it answers with
   errors until midnight UTC, and never sends a bill. One request for a full group takes about 0.5 ms on an M1
   (with SQLite) and four questions to the database.
+- Stars for strangers: at most what the game has (`mostStars`), and 90 new ones a day (`A_DAY` in `world.js`). When the game
+  gets more levels, `LEVELS` there has to grow; a test compares it with `lib/core/levels.dart`.
+- The lists of countries and world hold for ten minutes, and longer with many players, so that counting never reads more than
+  2 million rows a day (`READS`). The numbers are in `docs/online.md`.
 - Points come from the phone and are not checked: replaying a run takes about 140 ms, too long for the free
   plan. Among friends that is fine. Before a list for strangers the server must replay the best runs.

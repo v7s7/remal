@@ -13,7 +13,7 @@ import '../core/ladder.dart';
 import '../game/art.dart';
 import 'duel.dart';
 import 'kit.dart';
-import 'profile_card.dart';
+import 'medal.dart';
 
 const _red = Color(0xFFB02B17);
 
@@ -125,11 +125,14 @@ class _ListState extends State<_List> {
 
 // ---- the sheet ----
 
-enum _Page { list, friend, manage, name, group }
+enum _Page { list, manage, name, group }
 
 /// Three ways to compete: the list of the week, of the month, and 1 against 1.
 class FriendsSheet extends StatefulWidget {
-  const FriendsSheet({super.key});
+  const FriendsSheet({super.key, required this.onWho});
+
+  /// Opens the page of a friend.
+  final void Function(Ranked) onWho;
 
   @override
   State<FriendsSheet> createState() => _FriendsSheetState();
@@ -143,8 +146,6 @@ class _FriendsSheetState extends State<FriendsSheet> {
   String? _sure;
   Timer? _calm;
 
-  /// The friend whose profile he looks at.
-  Friend? _who;
   final _button = GlobalKey();
 
   Online get _online => AppScope.read(context).online!;
@@ -243,9 +244,9 @@ class _FriendsSheetState extends State<FriendsSheet> {
                 ),
               ),
             if (_tab < 2 && g != null) ...[
-              if (many) _Arrow(s.ar ? Sign.next : Sign.back, () => o.look(o.groups[(i - 1) % o.groups.length])),
+              if (many) _Arrow(s.ar ? Sign.next : Sign.back, () => o.choose(o.groups[(i - 1) % o.groups.length])),
               Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Words(g.name, size: 21, big: true)))),
-              if (many) _Arrow(s.ar ? Sign.back : Sign.next, () => o.look(o.groups[(i + 1) % o.groups.length])),
+              if (many) _Arrow(s.ar ? Sign.back : Sign.next, () => o.choose(o.groups[(i + 1) % o.groups.length])),
               const SizedBox(width: 8),
               Chunky(height: 40, width: 42, radius: 12, pad: EdgeInsets.zero, colors: Look.teal, label: s.settings, onTap: () => _go(_page == _Page.manage ? _Page.list : _Page.manage), child: SignIcon(_page == _Page.manage ? Sign.check : Sign.gear, size: 21)),
             ],
@@ -258,7 +259,6 @@ class _FriendsSheetState extends State<FriendsSheet> {
               : switch (_page) {
                   _Page.name || _Page.group => _writing(app),
                   _ when g == null => _empty(s),
-                  _Page.friend when _who != null => _friend(app, _who!),
                   _Page.manage => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Expanded(child: _List(key: ValueKey((g.code, 'manage', g.friends.length)), group: g, board: board, onLook: _look, manage: true)),
                       const SizedBox(width: 14),
@@ -290,27 +290,7 @@ class _FriendsSheetState extends State<FriendsSheet> {
 
   void _look(Friend f) {
     AppScope.read(context).tap();
-    _who = f;
-    _go(_Page.friend);
-  }
-
-  /// The profile of somebody in the list.
-  Widget _friend(App app, Friend f) {
-    final s = app.s;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-        width: playerSide,
-        child: Column(children: [
-          Padding(padding: const EdgeInsets.only(top: 18, bottom: 28), child: Avatar(hero: f.hero, outfit: f.outfit, frame: f.frame, size: 84)),
-          FittedBox(fit: BoxFit.scaleDown, child: Words(f.name.isEmpty ? s.friend : f.name, size: 27, big: true)),
-          const SizedBox(height: 8),
-          if (f.id != app.online!.me) ...[_wide(s.challenge, app.playDuel, height: 50, size: 24), const SizedBox(height: 8)],
-          _wide(s.back, () => _go(_Page.list), colors: Look.teal, height: 38, size: 18),
-        ]),
-      ),
-      const SizedBox(width: 20),
-      Expanded(child: PlayerLines(road: f.road, medals: f.medals, stars: f.stars, wins: f.wins)),
-    ]);
+    widget.onWho(f);
   }
 
   Widget _board(App app, Online o, Group g, Board b) {

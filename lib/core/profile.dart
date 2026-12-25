@@ -6,11 +6,15 @@ import 'daily.dart';
 import 'duel.dart';
 import 'gear.dart';
 import 'ladder.dart';
+import 'lands.dart';
 import 'levels.dart';
 import 'rng.dart';
 import 'sim.dart';
 
 const int maxRest = 2;
+
+/// He can change his country once in so many days.
+const int landDays = 30;
 
 enum MissionKind { kills, headshots, streak, levels, bosses, power }
 
@@ -167,6 +171,33 @@ class Profile {
   bool hardOpen(int world) => wins[world] > 0;
   int medalsIn(int world) => medals.skip(world * levelsPerWorld).take(levelsPerWorld).fold(0, (a, b) => a + b);
   int get starCount => stars.fold(0, (a, b) => a + b);
+
+  /// Everything that counts in the lists of his country and of the world: the
+  /// stars of the levels, the medals of hard mode and the stars of the Daily
+  /// Challenge. None of it can be bought.
+  int get starTotal => starCount + medals.fold<int>(0, (a, b) => a + b) + allStars;
+
+  /// Players whose names he does not want to see, the newest last.
+  final List<String> hidden = [];
+  void hide(String id) {
+    hidden
+      ..remove(id)
+      ..add(id);
+    if (hidden.length > 50) hidden.removeAt(0);
+  }
+
+  /// The country he plays for (`lands.dart`), or '' while he has not chosen.
+  String land = '';
+  int landDay = 0;
+
+  /// Days until he may choose another one. The server counts the same.
+  int landWait(int today) => land.isEmpty || landDay > today ? 0 : math.max(0, landDays - (today - landDay));
+
+  void chooseLand(String code, int today) {
+    if (code == land || landWait(today) > 0) return;
+    land = code;
+    landDay = today;
+  }
   int starsIn(int world) => stars.skip(world * levelsPerWorld).take(levelsPerWorld).fold(0, (a, b) => a + b);
 
   /// The first level he has not won, or the last one.
@@ -336,6 +367,9 @@ class Profile {
   bool buyArm(int i) => !ownsArm(i) && _pay(weapons[i].price) && _boughtArms.add(i);
   bool buyHero(int i) => !ownsHero(i) && _pay(heroes[i].price) && _boughtHeroes.add(i);
   bool buyOutfit(int hero, int outfit) => ownsHero(hero) && !ownsOutfit(hero, outfit) && _pay(outfitPrices[outfit]) && _boughtOutfits.add(hero * 10 + outfit);
+
+  /// The strongest weapon he owns, by [weaponPower].
+  int get bestArm => [for (final w in weapons) if (ownsArm(w.id)) w.id].reduce((a, b) => weaponPower(b) > weaponPower(a) ? b : a);
 
   void useArm(int i) {
     if (ownsArm(i)) arm = i;
@@ -662,7 +696,7 @@ class Profile {
         'giftStreak': giftStreak, 'giftDay': giftDay, 'rest': rest,
         'name': name, 'frame': frame, 'frames': [...frames], 'duels': [trainer, duelsWon, duelsPlayed],
         'daily': [dailyDay, dailyBest, dailyStars],
-        'ladder': ladder.toJson(),
+        'ladder': ladder.toJson(), 'land': [land, landDay], 'hidden': hidden,
         'week': [weekId, weekStars, weekTaken],
         'all': [allStars, allKills, allHeads, allBosses, longestStreak],
         'lang': lang, 'sound': sound, 'vibration': vibration, 'aimLine': aimLine, 'tutorial': tutorialDone, 'dev': dev,
@@ -752,6 +786,12 @@ class Profile {
         ..duelsPlayed = n;
     }
     p.ladder.load(j['ladder']);
+    if (j['hidden'] case final List ids) p.hidden.addAll(ids.whereType<String>().take(50));
+    if (j['land'] case [final String land, final int day] when landOf.containsKey(land)) {
+      p
+        ..land = land
+        ..landDay = day;
+    }
     p.lang = j['lang'] as String;
     p.sound = j['sound'] as bool;
     p.vibration = j['vibration'] as bool;
