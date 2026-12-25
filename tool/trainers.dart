@@ -15,12 +15,12 @@ const _points = [380, 560, 740, 900, 1050, 1200, 1350, 1500, 1680, 1900];
 /// The run closest to the points he should have, among many roads with his
 /// weapon and his world. He must still stand at the end, or at least late.
 (String, int) _find(int step) {
-  final want = _points[step - 1], skill = 0.15 + 0.85 * (step - 1) / (trainers - 1), arms = weapons.length;
+  final want = _points[step - 1], skill = 0.15 + 0.85 * (step - 1) / (trainers - 1), arms = duelArms;
   (int, String, int)? best;
   for (var i = 0; i < 120; i++) {
     // the weapons in turn, the worlds one after the other
-    final seed = (step - 1) % arms + arms * (((step - 1) ~/ 4) % eras.length + eras.length * (i + 11 * step));
-    final run = playDuel(skill, seed, hero: step % heroes.length, outfit: step ~/ 2 % outfitPrices.length), r = Rival(run), points = r.finish();
+    final seed = (step - 1) % arms + arms * (((step - 1) ~/ 4) % duelWorlds + duelWorlds * (i + 11 * step));
+    final run = playDuel(skill, seed, hero: step % 5, outfit: step ~/ 2 % outfitPrices.length), r = Rival(run), points = r.finish();
     final off = (points - want).abs() + (r.sim.phase == Phase.won ? 0 : (step < 3 ? 40 : 300));
     if (best == null || off < best.$1) best = (off, run.code, points);
   }

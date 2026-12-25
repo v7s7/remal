@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rimal2/core/art_data.g.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
@@ -51,6 +52,16 @@ void main() {
         for (final aim in [-0.4, 0.0, 0.8]) {
           expect(m.turn(arms, aim) + axisOf(h, w.isBow ? 'draw4' : 'musket1'), closeTo(-aim, 1e-9));
         }
+      }
+    }
+  });
+
+  test('every hand found in the paintings lies in its own box', () {
+    // once a build of the art wrote a hand 7 units away from where it is
+    for (final MapEntry(key: pose, value: h) in heroHands.entries) {
+      for (final (at, box) in [(0, 2), if (h.length > 6) (6, 8)]) {
+        expect(h[at], inInclusiveRange(h[box], h[box + 2]), reason: pose);
+        expect(h[at + 1], inInclusiveRange(h[box + 1], h[box + 3]), reason: pose);
       }
     }
   });

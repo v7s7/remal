@@ -4,8 +4,9 @@ A desert archery game for phones and tablets, in Arabic and English, made with
 [Flutter](https://flutter.dev) 3.50.4 and [Flame](https://flame-engine.org).
 
 Slide a finger up or down to aim. The archer walks and shoots by himself. Headshots
-do double damage. Three worlds (Desert Raids, The Pearl Coast, Sarawat Heights), an Endless
-Road, a Daily Challenge, five heroes with three outfits each, and eight weapons.
+do double damage. Six worlds with sixty levels (Desert Raids, The Pearl Coast, Sarawat Heights,
+Empty Quarter Night, The Rains of Dhofar, The Black Harrat), an Endless Road, a Daily Challenge, seven
+heroes with three outfits each, and twelve weapons.
 
 ## Run it
 

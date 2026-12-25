@@ -105,10 +105,57 @@ class Pic extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pic = RawImage(image: ArtScope.of(context)[name], width: width, height: height, fit: fit, alignment: align, filterQuality: FilterQuality.medium);
+    final art = ArtScope.of(context);
+    if (Art.comesLater(name) && !art.has(name)) {
+      // asks again the next time it is drawn, should it not arrive
+      art.need([name]).ignore();
+      return SizedBox(width: width, height: height);
+    }
+    final pic = RawImage(image: art[name], width: width, height: height, fit: fit, alignment: align, filterQuality: FilterQuality.medium);
     // tinted as a layer: tinting the picture itself gives it a thin frame on Android
     return tint == null ? pic : ColorFiltered(colorFilter: ColorFilter.mode(tint!, BlendMode.srcATop), child: pic);
   }
+}
+
+/// Rows of the same height, a little more than three at a time: the next one
+/// looks out below, so he sees that there is more. It opens at [at].
+class Rows extends StatefulWidget {
+  const Rows({super.key, required this.count, required this.row, this.at = 0});
+
+  final int count, at;
+  final Widget Function(int) row;
+
+  @override
+  State<Rows> createState() => _RowsState();
+}
+
+class _RowsState extends State<Rows> {
+  ScrollController? _scroll;
+  static const _seen = 3.32, _gap = 7.0;
+
+  @override
+  void dispose() {
+    _scroll?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final tall = box.maxHeight / _seen, most = math.max(0.0, widget.count * tall - box.maxHeight);
+        _scroll ??= ScrollController(initialScrollOffset: (widget.at * tall - tall * 1.1).clamp(0.0, most));
+        return ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x33FFFFFF)], stops: [0, 0.93, 1]).createShader(r),
+          child: ListView.builder(
+            controller: _scroll,
+            // room for the marks on the corners of the pictures
+            padding: const EdgeInsets.fromLTRB(5, 6, 5, 10),
+            itemExtent: tall,
+            itemCount: widget.count,
+            itemBuilder: (context, i) => Padding(padding: const EdgeInsets.only(bottom: _gap), child: widget.row(i)),
+          ),
+        );
+      });
 }
 
 // ---- text ----

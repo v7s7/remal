@@ -4,6 +4,7 @@
 const path = require('path'), fs = require('fs'), sharp = require('sharp');
 const { key, take, crop, img, label } = require('./key');
 const { HEROES, WRAP_TIP, cutHero, dress } = require('./heroes');
+const { twoBarrels, thunder } = require('./guns');
 const ROOT = path.join(__dirname, '..', '..'), RAW = path.join(ROOT, 'art', 'raw') + path.sep, OUT = path.join(ROOT, 'assets', 'images') + path.sep;
 fs.mkdirSync(OUT, { recursive: true });
 fs.copyFileSync(RAW + 'logo.webp', OUT + 'logo.webp'); // the owner's logo, used exactly as it came
@@ -61,7 +62,7 @@ async function hero(name) {
   };
   for (const id of ['low1']) {
     const f = cut[id], im = f.im, k = RAW_UNIT / f.unit, m = bodyMask(im, f.cx, f.cy, k), d = Buffer.from(im.data);
-    for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) { const i = y * im.w + x, far = Math.abs(x - f.cx) / k; if (!m[i] || y < f.cy - 12 * k || (y < f.cy - 5 * k && far > 84) || (y < f.cy + 30 * k && far > 81)) d.fill(0, i * 4, i * 4 + 4); }
+    for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) { const i = y * im.w + x, far = Math.abs(x - f.cx) / k; if (!m[i] || y < f.cy - 12 * k || (y < f.cy - 5 * k && far > 84) || (y < f.cy + 30 * k && far > 81) || (name === 'tracker' && y < f.cy + 42 * k && far > 92)) d.fill(0, i * 4, i * 4 + 4); }
     put({ ...im, data: d }, f, id);
   }
   for (const id of ['draw1', 'draw2', 'draw3', 'draw4', 'musket1', 'musket2', 'musket3']) {
@@ -100,7 +101,7 @@ function open(m, w, h, r) {
 }
 
 async function weapons() {
-  for (const [s, base] of [['bow_a', 0], ['bow_b', 2]]) {
+  for (const [s, base] of [['bow_a', 0], ['bow_b', 2], ['bow_c', 8]]) {
     const k = await key(RAW + 'wp_' + s + '.png', { warm: 0.93 }), o = objects(k, 2);
     for (let i = 0; i < 2; i++) {
       const t = take(k, [o[i].id]), P = 8, W = t.w + 2 * P, H = t.h + 2 * P, d = Buffer.alloc(W * H * 4);
@@ -121,12 +122,15 @@ async function weapons() {
   }
   for (const [s, base] of [['mus_a', 4], ['mus_b', 6]]) {
     const k = await key(RAW + 'wp_' + s + '.png', { warm: 0.93 }), o = k.comps.slice(0, 2).sort((a, b) => a.y0 - b.y0);
-    for (let i = 0; i < 2; i++) {
-      const t = take(k, [o[i].id]), col = (f) => { const x = Math.round(t.w * f); let a = t.h, b = 0; for (let y = 0; y < t.h; y++) if (t.data[(y * t.w + x) * 4 + 3] > 120) { a = Math.min(a, y); b = Math.max(b, y); } return [a, b]; };
-      await save(t, 'wp_' + (base + i), 60);
+    // the last two guns are made from the second and the third one
+    const guns = [0, 1].map((i) => [base + i, take(k, [o[i].id])]);
+    guns.push(base === 4 ? [10, twoBarrels(guns[1][1])] : [11, thunder(guns[0][1])]);
+    for (const [id, t] of guns) {
+      const col = (f) => { const x = Math.round(t.w * f); let a = t.h, b = 0; for (let y = 0; y < t.h; y++) if (t.data[(y * t.w + x) * 4 + 3] > 120) { a = Math.min(a, y); b = Math.max(b, y); } return [a, b]; };
+      await save(t, 'wp_' + id, 60);
       const [a1] = col(0.5), [a2] = col(0.78), [g0, g1] = col(0.185), [m0, m1] = col(0.985), [, f1] = col(0.6);
       // width to height, tilt of the barrel, wrist, muzzle, underside of the barrel
-      data.weapons[base + i] = [t.w / t.h, Math.atan2(a1 - a2, t.w * 0.28), (g0 + g1) / 2 / t.h, (m0 + m1) / 2 / t.h, f1 / t.h].map((v) => +v.toFixed(4));
+      data.weapons[id] = [t.w / t.h, Math.atan2(a1 - a2, t.w * 0.28), (g0 + g1) / 2 / t.h, (m0 + m1) / 2 / t.h, f1 / t.h].map((v) => +v.toFixed(4));
     }
   }
 }
@@ -139,6 +143,11 @@ const FOES = {
   corsairs: [3, 1, 0.9, ['corsair', 76], ['marine', 96], ['captain', 140]],
   golem: [1, 1, 0.84, ['golem', 135]],
   jumpers: [3, 1, 0.93, ['locust', 46], ['crab', 50], ['baboon', 62]],
+  animals2: [3, 2, 0.93, ['viper', 38], ['jerboa', 54], ['dhabb', 40], ['owl', 56], ['mongoose', 35], ['stork', 54]],
+  animals3: [3, 2, 0.93, ['caracal', 54], ['bull', 84], ['oryx', 98], ['beetle', 46], ['porcupine', 60], ['porcupine_ball', 54]],
+  men2: [3, 1, 'edge', ['raider', 82], ['slinger', 104], ['bearer', 126]],
+  riders: [2, 1, 0.93, ['rider', 136], ['smith', 112]],
+  kings: [2, 1, 'edge', ['king_dhabb', 122], ['king_leopard', 120]],
 };
 async function enemies() {
   const add = async (im, name, units, margin) => { const s = await save(im, name, units, 90, margin); data.sprites[name] = [+(units * s.w / s.h).toFixed(2), units]; };
@@ -146,6 +155,10 @@ async function enemies() {
   for (const [sheet, [cols, rows, warm, ...list]] of Object.entries(FOES)) {
     const k = await key(RAW + `foes/${sheet}.webp`, { warm }), cell = (c) => Math.floor((c.y0 + c.y1) / 2 / k.H * rows) * cols + Math.floor((c.x0 + c.x1) / 2 / k.W * cols);
     for (const [i, [name, units]] of list.entries()) await add(take(k, [k.comps.find((c) => cell(c) === i).id], 3), (name.startsWith('falcon') ? 'fx_' : 'en_') + name, units);
+  }
+  { // the volcano fills the right side of his sheet, an eagle and a stone man stand on the left
+    const k = await key(RAW + 'foes/lava.webp', { warm: 0.93 }), [big, ...rest] = k.comps.slice(0, 3); rest.sort((a, b) => a.y0 - b.y0);
+    await add(take(k, [big.id], 3), 'en_volcano', 158); await add(take(k, [rest[0].id], 3), 'en_eagle', 62); await add(take(k, [rest[1].id], 3), 'en_basalt', 84);
   }
   const quarter = (k, c) => ((c.y0 + c.y1) / 2 > k.H / 2 ? 2 : 0) + ((c.x0 + c.x1) / 2 > k.W / 2 ? 1 : 0), one = (k, q) => take(k, [k.comps.find((c) => quarter(k, c) === q).id]);
   const help = await key(RAW + 'mountain/companions.webp', { warm: 0.95 });
@@ -174,9 +187,17 @@ async function pieces() {
   for (const [name, units, warm] of [['dhow', 140, 0.88], ['tower', 158, 0.9], ['hut', 96, 0.9], ['palm', 150, 0.98], ['crates', 62, 0.88], ['nets', 74, 0.92], ['pearls', 48, 0.94], ['rocks', 44, 0.96]]) {
     const k = await key(RAW + 'pc_' + name + '.png', { warm }), im = take(k, k.comps.filter((c) => c.n > k.comps[0].n * 0.004).map((c) => c.id)), r = await save(im, 'prop_c_' + name, units, 90, 8); data.sprites['prop_c_' + name] = [+(units * r.w / r.h).toFixed(2), units];
   }
-  const m = await key(RAW + 'mountain/props.webp', { warm: 'edge' }), cell = (k, c) => ((c.y0 + c.y1) / 2 > k.H / 2 ? 4 : 0) + Math.floor((c.x0 + c.x1) / 2 / (k.W / 4));
-  for (const [q, [name, units]] of [['tower', 158], ['house', 118], ['juniper', 104], ['tree', 96], ['rocks', 58], ['bush', 40], ['hives', 56], ['wall', 50]].entries()) {
-    const im = take(m, m.comps.filter((c) => c.n > 200 && cell(m, c) === q).map((c) => c.id)), r = await save(im, 'prop_m_' + name, units, 90, 8); data.sprites['prop_m_' + name] = [+(units * r.w / r.h).toFixed(2), units];
+  const cell = (k, c) => ((c.y0 + c.y1) / 2 > k.H / 2 ? 4 : 0) + Math.floor((c.x0 + c.x1) / 2 / (k.W / 4));
+  for (const [world, letter, warm, list] of [
+    ['mountain', 'm', 'edge', [['tower', 158], ['house', 118], ['juniper', 104], ['tree', 96], ['rocks', 58], ['bush', 40], ['hives', 56], ['wall', 50]]],
+    ['night', 'n', 0.98, [['tower', 150], ['tent', 88], ['ghaf', 128], ['arch', 118], ['meteor', 62], ['shrub', 54], ['saddle', 62], ['rocks', 64]]],
+    ['dhofar', 'd', 'edge', [['tower', 140], ['hut', 104], ['luban', 106], ['palm', 152], ['falls', 92], ['fern', 52], ['baskets', 58], ['wall', 48]]],
+    ['harrat', 'h', 0.95, [['tower', 152], ['forge', 112], ['acacia', 122], ['columns', 112], ['lava', 64], ['bush', 50], ['cart', 66], ['wall', 46]]],
+  ]) {
+    const m = await key(RAW + world + '/props.webp', { warm });
+    for (const [q, [name, units]] of list.entries()) {
+      const im = take(m, m.comps.filter((c) => c.n > 200 && cell(m, c) === q).map((c) => c.id)), id = `prop_${letter}_${name}`, r = await save(im, id, units, 90, 8); data.sprites[id] = [+(units * r.w / r.h).toFixed(2), units];
+    }
   }
   const square = async (t, name) => { const side = Math.max(t.w, t.h), b = await sharp({ create: { width: side, height: side, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: await img(t).png().toBuffer(), left: (side - t.w) >> 1, top: (side - t.h) >> 1 }]).png().toBuffer(); await sharp(b).resize(288, 288, { withoutEnlargement: true }).webp({ quality: 92, alphaQuality: 95, effort: 5 }).toFile(OUT + 'ic_' + name + '.webp'); };
   const more = await key(RAW + 'icons_new.webp', { warm: 0.95 });
@@ -193,11 +214,17 @@ async function pieces() {
   // what he wears, one sheet for every world, and what it is made of
   const cellOf = (k, cols, rows) => (c) => Math.floor((c.y0 + c.y1) / 2 / k.H * rows) * cols + Math.floor((c.x0 + c.x1) / 2 / k.W * cols);
   for (const [sheet, cols, names] of [
-    ...['traveller', 'diver', 'guard'].map((n, w) => [n, 3, [0, 1, 2, 3, 4, 5].map((i) => 'gear' + (w * 6 + i))]),
+    ...['traveller', 'diver', 'guard', 'night', 'trader', 'smith'].map((n, w) => [n, 3, [0, 1, 2, 3, 4, 5].map((i) => 'gear' + (w * 6 + i))]),
     ['stuff', 4, ['stuff0', 'stuff1', 'stuff2', 'buckler', 'star', 'map', 'bag', 'book']],
+    ['stuff2', 3, ['stuff3', 'stuff4', 'stuff5', null, 'track', 'flag']],
   ]) {
     const k = await key(RAW + `gear/${sheet}.webp`, { warm: 0.95 }), at = cellOf(k, cols, 2);
-    for (const [q, name] of names.entries()) await square(take(k, k.comps.filter((c) => c.n > 60 && at(c) === q).map((c) => c.id)), name);
+    for (const [q, name] of names.entries()) if (name) await square(take(k, k.comps.filter((c) => c.n > 60 && at(c) === q).map((c) => c.id)), name);
+  }
+  { // the hunter's Saluki: running stretched out, running gathered, holding on
+    const k = await key(RAW + 'foes/saluki.webp', { warm: 0.95 }), dogs = objects(k, 3).map((c) => take(k, [c.id], 3)), tall = dogs[2].h;
+    for (const [i, im] of dogs.entries()) { const units = 40 * im.h / tall, r = await save(im, 'fx_hound' + i, units); data.sprites['fx_hound' + i] = [+(units * r.w / r.h).toFixed(2), +units.toFixed(2)]; }
+    await square(dogs[2], 'hound');
   }
   const IC = { a: ['twin', 'pierce', null], b: [null, 'marksman', 'quick'], c: ['sandstorm', 'heavy', 'gold'], d: [null, 'wind', 'coin'], e: ['chest', 'chest_open', 'gift'], f: ['scroll', 'weapon', 'rate'] };
   for (const [s, names] of Object.entries(IC)) {
@@ -254,7 +281,7 @@ async function backgrounds() {
     wide[n] = await sharp({ create: { width: m.width * 2, height: m.height, channels: 3, background: '#000' } }).composite([{ input: await l.png().toBuffer(), left: 0, top: 0 }, { input: await sharp(RAW + `bg_${n}_r.png`).removeAlpha().png().toBuffer(), left: m.width, top: 0 }]).png().toBuffer();
     await sharp(wide[n]).extract({ left: 6, top: 6, width: m.width * 2 - 12, height: m.height - 12 }).resize(1672).webp({ quality: 88, effort: 5 }).toFile(OUT + `bg_${n}.webp`);
   }
-  await sharp(RAW + 'mountain/bg.webp').removeAlpha().webp({ quality: 88, effort: 5 }).toFile(OUT + 'bg_mountain.webp');
+  for (const n of ['mountain', 'night', 'dhofar', 'harrat']) await sharp(RAW + n + '/bg.webp').removeAlpha().webp({ quality: 88, effort: 5 }).toFile(OUT + `bg_${n}.webp`);
   // the ground, cut from the paintings. Nothing is mirrored, because a mirror
   // makes a pattern: the light is evened out from side to side, and the end is
   // blended into the beginning
@@ -276,6 +303,9 @@ async function backgrounds() {
   };
   await sand(wide.home, { left: 720, top: 905, width: 1170, height: 245 }, 'sand_desert', { brightness: 1.08, saturation: 0.82 });
   await sand(RAW + 'mountain/bg.webp', { left: 0, top: 850, width: 1620, height: 160 }, 'sand_mountain', { brightness: 1.05, saturation: 0.85 });
+  await sand(RAW + 'night/bg.webp', { left: 0, top: 880, width: 1536, height: 140 }, 'sand_night', { brightness: 1.05, saturation: 0.85 });
+  await sand(RAW + 'dhofar/bg.webp', { left: 0, top: 790, width: 1536, height: 150 }, 'sand_dhofar', { brightness: 1.02, saturation: 0.8 });
+  await sand(RAW + 'harrat/bg.webp', { left: 0, top: 800, width: 1536, height: 150 }, 'sand_harrat', { brightness: 1.1, saturation: 0.8 });
   await sand(wide.coast, { left: 10, top: 893, width: 1230, height: 125 }, 'sand_coast', { brightness: 1.06, saturation: 0.8 });
 }
 
@@ -293,7 +323,7 @@ async function backgrounds() {
   for (const [k, v] of Object.entries(data.part).sort()) s += `  '${k}': (${f(v)}),\n`;
   s += '};\n\n/// Hands, measured from the sash: the middle of the front hand and the box around\n/// it (left, top, right, bottom), then the same for the hand on the string.\nconst Map<String, List<double>> heroHands = {\n';
   for (const [k, v] of Object.entries(data.hands).sort()) s += `  '${k}': [${f(v)}],\n`;
-  s += '};\n\n/// Bows (0-3): width / height, then as shares of the picture: grip, string, top\n/// and bottom of the string. Guns (4-7): width / height, tilt of the barrel, then\n/// heights of the wrist, the muzzle and the underside of the barrel.\nconst List<List<double>> weaponShape = [\n';
+  s += '};\n\n/// Bows: width / height, then as shares of the picture: grip, string, top\n/// and bottom of the string. Guns: width / height, tilt of the barrel, then\n/// heights of the wrist, the muzzle and the underside of the barrel.\nconst List<List<double>> weaponShape = [\n';
   for (const v of data.weapons) s += `  [${v.map((x) => x.toFixed(4)).join(', ')}],\n`;
   s += '];\n\n/// The frames around a profile: width, height, and the middle of the hole, all\n/// measured in the size of the hole (its radius is 1).\nconst Map<String, (double, double, double, double)> frameShape = {\n';
   for (const [k, v] of Object.entries(data.frames)) s += `  '${k}': (${v.map((x) => x.toFixed(4)).join(', ')}),\n`;

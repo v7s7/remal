@@ -73,6 +73,7 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
       ...Art.fight(p.hero, p.outfits[p.hero]),
       for (final s in [widget.app.sim, widget.app.saved])
         if (s != null) ...Art.fight(s.loadout.hero, s.loadout.outfit),
+      if (widget.app.sim case final s?) ...Art.world(s.era.id),
       if (widget.app.duel?.rival case final r?) ...Art.fight(r.run.hero, r.run.outfit),
     };
   }

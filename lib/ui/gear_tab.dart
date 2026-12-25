@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
+import '../core/balance.dart';
 import '../core/gear.dart';
 import 'kit.dart';
 import 'level_map.dart';
@@ -146,12 +147,13 @@ class GearTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var w = 0; w < 3; w++) ...[
-        if (w > 0) const SizedBox(height: 7),
-        Expanded(
-          child: Row(children: [
+      Expanded(
+        child: Rows(
+          count: eras.length,
+          at: gear[chosen].world,
+          row: (w) => Row(children: [
             SizedBox(
-              // wide enough for the longest name, so all three are one size
+              // wide enough for the longest name, so all of them are one size
               width: 108,
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: Words(s.setName(w), size: 16, big: true))),
@@ -180,7 +182,7 @@ class GearTab extends StatelessWidget {
             ],
           ]),
         ),
-      ],
+      ),
       const SizedBox(height: 9),
       _Chosen(chosen, onImprove: onImprove, onLevel: onLevel),
     ]);

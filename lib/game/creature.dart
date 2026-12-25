@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import '../core/balance.dart';
 import '../core/sim.dart';
+import 'shapes.dart';
 
 /// Makes one painted picture walk, gallop or flap by bending it on a grid.
 /// The head never bends, so a headshot is always where the head is drawn.
@@ -62,6 +63,10 @@ class Creature {
         // legs gather under the body, then stretch out behind and in front
         final h0 = (step / hopEvery + seed) % 1, air = h0 < hopRest ? 0.0 : math.sin(math.pi * (h0 - hopRest) / (1 - hopRest));
         return (legs(0.45) * w * (0.22 * air - 0.08) * (u - 0.5) * 2, 0);
+      case Motion.slither:
+        // waves run from the neck to the tail; the head stays where it is
+        final k = u <= 0.22 ? 0.0 : (u - 0.22) / 0.78, wave = _wave(step / 0.55 + seed - u * 1.5);
+        return (k * w * 0.02 * wave, -k * h * 0.11 * (0.5 + 0.5 * wave) * v);
       case Motion.fly:
         final flap = 0.5 - 0.5 * _wave(step / 0.52 + seed);
         return (0, v < 0.5 ? (0.5 - v) * h * 0.62 * flap : 0);
@@ -100,7 +105,7 @@ class Creature {
   /// gathers its strength for a charge.
   static double press(Enemy e) {
     if (e.warning) {
-      final left = e.rush - chargeRun, t = math.min((chargeWarn - left) / 0.2, left / 0.14).clamp(0.0, 1.0), k = t * t * (3 - 2 * t);
+      final left = e.rush - e.runTime, t = math.min((e.warnTime - left) / 0.2, left / 0.14).clamp(0.0, 1.0), k = t * t * (3 - 2 * t);
       return k * (0.08 + 0.012 * math.sin(e.rush * 38));
     }
     if (e.def.motion != Motion.hop) return 0;
@@ -109,7 +114,18 @@ class Creature {
   }
 
   /// Rocking of the whole body, in radians.
-  static double rock(Enemy e) => switch (e.def.motion) {
+  static double rock(Enemy e) {
+    if (e.def.trick == Trick.swoop) {
+      // nose up while it waits in the air, nose down on its way to him
+      if (e.warning) return 0.16;
+      return e.rush > 0 ? -0.42 * smooth((e.alt - 46) / 70) : 0;
+    }
+    if (e.def.trick == Trick.pounce && e.rush > 0 && !e.warning) return 0.24 * _wave((1 - e.rush / pounceRun) * 0.98);
+    if (e.def.trick == Trick.sling) return 0.05 * math.sin(e.swinging * math.pi * 6) * smooth(e.swinging * 5);
+    return _walkRock(e);
+  }
+
+  static double _walkRock(Enemy e) => switch (e.def.motion) {
         // nose up on the way up, nose down on the way down, level on the ground
         Motion.bound => 0.05 * _wave(e.step / 0.62 + e.seed),
         Motion.stomp => 0.03 * _wave(e.step / (e.def.isBoss ? 1.9 : 1.24)),

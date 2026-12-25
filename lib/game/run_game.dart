@@ -76,13 +76,21 @@ class _Feel {
   double lift = 0, threw = 9, rage = 9;
 }
 
-/// His falcon or his net on the way to an enemy.
+/// His falcon, his net or his dog on the way to an enemy.
 class _Flight {
-  _Flight(this.foe, {required this.net});
+  _Flight(this.foe, this.helper) : time = switch (helper) { Helper.net => netFlight, Helper.hound => Sim.houndTime(foe.front), _ => falconFlight };
 
   final Enemy foe;
-  final bool net;
+  final Helper helper;
+
+  /// How long it takes to get there, and how long it is seen.
+  final double time;
+  double get gone => switch (helper) { Helper.net => netFlight, Helper.hound => time + 5, _ => 1.7 };
   double t = 0;
+
+  /// The dog: where it is, and the moment it let go and ran home.
+  double x = heroX - 30;
+  double? home;
 
   /// Where it struck.
   (double, double)? at;
@@ -93,12 +101,19 @@ const _ink = Color(0xFF3A1D0E);
 /// Draws one run and passes what happens in it to sound, vibration and progress.
 class RunGame extends Game {
   RunGame({required this.app, required this.art, required this.sim, required this.onEnd})
-      : scenery = Scenery(art, sim.era.id),
+      : scenery = Scenery(art, sim.era.id, from: _began(sim)),
         fx = Effects(art, sim.groundAt),
         hero = HeroPainter(art, hero: sim.loadout.hero, outfit: sim.loadout.outfit, arm: sim.loadout.arm, small: true),
         _bot = app.newBot() {
     _turned = hero.turn(_arms, sim.aim);
     _phase = sim.scroll / (2 * HeroPainter.stride);
+    _nextWorld();
+  }
+
+  /// On the Endless Road the scenery of the next world loads while he fights in
+  /// this one.
+  void _nextWorld() {
+    if (sim.endless) art.need(Art.world((sim.era.id + 1) % eras.length)).ignore();
   }
 
   /// Set in a duel: the other player, who walks beside him, half see-through.
@@ -182,7 +197,7 @@ class RunGame extends Game {
   /// at once: where they were, and 1-0 how much of that is left.
   double _heldString = 0, _letGo = 0, _reload = 0;
   RunResult? _result;
-  bool _reported = false, _rockTold = false, _down = false;
+  bool _reported = false, _rockTold = false, _stoneTold = false, _down = false;
   double coinPulse = 0;
 
   /// 1 at a new headshot in a row, falling to 0: the counter jumps.
@@ -505,10 +520,10 @@ class RunGame extends Game {
           app.sfx.play('knock', volume: 0.8);
         case Ev.warn:
           fx.word('!', e.x - e.foe!.def.w * 0.3, e.y + 16, size: 40, color: const Color(0xFFFF6A3D));
-          fx.dust(e.x + e.foe!.def.w * 0.3, sim.groundAt(e.x), 0.4);
+          if (!e.foe!.def.flies) fx.dust(e.x + e.foe!.def.w * 0.3, sim.groundAt(e.x), 0.4);
           app.sfx.play('grit', volume: 0.7);
         case Ev.charge:
-          fx.dust(e.x + e.foe!.def.w * 0.4, sim.groundAt(e.x), 0.8);
+          if (!e.foe!.def.flies) fx.dust(e.x + e.foe!.def.w * 0.4, sim.groundAt(e.x), 0.8);
           app.sfx.play('whoosh', volume: 0.6);
           _shake(1.6);
         case Ev.clang:
@@ -520,9 +535,28 @@ class RunGame extends Game {
           app.sfx.play('crack', volume: 0.8);
           app.buzz(1);
           _shake(1.4);
-        case Ev.falcon || Ev.net:
-          _flights.add(_Flight(e.foe!, net: e.type == Ev.net));
-          app.sfx.play('whoosh', volume: 0.7);
+        case Ev.falcon || Ev.net || Ev.hound:
+          _flights.add(_Flight(e.foe!, switch (e.type) { Ev.net => Helper.net, Ev.hound => Helper.hound, _ => Helper.falcon }));
+          app.sfx.play(e.type == Ev.hound ? 'grit' : 'whoosh', volume: 0.7);
+        case Ev.dig:
+          if (e.x > stageW) break;
+          fx.dust(e.x, e.y, e.foe!.def.isBoss ? 1.6 : 0.7);
+          if (e.value > 0) _inFoe.remove(e.foe!.uid);
+          app.sfx.play('grit', volume: e.foe!.def.isBoss ? 0.9 : 0.5);
+          if (e.foe!.def.isBoss) _shake(2);
+        case Ev.roll:
+          if (e.x > stageW) break;
+          fx.dust(e.x, e.y, 0.35);
+          if (e.value > 0) _inFoe.remove(e.foe!.uid);
+          app.sfx.play('grit', volume: 0.45);
+        case Ev.sling:
+          if (!_stoneTold) _say(Shout.head, app.s.shootStone);
+          _stoneTold = true;
+        case Ev.leave:
+          fx.dust(e.x, sim.groundAt(e.x), 0.5);
+        case Ev.bounce:
+          fx.specks(e.x, e.y, 7, const Color(0xFFBFD6FF), 150);
+          app.sfx.play('clang', volume: 0.3);
         case Ev.land:
           if (e.x > stageW) break;
           fx.dust(e.x, sim.groundAt(e.x), 0.25);
@@ -539,9 +573,11 @@ class RunGame extends Game {
           _rockTold = true;
           app.sfx.play('grit', volume: 0.6);
         case Ev.rock:
-          _feel[sim.boss?.uid]
-            ?..threw = 0
-            ..lift = 0;
+          if (enemies[e.id]!.isBoss) {
+            _feel[sim.boss?.uid]
+              ?..threw = 0
+              ..lift = 0;
+          }
           app.sfx.play('whoosh', volume: 0.9);
         case Ev.rockBreak:
           fx.stones(e.x, e.y, 16);
@@ -556,13 +592,19 @@ class RunGame extends Game {
             _heldString = _reload;
             _letGo = 1;
           }
-          fx.stones(e.x, e.y, 14);
-          fx.dust(e.x, sim.groundAt(e.x), 1);
-          app.sfx.play('rock');
-          app.buzz(3);
-          _shake(8);
+          final big = e.value > 0;
+          fx.stones(e.x, e.y, big ? 14 : 6);
+          fx.dust(e.x, sim.groundAt(e.x), big ? 1 : 0.4);
+          app.sfx.play('rock', volume: big ? 1 : 0.6);
+          app.buzz(big ? 3 : 1);
+          _shake(big ? 8 : 2.5);
         case Ev.call:
-          fx.word(app.s.callMen, e.x, sim.groundAt(e.x) + enemies[e.id]!.h + 14, size: 22, color: const Color(0xFFFFF4DC));
+          // an animal does not talk
+          if (_human(enemies[e.id]!)) {
+            fx.word(app.s.callMen, e.x, sim.groundAt(e.x) + enemies[e.id]!.h + 14, size: 22, color: const Color(0xFFFFF4DC));
+          } else {
+            fx.dust(e.x, sim.groundAt(e.x), 1.2);
+          }
           app.sfx.play('knock', volume: 0.8);
         case Ev.levelUp:
           app.sfx.play('levelup', volume: 0.8);
@@ -594,10 +636,7 @@ class RunGame extends Game {
           fx.specks(e.x, e.y, 3, const Color(0xFFE2B47E), 70);
         case Ev.lap:
           _mission(MissionKind.bosses, 1);
-          _left = scenery;
-          _leftAt = _progress;
-          scenery = Scenery(art, sim.era.id);
-          _fade = 0;
+          _enter(sim.era.id);
           _say(Shout.world, app.s.eraName(sim.era.id), sim.round > 1 ? app.s.round(sim.round) : app.s.tougher);
           app.sfx.play('explosion', volume: 0.9);
           app.sfx.play('levelup', volume: 0.9);
@@ -634,6 +673,22 @@ class RunGame extends Game {
     }
   }
 
+  /// The old world fades into the new one, as soon as its pictures are there.
+  static double _began(Sim sim) => sim.scroll - sim.time * walkSpeed;
+
+  void _enter(int era) {
+    final pics = Art.world(era);
+    if (!art.hasAll(pics)) {
+      art.need(pics).then((_) => sim.era.id == era ? _enter(era) : null, onError: (Object _) {});
+      return;
+    }
+    _left = scenery;
+    _leftAt = _progress;
+    scenery = Scenery(art, era, from: _began(sim));
+    _fade = 0;
+    _nextWorld();
+  }
+
   /// The clock of a duel has run out and he still stands. Whoever is left on the
   /// road is gone in a cloud of dust.
   void _timeUp() {
@@ -657,13 +712,15 @@ class RunGame extends Game {
     fx.hit(e.x, e.y, head: e.head, crit: e.crit);
     final foe = e.foe;
     if (foe != null) _feel.putIfAbsent(foe.uid, _Feel.new).lean.push((e.head || e.crit ? 3.4 : 2.0) * (foe.def.isBoss ? 0.4 : 60 / math.max(60, foe.def.h)));
-    if (e.id == 'falcon') {
+    if (e.id == 'falcon' || e.id == 'hound') {
       app.buzz(1);
       return;
     }
     if (e.crit) fx.word('${e.value.toStringAsFixed(e.value < 10 ? 1 : 0)}!', e.x, e.y + 16, size: 21, color: const Color(0xFFFF8A3D));
     if (e.head) app.buzz(0);
-    _stickIn(e);
+    // a shot that jumps on or a shell of quills keeps no arrow
+    if (sim.arm.bounce == 0) _stickIn(e);
+    if (sim.arm.sticky > 0) fx.specks(e.x, e.y, 5, const Color(0xFFF0A93A), 90);
     if (e.head) _mission(MissionKind.headshots, 1);
     if (sim.streak > 0) _mission(MissionKind.streak, sim.streak);
   }
@@ -683,6 +740,11 @@ class RunGame extends Game {
     _bodies.add(_Body(f.def, f.x, e.y - sim.groundAt(e.x), f.step, f.seed, _inFoe.remove(f.uid) ?? const [], _feel[f.uid]?.lift ?? 0)..push = f.def.isBoss ? 0 : (e.head ? 150 : 90));
     _feel.remove(f.uid);
     if (f.def.flies) fx.feathers(f.x, e.y + f.def.h * 0.5, 9);
+    // a stone man goes to pieces, and the pieces walk on
+    if (f.def.leaves.contains('basalt') || f.def.leaves.contains('basalt_s')) {
+      fx.stones(f.x, e.y + f.def.h * 0.5, f.def.scale > 1 ? 22 : 12);
+      _bodies.removeLast();
+    }
     if (_bodies.length > 30) _bodies.removeAt(0);
   }
 
@@ -690,9 +752,25 @@ class RunGame extends Game {
     if (sim.phase == Phase.choosing || sim.phase == Phase.countdown || sim.freeze > 0) return;
     for (final f in _flights) {
       f.t += dt;
-      if (f.at == null && f.t >= (f.net ? netFlight : falconFlight)) f.at = _middle(f.foe);
+      if (f.at == null && f.t >= f.time) f.at = _middle(f.foe);
+      if (f.helper == Helper.hound) _moveHound(f, dt);
     }
-    _flights.removeWhere((f) => f.t > (f.net ? netFlight : 1.7));
+    _flights.removeWhere((f) => f.t > f.gone || f.x < -_ox - 80);
+  }
+
+  /// The dog runs there, holds on to him, and runs home past the archer.
+  void _moveHound(_Flight f, double dt) {
+    final e = f.foe, there = !e.dead && sim.foes.contains(e);
+    // the bite itself comes from the rules, a step after it got there
+    if (f.home == null && f.at != null && (!there || f.t > f.time + 0.2 && !(e.hound && e.net > 0))) f.home = f.t;
+    if (f.home != null) {
+      f.x -= houndSpeed * 0.75 * dt;
+    } else if (f.at != null) {
+      f.x = e.front - 14;
+    } else {
+      final to = e.front - 14, left = math.max(dt, f.time - f.t);
+      f.x += (to - f.x) * math.min(1, dt / left);
+    }
   }
 
   (double, double) _middle(Enemy e) => (e.x, sim.enemyBase(e) + e.def.h * 0.6);
@@ -715,7 +793,7 @@ class RunGame extends Game {
         final x = b.x + (_human(b.def) ? b.def.h * 0.4 : 0);
         fx.dust(x, sim.groundAt(x), b.def.isBoss ? 2.2 : 0.7);
         if (b.def.isBoss) {
-          if (b.def.id == 'golem') fx.crumble(x, sim.groundAt(x));
+          if (b.def.id == 'golem' || b.def.id == 'volcano') fx.crumble(x, sim.groundAt(x));
           fx.dust(x + 50, sim.groundAt(x), 1.8);
           _shake(10);
           app.buzz(3);
@@ -798,7 +876,7 @@ class RunGame extends Game {
       _drawShot(c, s);
     }
     for (final r in sim.rocks) {
-      _boulder(c, sx(r.x), sy(r.y), 1, -r.t * 5);
+      _boulder(c, sx(r.x), sy(r.y), r.small ? stoneR * 0.78 / rockR : 1, -r.t * (r.small ? 9 : 5));
     }
     for (final f in _flights) {
       _drawFlight(c, f);
@@ -818,8 +896,8 @@ class RunGame extends Game {
   }
 
   void _drawWorld(Canvas c, Scenery s) {
-    // the rain in the mountains hides the sun
-    s.behind(c, w, h, baseY, sim.scroll, _t, sun: s.air.world == 2 ? 1 - 0.75 * smooth(((s == _left ? _leftAt : sim.progress) - 0.3) / 0.25) : 1);
+    // the rain in the mountains hides the sun, and the mist of Dhofar half of it
+    s.behind(c, w, h, baseY, sim.scroll, _t, sun: s.air.world == 2 ? 1 - 0.75 * smooth(((s == _left ? _leftAt : sim.progress) - 0.3) / 0.25) : (s.air.world == 4 ? 0.7 : 1));
     s.ground(c, w, h, baseY, sim.scroll, _ox);
   }
 
@@ -901,8 +979,20 @@ class RunGame extends Game {
 
   void _drawFoe(Canvas c, Enemy e) {
     final d = e.def, ex = e.x + (_feel[e.uid]?.away ?? 0), up = sim.enemyBase(e) - sim.groundAt(e.x), base = sim.groundAt(ex) + up;
-    _shadow(c, ex, d.w * (d.flies ? 0.5 : 0.8) * (1 - (up / 400).clamp(0, 0.6)), d.flies ? 0.18 : 0.28);
+    final deep = e.deep, ground = sy(sim.groundAt(ex));
+    if (deep < 1) _shadow(c, ex, d.w * (d.flies ? 0.5 : 0.8) * (1 - (up / 400).clamp(0, 0.6)), (d.flies ? 0.18 : 0.28) * (1 - deep));
+    if (deep > 0) {
+      c.save();
+      c.translate(sx(ex), ground);
+      final heap = d.h * (d.isBoss ? 0.2 : 0.34) * smooth(deep * 2);
+      scenery.mound(c, d.w * (0.62 + 0.03 * math.sin(e.step * 17)), heap * (1 + 0.07 * math.sin(e.step * 23)));
+      c.restore();
+      if (deep >= 1) return;
+    }
+    if (_fast(e)) _hurry(c, e, sx(ex), sy(base));
     c.save();
+    // under the sand nothing of him is seen
+    if (deep > 0) c.clipRect(Rect.fromLTRB(0, 0, w, ground + 3));
     c.translate(sx(ex), sy(base) + (d.flies ? 0 : 2));
     final feel = _feel[e.uid], lean = feel?.lean.at ?? 0, body = _creature(d.id);
     // the sand giant moves his own arms and legs, and holds his boulder himself
@@ -915,17 +1005,63 @@ class RunGame extends Game {
     c.rotate((body is Golem ? 0 : Creature.rock(e) + 0.05 * e.lifting) + 0.62 * lean);
     final press = Creature.press(e);
     c.scale(1 - 0.9 * lean + 0.6 * press, 1 + 0.55 * lean - press);
-    final boulder = d.id == 'chief' && sim.phase == Phase.running ? _boulderOf(e) : null;
+    final boulder = (d.id == 'chief' || d.id == 'volcano') && sim.phase == Phase.running ? _boulderOf(e) : null;
     if (boulder != null) _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
-    body.draw(c, e.step, e.seed, flash: (e.flash / hitFlash).clamp(0, 1), tint: e.strong || e.angry ? _strongTint : null);
-    if (e.shield > 0) _shield(c, e);
+    if (e.rolled) {
+      // it rolls over the ground, one turn for every length of its rim
+      final (bw, bh) = spriteSize['en_porcupine_ball']!;
+      c.save();
+      c.translate(0, -bh / 2);
+      c.rotate(e.x / (bh / 2));
+      _image(c, 'en_porcupine_ball', Rect.fromCenter(center: Offset.zero, width: bw, height: bh));
+      c.restore();
+    } else {
+      body.draw(c, e.step, e.seed, flash: (e.flash / hitFlash).clamp(0, 1), tint: e.sticky > 0 ? _resinTint : (e.strong || e.angry ? _strongTint : null));
+    }
+    if (e.shield > 0 && !_armoured.contains(d.id)) _shield(c, e);
     for (final (ax, ay, a) in _inFoe[e.uid] ?? const <(double, double, double)>[]) {
       _arrow(c, ax, -ay, a, sink: 0.7);
     }
     if (e.sting > 0) _thorns(c, e);
-    if (e.net > 0) _net(c, e);
+    if (e.net > 0 && !e.hound) _net(c, e);
     c.restore();
+    if (sim.loadout.hero == tracker && !sim.duel && !e.known && e.x < stageW - 10 && !ended) {
+      // the tracker has read its tracks: the next hit is the strong one
+      _footprint(c, sx(ex), sy(base) - d.h - (d.isBoss ? 24 : 13) + 1.5 * math.sin(_t * 4 + e.seed * 6));
+    }
     if (!d.isBoss && e.hp < e.maxHp) _bar(c, sx(ex), sy(base) - d.h - (d.id == 'ibex' ? 6 : 9), math.max(30, d.w * 0.5), e.hp / e.maxHp, _feel[e.uid]?.bar ?? 0);
+  }
+
+  /// A golden footprint: sole and heel.
+  void _footprint(Canvas c, double x, double y) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(0.35);
+    for (final (grow, color) in const [(1.9, _ink), (0.0, Color(0xFFFFC94A))]) {
+      final p = Paint()..color = color;
+      c.drawOval(Rect.fromLTRB(-3.6, -8, 3.6, 2.4).inflate(grow), p);
+      c.drawOval(Rect.fromLTRB(-2.7, 4, 2.7, 8.6).inflate(grow), p);
+    }
+    c.restore();
+  }
+
+  /// These wear their armour in the picture, so they get no round shield. It
+  /// falls off with a crack all the same.
+  static const _armoured = {'beetle', 'eagle', 'smith'};
+  static const _resinTint = ColorFilter.mode(Color(0x70F2A62C), BlendMode.srcATop);
+
+  /// Somebody holds a flag up on the road, and this one hurries behind it.
+  bool _fast(Enemy e) => !e.def.isBoss && e.def.trick != Trick.banner && e.net <= 0 && e.x < stageW - 10 && sim.phase == Phase.running && sim.foes.any((o) => o.def.trick == Trick.banner && o.x < stageW);
+
+  /// Short lines behind him show that he is faster than usual.
+  void _hurry(Canvas c, Enemy e, double x, double y) {
+    final d = e.def, p = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.4;
+    for (var i = 0; i < 3; i++) {
+      final k = (_t * 2.6 + i * 0.37 + e.seed) % 1, from = x + d.w * 0.46 + 6 + 16 * k, at = y - d.h * (0.25 + 0.24 * i);
+      c.drawLine(Offset(from, at), Offset(from + 15, at), p..color = Color.fromRGBO(255, 244, 220, 0.75 * math.sin(math.pi * k)));
+    }
   }
 
   static const _strongTint = ColorFilter.mode(Color(0x4DD42A10), BlendMode.srcATop);
@@ -975,7 +1111,20 @@ class RunGame extends Game {
   }
 
   void _drawFlight(Canvas c, _Flight f) {
-    if (f.net) {
+    if (f.helper == Helper.hound) {
+      final holds = f.at != null && f.home == null, g = sim.groundAt(f.x), stride = (f.t * 5.2) % 1;
+      _shadow(c, f.x, 46, 0.24);
+      c.save();
+      c.translate(sx(f.x) + (holds ? 1.6 * math.sin(_t * 34) : 0), sy(g) + 2);
+      if (f.home != null) c.scale(-1, 1);
+      final (dw, dh) = spriteSize[holds ? 'fx_hound2' : (stride < 0.5 ? 'fx_hound0' : 'fx_hound1')]!;
+      // stretched in the air, gathered on the ground
+      final up = holds ? 0.0 : (stride < 0.5 ? 7 * math.sin(math.pi * stride * 2) : 0.0);
+      _image(c, holds ? 'fx_hound2' : (stride < 0.5 ? 'fx_hound0' : 'fx_hound1'), Rect.fromLTWH(-dw / 2, -dh - up, dw, dh));
+      c.restore();
+      return;
+    }
+    if (f.helper == Helper.net) {
       final (tx, ty) = _middle(f.foe);
       final k = f.t / netFlight, fromX = heroX + 34, fromY = sim.groundAt(heroX) + 82;
       c.save();
@@ -1019,7 +1168,7 @@ class RunGame extends Game {
     c.drawRRect(RRect.fromRectAndRadius(fill, const Radius.circular(1.8)), Paint()..color = Color.lerp(const Color(0xFFE5432B), const Color(0xFFF7B733), part)!);
   }
 
-  static bool _human(EnemyDef d) => d.isBoss || d.motion == Motion.run || d.motion == Motion.walk || d.motion == Motion.stomp;
+  static bool _human(EnemyDef d) => d.isBoss && d.motion != Motion.trot || d.motion == Motion.run || d.motion == Motion.walk || d.motion == Motion.stomp;
 
   void _drawBody(Canvas c, _Body b) {
     final d = b.def, time = d.isBoss ? 0.9 : 0.42, t = (b.t / time).clamp(0.0, 1.0);

@@ -25,7 +25,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 30 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 60 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
 | `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet). |
 | `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results, `duel` (all of a duel), `profile_card` (his profile and that of a friend), `friends` (lists, groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `numbers.dart` the numbers of upgrades and gear. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists). |
@@ -39,7 +39,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`, `pause`, `friends`), then look in `renders/shots`.
+  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`, `pause`, `friends`), then look in `renders/shots`.
+  `later` plays the runs of worlds 4 to 6 and the Endless Road through all worlds, `tricks` films every new enemy,
+  `worlds` shows the map, bag and book of a player who has come that far.
   `door` shows the star door half open and the three power cards.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
@@ -49,7 +51,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `npm install` in `tool/art` first.
 - Balance: `dart run tool/balance.dart whole` plays the whole game with four players, from clumsy
   to sharp, and prints the tries for every level. Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
-  `0`, `1`, `2` for a whole world in one run.
+  `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
 - The friends' lists: `node --test server/lists.test.js`; how to play against the server on this computer is in
@@ -57,7 +59,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   (`https://rimal-lists.rimal2.workers.dev`); an app for phones needs
   `--dart-define=API=https://rimal-lists.rimal2.workers.dev` in its build command, or it has no lists. Never test with
   the public names and secrets of `tool/friends.dart` on the real server.
-- Rebuild art: `cd tool/art`, `npm install`, `npm run build`. App icons: `node icons.js`.
+- Rebuild art: `cd tool/art`, `npm install`, `npm run build`. App icons: `node icons.js`. A full build writes some old
+  pictures again with other bytes: put those back with `git checkout`, so that a commit holds only real changes.
 - Browser build with the test hook: `flutter build web --dart-define=HOOK=true`, then
   `node tool/serve.js 8321`. The address options are listed in `lib/app/hook.dart`. Never
   publish a build made with the hook. The owner plays at the plain address, so test only with
@@ -76,7 +79,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 ## Game
 
-- Three worlds with ten levels each: Desert Raids, The Pearl Coast, Sarawat Heights. New enemies
+- Six worlds with ten levels each: Desert Raids, The Pearl Coast, Sarawat Heights, Empty Quarter Night, The Rains
+  of Dhofar, The Black Harrat. What worlds 4 to 6 brought is in `docs/new-worlds.md`. New enemies
   come one at a time: runners, birds, a giant (level 5), jumpers or shield men, chargers, and the
   boss in level 10. Beating a boss opens the next world.
 - Three stars for a level: win, enough enemies beaten with a headshot, nobody came too close. Check
@@ -84,7 +88,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   world bring gold and material.
 - After every loss the enemies of that level get 6% weaker (at most 42%) until he wins it, and he is
   told.
-- Gear: 18 pieces in three sets (Traveller, Pearl Diver, Mountain Guard). Each comes from one known
+- Gear: 36 pieces in six sets (Traveller, Pearl Diver, Mountain Guard, Night Walker, Incense Trader, Master Smith). Each comes from one known
   level, never by chance. Gold and the material of its world improve it, ten steps.
 - Hard mode: when the boss of a world is beaten, its levels can be played on hard for a medal, gold
   and material. More health (`hardHp`), and every sixth enemy is a strong one with a red tint. Check
@@ -92,7 +96,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The enemy book pays fixed gold for beating enough of each enemy.
 - Bosses get angry at half health and throw or call sooner.
 - Then the Endless Road, where enemies get ×1.42 health in every new world.
-- Five heroes with three outfits each, and eight weapons. Heroes and outfits cost gold or are
+- Seven heroes with three outfits each, and twelve weapons. Heroes and outfits cost gold or are
   earned, and they are never drawn by chance.
 - Daily Challenge: everybody gets the same hero, weapon and road that day. Three goals in metres
   with fixed gold, paid once a day. No gold on the way and no treasure, so progress gives no
@@ -121,7 +125,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Painted cartoon with a thick dark ink outline. The hero wears a white thobe, a rust-red vest,
   and a ghutra with a black agal, and his face is covered.
 - The logo is `art/raw/logo.webp`, given by the owner. Never redraw, recolour or crop it.
-- The other heroes are the Falconer, the Nokhatha, the Tower Guard and the Knight. All have
+- The other heroes are the Falconer, the Nokhatha, the Tower Guard, the Knight, the Hunter and the Tracker. All have
   their faces covered.
 - Panels are parchment in a leather frame with gold stitching and eight-point stars.
 - Ink `#3A1D0E`, brown `#6B3A1C`, cream `#FFF4DC`, gold `#FFC94A`, loading brown `#5B2A20`.
@@ -167,7 +171,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
 - The owner finished the old game quickly and asked for a harder one. Now the bots need about 45
-  minutes of pure playing (sharp) to 80 (clumsy) for all 30 levels. A boss takes a clumsy player
+  minutes of pure playing (sharp) to 80 (clumsy) for the first 30 levels, and 107 to 192 for all 60. A boss takes a clumsy player
   about 4, 8 and 11 tries. Run `tool/balance.dart whole` after every change to the numbers.
 - **No music**, by the owner's decision. Short sound effects only.
 - Movement has no jumps: hands, aim and feet blend between pictures, and
@@ -227,7 +231,15 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The green-screen sheets for heroes, foes and the mountain world are in `art/raw/heroes`,
   `art/raw/foes` and `art/raw/mountain`. `tool/art/heroes.js` cuts the heroes and paints
   outfits.
-- Only the pictures of the chosen hero are loaded for a run (`Art.fight`).
+- Only the pictures of the chosen hero are loaded for a run (`Art.fight`). The scenery of worlds 4 to 6 (`Art.world`)
+  is loaded when he goes there, and on the Endless Road one world ahead. Take a painting of a world from
+  `Art.painting`, never by name: it may not be there yet.
+- Duels and the friends' road of the day stay in the first three worlds with the first eight weapons (`duelWorlds`,
+  `duelArms`), so old links and the trainers stay good.
+- An enemy that comes out of another one (`leaves`) takes its numbers from `hitRng` and stands on the page of the big
+  one in the book.
+- Every world begins its background painting at the start (`Scenery.from`). Further on the painting is mirrored, and
+  there were two suns in the sky.
 - 17 sound effects are real CC0 recordings by Kenney, cut and mixed by `tool/sfx/real.js` (needs
   ffmpeg; the list is in `assets/sfx/CREDITS.md`). The other 13 (bow, musket, wind, the long thuds)
   are still made by `tool/sfx/make.js`. Loudness is set for a phone speaker: only what is above about

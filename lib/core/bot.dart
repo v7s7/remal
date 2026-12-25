@@ -28,21 +28,22 @@ class Bot {
       final t = (r.x - mx) / (s.arm.speed - r.vx);
       if (t > 0) return _turn(s, math.atan2(r.y + r.vy * t - 130 * t * t - my, r.x + r.vx * t - mx), dt);
     }
-    if (s.foes.isEmpty) return;
+    final seen = [for (final e in s.foes) if (!e.hidden) e];
+    if (seen.isEmpty) return;
     _retarget -= dt;
     Enemy? t;
-    for (final e in s.foes) {
+    for (final e in seen) {
       if (e.uid == _target) t = e;
     }
     if (t == null || _retarget <= 0) {
       _retarget = 0.7 - 0.4 * skill;
       double eta(Enemy e) => (e.front - heroX) / e.def.speed;
-      t = s.foes.reduce((a, b) => eta(a) <= eta(b) ? a : b);
+      t = seen.reduce((a, b) => eta(a) <= eta(b) ? a : b);
       if (t.uid != _target) _goHead = _rng.chance(0.25 + 0.70 * skill);
       _target = t.uid;
     }
     var (x, y) = s.headOf(t);
-    if (!_goHead) y = s.enemyBase(t) + t.def.h * 0.5;
+    if (!_goHead || t.rolled) y = s.enemyBase(t) + t.def.h * 0.5;
     final (mx, my) = s.muzzle(s.aim);
     _turn(s, math.atan2(y - my, x - mx), dt);
   }

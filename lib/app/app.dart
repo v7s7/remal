@@ -393,6 +393,8 @@ class App extends ChangeNotifier {
         if (era + 1 < eras.length) ('ic_journey', s.eraName(era + 1)),
         if (era == 0) ('ic_road', s.road),
         if (era == 0) ('wp_$firstGun', s.weaponName(firstGun)),
+        for (final w in weapons)
+          if (w.afterEra == era) ('wp_${w.id}', s.weaponName(w.id)),
         ('ic_medal', s.hardLevels),
         for (final (i, h) in heroes.indexed)
           if (h.afterEra == era) ('ic_medal', s.heroName(i)),

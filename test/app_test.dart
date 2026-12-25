@@ -44,6 +44,18 @@ class _LoggingStore extends Store {
 }
 
 /// These tests play the real app: real screens, pictures, fonts and saving.
+/// Taps something in the rows of the bag and scrolls them until it can be seen.
+Future<void> tapRow(WidgetTester t, String name) async {
+  final list = find.descendant(of: find.byType(Rows), matching: find.byType(Scrollable)), at = t.state<ScrollableState>(list).position;
+  for (var y = 0.0;; y += at.viewportDimension / 4) {
+    final it = find.descendant(of: list, matching: find.bySemanticsLabel(name)), box = t.getRect(list);
+    if (it.evaluate().isNotEmpty && box.contains(t.getCenter(it.last))) return t.tap(it.last);
+    expect(y, lessThan(at.maxScrollExtent + at.viewportDimension), reason: '$name is not in the rows');
+    at.jumpTo(math.min(y, at.maxScrollExtent));
+    await t.pump();
+  }
+}
+
 void main() {
   testWidgets('play, pick a card, pause, go home, continue with a countdown', (t) async {
     final p = await Player.open(t, setup: (p) => p.lang = 'en');
@@ -355,10 +367,11 @@ void main() {
     p.app.profile.chooseLevel(9);
     p.app.changed();
     await p.run(0.2);
-    await t.tap(find.bySemanticsLabel('Next world').last);
-    await p.run(0.5);
-    await t.tap(find.bySemanticsLabel('Next world').last);
-    await p.run(0.5);
+    // past the other worlds, to the road behind the last
+    for (var i = 1; i < eras.length; i++) {
+      await t.tap(find.bySemanticsLabel('Next world').last);
+      await p.run(0.5);
+    }
     expect(find.text('Endless Road'), findsWidgets);
     expect(p.app.profile.endless, isTrue);
     await t.tap(find.text('PLAY').last);
@@ -373,10 +386,10 @@ void main() {
     expect(p.app.sim!.endless, isTrue);
     p.app.leaveRun();
     await p.run(0.5);
-    await t.tap(find.bySemanticsLabel('Previous world').last);
-    await p.run(0.5);
-    await t.tap(find.bySemanticsLabel('Previous world').last);
-    await p.run(0.5);
+    for (var i = 1; i < eras.length; i++) {
+      await t.tap(find.bySemanticsLabel('Previous world').last);
+      await p.run(0.5);
+    }
     expect([p.app.profile.endless, p.app.profile.era], [false, 1]);
     await p.close();
   });
@@ -464,18 +477,39 @@ void main() {
     p.expectFullGame();
     expect(p.app.profile.road, sim.metres);
     expect(find.text('${sim.metres} m'), findsWidgets);
-    expect(p.app.profile.best, [0, 0, 0]);
+    expect(p.app.profile.best, everyElement(0));
+    await p.close();
+  });
+
+  testWidgets('the endless road goes through all six worlds and into the first again', (t) async {
+    final p = await Player.open(t, ratio: 1, bot: 1, setup: (p) => p
+      ..wins.fillRange(0, eras.length, 1)
+      ..grant(arm: 11, hero: hunter)
+      ..endless = true
+      ..dev = true
+      ..levels[Upgrade.weapon] = 60
+      ..levels[Upgrade.rate] = maxRateLevel);
+    p.app.newRun(seed: 9);
+    await p.run(0.3);
+    final sim = p.app.sim!;
+    for (var lap = 1; lap <= eras.length; lap++) {
+      expect(await p.run(300, until: () => sim.lap >= lap), isTrue, reason: 'world $lap');
+      expect(sim.era.id, lap % eras.length);
+      // the next world has to be there soon, although its pictures come during the run
+      await p.run(2.5);
+      expect(p.game.scenery.air.world, sim.era.id);
+    }
     await p.close();
   });
 
   // strong enough to win 19 roads of 20, so that a change of the road is no loss
-  for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 42), (1, 'ar', 46), (1, 'en', 0), (2, 'en', 50), (2, 'ar', 0)]) {
+  for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 42), (1, 'ar', 46), (1, 'en', 0), (2, 'en', 50), (2, 'ar', 0), (3, 'ar', 0), (4, 'en', 0), (5, 'ar', 0)]) {
     testWidgets('a bot plays a whole run: era ${era + 1}, $lang, upgrades $level', (t) async {
       final p = await Player.open(t, ratio: 1, bot: level == 0 ? 0.8 : 1, setup: (p) => p
         ..lang = lang
         ..wins.fillRange(0, era, 1)
         ..era = era
-        ..grant(arm: [0, firstGun, 7][era], hero: [0, falconer, knight][era])
+        ..grant(arm: [0, firstGun, 7, 9, 10, 11][era], hero: [0, falconer, knight, tracker, hunter, tracker][era])
         ..levels[Upgrade.weapon] = level
         ..levels[Upgrade.rate] = math.min(level, maxRateLevel)
         // the last level of the world, with its boss
@@ -518,13 +552,13 @@ void main() {
           await p.run(0.4);
           if (name == p.app.s.collection) {
             for (var i = 0; i < gear.length; i++) {
-              await t.tap(find.bySemanticsLabel(p.app.s.gearName(i)).last);
+              await tapRow(t, p.app.s.gearName(i));
               await p.run(0.05);
             }
             await t.tap(find.text(p.app.s.enemiesHere).last);
             await p.run(0.05);
             for (final id in enemies.keys) {
-              await t.tap(find.bySemanticsLabel(p.app.s.enemyName(id)).last);
+              await tapRow(t, p.app.s.enemyName(id));
               await p.run(0.05);
             }
             await t.tap(find.text(p.app.s.heroesTab).last);
@@ -550,12 +584,12 @@ void main() {
             await t.tap(find.bySemanticsLabel(p.app.s.levelName(i)).last);
             await p.run(0.05);
           }
-          if (w < 2) await t.tap(find.bySemanticsLabel(p.app.s.nextWorld).last);
+          if (w < eras.length - 1) await t.tap(find.bySemanticsLabel(p.app.s.nextWorld).last);
           await p.run(0.1);
         }
         await t.binding.handlePopRoute();
         await p.run(0.3);
-        for (var i = 0; i < 3; i++) {
+        for (var i = 0; i < eras.length; i++) {
           await t.tap(find.bySemanticsLabel(p.app.s.nextWorld).last);
           await p.run(0.4);
         }

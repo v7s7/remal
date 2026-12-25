@@ -1,9 +1,9 @@
-// The five heroes: cuts them out of their sheets, splits them at the sash,
+// The heroes: cuts them out of their sheets, splits them at the sash,
 // finds their hands (so that any hero can hold any weapon) and paints outfits.
 const path = require('path'), sharp = require('sharp');
 const { key, take, crop, img } = require('./key');
 
-const HEROES = ['archer', 'falconer', 'nokhatha', 'guard', 'knight'];
+const HEROES = ['archer', 'falconer', 'nokhatha', 'guard', 'knight', 'hunter', 'tracker'];
 const RAW_UNIT = 100 / 850; // game units per pixel of the first archer paintings
 const AB = RAW_UNIT / (1.08 * 1808 / 2400), C = 0.957 * RAW_UNIT / (0.74 * 1808 / 2400); // the same for the sheets
 
@@ -31,6 +31,8 @@ const CLOTH = {
   guard: { turban: (h, s, l, X, Y, at) => (!X && !Y ? near(h, 320, 55) && s > 0.12 : l > 0.13 && s > 0.08 && at.wrap && inside(X - at.wrap[0], Y - at.wrap[1], WRAP) && !(Y - at.wrap[1] > -10 && h > 33 && h < 60 && s < 0.6) && !at.hands?.some((b) => X > b[0] && X < b[2] && Y > b[1] && Y < b[3])),
     coat: (h, s, l, X, Y) => Y < 41 && (Math.abs(Y) > 3 || Math.abs(X) > 13 || (!X && !Y)) && (near(h, 22, 16) ? s > 0.16 && l > 0.07 && l < 0.33 : near(h, 44, 7) && s > 0.2 && l > 0.05 && l < 0.21) },
   knight: { robe: (h, s, l) => near(h, 2, 10) && s > 0.4 && l > 0.1, metal: (h, s, l) => s < 0.2 && l > 0.24 && l < 0.9 },
+  hunter: { vest: (h, s, l) => h > 134 && h < 196 && s > 0.2 && l > 0.05 && l < 0.4, sash: (h, s, l, X, Y) => near(h, 40, 6) && s > 0.7 && l > 0.3 && l < 0.66 && (!X && !Y || Y > -14) },
+  tracker: { coat: (h, s, l) => near(h, 350, 16) && s > 0.24 && l > 0.05 && l < 0.5 },
 };
 const OUTFITS = {
   archer: [null, { vest: to(188, 0.55, 0.95), robe: (h, s, l) => [222, 0.26, l * 0.36] }, { vest: to(222, 0.62, 0.95), robe: (h, s, l) => [215, 0.16, Math.min(1, l * 1.04)] }],
@@ -38,6 +40,8 @@ const OUTFITS = {
   nokhatha: [null, { vest: to(350, 0.55, 1.15), check: to(352, 0.55, 0.95) }, { vest: to(168, 0.6, 0.95), check: to(160, 0.45, 0.85) }],
   guard: [null, { turban: to(206, 0.5, 1.05), coat: to(216, 0.42, 1.15) }, { turban: to(8, 0.6, 0.95), coat: to(126, 0.3, 1.0) }],
   knight: [null, { robe: to(218, 0.62, 1.05) }, { robe: to(158, 0.62, 0.8), metal: (h, s, l) => [42, 0.62, l * 0.92] }],
+  hunter: [null, { vest: to(14, 0.62, 1.15), sash: to(196, 0.5, 0.7) }, { vest: to(262, 0.4, 1.0), sash: to(172, 0.5, 0.72) }],
+  tracker: [null, { coat: to(150, 0.45, 0.95) }, { coat: to(216, 0.55, 1.0) }],
 };
 
 /** [at]: where the sash is in this picture, when he stands: {x, y, unit}; the
@@ -105,7 +109,7 @@ const POSES = ['draw1', 'draw2', 'draw3', 'draw4', 'musket1', 'musket2', 'musket
 const BACK = { draw2: [1, -9], draw3: [-4, -22], draw4: [-3, -24], musket1: [2, -21], musket2: [3, -20], musket3: [-7, -9.5] };
 
 async function cutHero(RAW, hero) {
-  const opt = { warm: hero === 'falconer' ? 'edge' : 0.95 }, out = {};
+  const opt = { warm: ['falconer', 'hunter'].includes(hero) ? 'edge' : 0.95 }, out = {};
   const sheet = async (s) => key(RAW + `heroes/${hero}_${s}.webp`, opt);
   for (const [i, s] of ['a', 'b'].entries()) {
     const k = await sheet(s), f = k.comps.slice(0, 4).sort((a, b) => a.x0 - b.x0);
@@ -122,6 +126,9 @@ async function cutHero(RAW, hero) {
     top.forEach((c, i) => { out['low' + (i + 1)] = { im: take(k, [c.id], 4), unit: C }; });
     ['hit', 'fall', 'down'].forEach((f, i) => { out[f] = { im: take(k, [low[i].id], 3), unit: C }; });
   }
+  // in their walking pictures these two rest a hand on the belt, and he would have
+  // three of them: their legs come from the picture with the gun
+  if (['hunter', 'tracker'].includes(hero)) out.low1 = { im: out.musket1.im, unit: AB };
   const parts = Object.entries(out);
   for (const [p, f] of parts) {
     if (['hit', 'fall', 'down'].includes(p)) continue;

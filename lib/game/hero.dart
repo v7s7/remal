@@ -147,8 +147,8 @@ class HeroPainter {
         return Flex(art[pic(pose)], Rect.fromLTWH(l, t, w, h), cols: cols, rows: rows);
       });
 
-  /// Middles of his two feet in the picture of his legs.
-  static const _feet = [(-15.4, 13.1), (-12.9, 15.6), (-16.1, 11.9), (-19.1, 18.9), (-15.9, 12.1)];
+  /// Middles of his two feet in the picture of his legs (tool/art/feet.js).
+  static const _feet = [(-15.4, 13.1), (-12.9, 15.6), (-16.1, 11.9), (-19.1, 18.9), (-15.9, 12.1), (-14.3, 15.3), (-15.2, 16.6)];
 
   /// Length of one step in game units. The foot on the ground moves exactly with
   /// the ground, so it never slides.
@@ -206,11 +206,14 @@ class HeroPainter {
         _ => -aim - axisOf(hero, pose),
       };
 
+  /// The hand at the quiver in the picture `draw1` of every hero.
+  static const _quiver = [(-19.0, -33.0), (-19.0, -33.0), (-19.0, -33.0), (-19.0, -33.0), (-19.0, -33.0), (-16.0, -31.0), (-16.4, -32.8)];
+
   final Map<String, _Key> _keys = {};
   _Key _key(String pose) => _keys.putIfAbsent(pose, () {
         final h = heroHands['${_id}_$pose']!;
         // reaching into the quiver, there is nothing to hold but the bow
-        if (h.length < 8) return _Key((h[0], h[1]), const (-19, -33), (h[0], h[1]), 0.34);
+        if (h.length < 8) return _Key((h[0], h[1]), _quiver[hero], (h[0], h[1]), 0.34);
         return _Key((h[0], h[1]), (h[6], h[7]), handsOf(hero, pose).$2, axisOf(hero, pose));
       });
 

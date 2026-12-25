@@ -68,15 +68,15 @@ Future<void> main(List<String> args) async {
   }
   final jobs = <(String, int, Loadout, bool)>[
     if (what == 'weapons')
-      for (final era in [0, 1, 2])
+      for (final era in [0, 2, 4])
         for (final w in weapons) ('world ${era + 1} weapon ${w.id}', era, Loadout(weapon: 3 + 2 * era, rate: 3 + era, arm: w.id), false)
     else if (what == 'heroes')
-      for (final era in [0, 1, 2])
+      for (final era in [0, 2, 4])
         for (var h = 0; h < heroes.length; h++) ('world ${era + 1} ${heroes[h].id}', era, Loadout(weapon: 3 + 2 * era, rate: 3 + era, hero: h), false)
     else if (what == 'road')
       for (final (w, r) in [(2, 2), (6, 5), (10, 8), (15, 12), (22, 12)]) ('road weapon $w rate $r', 0, Loadout(weapon: w, rate: r), true)
     else
-      for (final era in what == 'all' ? [0, 1, 2] : [int.parse(what)])
+      for (final era in what == 'all' ? [for (final e in eras) e.id] : [int.parse(what)])
         for (final (w, r) in [(0, 0), (2, 2), (4, 3), (6, 5), (9, 7)]) ('world ${era + 1} weapon $w rate $r', era, Loadout(weapon: w, rate: r, arm: era == 1 ? firstGun : 0), false),
   ];
   for (var i = 0; i < jobs.length; i += 6) {
@@ -96,7 +96,7 @@ String _whole(double skill, {bool hard = false}) {
     var seed = i * 977 + 11, time = 0.0;
     Sim run({LevelDef? level, bool hard = false}) {
       final era = level?.world ?? 0;
-      final bow = [for (final w in weapons) if (w.isBow && w.atLevel <= p.level(Upgrade.weapon)) w.id].last;
+      final bow = [for (final w in weapons) if (w.isBow && w.id < firstGun && w.atLevel <= p.level(Upgrade.weapon)) w.id].last;
       final load = p.loadout(era).wearing(arm: bow, hero: 0, outfit: 0);
       seed += 31;
       final s = runToEnd(level != null ? Sim.level(level, loadout: load, seed: seed, ease: p.ease(level.index, hard: hard), hard: hard) : Sim(era: eras[0], loadout: load, seed: seed, endless: true), Bot(skill, seed * 7 + 13), 1500);
@@ -171,7 +171,7 @@ String _stars(LevelDef l) {
     for (final skill in [0.3, 0.7, 1.0]) {
       final kills = <int>[], heads = <int>[], near = <double>[];
       for (var i = 0; i < 48; i++) {
-        final s = runToEnd(Sim.level(l, loadout: Loadout(weapon: weapon, rate: math.min(12, weapon), arm: name == 'then' ? [1, 4, 6][l.world] : i % weapons.length, worn: p.worn), seed: i * 17 + 3), Bot(skill, i * 31 + 5), 1500);
+        final s = runToEnd(Sim.level(l, loadout: Loadout(weapon: weapon, rate: math.min(12, weapon), arm: name == 'then' ? [1, 4, 6, 7, 8, 9][l.world] : i % weapons.length, worn: p.worn), seed: i * 17 + 3), Bot(skill, i * 31 + 5), 1500);
         if (s.phase != Phase.won) continue;
         kills.add(s.kills);
         heads.add(s.headKills);
@@ -190,10 +190,11 @@ String _stars(LevelDef l) {
 /// Four players on some days with the same hero and weapon: how far a quarter,
 /// half and three quarters of their runs get.
 String _daily(int kind) {
-  final line = StringBuffer('day $kind hero ${Daily(kind).hero} weapon ${Daily(kind).arm} world ${Daily(kind).era + 1}: ');
+  // days far ahead, where all kinds take turns
+  final from = kind + Daily.kinds * 1800, line = StringBuffer('day $kind hero ${Daily(from).hero} weapon ${Daily(from).arm} world ${Daily(from).era + 1}: ');
   for (final skill in [0.0, 0.3, 0.7, 1.0]) {
     final all = [
-      for (var i = 0; i < 60; i++) runToEnd(Daily(kind + Daily.kinds * (1800 + i ~/ 3)).start(), Bot(skill, i * 31 + 5), 1500).metres,
+      for (var i = 0; i < 60; i++) runToEnd(Daily(from + Daily.kinds * (i ~/ 3)).start(), Bot(skill, i * 31 + 5), 1500).metres,
     ]..sort();
     line.write('| skill $skill: ${all[15]} ${all[30]} ${all[45]} ');
   }

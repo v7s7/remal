@@ -357,7 +357,7 @@ class _CollectionState extends State<Collection> {
         flex: 12,
         child: Row(children: [
           for (var i = 0; i < heroes.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
+            if (i > 0) const SizedBox(width: 6),
             Expanded(
               child: _Tile(
                 label: s.heroName(i),
@@ -406,16 +406,19 @@ class _CollectionState extends State<Collection> {
 
   // ---- weapons ----
 
+  /// The bows in the first row, the guns in the second.
+  static final List<int> _armOrder = [for (final w in weapons) if (w.isBow) w.id, for (final w in weapons) if (!w.isBow) w.id];
+
   Widget _weapons(App app) {
     final p = app.profile, s = app.s, w = weapons[_arm], mine = loadoutWith(p, arm: _arm);
     final hit = w.damage * w.pellets, strongest = [for (final x in weapons) x.damage * x.pellets].reduce(math.max), quickest = [for (final x in weapons) x.rate].reduce(math.max);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final row in const [0, 4]) ...[
+      for (final row in const [0, 6]) ...[
         if (row > 0) const SizedBox(height: 8),
         Expanded(
           child: Row(children: [
-            for (var i = row; i < row + 4; i++) ...[
-              if (i > row) const SizedBox(width: 8),
+            for (final (n, i) in _armOrder.skip(row).take(6).indexed) ...[
+              if (n > 0) const SizedBox(width: 6),
               Expanded(
                 child: _Tile(
                   label: s.weaponName(i),
@@ -506,7 +509,7 @@ class _CollectionState extends State<Collection> {
         });
       }
       if (w.price > 0) return buy(w.price, () => _buyArm(app));
-      return closed(w.id == firstGun ? s.afterBoss(eras[0].boss) : s.atWeaponLevel(w.atLevel));
+      return closed(w.id == firstGun || w.afterEra >= 0 ? s.afterBoss(eras[math.max(0, w.afterEra)].boss) : s.atWeaponLevel(w.atLevel));
     }
     if (!p.ownsHero(_hero)) {
       final h = heroes[_hero];
@@ -638,7 +641,7 @@ class WeaponPic extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final bow = weapons[id].isBow, shape = weaponShape[id][0], tint = dim ? const Color(0x80C9A878) : null;
-        // bows lie almost flat, so all eight can be compared at one size
+        // bows lie almost flat, so all of them can be compared at one size
         if (bow) {
           final long = math.min(box.maxWidth * 0.98, box.maxHeight * 2.4);
           return Center(

@@ -37,7 +37,7 @@ void main() {
     expect(seeds.every((s) => s >= 0 && s <= 0x7fffffff), isTrue);
     expect({for (var i = 0; i < 24; i++) (dayArm(from + i), duelEra(daySeed(from + i)))}, hasLength(24));
     expect(dayArm(from), isNot(dayArm(from + 1)));
-    expect({for (var i = 0; i < 24; i++) dayArm(from + i)}, hasLength(weapons.length));
+    expect({for (var i = 0; i < 24; i++) dayArm(from + i)}, hasLength(duelArms));
   });
 
   test('neighbouring days send other enemies', () {

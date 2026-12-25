@@ -11,7 +11,8 @@ import 'package:rimal2/core/sim.dart';
 /// Plays and writes down who came, world by world.
 ///
 /// Those a boss calls are left out: he does that when he is angry, and that
-/// depends on the player. So in a world only the enemies before the boss count.
+/// depends on the player. So in a world only the enemies before the boss count,
+/// and nobody who came out of another one, like the man off a fallen camel.
 List<List<String>> met(Sim s, double skill, {double time = 200}) {
   final bot = Bot(skill, (skill * 1000).round()), seen = <int>{}, worlds = [<String>[]];
   for (var t = 0.0; t < time && s.phase != Phase.lost && s.phase != Phase.won; t += 1 / 60) {
@@ -19,6 +20,8 @@ List<List<String>> met(Sim s, double skill, {double time = 200}) {
     final lap = s.lap;
     s.step(1 / 60);
     if (s.lap > lap) worlds.add([]);
+    seen.addAll([for (final e in s.events) if (e.type == Ev.leave) e.foe!.uid]);
+    s.events.clear();
     for (final e in s.foes) {
       if (seen.add(e.uid) && (!s.bossOut || e.def.isBoss)) worlds.last.add('${e.def.id} ${e.alt.round()} ${(e.seed * 1000).round()}');
     }
@@ -49,7 +52,9 @@ void main() {
 
   test('the daily challenge is the same road for everybody, also after a boss', () {
     var later = 0;
-    for (var day = 0; day < Daily.kinds; day++) {
+    // from the day on which all kinds take turns
+    const from = Daily.laterFrom;
+    for (var day = from; day < from + Daily.kinds; day++) {
       final a = met(Daily(day).start(), 0.75), b = met(Daily(day).start(), 1);
       for (var w = 0; w < math.min(a.length, b.length); w++) {
         final n = math.min(a[w].length, b[w].length);
