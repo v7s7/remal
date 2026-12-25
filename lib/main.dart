@@ -132,6 +132,14 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) widget.app.wake();
   }
 
+  /// A friend's link opened in a tab where the game already runs: the browser
+  /// changes only what stands behind the #. Never a screen of its own.
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation info) async {
+    widget.app.openInvite('#${info.uri}');
+    return true;
+  }
+
   /// The Android back button: close, pause, and only then leave the game.
   @override
   Future<bool> didPopRoute() async {
