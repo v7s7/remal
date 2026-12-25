@@ -3,6 +3,14 @@
 class Rng {
   Rng(int seed) : state = (seed.abs() % 2147483646) + 1;
 
+  /// One of several rows that belong to the same [seed]. The first numbers of
+  /// neighbouring seeds are nearly the same, so a few are thrown away.
+  Rng.row(int seed, int n) : state = ((seed.abs() + n * 1013904223) % 2147483646) + 1 {
+    for (var i = 0; i < 4; i++) {
+      next();
+    }
+  }
+
   int state;
 
   /// 0 (included) to 1 (not included).

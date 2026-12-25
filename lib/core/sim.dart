@@ -209,9 +209,9 @@ class Loadout {
 /// a bot can play thousands of runs in a test.
 class Sim {
   Sim({required this.era, required this.loadout, required this.seed, this.endless = false, this.daily, this.stage, this.ease = 1, this.hard = false, this.duel = false, this.tape, int? first})
-      : rng = Rng(seed),
-        cardRng = Rng(seed * 31 + 7),
-        hitRng = Rng(seed * 17 + 3),
+      : rng = Rng.row(seed, 0),
+        cardRng = Rng.row(seed, 1),
+        hitRng = Rng.row(seed, 2),
         _first = first ?? era.id {
     secondWinds = (duel || loadout._is(guard) ? 1 : 0) + loadout.worn.winds;
     _more = loadout.worn.cards;
@@ -946,7 +946,7 @@ class Sim {
         era = eras[(_first + lap) % eras.length];
         time = era.length * lapStart;
         // the new world begins the same for everybody, however long the boss took
-        rng.state = Rng(seed + 7919 * lap).state;
+        rng.state = Rng.row(seed, 2 + lap).state;
         spawnIn = 3.5;
         rocks.clear();
         events.add(SimEvent(Ev.lap, id: e.def.id, x: e.x, value: lap.toDouble()));

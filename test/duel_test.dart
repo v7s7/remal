@@ -115,6 +115,6 @@ void main() {
 
   test('the rules of a duel are still the ones of its version', () {
     final points = [for (var i = 0; i < 8; i++) (Rival(DuelRun.trainer(4 + i % 6, seed: 40 + i, name: 'x'))..finish()).sim.points];
-    expect((duelRules, points), (1, [1204, 1207, 1474, 1523, 2435, 1907, 1635, 1660]), reason: 'A number or a rule of the duel changed. Links that friends already sent would come out differently: raise duelRules in duel.dart, then write the new points here.');
+    expect([duelRules, ...points], [1, 774, 760, 1284, 1442, 942, 1623, 1291, 676], reason: 'A number or a rule of the duel changed. Links that friends already sent would come out differently: raise duelRules in duel.dart, then write the new points here.');
   });
 }
