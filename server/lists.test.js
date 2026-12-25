@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, weekOf, monthOf, medalists, clean, GROUP_SIZE, MAX_GROUPS } from './worker.js';
+import { handle, weekOf, monthOf, medalists, clean, GROUP_SIZE, MAX_GROUPS } from './lists.js';
 import { openD1 } from './d1.js';
 
 const DAY = 86400000, run = 'A'.repeat(300);
@@ -186,6 +186,13 @@ test('names are cleaned, in Arabic too', () => {
   assert.equal(clean('  عبدالرحمن بن خالد  ', 12), 'عبدالرحمن بن');
   assert.equal(clean('<b>\u202eAli\n', 12), 'b Ali');
   assert.equal(clean(null, 12), '');
+});
+
+test('Cloudflare takes only functions from the file it starts', async () => {
+  const worker = await import('./worker.js');
+  assert.deepEqual(Object.keys(worker), ['default']);
+  const w = new World(), r = await worker.default.fetch(new Request('http://x/v1/groups/ZZZZZZ'), { DB: w.db });
+  assert.equal(r.status, 404);
 });
 
 test('a page of another address may ask', async () => {

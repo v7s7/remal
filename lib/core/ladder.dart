@@ -4,7 +4,7 @@ import 'duel.dart';
 
 /// The friends' lists. The week counts skill: every day has one road, the same
 /// for everybody, with three tries that count, and the best five days add up.
-/// The month counts the furthest metres on the Endless Road. `server/worker.js`
+/// The month counts the furthest metres on the Endless Road. `server/lists.js`
 /// has the same numbers, and `test/ladder_test.dart` compares them.
 const int ladderTries = 3, countedDays = 5;
 

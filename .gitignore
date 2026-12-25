@@ -36,3 +36,6 @@ coverage/
 **/android/key.properties
 *.jks
 *.keystore
+
+# Cloudflare's tool keeps its test data here
+server/.wrangler/

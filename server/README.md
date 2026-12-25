@@ -4,14 +4,15 @@ Plain JavaScript, nothing to install. The rules are in `docs/online.md`.
 
 | File | What it is |
 |---|---|
-| `worker.js` | Everything: groups, the list of the week and of the month, medals. |
+| `lists.js` | Everything: groups, the list of the week and of the month, medals. |
+| `worker.js` | What Cloudflare starts: it hands every request to `lists.js`. |
 | `schema.sql` | The tables. |
 | `d1.js`, `dev.js` | The same server on this computer, with the SQLite of Node (24 or newer). |
-| `worker.test.js` | Its tests. |
+| `lists.test.js` | Its tests. |
 
 ## On this computer
 
-    node --test server/worker.test.js
+    node --test server/lists.test.js
     node server/dev.js 8787
     dart run tool/friends.dart            four computer friends, prints #g=CODE
     flutter build web --dart-define=HOOK=true --dart-define=API=http://localhost:8787
@@ -21,11 +22,20 @@ Then open `http://localhost:8321/?lang=ar&fresh=1&tutorial=0#g=CODE`.
 
 ## Going online (only after the owner says yes)
 
-1. The owner makes a free Cloudflare account. No card is needed.
-2. In this folder: `npx wrangler login` (he signs in himself), `npx wrangler d1 create rimal-lists`, and put
-   the printed id into `wrangler.toml`.
-3. `npx wrangler d1 execute rimal-lists --remote --file schema.sql`, then `npx wrangler deploy`.
-4. Build the game with `--dart-define=API=https://…`. Without it the lists are hidden.
+The game has a Cloudflare account of its own: the free daily limits belong to a whole account, and the owner's
+other projects must not stop when many people play.
+
+1. The owner makes the free account and signs in. No card is needed.
+2. Cloudflare's tool keeps one sign-in for the whole computer, and other projects use it. Give this one a place of
+   its own, in every terminal, before anything else:
+   `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`
+3. In this folder: `npx wrangler login` (he allows it himself), `npx wrangler whoami` (is it the right
+   account?), `npx wrangler d1 create rimal-lists`, and put the printed id into `wrangler.toml`.
+4. `npx wrangler d1 execute rimal-lists --remote --file schema.sql`, then `npx wrangler deploy`.
+5. Build the game with `--dart-define=API=https://…`. Without it the lists are hidden.
+
+Before a deploy, `npx wrangler dev --local` runs the server on Cloudflare's own engine on this computer. It is
+stricter than Node: it takes only functions from `worker.js`.
 
 ## What it asks and answers
 

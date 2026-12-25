@@ -2,7 +2,7 @@
 //   node server/dev.js                 http://localhost:8787, forgets everything at the end
 //   node server/dev.js 8787 build/ladder.db   keeps the lists in a file
 import http from 'node:http';
-import { handle } from './worker.js';
+import { handle } from './lists.js';
 import { openD1 } from './d1.js';
 
 const port = +process.argv[2] || 8787, db = openD1(process.argv[3]);
