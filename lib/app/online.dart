@@ -32,6 +32,9 @@ class Friend {
         played = j['played'] as int,
         today = j['today'] as int,
         metres = j['metres'] as int,
+        road = j['road'] as int? ?? 0,
+        stars = j['stars'] as int? ?? 0,
+        wins = j['wins'] as int? ?? 0,
         medals = (j['medals'] as List).cast<int>(),
         last = (j['last'] as List).cast<int>();
 
@@ -41,7 +44,10 @@ class Friend {
   final String id, name;
   final int hero, outfit, frame, week, played, today, metres;
 
-  /// First, second and third places in this group, of all weeks and months.
+  /// Furthest metres ever on the Endless Road, stars, and duels won.
+  final int road, stars, wins;
+
+  /// First, second and third places of all weeks and months, in all his groups.
   final List<int> medals;
 
   /// His place in the last week and the last month, 0 for none.
@@ -100,6 +106,9 @@ class Online extends ChangeNotifier {
 
   List<Group> groups = [];
 
+  /// His own medals, as the server counted them.
+  List<int> get medals => [for (final g in groups) ...g.friends].where((f) => f.id == me).firstOrNull?.medals ?? const [0, 0, 0];
+
   /// The day the lists on the screen belong to.
   int listDay = 0;
   Trouble? trouble;
@@ -138,7 +147,7 @@ class Online extends ChangeNotifier {
   Map<String, dynamic> _news() => {
         'rules': duelRules,
         'day': today(),
-        'me': {'name': profile.name, 'hero': profile.hero, 'outfit': profile.outfits[profile.hero], 'frame': profile.frame},
+        'me': {'name': profile.name, 'hero': profile.hero, 'outfit': profile.outfits[profile.hero], 'frame': profile.frame, 'road': profile.road, 'stars': profile.starCount, 'wins': profile.duelsWon},
         'days': [for (final MapEntry(key: day, value: d) in _l.days.entries) if (!d.sent) {'day': day, 'points': d.points, 'run': d.run}],
         if (!_l.monthSent) 'month': {'month': _l.month, 'metres': _l.metres},
       };

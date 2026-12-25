@@ -110,7 +110,7 @@ void main() {
       ..name = 'عزيز');
     t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.duel);
     await p.run(1);
-    await t.tap(find.text('وصلك تحدٍّ؟ الصق الرابط').last);
+    await t.tap(find.text('وصلك رابط؟ الصقه هنا').last);
     await p.run(0.3);
     expect(find.text('انسخ الرابط أولًا، ثم اضغط هنا'), findsWidgets, reason: 'there is nothing to paste yet');
     await t.tap(find.text('العب وأرسل').last);
@@ -127,7 +127,7 @@ void main() {
     await p.run(1.5);
     t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.duel);
     await p.run(0.6);
-    await t.tap(find.text('وصلك تحدٍّ؟ الصق الرابط').last);
+    await t.tap(find.text('وصلك رابط؟ الصقه هنا').last);
     await p.run(1);
     expect(find.text('عزيز يتحداك'), findsWidgets);
     expect(p.app.invite!.points, sim.points);
@@ -162,13 +162,29 @@ void main() {
     await p.close();
   });
 
+  testWidgets('the profile: what he reached, and how a locked frame is earned', (t) async {
+    final p = await Player.open(t, setup: (p) => p
+      ..lang = 'en'
+      ..road = 1240
+      ..duelsWon = 4);
+    t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.profile);
+    await p.run(0.6);
+    expect(find.text('1240 m'), findsWidgets);
+    expect(find.text('Medals'), findsNothing, reason: 'there are no lists without a server');
+    await t.tap(find.bySemanticsLabel(RegExp('Arabic shal')).last);
+    await p.run(0.3);
+    expect(find.text('Beat trainer 10'), findsWidgets);
+    expect(p.app.profile.frame, 0);
+    await p.close();
+  });
+
   testWidgets('a trainer pays once, and the frame goes on', (t) async {
     final p = await Player.open(t, bot: 1, setup: (p) => p
       ..lang = 'en'
       ..trainer = 4);
     t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.duel);
     await p.run(1);
-    expect(find.textContaining('a computer player'), findsWidgets, reason: 'he is told that it is not a person');
+    expect(find.textContaining('Computer player'), findsWidgets, reason: 'he is told that it is not a person');
     expect(find.text('+${trainerGold(5)}'), findsWidgets, reason: 'the prize is shown before');
     p.app.playDuel(step: 5);
     await p.run(1);

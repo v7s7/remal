@@ -13,6 +13,7 @@ import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/ui/friends.dart';
 import 'package:rimal2/ui/home_screen.dart';
+import 'package:rimal2/ui/profile_card.dart';
 import 'package:rimal2/ui/sheets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -43,7 +44,7 @@ void main() {
     addTearDown(() => m.setMockMethodCallHandler(SystemChannels.platform, null));
     String? words;
     final p = await Player.open(t, setup: (p) => p.lang = 'en', online: lists.call, share: (_, text, _) async => words = text);
-    await t.tap(find.text('Duel a friend').last);
+    await t.tap(find.text('My friends').last);
     await p.run(0.8);
     expect(lists.asked, isEmpty, reason: 'who is in no group is not on the server either');
     await t.tap(find.text('New group').last);
@@ -59,7 +60,7 @@ void main() {
     await p.run(0.6);
     expect(p.app.online!.group!.name, 'Friday');
     expect(find.textContaining('Nobody else is here yet'), findsWidgets);
-    await t.tap(find.text('Invite').last);
+    await t.tap(find.text('+ Invite').last);
     await p.run(0.4);
     expect(words, contains('Friday'));
     expect(groupIn(words!), p.app.online!.group!.code);
@@ -79,8 +80,11 @@ void main() {
   });
 
   testWidgets('a link to a group: who asks, join, and the list is there', (t) async {
-    final lists = FakeLists()..group('ABCD23', 'Friday', [FakeLists.friend('a', 'Abood', today: 900, week: 2400, metres: 500), FakeLists.friend('b', 'Saud', week: 1100)]);
-    final p = await Player.open(t, online: lists.call, setup: (p) => p.lang = 'en');
+    final lists = FakeLists()..group('ABCD23', 'Friday', [FakeLists.friend('a', 'Abood', today: 900, week: 2400, metres: 500, medals: [2, 1, 0], road: 2310, stars: 58, wins: 7), FakeLists.friend('b', 'Saud', week: 1100)]);
+    final p = await Player.open(t, online: lists.call, setup: (p) {
+      p.lang = 'en';
+      p.wins[0] = 1;
+    });
     expect(p.app.openInvite('Join us ${groupLink('ABCD23')}'), isTrue);
     await p.run(0.6);
     expect(find.text('Abood invites you to a group'), findsWidgets);
@@ -99,6 +103,15 @@ void main() {
     await t.tap(find.text('Month').last);
     await p.run(0.4);
     expect(find.text('501 m to pass Abood'), findsWidgets);
+    // a tap on a friend shows what he has reached
+    await t.tap(find.text('Abood').last);
+    await p.run(0.4);
+    expect(find.text('2310 m'), findsWidgets);
+    expect(find.text('58/90'), findsWidgets);
+    expect([for (final m in t.widgetList<Medal>(find.byType(Medal))) m.count], [2, 1, 0]);
+    await t.tap(find.text('Back').last);
+    await p.run(0.3);
+    expect(find.text('+ Invite'), findsWidgets);
     await p.close();
   });
 
@@ -131,9 +144,8 @@ void main() {
       p.name = 'Aziz';
     });
     await p.app.online!.join('ABCD23');
-    await t.tap(find.text('Duel a friend').last);
+    await t.tap(find.text('My friends').last);
     await p.run(1);
-    expect(find.text('Walks beside you: Abood (${theirs.points})'), findsWidgets);
     await t.tap(find.text('Try 1 of 3').last);
     await p.run(1);
     final sim = p.app.sim!, d = p.app.duel!;
@@ -176,13 +188,15 @@ void main() {
   });
 
   testWidgets('when the tries are used he can only practise, and that counts nothing', (t) async {
-    final p = await Player.open(t, bot: 1, online: FakeLists().call, setup: (p) {
+    final lists = FakeLists()..group('ABCD23', 'Friday', [FakeLists.friend('a', 'Abood')]);
+    final p = await Player.open(t, bot: 1, online: lists.call, setup: (p) {
       p.lang = 'en';
       p.ladder
         ..begin(today)
         ..begin(today)
         ..begin(today);
     });
+    await p.app.online!.join('ABCD23');
     t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.friends);
     await p.run(0.8);
     expect(find.text('No tries left. A new road tomorrow'), findsWidgets);

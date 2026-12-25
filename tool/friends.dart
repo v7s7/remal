@@ -22,7 +22,7 @@ Future<void> main(List<String> args) async {
     Future<Map<String, dynamic>> post(String path, [Map<String, dynamic> more = const {}]) async {
       final r = await http.post(Uri.parse('$_server$path'),
           headers: {'Authorization': 'Bearer testfriend0$i.${'$i' * 24}', 'Content-Type': 'application/json'},
-          body: jsonEncode({'rules': duelRules, 'day': today, 'me': {'name': name, 'hero': hero, 'outfit': outfit, 'frame': frame}, ...more}));
+          body: jsonEncode({'rules': duelRules, 'day': today, 'me': {'name': name, 'hero': hero, 'outfit': outfit, 'frame': frame, 'road': metres * 2, 'stars': metres ~/ 14, 'wins': i * 3}, ...more}));
       if (r.statusCode != 200) throw '${r.statusCode} ${r.body}';
       return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     }

@@ -7,6 +7,9 @@ CREATE TABLE IF NOT EXISTS players (
   hero INTEGER NOT NULL DEFAULT 0,
   outfit INTEGER NOT NULL DEFAULT 0,
   frame INTEGER NOT NULL DEFAULT 0,
+  road INTEGER NOT NULL DEFAULT 0,   -- his furthest metres ever, his stars, his duels won
+  stars INTEGER NOT NULL DEFAULT 0,
+  wins INTEGER NOT NULL DEFAULT 0,
   made INTEGER NOT NULL
 ) WITHOUT ROWID;
 
@@ -54,3 +57,4 @@ CREATE TABLE IF NOT EXISTS medals (
   score INTEGER NOT NULL,
   PRIMARY KEY (grp, kind, term, player)
 ) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS medals_player ON medals (player);

@@ -3,9 +3,11 @@
 //   node tool/site.js publish    builds it and puts it on the gh-pages branch
 // Try it first: node tool/serve.js 8322 build/site /<repo>/
 // FLUTTER names the Flutter 3.50.4 program when plain `flutter` is another version.
+// API names another server for the friends' lists; empty hides them.
 const { execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const root = path.resolve(__dirname, '..'), out = path.join(root, 'build', 'site');
 const win = process.platform === 'win32', flutter = process.env.FLUTTER || 'flutter';
+const api = process.env.API ?? 'https://rimal-lists.rimal2.workers.dev';
 const run = (cmd, args, cwd = root, show = false) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: show ? 'inherit' : 'pipe', shell: win && cmd === flutter });
 const git = (args, cwd) => (run('git', args, cwd) || '').trim();
 
@@ -16,7 +18,7 @@ if (publish && git(['status', '--porcelain', '--', 'lib', 'assets', 'web', 'pubs
 if (!/\b3\.50\.4\b/.test(run(flutter, ['--version', '--no-version-check']))) throw new Error('This needs Flutter 3.50.4. Set FLUTTER to its program.');
 
 fs.rmSync(out, { recursive: true, force: true });
-run(flutter, ['--no-version-check', 'build', 'web', '--release', '--base-href', `/${repo}/`, '-o', out], root, true);
+run(flutter, ['--no-version-check', 'build', 'web', '--release', '--base-href', `/${repo}/`, `--dart-define=API=${api}`, '-o', out], root, true);
 // the browser gets the drawing engine from Google's servers, so 36 MB stay out of the branch
 fs.rmSync(path.join(out, 'canvaskit'), { recursive: true, force: true });
 for (const f of ['flutter.js.map', '.last_build_id']) fs.rmSync(path.join(out, f), { force: true });

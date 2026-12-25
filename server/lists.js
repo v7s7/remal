@@ -90,9 +90,12 @@ async function player(request, db) {
 
 /** Writes down his name and look, and what he played since the last time. */
 async function keep(db, me, body, today) {
-  const who = body.me ?? {}, name = clean(who.name, 12), hero = whole(who.hero, 0, 15) ?? 0, outfit = whole(who.outfit, 0, 15) ?? 0, frame = whole(who.frame, 0, 63) ?? 0, r = me.row, work = [];
-  if (!r) work.push(db.prepare('INSERT INTO players (id, key, name, hero, outfit, frame, made) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(me.id, me.key, name, hero, outfit, frame, today));
-  else if (r.name !== name || r.hero !== hero || r.outfit !== outfit || r.frame !== frame) work.push(db.prepare('UPDATE players SET name = ?, hero = ?, outfit = ?, frame = ? WHERE id = ?').bind(name, hero, outfit, frame, me.id));
+  const who = body.me ?? {}, name = clean(who.name, 12), hero = whole(who.hero, 0, 15) ?? 0, outfit = whole(who.outfit, 0, 15) ?? 0, frame = whole(who.frame, 0, 63) ?? 0;
+  // what his profile shows to his friends: furthest metres ever, stars, duels won
+  const road = whole(who.road, 0, 100000) ?? 0, stars = whole(who.stars, 0, 1000) ?? 0, wins = whole(who.wins, 0, 100000) ?? 0;
+  const now = { name, hero, outfit, frame, road, stars, wins }, r = me.row, work = [];
+  if (!r) work.push(db.prepare('INSERT INTO players (id, key, name, hero, outfit, frame, road, stars, wins, made) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(me.id, me.key, ...Object.values(now), today));
+  else if (Object.entries(now).some(([k, v]) => r[k] !== v)) work.push(db.prepare('UPDATE players SET name = ?, hero = ?, outfit = ?, frame = ?, road = ?, stars = ?, wins = ? WHERE id = ?').bind(...Object.values(now), me.id));
 
   for (const d of Array.isArray(body.days) ? body.days.slice(0, 8) : []) {
     const day = whole(d?.day, 0, 1e6), points = whole(d?.points, 1, 20000);
@@ -164,7 +167,8 @@ async function remove(db, me, code, body) {
 async function out(db, g, id) {
   await db.prepare('DELETE FROM members WHERE grp = ? AND player = ?').bind(g.code, id).run();
   const next = await db.prepare('SELECT player FROM members WHERE grp = ? ORDER BY joined, player LIMIT 1').bind(g.code).first();
-  if (!next) await db.batch([db.prepare('DELETE FROM groups WHERE code = ?').bind(g.code), db.prepare('DELETE FROM medals WHERE grp = ?').bind(g.code)]);
+  // the medals belong to the players and stay
+  if (!next) await db.prepare('DELETE FROM groups WHERE code = ?').bind(g.code).run();
   else if (g.owner === id) await db.prepare('UPDATE groups SET owner = ? WHERE code = ?').bind(next.player, g.code).run();
 }
 
@@ -220,11 +224,13 @@ async function lists(db, me, body, today) {
   for (const g of groups) {
     await close(db, g, today);
     const [people, medals] = await db.batch([
-      db.prepare(`SELECT p.id, p.name, p.hero, p.outfit, p.frame,
+      db.prepare(`SELECT p.id, p.name, p.hero, p.outfit, p.frame, p.road, p.stars, p.wins,
           (SELECT GROUP_CONCAT(d.day || ':' || d.points) FROM days d WHERE d.player = p.id AND d.day BETWEEN ? AND ?) AS days,
           (SELECT s.metres FROM months s WHERE s.player = p.id AND s.month = ?) AS metres
         FROM members m JOIN players p ON p.id = m.player WHERE m.grp = ?`).bind(week * 7 - 4, week * 7 + 2, month, g.code),
-      db.prepare('SELECT kind, term, player, place, score FROM medals WHERE grp = ?').bind(g.code),
+      // his medals from all groups, and his place in this one the last time
+      db.prepare(`SELECT player, place, COUNT(*) AS n, SUM(grp = ?1 AND kind = 'w' AND term = ?2) AS week, SUM(grp = ?1 AND kind = 'm' AND term = ?3) AS month
+        FROM medals WHERE player IN (SELECT player FROM members WHERE grp = ?1) GROUP BY player, place`).bind(g.code, week - 1, month - 1),
     ]);
     out.push({
       code: g.code,
@@ -233,11 +239,11 @@ async function lists(db, me, body, today) {
       members: people.results.map((p) => {
         const days = Object.fromEntries((p.days ?? '').split(',').filter(Boolean).map((x) => x.split(':').map(Number))), mine = medals.results.filter((m) => m.player === p.id);
         return {
-          id: p.id, name: p.name, hero: p.hero, outfit: p.outfit, frame: p.frame,
+          id: p.id, name: p.name, hero: p.hero, outfit: p.outfit, frame: p.frame, road: p.road, stars: p.stars, wins: p.wins,
           week: weekScore(Object.values(days)), played: Object.keys(days).length, today: days[day] ?? 0, metres: p.metres ?? 0,
-          medals: [1, 2, 3].map((place) => mine.filter((m) => m.place === place).length),
+          medals: [1, 2, 3].map((place) => mine.find((m) => m.place === place)?.n ?? 0),
           // his place in the week and the month before this one, 0 for none
-          last: [mine.find((m) => m.kind === 'w' && m.term === week - 1)?.place ?? 0, mine.find((m) => m.kind === 'm' && m.term === month - 1)?.place ?? 0],
+          last: [mine.find((m) => m.week)?.place ?? 0, mine.find((m) => m.month)?.place ?? 0],
         };
       }),
     });
