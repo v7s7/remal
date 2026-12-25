@@ -51,7 +51,7 @@ class FakeLists {
     }
     if (path == '/v1/save') {
       final id = q.headers['Authorization']!.split(' ')[1].split('.').first, at = logins.entries.where((e) => e.value.player == id).firstOrNull;
-      if (at == null) return say({'error': 'login'}, 403);
+      if (at == null) return q.method == 'GET' ? say({'rev': 0}) : say({'error': 'login'}, 403);
       final l = at.value, rev = body['rev'] as int? ?? int.parse(q.url.queryParameters['rev']!);
       if (rev != l.rev) return say({'rev': l.rev, 'save': l.save, if (q.method == 'POST') 'other': true});
       if (q.method == 'POST') logins[at.key] = (player: id, rev: rev + 1, save: body['save'] as String);

@@ -67,7 +67,7 @@ free plan only friends see each other. The lists for countries and the world, an
 - Friends are called «ربعي» or «أصدقائي».
 - No open chat, only ready phrases. Countries by name, not by flag: a flag can carry the Shahada.
 
-### Login and saved progress (built, not switched on yet)
+### Login and saved progress (built; the server is ready for Apple since 25 December 2026)
 
 The owner left the choice to Claude on 25 December 2026. Why: progress is only on the phone. Who deletes the game or buys
 a new phone starts from zero, and loses his groups and medals.
@@ -94,11 +94,12 @@ a new phone starts from zero, and loses his groups and medals.
 
 To switch it on, all with the owner's yes:
 
-1. Apple: "Sign in with Apple" for the app, a new App Store profile, `ios/Runner/Runner.entitlements` with
-   `com.apple.developer.applesignin`, and a key for telling Apple about a deleted account.
+1. Apple, done: "Sign in with Apple" for the app, the profile `Rimal2 AppStore Login`, `ios/Runner/Runner.entitlements`, and a key
+   for telling Apple about a deleted account. The key is outside the repo and a secret of the server. Apple does not say
+   whether it is right before a real player deletes a real account: try that once.
 2. Google: a free Google Cloud project with three client ids: web, iPhone, Android (with the SHA-1 of the signing key of
    Google Play). In `ios/Runner/Info.plist` the reversed iPhone id as an address of the app (`CFBundleURLTypes`).
-3. The server: new tables, `APPLE_IDS`, `GOOGLE_IDS` and the secrets of Apple's key (`server/README.md`), deploy.
+3. The server, done but for `GOOGLE_IDS`: the new tables, `APPLE_IDS`, the secrets of Apple's key (`server/README.md`).
 4. The build commands get `--dart-define=APPLE_LOGIN=true --dart-define=GOOGLE_WEB=… --dart-define=GOOGLE_IOS=…`. Without
    them the button is not there. The ids are not secrets.
 5. A page with the privacy rules and the way to ask for deletion (Google Play wants the address), and the answers about

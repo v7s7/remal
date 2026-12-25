@@ -4,6 +4,10 @@ name = "rimal-lists"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
+# who may sign the letters of a login (login.js). None of it is a secret: the ids are in every copy of the app
+[vars]
+APPLE_IDS = "com.rimal.rimal2"
+
 # one answer asks the database several times: the server runs beside it
 [placement]
 region = "aws:eu-west-3"
