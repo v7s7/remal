@@ -20,6 +20,15 @@
         "/remal/"
       ],
       "port": 8322
+    },
+    {
+      "name": "rimal-lists",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server/dev.js",
+        "8787"
+      ],
+      "port": 8787
     }
   ]
 }

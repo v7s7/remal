@@ -7,10 +7,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide Banner;
 
 import '../app/app.dart';
+import '../app/strings.dart';
 import '../core/balance.dart';
+import '../core/ladder.dart';
 import '../core/sim.dart';
 import '../game/run_game.dart';
 import 'duel.dart';
+import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
 import 'results.dart';
@@ -156,7 +159,7 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           ),
         ),
       Shown(game.held ? _PausePanel(game: game, onResume: resume) : null),
-      if (_result case final r?) r.duel != null ? DuelResult(result: r) : Results(result: r),
+      if (_result case final r?) r.duel?.day != null ? DayResult(result: r) : (r.duel != null ? DuelResult(result: r) : Results(result: r)),
     ]));
   }
 }
@@ -175,6 +178,7 @@ class _Hud extends StatelessWidget {
     // who waits at the end of the way
     final waits = level == null ? sim.era.boss : (level.boss ?? level.giant);
     final top = safe.top + 10;
+    final day = game.duel?.day == null ? null : game.duel;
     final mark = sim.endless && sim.daily == null && sim.marks < roadMarks.length ? roadMarks[sim.marks] : null;
     return Stack(children: [
       Positioned(
@@ -187,7 +191,7 @@ class _Hud extends StatelessWidget {
             child: SizedBox(
               width: sim.duel ? 104 : 160,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(fit: BoxFit.scaleDown, child: InkWords(level == null ? s.eraName(sim.era.id) : s.levelName(level.index, hard: sim.hard), size: 20)),
+                FittedBox(fit: BoxFit.scaleDown, child: InkWords(day != null ? (day.attempt > 0 ? s.tryOf(day.attempt, ladderTries) : s.practice) : (level == null ? s.eraName(sim.era.id) : s.levelName(level.index, hard: sim.hard)), size: 20)),
                 const SizedBox(height: 3),
                 Row(textDirection: TextDirection.ltr, children: [
                   SizedBox(
@@ -624,9 +628,9 @@ class _Pip extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
-    final at = s.center(Offset.zero);
-    c.drawPath(star8(at, 10), Paint()..color = Look.ink);
-    c.drawPath(star8(at, 7.6), Paint()..color = [const Color(0xFFD9BE8F), const Color(0xFFFFC22E), const Color(0xFFC5341F)][state]);
+    final at = s.center(Offset.zero), k = s.width / 23;
+    c.drawPath(star8(at, 10 * k), Paint()..color = Look.ink);
+    c.drawPath(star8(at, 7.6 * k), Paint()..color = [const Color(0xFFD9BE8F), const Color(0xFFFFC22E), const Color(0xFFC5341F)][state]);
   }
 
   @override
@@ -634,6 +638,64 @@ class _Pip extends CustomPainter {
 }
 
 // ---- pause ----
+
+/// The powers he chose in this run, in the order he chose them. A tap says what
+/// a power does; at first it is the last one.
+class _Chosen extends StatefulWidget {
+  const _Chosen(this.sim);
+
+  final Sim sim;
+
+  @override
+  State<_Chosen> createState() => _ChosenState();
+}
+
+class _ChosenState extends State<_Chosen> {
+  late Power _shown = widget.sim.powers.keys.last;
+
+  Widget _tile(Power p, S s) => Semantics(
+        button: true,
+        selected: p == _shown,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            AppScope.of(context).tap();
+            setState(() => _shown = p);
+          },
+          child: Container(
+            height: 39,
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            decoration: BoxDecoration(color: p == _shown ? const Color(0xFFFFE092) : const Color(0x33C98A2E), borderRadius: BorderRadius.circular(9), border: Border.all(color: p == _shown ? Look.ink : const Color(0x00000000), width: 1.8)),
+            child: Row(children: [
+              Pic(powerPic(p), width: 29, height: 29),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FittedBox(fit: BoxFit.scaleDown, child: Words(s.powerName(p), size: 14, weight: 700)),
+                  Row(children: [for (var i = 0; i < p.max; i++) CustomPaint(size: const Size(13, 12), painter: _Pip(i < widget.sim.power(p) ? 2 : 0))]),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context).s, all = widget.sim.powers.keys.toList();
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Words(s.myPowers, size: 18, big: true, color: Look.brown),
+      const SizedBox(height: 5),
+      for (var i = 0; i < all.length; i += 2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(children: [Expanded(child: _tile(all[i], s)), const SizedBox(width: 5), Expanded(child: i + 1 < all.length ? _tile(all[i + 1], s) : const SizedBox())]),
+        ),
+      const SizedBox(height: 2),
+      SizedBox(height: 36, child: Center(child: Words(s.powerText(_shown), size: 13.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2))),
+    ]);
+  }
+}
 
 class _PausePanel extends StatelessWidget {
   const _PausePanel({required this.game, required this.onResume});
@@ -645,14 +707,17 @@ class _PausePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), s = app.s, sim = game.sim, level = sim.stage;
     final near = level != null && sim.closest / unitsPerMetre >= level.near;
+    // a try of the road of the day that counts
+    final d = game.duel, counted = d != null && d.attempt > 0;
     return Stack(alignment: Alignment.center, children: [
       Shade(onTap: onResume),
       PopIn(
         child: Panel(
-          width: 560,
+          width: sim.powers.isEmpty ? 560 : 800,
           title: s.paused,
           pad: const EdgeInsets.fromLTRB(28, 40, 28, 26),
           child: Row(children: [
+            if (sim.powers.isNotEmpty) ...[SizedBox(width: 268, child: _Chosen(sim)), const SizedBox(width: 26)],
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 // the stars of this level, as far as they are decided
@@ -662,12 +727,13 @@ class _PausePanel extends StatelessWidget {
                   GoalLine(s.goalNear(level.near), on: near, gone: !near),
                   const SizedBox(height: 9),
                 ],
+                if (counted) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.tryCounts(d.attempt, ladderTries), size: 14.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 3)),
                 const SettingsList(short: true),
               ]),
             ),
-            const SizedBox(width: 30),
+            SizedBox(width: sim.powers.isEmpty ? 30 : 24),
             SizedBox(
-              width: 216,
+              width: sim.powers.isEmpty ? 216 : 198,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Chunky(
                   height: 60,
@@ -676,7 +742,7 @@ class _PausePanel extends StatelessWidget {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [const SignIcon(Sign.play, size: 24), const SizedBox(width: 10), InkWords(s.resume, size: 28)]),
                 ),
                 const SizedBox(height: 10),
-                Chunky(height: 48, width: double.infinity, colors: Look.amber, onTap: app.restartRun, child: InkWords(s.restart, size: 21)),
+                Chunky(height: 48, width: double.infinity, colors: Look.amber, onTap: app.restartRun, child: InkWords(counted && app.profile.ladder.triesLeft(d.day!) == 0 ? s.practice : s.restart, size: 21)),
                 const SizedBox(height: 10),
                 Chunky(height: 48, width: double.infinity, colors: Look.teal, onTap: app.leaveRun, child: InkWords(s.home, size: 21)),
               ]),

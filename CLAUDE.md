@@ -25,12 +25,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 30 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 30 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
 | `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet). |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results, `duel` (all of a duel, and the profile), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `numbers.dart` the numbers of upgrades and gear. |
-| `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it). |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results, `duel` (all of a duel, and the profile), `friends` (lists, groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `numbers.dart` the numbers of upgrades and gear. |
+| `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
+| `server` | The server of the friends' lists (Cloudflare Worker, D1), not online yet. See its README. |
 | `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. |
 
 ## Commands
@@ -38,7 +39,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`), then look in `renders/shots`.
+  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`, `pause`, `friends`), then look in `renders/shots`.
   `door` shows the star door half open and the three power cards.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
@@ -51,6 +52,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `0`, `1`, `2` for a whole world in one run.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
+- The friends' lists: `node --test server/worker.test.js`; how to play against the server on this computer is in
+  `server/README.md`. Use `--dart-define=API=…` only for that, until the owner says yes to going online.
 - Rebuild art: `cd tool/art`, `npm install`, `npm run build`. App icons: `node icons.js`.
 - Browser build with the test hook: `flutter build web --dart-define=HOOK=true`, then
   `node tool/serve.js 8321`. The address options are listed in `lib/app/hook.dart`. Never
@@ -104,7 +107,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   chance: trainer 5, trainer 10, seven gifts in a row. The three cloth frames are the owner's own pictures
   (`art/raw/frames`).
 - Days in a row: two rest days protect the row, every seventh gift brings one back. Never for sale.
-- There is no server. The plan for one, and for many players, is in `docs/online.md`.
+- Friends' lists (hidden until there is a server, `apiAddress` in `lib/app/online.dart`): the week counts points on
+  the road of the day (duel rules, 3 counted tries, best 5 days of 7), the month the furthest metres on the Endless
+  Road. They bring medals, never gold. `ladder.dart` and `server/worker.js` hold the same numbers.
+- The server is not online. The plan for it, and for many players, is in `docs/online.md`.
 
 ## Look
 
@@ -206,6 +212,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   touch counts when it begins 0.3 s after the cards came and slides less than 48 points.
 - No power cards when the round is over (`Sim.roundOver`): the road of a level is walked and nobody is
   left on it.
+- The pause screen shows the powers he chose in this run; a tap says what one does (`_Chosen` in `run_screen.dart`).
 - `game.calm` follows the phone's "reduce motion" setting: no shaking, zoom or slow motion.
 - Pictures of gear, materials and jumping animals were made with ChatGPT, on a green screen, and are
   in `art/raw/gear` and `art/raw/foes`. Every animal wears a brown leather mask with gold studs.

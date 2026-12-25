@@ -21,7 +21,7 @@ class Store {
   /// A page opened with test options has a save of its own: a test never
   /// touches what somebody really played.
   static final _slot = hook.isEmpty ? 'rimal2' : 'rimal2.test';
-  static final _profile = '$_slot.profile', _run = '$_slot.run';
+  static final _profile = '$_slot.profile', _run = '$_slot.run', _lists = '$_slot.lists';
 
   /// Null when the game was never played on this phone.
   Profile? loadProfile() {
@@ -49,4 +49,8 @@ class Store {
   Future<void> saveProfile(Profile p) => _prefs.setString(_profile, jsonEncode(p.toJson()));
   Future<void> saveRun(Sim s) => _prefs.setString(_run, jsonEncode(s.toJson()));
   Future<void> clearRun() => _prefs.remove(_run);
+
+  /// The last answer of the server, to show without internet.
+  Map<String, dynamic>? loadLists() => _read(_lists, (j) => j);
+  Future<void> saveLists(Map<String, dynamic>? j) => j == null ? _prefs.remove(_lists) : _prefs.setString(_lists, jsonEncode(j));
 }

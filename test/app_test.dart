@@ -60,6 +60,10 @@ void main() {
     final at = sim.time;
     await p.run(1);
     expect(sim.time, at, reason: 'paused');
+    // he sees which powers he chose, and what the last one does
+    expect(find.text('Your powers'), findsWidgets);
+    expect(find.text(p.app.s.powerName(sim.powers.keys.last)), findsWidgets);
+    expect(find.text(p.app.s.powerText(sim.powers.keys.last)), findsWidgets);
     p.expectFullGame();
     await t.tapAt(const Offset(20, 200));
     await p.run(0.5);

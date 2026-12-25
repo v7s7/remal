@@ -30,7 +30,7 @@ Future<void> main() async {
   final app = App(store: store, profile: profile, sfx: Sfx(), botSkill: double.tryParse(hook['bot'] ?? ''));
   applyHook(app);
   // a link from a friend: the game opens with his duel
-  if (kIsWeb && Uri.base.fragment.startsWith('d=')) app.openInvite(Uri.base.fragment);
+  if (kIsWeb) app.openInvite('#${Uri.base.fragment}');
   // at once, so the first sounds are there; a browser waits for the first touch
   if (!kIsWeb) unawaited(app.sfx.unlock());
   runApp(RimalApp(app: app));

@@ -131,7 +131,10 @@ class _Side extends StatelessWidget {
 
 /// Duels: send a road to friends, or play against the next trainer.
 class DuelMenu extends StatefulWidget {
-  const DuelMenu({super.key});
+  const DuelMenu({super.key, this.low = false});
+
+  /// Under the tabs of the friends' lists there is less room.
+  final bool low;
 
   @override
   State<DuelMenu> createState() => _DuelMenuState();
@@ -175,18 +178,18 @@ class _DuelMenuState extends State<DuelMenu> {
     ArtScope.of(context).need(Art.fight(t.hero, t.outfit));
     return Column(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
-        height: 286,
+        height: widget.low ? 262 : 286,
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
-            child: _Box(
+            child: ParchmentBox(
               title: s.friends,
               child: Column(children: [
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 56),
+                  Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: widget.low ? 42 : 56),
                   const Padding(padding: EdgeInsets.symmetric(horizontal: 22), child: Pic('ic_medal', width: 36, height: 36)),
-                  Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 1) % heroes.length, outfit: 0, size: 56)),
+                  Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 1) % heroes.length, outfit: 0, size: widget.low ? 42 : 56)),
                 ]),
-                const SizedBox(height: 20),
+                SizedBox(height: widget.low ? 12 : 20),
                 Expanded(child: Center(child: Words(s.friendsHow, size: 14, weight: 500, align: TextAlign.center, lines: 3))),
                 const SizedBox(height: 8),
                 Chunky(height: 54, width: double.infinity, pulse: true, onTap: app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playAndSend, size: 25))),
@@ -197,7 +200,7 @@ class _DuelMenuState extends State<DuelMenu> {
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: _Box(
+            child: ParchmentBox(
               title: s.trainers,
               child: Column(children: [
                 Row(children: [
@@ -220,7 +223,7 @@ class _DuelMenuState extends State<DuelMenu> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          _Weapon(duelArm(t.seed), 40),
+                          WeaponPic(duelArm(t.seed), 40),
                           if (!done) ...[
                             const SizedBox(width: 12),
                             GoldText(trainerGold(step), size: 18, plus: true),
@@ -245,8 +248,8 @@ class _DuelMenuState extends State<DuelMenu> {
 }
 
 /// A bow stands upright, a gun lies across.
-class _Weapon extends StatelessWidget {
-  const _Weapon(this.arm, this.size);
+class WeaponPic extends StatelessWidget {
+  const WeaponPic(this.arm, this.size, {super.key});
 
   final int arm;
   final double size;
@@ -255,8 +258,8 @@ class _Weapon extends StatelessWidget {
   Widget build(BuildContext context) => weapons[arm].isBow ? Pic('wp_$arm', height: size) : Pic('wp_$arm', width: size * 1.7);
 }
 
-class _Box extends StatelessWidget {
-  const _Box({required this.title, required this.child});
+class ParchmentBox extends StatelessWidget {
+  const ParchmentBox({super.key, required this.title, required this.child});
 
   final String title;
   final Widget child;
@@ -344,7 +347,7 @@ class _DuelInviteState extends State<DuelInvite> {
                     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       SizedBox(height: 40, child: _points == null ? null : PopIn(child: InkWords(s.toBeat(_points!), size: 28, color: Look.gold))),
                       const SizedBox(height: 4),
-                      Row(children: [_Weapon(duelArm(r.seed), 48), const SizedBox(width: 10), Words(s.weaponName(duelArm(r.seed)), size: 16, weight: 600, color: Look.brown)]),
+                      Row(children: [WeaponPic(duelArm(r.seed), 48), const SizedBox(width: 10), Words(s.weaponName(duelArm(r.seed)), size: 16, weight: 600, color: Look.brown)]),
                     ]),
                   ]),
                   const SizedBox(height: 36),
@@ -365,25 +368,45 @@ class _DuelInviteState extends State<DuelInvite> {
 // ---- his name ----
 
 /// The line where he writes his name.
-class NameField extends StatefulWidget {
+class NameField extends StatelessWidget {
   const NameField({super.key, this.onDone});
 
   final VoidCallback? onDone;
 
   @override
-  State<NameField> createState() => _NameFieldState();
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return LineField(
+      text: app.profile.name,
+      hint: app.s.yourName,
+      onText: (v) {
+        app.profile.name = cleanName(v);
+        app.store.saveProfile(app.profile);
+      },
+      onDone: () {
+        app.changed();
+        onDone?.call();
+      },
+    );
+  }
 }
 
-class _NameFieldState extends State<NameField> {
-  late final TextEditingController _text = TextEditingController(text: AppScope.of(context).profile.name);
-  final FocusNode _focus = FocusNode();
-  late App _app;
+/// One line to write in.
+class LineField extends StatefulWidget {
+  const LineField({super.key, this.text = '', required this.hint, this.letters = 12, required this.onText, required this.onDone});
+
+  final String text, hint;
+  final int letters;
+  final void Function(String) onText;
+  final VoidCallback onDone;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _app = AppScope.of(context);
-  }
+  State<LineField> createState() => _LineFieldState();
+}
+
+class _LineFieldState extends State<LineField> {
+  late final TextEditingController _text = TextEditingController(text: widget.text);
+  final FocusNode _focus = FocusNode();
 
   @override
   void initState() {
@@ -398,49 +421,40 @@ class _NameFieldState extends State<NameField> {
     super.dispose();
   }
 
-  void _keep(String v) {
-    _app.profile.name = cleanName(v);
-    _app.store.saveProfile(_app.profile);
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final s = _app.s, style = rubik(20, weight: 700, color: Look.ink);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _focus.requestFocus,
-      child: Container(
-        height: 46,
-        alignment: AlignmentDirectional.centerStart,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(color: const Color(0xFFFFFAEC), borderRadius: BorderRadius.circular(12), border: Border.all(color: _focus.hasFocus ? const Color(0xFFB8741A) : Look.ink, width: 2.4)),
-        child: Stack(alignment: AlignmentDirectional.centerStart, children: [
-          if (_text.text.isEmpty) Words(s.yourName, size: 18, weight: 500, color: const Color(0x886B3A1C)),
-          EditableText(
-            controller: _text,
-            focusNode: _focus,
-            style: style,
-            cursorColor: Look.brown,
-            backgroundCursorColor: Look.brown,
-            cursorWidth: 2.4,
-            autocorrect: false,
-            enableSuggestions: false,
-            textInputAction: TextInputAction.done,
-            inputFormatters: [LengthLimitingTextInputFormatter(12)],
-            onChanged: (v) {
-              _keep(v);
-              setState(() {});
-            },
-            onSubmitted: (_) {
-              _focus.unfocus();
-              _app.changed();
-              widget.onDone?.call();
-            },
-          ),
-        ]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _focus.requestFocus,
+        child: Container(
+          height: 46,
+          alignment: AlignmentDirectional.centerStart,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(color: const Color(0xFFFFFAEC), borderRadius: BorderRadius.circular(12), border: Border.all(color: _focus.hasFocus ? const Color(0xFFB8741A) : Look.ink, width: 2.4)),
+          child: Stack(alignment: AlignmentDirectional.centerStart, children: [
+            if (_text.text.isEmpty) Words(widget.hint, size: 18, weight: 500, color: const Color(0x886B3A1C)),
+            EditableText(
+              controller: _text,
+              focusNode: _focus,
+              style: rubik(20, weight: 700, color: Look.ink),
+              cursorColor: Look.brown,
+              backgroundCursorColor: Look.brown,
+              cursorWidth: 2.4,
+              autocorrect: false,
+              enableSuggestions: false,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [LengthLimitingTextInputFormatter(widget.letters)],
+              onChanged: (v) {
+                widget.onText(v);
+                setState(() {});
+              },
+              onSubmitted: (_) {
+                _focus.unfocus();
+                widget.onDone();
+              },
+            ),
+          ]),
+        ),
+      );
 }
 
 // ---- his profile ----

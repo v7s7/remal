@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -8,9 +9,11 @@ import '../core/book.dart';
 import '../core/bot.dart';
 import '../core/daily.dart';
 import '../core/duel.dart';
+import '../core/ladder.dart';
 import '../core/levels.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
+import 'online.dart';
 import 'sfx.dart';
 import 'share.dart';
 import 'store.dart';
@@ -50,12 +53,22 @@ class RunResult {
 
 /// One duel, on its way or over.
 class Duel {
-  Duel(this.seed, {DuelRun? run, this.step = 0}) : rival = run == null ? null : Rival(run);
+  Duel(this.seed, {DuelRun? run, this.step = 0, this.day, this.attempt = 0, this.self = false}) : rival = run == null ? null : Rival(run);
 
   final int seed;
 
   /// The trainer he plays against, 1 to [trainers], or 0 against a friend.
   final int step;
+
+  /// Set on the road of the day, with the number of the try. 0 is practice.
+  final int? day;
+  final int attempt;
+
+  /// The one beside him is himself, in his best try of the day.
+  final bool self;
+
+  /// Set when it is over: his best points of the day before this run.
+  int before = 0;
 
   /// Null when he goes first and sends his run to a friend.
   final Rival? rival;
@@ -70,10 +83,13 @@ class Duel {
 
 /// The one object that knows the player's progress and which screen is open.
 class App extends ChangeNotifier {
-  App({required this.store, required this.profile, required this.sfx, DateTime Function()? clock, this.botSkill, this.share = sharePicture}) : _clock = clock ?? DateTime.now {
+  App({required this.store, required this.profile, required this.sfx, DateTime Function()? clock, this.botSkill, this.share = sharePicture, Online Function(App)? online}) : _clock = clock ?? DateTime.now {
+    this.online = online != null ? online(this) : (apiAddress.isEmpty ? null : Online(profile: profile, store: store, today: () => today));
+    this.online?.addListener(notifyListeners);
     sfx.enabled = profile.sound;
     saved = store.loadRun(profile);
     _newDay();
+    this.online?.sync();
   }
 
   final Store store;
@@ -86,6 +102,12 @@ class App extends ChangeNotifier {
 
   /// Hands a result to the phone's share sheet. Tests put their own here.
   final Sharer share;
+
+  /// The friends' lists, or null while there is no server for them.
+  late final Online? online;
+
+  /// A group that he is asked to join, from a link.
+  String? groupInvite;
 
   /// The run being played, or null on the home screen.
   Sim? sim;
@@ -121,6 +143,7 @@ class App extends ChangeNotifier {
     }
     // after paying: an old run must not bring the wrong day back
     if (profile.forgetFutureDays(today)) store.saveProfile(profile);
+    profile.ladder.tidy(today);
   }
 
   /// The app is back, perhaps on another day. A run that is open goes on and
@@ -128,6 +151,7 @@ class App extends ChangeNotifier {
   void wake() {
     if (sim != null) return;
     _newDay();
+    online?.sync();
     notifyListeners();
   }
 
@@ -154,9 +178,17 @@ class App extends ChangeNotifier {
 
   // ---- runs ----
 
+  /// The list of the month: how far he came on the Endless Road.
+  void _walked(Sim s) {
+    if (s.endless && s.daily == null && profile.ladder.walked(today, s.metres)) online?.sync();
+  }
+
   void _dropSaved() {
     final old = saved;
-    if (old != null) profile.payCollected(old);
+    if (old != null) {
+      profile.payCollected(old);
+      _walked(old);
+    }
     saved = null;
     store.clearRun();
     _done = [];
@@ -181,8 +213,15 @@ class App extends ChangeNotifier {
 
   // ---- duels ----
 
-  /// Takes a link, a code or a whole message. False when there is no duel in it.
+  /// Takes a link, a code or a whole message. False when there is no duel and
+  /// no group in it.
   bool openInvite(String text) {
+    final code = online == null ? null : groupIn(text);
+    if (code != null) {
+      groupInvite = code;
+      notifyListeners();
+      return true;
+    }
     try {
       final run = DuelRun.read(text);
       if (run == null) return false;
@@ -196,6 +235,8 @@ class App extends ChangeNotifier {
 
   void closeInvite() {
     invite = null;
+    groupInvite = null;
+    online?.calm();
     oldInvite = false;
     notifyListeners();
   }
@@ -212,13 +253,54 @@ class App extends ChangeNotifier {
     changed();
   }
 
+  /// The road of the day. A try counts from the moment it begins; when all are
+  /// used, or when he likes, he practises on it as often as he wants.
+  void playDay({bool counted = false}) {
+    final l = profile.ladder, day = today, attempt = counted && l.begin(day) ? l.days[day]!.tries : 0;
+    final (run, self) = _beside(day);
+    final d = Duel(daySeed(day), run: run, day: day, attempt: attempt, self: self);
+    _done = [];
+    duel = d;
+    sim = duelSim(d.seed, hero: profile.hero, outfit: profile.outfits[profile.hero], aimLine: profile.aimLine);
+    changed();
+  }
+
+  /// Who walks along: the friend just ahead of him today, or else himself, as
+  /// he was in his best try.
+  (DuelRun?, bool self) _beside(int day) {
+    final f = online?.ahead, run = f == null ? null : online!.runOf(f);
+    if (run != null) return (run, false);
+    final mine = profile.ladder.days[day]?.run ?? '';
+    try {
+      final r = mine.isEmpty ? null : DuelRun.read(mine);
+      return (r == null ? null : DuelRun(seed: r.seed, name: s.myBest, hero: r.hero, outfit: r.outfit, frame: r.frame, picks: r.picks, aims: r.aims), true);
+    } on OldDuel {
+      return (null, true);
+    }
+  }
+
+  RunResult _endDay(Sim s) {
+    final d = duel!, l = profile.ladder;
+    d
+      ..mine = s.points
+      ..theirs = d.rival?.run.points ?? 0
+      ..before = l.pointsOn(d.day!);
+    final better = d.attempt > 0 && l.record(d.day!, d.mine, DuelRun.of(s, name: profile.name, frame: profile.frame).code), o = online;
+    // the next friend above him should be there when he tries again
+    if (o != null) unawaited(o.sync(now: better && o.groups.isNotEmpty).then((_) => o.fetchAhead()));
+    store.saveProfile(profile);
+    return RunResult(s, bonus: 0, missions: [..._done], newBest: false, bestBefore: 0, duel: d);
+  }
+
   void _duelAgain() {
     final d = duel!;
+    if (d.day != null) return playDay(counted: d.attempt > 0);
     playDuel(friend: d.rival?.run, step: d.step, seed: d.seed);
   }
 
   RunResult _endDuel(Sim s) {
     final d = duel!, rival = d.rival;
+    if (d.day != null) return _endDay(s);
     d.mine = s.points;
     if (rival != null) {
       d.theirs = rival.run.points;
@@ -282,6 +364,7 @@ class App extends ChangeNotifier {
     final s = sim!;
     if (s.duel) return _duelAgain();
     profile.payCollected(s);
+    _walked(s);
     sim = null;
     if (s.daily != null) return newDaily();
     profile.endless = s.endless;
@@ -299,6 +382,7 @@ class App extends ChangeNotifier {
     if (s.stage != null && s.phase == Phase.won) countMission(MissionKind.levels, 1);
     final firstWin = !s.endless && s.phase == Phase.won && (s.stage?.last ?? true) && profile.wins[s.era.id] == 0;
     final bonus = profile.payRun(s);
+    _walked(s);
     store.saveProfile(profile);
     store.clearRun();
     return RunResult(s, bonus: bonus, missions: [..._done], newBest: now > before && before > 0.02, bestBefore: before, opened: firstWin ? _openedBy(s.era.id) : const [], starsBefore: stars, prize: s.stage == null ? null : profile.prize, week: day == null ? (0, 0) : profile.weekWon);
@@ -386,4 +470,7 @@ class AppScope extends InheritedNotifier<App> {
   const AppScope({super.key, required App app, required super.child}) : super(notifier: app);
 
   static App of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+
+  /// Without following its changes: for taps and for the start of a widget.
+  static App read(BuildContext c) => c.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
 }

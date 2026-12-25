@@ -357,6 +357,7 @@ class RunGame extends Game {
     _ghostThere = math.max(0, _ghostThere - dt / 0.7);
     if (_rivalFell || ended) return;
     _rivalFell = true;
+    if (duel!.self) return;
     _say(Shout.head, app.s.rivalFell(r.run.name.isEmpty ? app.s.friend : r.run.name), r.sim.points >= sim.points ? app.s.rivalStays(r.sim.points) : '');
     app.sfx.play('knock', volume: 0.8);
   }

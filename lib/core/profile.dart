@@ -5,6 +5,7 @@ import 'book.dart';
 import 'daily.dart';
 import 'duel.dart';
 import 'gear.dart';
+import 'ladder.dart';
 import 'levels.dart';
 import 'rng.dart';
 import 'sim.dart';
@@ -131,6 +132,9 @@ class Profile {
 
   /// Gold and material that the last daily run brought from the week's prizes.
   (int, int) weekWon = (0, 0);
+
+  /// The friends' lists. Starting the game again does not bring tries back.
+  final Ladder ladder = Ladder();
 
   /// Everything he ever did, for the list of records.
   int allStars = 0, allKills = 0, allHeads = 0, allBosses = 0, longestStreak = 0;
@@ -498,8 +502,6 @@ class Profile {
   int bestOn(int day) => dailyDay == day ? dailyBest : 0;
   int starsOn(int day) => dailyDay == day ? dailyStars : 0;
 
-  /// Weeks begin on Sunday.
-  static int weekOf(int day) => (day + 4) ~/ 7;
   int weekStarsOn(int day) => weekOf(day) == weekId ? weekStars : 0;
   int weekTakenOn(int day) => weekOf(day) == weekId ? weekTaken : 0;
 
@@ -656,6 +658,7 @@ class Profile {
         'giftStreak': giftStreak, 'giftDay': giftDay, 'rest': rest,
         'name': name, 'frame': frame, 'frames': [...frames], 'duels': [trainer, duelsWon, duelsPlayed],
         'daily': [dailyDay, dailyBest, dailyStars],
+        'ladder': ladder.toJson(),
         'week': [weekId, weekStars, weekTaken],
         'all': [allStars, allKills, allHeads, allBosses, longestStreak],
         'lang': lang, 'sound': sound, 'vibration': vibration, 'aimLine': aimLine, 'tutorial': tutorialDone, 'dev': dev,
@@ -733,6 +736,7 @@ class Profile {
         ..duelsWon = w
         ..duelsPlayed = n;
     }
+    p.ladder.load(j['ladder']);
     p.lang = j['lang'] as String;
     p.sound = j['sound'] as bool;
     p.vibration = j['vibration'] as bool;

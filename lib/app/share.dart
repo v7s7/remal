@@ -11,6 +11,12 @@ const gameLink = 'https://v7s7.github.io/remal/';
 /// reaches the server.
 String duelLink(String code) => '$gameLink#d=$code';
 
+/// A link that opens the invitation to a group of friends.
+String groupLink(String code) => '$gameLink#g=$code';
+
+/// The group in a link or a message, or null.
+String? groupIn(String text) => RegExp(r'#g=([2-9A-HJKMNP-Z]{6})(?![A-Za-z0-9])').firstMatch(text)?.group(1);
+
 /// Sends a few words, with a picture or without. [from] is the button on the
 /// screen: an iPad opens its share sheet there.
 typedef Sharer = Future<void> Function(Uint8List? picture, String text, Rect from);

@@ -11,10 +11,11 @@ import '../core/profile.dart';
 import '../game/art.dart';
 import 'collection.dart';
 import 'duel.dart';
+import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
 
-enum SheetKind { missions, gift, settings, daily, duel, profile }
+enum SheetKind { missions, gift, settings, daily, duel, profile, friends }
 
 /// A sheet that slides in from the side. Tapping outside closes it.
 class SideSheet extends StatelessWidget {
@@ -26,11 +27,11 @@ class SideSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stage = Stage.of(context), s = AppScope.of(context).s, right = kind == SheetKind.settings || kind == SheetKind.profile && !stage.upright;
-    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.profile => 580.0, _ => 420.0 };
+    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.profile => 580.0, SheetKind.friends => 740.0, _ => 420.0 };
     return Stack(children: [
       Shade(onTap: onClose),
       Positioned(
-        top: stage.safe.top + 28,
+        top: stage.safe.top + (kind == SheetKind.friends ? 16 : 28),
         bottom: stage.safe.bottom + 14,
         left: right ? null : stage.safe.left + 24,
         right: right ? stage.safe.right + 24 : null,
@@ -44,9 +45,9 @@ class SideSheet extends StatelessWidget {
             child: Stack(clipBehavior: Clip.none, children: [
               Panel(
                 width: width,
-                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.settings => s.settings, SheetKind.daily => s.daily, SheetKind.duel => s.duelTitle, SheetKind.profile => s.profile },
-                pad: const EdgeInsets.fromLTRB(24, 34, 24, 18),
-                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.settings => const SettingsList(), SheetKind.daily => const _Challenge(), SheetKind.duel => const DuelMenu(), SheetKind.profile => const ProfileCard() },
+                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.settings => s.settings, SheetKind.daily => s.daily, SheetKind.duel => s.duelTitle, SheetKind.profile => s.profile, SheetKind.friends => null },
+                pad: kind == SheetKind.friends ? const EdgeInsets.fromLTRB(20, 13, 20, 14) : const EdgeInsets.fromLTRB(24, 34, 24, 18),
+                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.settings => const SettingsList(), SheetKind.daily => const _Challenge(), SheetKind.duel => const DuelMenu(), SheetKind.profile => const ProfileCard(), SheetKind.friends => const FriendsSheet() },
               ),
               PositionedDirectional(
                 top: -10,
