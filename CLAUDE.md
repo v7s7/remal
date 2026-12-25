@@ -31,7 +31,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
-| `server` | The server of the friends' lists (Cloudflare Worker, D1), online for the page for testers. See its README. |
+| `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`, switched off). See its README. |
 | `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. |
 
 ## Commands
@@ -54,7 +54,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
-- The server: `node --test server/lists.test.js server/login.test.js`; how to play against the server on this computer is in
+- The server: `node --test server/lists.test.js server/login.test.js server/world.test.js`; how to play against the server on this computer is in
   `server/README.md`. `tool/site.js` builds the page for testers with the real server
   (`https://rimal-lists.rimal2.workers.dev`); an app for phones needs
   `--dart-define=API=https://rimal-lists.rimal2.workers.dev` in its build command, or it has no lists. Never test with
@@ -125,6 +125,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   Google for everybody who opens the page.
 - The server is online since 25 December 2026, on the free plan of an account that only the game uses. The plan for many
   players is in `docs/online.md`.
+- Lists of countries and world: by stars, off until the owner says yes (`WORLD` in `server/wrangler.toml`; the database first, see
+  `server/README.md`). Stars are not checked, so these lists never bring gold or medals. A new level or another way to win stars
+  changes `mostStars` in `server/world.js`.
+- Countries are shown with their flag (the owner's wish). Saudi Arabia and Iraq get a palm tree in place of the holy words.
 
 ## Look
 

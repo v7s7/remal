@@ -11,16 +11,16 @@ class Statement {
   }
   now() {
     const s = this.db.prepare(this.sql);
-    return /^\s*(SELECT|WITH)/i.test(this.sql) ? { results: s.all(...this.values).map((r) => ({ ...r })) } : (s.run(...this.values), { results: [] });
+    return /^\s*(SELECT|WITH)|\bRETURNING\b/i.test(this.sql) ? { results: s.all(...this.values).map((r) => ({ ...r })) } : (s.run(...this.values), { results: [] });
   }
   async all() { return this.now(); }
   async run() { return this.now(); }
   async first() { return this.now().results[0] ?? null; }
 }
 
-export function openD1(file = ':memory:') {
+export function openD1(file = ':memory:', schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')) {
   const db = new DatabaseSync(file);
-  db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+  db.exec(schema);
   return {
     prepare: (sql) => new Statement(db, sql),
     // all or nothing, like D1

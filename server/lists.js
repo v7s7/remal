@@ -2,6 +2,7 @@
 // Cloudflare, `dev.js` on this computer. The rules are written down in
 // docs/online.md.
 import { sha256, tellApple, whoIs } from './login.js';
+import { forgetWorld, hidden, isOn, look, report, rowOf, standing, together, world } from './world.js';
 
 /** Runs of an older `duelRules` (lib/core/duel.dart) went another road. */
 export const RULES = 1;
@@ -16,7 +17,7 @@ export const monthOf = (day) => { const d = new Date(day * DAY); return d.getUTC
 class Refused extends Error {
   constructor(status, why) { super(why); this.status = status; }
 }
-const refuse = (status, why) => { throw new Refused(status, why); };
+export const refuse = (status, why) => { throw new Refused(status, why); };
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -26,13 +27,18 @@ const headers = {
   'Cache-Control': 'no-store',
   'Content-Type': 'application/json; charset=utf-8',
 };
-const answer = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
+const answer = (body, status = 200, more) => new Response(JSON.stringify(body), { status, headers: { ...headers, ...more } });
 
 /** [env]: the settings of the server, for logins (login.js). Without them nobody can sign in. */
 export async function handle(request, db, now, env = {}) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  const today = Math.floor((now + ZONE) / DAY), url = new URL(request.url);
   try {
-    return answer(await route(request, db, Math.floor((now + ZONE) / DAY), env, now));
+    // the lists of strangers, for who has no country yet: the same for everybody, so a phone may keep them for a minute
+    if (url.pathname === '/v1/world' && request.method === 'GET') {
+      return answer({ day: today, world: isOn(env) ? await look(db, url.searchParams.get('land'), today, now) : null }, 200, { 'Cache-Control': 'public, max-age=60' });
+    }
+    return answer(await route(request, url, db, today, env, now));
   } catch (e) {
     if (e instanceof Refused) return answer({ error: e.message }, e.status);
     console.error(e);
@@ -40,11 +46,11 @@ export async function handle(request, db, now, env = {}) {
   }
 }
 
-async function route(request, db, today, env, now) {
-  const url = new URL(request.url), path = url.pathname, post = request.method === 'POST';
+async function route(request, url, db, today, env, now) {
+  const path = url.pathname, post = request.method === 'POST', on = isOn(env);
   const group = /^\/v1\/groups\/([2-9A-HJKMNP-Z]{6})(?:\/(join|leave|remove))?$/.exec(path);
   // the one question a phone may ask before it has joined: whose list is this?
-  if (group && !group[2] && !post) return peek(db, group[1]);
+  if (group && !group[2] && !post) return peek(db, group[1], on);
 
   const me = await player(request, db);
   if (path === '/v1/run' && !post) return run(db, me, url.searchParams);
@@ -56,15 +62,17 @@ async function route(request, db, today, env, now) {
     return forget(db, me);
   }
   if (path === '/v1/save') return save(db, me, body, today);
+  if (on && path === '/v1/report') return report(db, me, body, today);
   if ((body.rules ?? 0) < RULES) refuse(409, 'old');
   if (group && !group[2]) refuse(404, 'path');
   if (path === '/v1/login') return login(db, me, body, today, env, now);
 
-  await keep(db, me, body, today);
+  await keep(db, me, body, today, on);
   if (path === '/v1/groups') await make(db, me, body, today);
   else if (group) await { join, leave, remove }[group[2]](db, me, group[1], body, today);
   else if (path !== '/v1/sync') refuse(404, 'path');
-  return lists(db, me, body, today);
+  const all = await lists(db, me, body, today, on);
+  return on ? { ...all, world: await world(db, me.row.land, rowOf(me.row), today, now) } : all;
 }
 
 // ---- reading what a phone sends ----
@@ -96,14 +104,16 @@ async function player(request, db) {
   return { id: m[1], key, row };
 }
 
-/** Writes down his name and look, and what he played since the last time. */
-async function keep(db, me, body, today) {
+/** Writes down his name and look, and what he played since the last time. [me.row] is then his row as it is now. */
+async function keep(db, me, body, today, on) {
   const who = body.me ?? {}, name = clean(who.name, 12), hero = whole(who.hero, 0, 15) ?? 0, outfit = whole(who.outfit, 0, 15) ?? 0, frame = whole(who.frame, 0, 63) ?? 0;
   // what his profile shows to his friends: furthest metres ever, stars, duels won
-  const road = whole(who.road, 0, 100000) ?? 0, stars = whole(who.stars, 0, 1000) ?? 0, wins = whole(who.wins, 0, 100000) ?? 0;
-  const now = { name, hero, outfit, frame, road, stars, wins }, r = me.row, work = [];
-  if (!r) work.push(db.prepare('INSERT INTO players (id, key, name, hero, outfit, frame, road, stars, wins, made) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(me.id, me.key, ...Object.values(now), today));
-  else if (Object.entries(now).some(([k, v]) => r[k] !== v)) work.push(db.prepare('UPDATE players SET name = ?, hero = ?, outfit = ?, frame = ?, road = ?, stars = ?, wins = ? WHERE id = ?').bind(...Object.values(now), me.id));
+  const road = whole(who.road, 0, 100000) ?? 0, stars = whole(who.stars, 0, on ? 1e6 : 1000) ?? 0, wins = whole(who.wins, 0, 100000) ?? 0;
+  const now = { name, hero, outfit, frame, road, stars, wins, ...(on ? standing(me.row, name, stars, who.land, today) : {}) }, r = me.row, work = [];
+  const cols = Object.keys(now).filter((k) => r?.[k] !== now[k]), values = cols.map((k) => now[k]);
+  if (!r) work.push(db.prepare(`INSERT INTO players (id, key, made, ${cols.join(', ')}) VALUES (?, ?, ?${', ?'.repeat(cols.length)})`).bind(me.id, me.key, today, ...values));
+  else if (cols.length) work.push(db.prepare(`UPDATE players SET ${cols.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...values, me.id));
+  me.row = { id: me.id, made: today, ...r, ...now };
 
   for (const d of Array.isArray(body.days) ? body.days.slice(0, 8) : []) {
     const day = whole(d?.day, 0, 1e6), points = whole(d?.points, 1, 20000);
@@ -127,8 +137,9 @@ const open = (day, today) => weekOf(day) >= weekOf(today - 1) && day <= today + 
 
 // ---- groups ----
 
-async function peek(db, code) {
-  const g = await db.prepare(`SELECT g.name, p.name AS owner, (SELECT COUNT(*) FROM members WHERE grp = g.code) AS count
+async function peek(db, code, on) {
+  // 2 and 3: a name that players reported, or that the owner took away (world.js)
+  const g = await db.prepare(`SELECT g.name, ${on ? "CASE WHEN p.hide IN (2, 3) THEN '' ELSE p.name END" : 'p.name'} AS owner, (SELECT COUNT(*) FROM members WHERE grp = g.code) AS count
     FROM groups g LEFT JOIN players p ON p.id = g.owner WHERE g.code = ?`).bind(code).first();
   return g ?? refuse(404, 'group');
 }
@@ -191,11 +202,11 @@ async function login(db, me, body, today, env, now) {
   if (!known) {
     // Apple and Google can lead to the same player, but never two people of one kind
     if (await db.prepare('SELECT 1 AS yes FROM logins WHERE player = ? AND kind = ?').bind(me.id, body.kind).first()) refuse(409, 'taken');
-    await keep(db, me, body, today);
+    await keep(db, me, body, today, isOn(env));
     await db.prepare('INSERT INTO logins (kind, who, player) VALUES (?, ?, ?)').bind(body.kind, who, me.id).run();
   } else if (id !== me.id) {
     await db.prepare('INSERT OR IGNORE INTO phones (player, key, made) VALUES (?, ?, ?)').bind(id, me.key, today).run();
-    if (me.row && !await signed(db, me.id)) await merge(db, me.id, id);
+    if (me.row && !await signed(db, me.id)) await merge(db, me.row, id);
   }
   return { player: id, ...await saved(db, { id }, null) };
 }
@@ -203,7 +214,8 @@ async function login(db, me, body, today, env, now) {
 const signed = async (db, id) => !!await db.prepare('SELECT 1 AS yes FROM logins WHERE player = ?').bind(id).first();
 
 /** He played on this phone before he signed in: his groups, points and medals go along. */
-async function merge(db, from, to) {
+async function merge(db, row, to) {
+  const from = row.id;
   const of = async (id) => (await db.prepare('SELECT grp FROM members WHERE player = ?').bind(id).all()).results.map((m) => m.grp), his = await of(to);
   const work = [];
   for (const code of await of(from)) {
@@ -215,8 +227,15 @@ async function merge(db, from, to) {
     work.push(db.prepare('UPDATE groups SET owner = ? WHERE code = ? AND owner = ?').bind(to, code, from));
   }
   for (const t of ['days', 'months', 'medals']) work.push(db.prepare(`UPDATE OR IGNORE ${t} SET player = ? WHERE player = ?`).bind(to, from));
+  // his country and stars too, once the database knows them
+  if ('land' in row) {
+    const now = together(row, await db.prepare('SELECT * FROM players WHERE id = ?').bind(to).first() ?? {}), cols = Object.keys(now);
+    if (cols.length) work.push(db.prepare(`UPDATE players SET ${cols.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...Object.values(now), to));
+    for (const k of ['who', 'reporter']) work.push(db.prepare(`UPDATE OR IGNORE reports SET ${k} = ? WHERE ${k} = ?`).bind(to, from));
+    work.push(db.prepare('DELETE FROM reports WHERE who = reporter'));
+  }
   await db.batch(work);
-  await forget(db, { id: from });
+  await forget(db, { id: from, row });
 }
 
 async function saved(db, me, rev) {
@@ -238,6 +257,7 @@ async function save(db, me, body, today) {
 
 /** Everything about him is gone, also his medals, his login and his progress. */
 async function forget(db, me) {
+  if (me.row && 'land' in me.row) await forgetWorld(db, me.row);
   for (const g of (await db.prepare('SELECT g.* FROM groups g JOIN members m ON m.grp = g.code WHERE m.player = ?').bind(me.id).all()).results) await out(db, g, me.id);
   await db.batch(['DELETE FROM days WHERE player = ?', 'DELETE FROM months WHERE player = ?', 'DELETE FROM medals WHERE player = ?',
     'DELETE FROM logins WHERE player = ?', 'DELETE FROM phones WHERE player = ?', 'DELETE FROM saves WHERE player = ?', 'DELETE FROM players WHERE id = ?'].map((q) => db.prepare(q).bind(me.id)));
@@ -282,14 +302,14 @@ async function close(db, g, today) {
 }
 
 /** All his groups, as they stand on the day that his phone shows. */
-async function lists(db, me, body, today) {
+async function lists(db, me, body, today, on) {
   const day = Math.min(today + 1, Math.max(today - 1, whole(body.day, 0, 1e6) ?? today)), week = weekOf(day), month = monthOf(day);
   const groups = (await db.prepare('SELECT g.* FROM groups g JOIN members m ON m.grp = g.code WHERE m.player = ? ORDER BY m.joined, g.code').bind(me.id).all()).results;
   const out = [];
   for (const g of groups) {
     await close(db, g, today);
     const [people, medals] = await db.batch([
-      db.prepare(`SELECT p.id, p.name, p.hero, p.outfit, p.frame, p.road, p.stars, p.wins,
+      db.prepare(`SELECT p.id, p.name, p.hero, p.outfit, p.frame, p.road, p.stars, p.wins${on ? ', p.hide' : ''},
           (SELECT GROUP_CONCAT(d.day || ':' || d.points) FROM days d WHERE d.player = p.id AND d.day BETWEEN ? AND ?) AS days,
           (SELECT s.metres FROM months s WHERE s.player = p.id AND s.month = ?) AS metres
         FROM members m JOIN players p ON p.id = m.player WHERE m.grp = ?`).bind(week * 7 - 4, week * 7 + 2, month, g.code),
@@ -304,7 +324,7 @@ async function lists(db, me, body, today) {
       members: people.results.map((p) => {
         const days = Object.fromEntries((p.days ?? '').split(',').filter(Boolean).map((x) => x.split(':').map(Number))), mine = medals.results.filter((m) => m.player === p.id);
         return {
-          id: p.id, name: p.name, hero: p.hero, outfit: p.outfit, frame: p.frame, road: p.road, stars: p.stars, wins: p.wins,
+          id: p.id, name: p.id !== me.id && hidden(p.hide) ? '' : p.name, hero: p.hero, outfit: p.outfit, frame: p.frame, road: p.road, stars: p.stars, wins: p.wins,
           week: weekScore(Object.values(days)), played: Object.keys(days).length, today: days[day] ?? 0, metres: p.metres ?? 0,
           medals: [1, 2, 3].map((place) => mine.find((m) => m.place === place)?.n ?? 0),
           // his place in the week and the month before this one, 0 for none
