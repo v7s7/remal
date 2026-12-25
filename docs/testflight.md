@@ -42,3 +42,15 @@ daily challenge. It works offline and has no ads and no purchases.
 - Notes: The game has no account, no server, no ads and no purchases. Progress is saved only on the
   phone. Level 1 starts with the Play button.
 - Encryption: none (`ITSAppUsesNonExemptEncryption` is false).
+
+## Sending a new build (Mac only)
+
+The app is in App Store Connect as «رمال 2» (`com.rimal.rimal2`), since 25 December 2026.
+
+1. Raise the build number in `pubspec.yaml` (`8.0.0+8` was the first one). Apple takes each number once.
+2. `flutter build ipa --release --no-codesign`
+3. `xcodebuild -exportArchive` with an options file outside the repo: method `app-store-connect`, manual
+   signing, certificate `Apple Distribution`, profile `Rimal2 AppStore`. Automatic signing fails: the
+   owner's key has no right to it. The profile ends on 1 March 2027, together with the certificate.
+4. `xcrun altool --upload-app` with the key in the owner's shell. Keys and the team ID stay out of the repo.
+5. The first build of every new version waits for Apple's beta review before the public link gives it out.
