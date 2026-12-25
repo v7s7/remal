@@ -21,7 +21,14 @@ class Store {
   /// A page opened with test options has a save of its own: a test never
   /// touches what somebody really played.
   static final _slot = hook.isEmpty ? 'rimal2' : 'rimal2.test';
-  static final _profile = '$_slot.profile', _run = '$_slot.run', _lists = '$_slot.lists';
+  static final _profile = '$_slot.profile', _run = '$_slot.run', _lists = '$_slot.lists', _cloud = '$_slot.cloud';
+
+  /// Whose progress this is. After progress came from another phone, nothing
+  /// that is still on its way may write the old one again.
+  Profile? owner;
+
+  /// Told after every save, see `cloud.dart`.
+  void Function()? onSaved;
 
   /// Null when the game was never played on this phone.
   Profile? loadProfile() {
@@ -46,9 +53,19 @@ class Store {
     }
   }
 
-  Future<void> saveProfile(Profile p) => _prefs.setString(_profile, jsonEncode(p.toJson()));
+  Future<void> saveProfile(Profile p) async {
+    if (owner != null && owner != p) return;
+    final done = _prefs.setString(_profile, jsonEncode(p.toJson()));
+    onSaved?.call();
+    await done;
+  }
+
   Future<void> saveRun(Sim s) => _prefs.setString(_run, jsonEncode(s.toJson()));
   Future<void> clearRun() => _prefs.remove(_run);
+
+  /// His login and what was saved last, see `cloud.dart`.
+  Map<String, dynamic>? loadCloud() => _read(_cloud, (j) => j);
+  Future<void> saveCloud(Map<String, dynamic> j) => _prefs.setString(_cloud, jsonEncode(j));
 
   /// The last answer of the server, to show without internet.
   Map<String, dynamic>? loadLists() => _read(_lists, (j) => j);

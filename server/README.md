@@ -6,13 +6,14 @@ Plain JavaScript, nothing to install. The rules are in `docs/online.md`.
 |---|---|
 | `lists.js` | Everything: groups, the list of the week and of the month, medals. |
 | `worker.js` | What Cloudflare starts: it hands every request to `lists.js`. |
+| `login.js` | Checks the signed letters of Apple and Google, and tells Apple when an account is deleted. |
 | `schema.sql` | The tables. |
 | `d1.js`, `dev.js` | The same server on this computer, with the SQLite of Node (24 or newer). |
-| `lists.test.js` | Its tests. |
+| `lists.test.js`, `login.test.js` | Its tests. |
 
 ## On this computer
 
-    node --test server/lists.test.js
+    node --test server/lists.test.js server/login.test.js
     node server/dev.js 8787
     dart run tool/friends.dart            four computer friends, prints #g=CODE
     flutter build web --dart-define=HOOK=true --dart-define=API=http://localhost:8787
@@ -26,6 +27,19 @@ It runs at `https://rimal-lists.rimal2.workers.dev` since 25 December 2026. The 
 beside it (`[placement]`); one answer takes about a third of a second from Bahrain. After a change of `lists.js`:
 the tests, `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`, `npx wrangler whoami`, `npx wrangler deploy`. A new column
 or table comes first, with `npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE …"`.
+
+## The login
+
+Without these settings the server lets nobody sign in, and everything else works.
+
+| Setting | Where | What |
+|---|---|---|
+| `APPLE_IDS` | `[vars]` in `wrangler.toml` | the bundle id of the app |
+| `GOOGLE_IDS` | `[vars]` in `wrangler.toml` | the client ids of Google, with commas: web and iPhone |
+| `APPLE_KEY`, `APPLE_KEY_ID`, `APPLE_TEAM` | `npx wrangler secret put …`, never in the repo | the key for telling Apple about a deleted account. Without it he is deleted all the same, only Apple does not hear it |
+
+The first time: the three new tables of `schema.sql` (`logins`, `phones`, `saves`) before the deploy. The file only makes
+what is not there yet: `npx wrangler d1 execute rimal-lists --remote --file schema.sql`.
 
 ## From nothing (how it was made)
 
@@ -56,11 +70,14 @@ keeps only the SHA-256 of the key.
 | `POST /v1/groups` | a new group |
 | `POST /v1/groups/CODE/join`, `/leave`, `/remove` | the owner may take somebody out |
 | `GET /v1/run?player=…&day=…` | the run of a friend, to walk beside him |
-| `POST /v1/delete` | forgets everything about him |
+| `POST /v1/login` | `kind` (`a` Apple, `g` Google), `token`, `nonce`: who he is, and his save. A phone that signs in with a known login keeps its own secret (table `phones`) |
+| `GET /v1/save?rev=N` | only the number when the phone is up to date, otherwise the save too |
+| `POST /v1/save` | `rev` (the last one this phone saw) and `save`. When another phone was faster nothing is written: `other: true` and the newer save come back |
+| `POST /v1/delete` | forgets everything about him, the login and the save too; with `apple` (a fresh code) Apple hears of it |
 
 ## Limits
 
-- 30 people in a group, 5 groups a player, 3 better runs a day.
+- 30 people in a group, 5 groups a player, 3 better runs a day. A save has at most 12,000 letters.
 - Free plan: 100,000 requests and 5 million rows read a day, 10 ms for one request. Then it answers with
   errors until midnight UTC, and never sends a bill. One request for a full group takes about 0.5 ms on an M1
   (with SQLite) and four questions to the database.

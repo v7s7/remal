@@ -1,10 +1,11 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel, pause, friends)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel, pause, friends, login)
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/art_data.g.dart';
+import 'package:rimal2/app/cloud.dart';
 import 'package:rimal2/app/share.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/bot.dart';
@@ -235,6 +236,45 @@ void main() {
           await tap(find.bySemanticsLabel(s.weaponName(i)));
           await p.shot('w_arm${i}_$name');
         }
+        await p.close();
+      });
+    }
+  }
+
+  // signing in, what is saved, and two phones that both have something
+  if (_set == 'login') {
+    for (final (name, lang, size) in const [('ar', 'ar', Size(844, 390)), ('en', 'en', Size(844, 390)), ('up', 'ar', Size(390, 844)), ('small', 'en', Size(568, 320))]) {
+      testWidgets('login $name', (t) async {
+        final lists = FakeLists(), far = Profile(seed: 9)
+          ..reach(33, step: 3)
+          ..gold = 5240
+          ..name = 'Aziz';
+        final p = await Player.open(t, size: size, online: lists.call, cloud: lists.keep, setup: (p) => p
+          ..lang = lang
+          ..name = 'عزيز'
+          ..reach(12, step: 2)
+          ..gold = 730);
+        Future<void> tap(Finder f) async {
+          await t.tap(f.last);
+          await p.run(0.7);
+        }
+
+        await p.shot('login_home_$name');
+        await tap(find.bySemanticsLabel(p.app.s.profile));
+        await p.shot('login_profile_$name');
+        await tap(find.text(p.app.s.keepIt));
+        await p.shot('login_in_$name');
+        await tap(find.text(p.app.s.signWith(true)));
+        await p.shot('login_on_$name');
+        // meanwhile another phone has saved something
+        lists.logins['a:aziz'] = (player: p.app.profile.ladder.id, rev: 7, save: saveText(far));
+        p.app.profile.gold = 760;
+        await p.app.cloud!.save();
+        await p.run(0.4);
+        await p.shot('login_two_$name');
+        lists.down = true;
+        await tap(find.text(p.app.s.goOnWithIt));
+        await p.shot('login_sure_$name');
         await p.close();
       });
     }

@@ -28,7 +28,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 | `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
 | `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `machines` (the light of the machines in world 7). |
 | `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results, `duel` (all of a duel), `profile_card` (his profile and that of a friend), `friends` (lists, groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `numbers.dart` the numbers of upgrades and gear. |
-| `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists). |
+| `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
 | `server` | The server of the friends' lists (Cloudflare Worker, D1), online for the page for testers. See its README. |
@@ -39,7 +39,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`, `pause`, `friends`), then look in `renders/shots`.
+  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`, `pause`, `friends`, `login`), then look in `renders/shots`.
   `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
   `door` shows the star door half open and the three power cards.
@@ -54,7 +54,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
-- The friends' lists: `node --test server/lists.test.js`; how to play against the server on this computer is in
+- The server: `node --test server/lists.test.js server/login.test.js`; how to play against the server on this computer is in
   `server/README.md`. `tool/site.js` builds the page for testers with the real server
   (`https://rimal-lists.rimal2.workers.dev`); an app for phones needs
   `--dart-define=API=https://rimal-lists.rimal2.workers.dev` in its build command, or it has no lists. Never test with
@@ -117,6 +117,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Friends' lists (hidden in a build without the address of the server, `apiAddress` in `lib/app/online.dart`): the week counts points on
   the road of the day (duel rules, 3 counted tries, best 5 days of 7), the month the furthest metres on the Endless
   Road. They bring medals, never gold. `ladder.dart` and `server/lists.js` hold the same numbers.
+- Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. It is built but not switched on:
+  the button is there only with `APPLE_LOGIN`, `GOOGLE_WEB` and `GOOGLE_IOS` in the build command, never on the web page. How
+  it works and what is missing: `docs/online.md`. Anything new in `Profile.toJson` that belongs to one phone or is secret goes into
+  `_ofPhone` in `cloud.dart`.
+- The app uses the iPhone and Android parts of `google_sign_in` and not the package itself: its browser part loads a script of
+  Google for everybody who opens the page.
 - The server is online since 25 December 2026, on the free plan of an account that only the game uses. The plan for many
   players is in `docs/online.md`.
 

@@ -2,4 +2,4 @@
 // lists and their numbers are in lists.js.
 import { handle } from './lists.js';
 
-export default { fetch: (request, env) => handle(request, env.DB, Date.now()) };
+export default { fetch: (request, env) => handle(request, env.DB, Date.now(), env) };

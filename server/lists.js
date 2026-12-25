@@ -1,6 +1,7 @@
 // The friends' lists: groups, weeks, months and medals. `worker.js` runs this on
 // Cloudflare, `dev.js` on this computer. The rules are written down in
 // docs/online.md.
+import { sha256, tellApple, whoIs } from './login.js';
 
 /** Runs of an older `duelRules` (lib/core/duel.dart) went another road. */
 export const RULES = 1;
@@ -27,10 +28,11 @@ const headers = {
 };
 const answer = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
 
-export async function handle(request, db, now) {
+/** [env]: the settings of the server, for logins (login.js). Without them nobody can sign in. */
+export async function handle(request, db, now, env = {}) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   try {
-    return answer(await route(request, db, Math.floor((now + ZONE) / DAY)));
+    return answer(await route(request, db, Math.floor((now + ZONE) / DAY), env, now));
   } catch (e) {
     if (e instanceof Refused) return answer({ error: e.message }, e.status);
     console.error(e);
@@ -38,7 +40,7 @@ export async function handle(request, db, now) {
   }
 }
 
-async function route(request, db, today) {
+async function route(request, db, today, env, now) {
   const url = new URL(request.url), path = url.pathname, post = request.method === 'POST';
   const group = /^\/v1\/groups\/([2-9A-HJKMNP-Z]{6})(?:\/(join|leave|remove))?$/.exec(path);
   // the one question a phone may ask before it has joined: whose list is this?
@@ -46,11 +48,17 @@ async function route(request, db, today) {
 
   const me = await player(request, db);
   if (path === '/v1/run' && !post) return run(db, me, url.searchParams);
+  if (path === '/v1/save' && !post) return saved(db, me, whole(+url.searchParams.get('rev'), 0, 1e9));
   if (!post) refuse(404, 'path');
   const body = await read(request);
-  if (path === '/v1/delete') return forget(db, me);
+  if (path === '/v1/delete') {
+    if (body.apple) await tellApple(body.apple, env, now);
+    return forget(db, me);
+  }
+  if (path === '/v1/save') return save(db, me, body, today);
   if ((body.rules ?? 0) < RULES) refuse(409, 'old');
   if (group && !group[2]) refuse(404, 'path');
+  if (path === '/v1/login') return login(db, me, body, today, env, now);
 
   await keep(db, me, body, today);
   if (path === '/v1/groups') await make(db, me, body, today);
@@ -77,14 +85,14 @@ const whole = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v 
 export const clean = (v, letters) =>
   [...String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, letters).join('').trim();
 
-/** Nobody makes an account: the phone invents a number and a secret, once. */
+/** Nobody has to make an account: the phone invents a number and a secret, once.
+ *  Who signed in may have more phones, each with a secret of its own. */
 async function player(request, db) {
   const m = /^Bearer ([a-z0-9]{12})\.([A-Za-z0-9_-]{22,44})$/.exec(request.headers.get('authorization') ?? '');
   if (!m) refuse(401, 'key');
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[2])));
-  const key = [...hash].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const key = await sha256(m[2]);
   const row = await db.prepare('SELECT * FROM players WHERE id = ?').bind(m[1]).first();
-  if (row && row.key !== key) refuse(401, 'key');
+  if (row && row.key !== key && !await db.prepare('SELECT 1 AS yes FROM phones WHERE player = ? AND key = ?').bind(m[1], key).first()) refuse(401, 'key');
   return { id: m[1], key, row };
 }
 
@@ -172,10 +180,67 @@ async function out(db, g, id) {
   else if (g.owner === id) await db.prepare('UPDATE groups SET owner = ? WHERE code = ?').bind(next.player, g.code).run();
 }
 
-/** Everything about him is gone, also his medals. */
+// ---- signing in, and his progress ----
+
+/** Ties this phone to the person who signed in. Answers with who he is and what
+ *  he saved. The phone goes on under that number, with its own secret. */
+async function login(db, me, body, today, env, now) {
+  const who = await whoIs(body.kind, body.token, body.nonce, env, now);
+  if (!who) refuse(403, 'login');
+  const known = await db.prepare('SELECT player FROM logins WHERE kind = ? AND who = ?').bind(body.kind, who).first(), id = known?.player ?? me.id;
+  if (!known) {
+    // Apple and Google can lead to the same player, but never two people of one kind
+    if (await db.prepare('SELECT 1 AS yes FROM logins WHERE player = ? AND kind = ?').bind(me.id, body.kind).first()) refuse(409, 'taken');
+    await keep(db, me, body, today);
+    await db.prepare('INSERT INTO logins (kind, who, player) VALUES (?, ?, ?)').bind(body.kind, who, me.id).run();
+  } else if (id !== me.id) {
+    await db.prepare('INSERT OR IGNORE INTO phones (player, key, made) VALUES (?, ?, ?)').bind(id, me.key, today).run();
+    if (me.row && !await signed(db, me.id)) await merge(db, me.id, id);
+  }
+  return { player: id, ...await saved(db, { id }, null) };
+}
+
+const signed = async (db, id) => !!await db.prepare('SELECT 1 AS yes FROM logins WHERE player = ?').bind(id).first();
+
+/** He played on this phone before he signed in: his groups, points and medals go along. */
+async function merge(db, from, to) {
+  const of = async (id) => (await db.prepare('SELECT grp FROM members WHERE player = ?').bind(id).all()).results.map((m) => m.grp), his = await of(to);
+  const work = [];
+  for (const code of await of(from)) {
+    if (!his.includes(code)) {
+      if (his.length >= MAX_GROUPS) continue;
+      his.push(code);
+      work.push(db.prepare('UPDATE members SET player = ? WHERE grp = ? AND player = ?').bind(to, code, from));
+    }
+    work.push(db.prepare('UPDATE groups SET owner = ? WHERE code = ? AND owner = ?').bind(to, code, from));
+  }
+  for (const t of ['days', 'months', 'medals']) work.push(db.prepare(`UPDATE OR IGNORE ${t} SET player = ? WHERE player = ?`).bind(to, from));
+  await db.batch(work);
+  await forget(db, { id: from });
+}
+
+async function saved(db, me, rev) {
+  const s = await db.prepare('SELECT rev, save FROM saves WHERE player = ?').bind(me.id).first();
+  return !s ? { rev: 0 } : s.rev === rev ? { rev } : s;
+}
+
+/** [rev] is the last save this phone has seen. When another phone was faster,
+ *  nothing is written and the answer holds that save: he chooses. */
+async function save(db, me, body, today) {
+  const rev = whole(body.rev, 0, 1e9), text = body.save;
+  if (!await signed(db, me.id)) refuse(403, 'login');
+  if (rev === null || typeof text !== 'string' || text.length > 12000 || !/^\{.*\}$/s.test(text)) refuse(400, 'save');
+  await db.prepare(`INSERT INTO saves (player, rev, day, save) SELECT ?1, 1, ?2, ?3 WHERE ?4 = 0 OR EXISTS (SELECT 1 FROM saves WHERE player = ?1)
+    ON CONFLICT (player) DO UPDATE SET rev = rev + 1, day = excluded.day, save = excluded.save WHERE rev = ?4 AND save <> excluded.save`).bind(me.id, today, text, rev).run();
+  const s = await saved(db, me, null);
+  return s.save === text ? { rev: s.rev } : { ...s, other: true };
+}
+
+/** Everything about him is gone, also his medals, his login and his progress. */
 async function forget(db, me) {
   for (const g of (await db.prepare('SELECT g.* FROM groups g JOIN members m ON m.grp = g.code WHERE m.player = ?').bind(me.id).all()).results) await out(db, g, me.id);
-  await db.batch(['DELETE FROM days WHERE player = ?', 'DELETE FROM months WHERE player = ?', 'DELETE FROM medals WHERE player = ?', 'DELETE FROM players WHERE id = ?'].map((q) => db.prepare(q).bind(me.id)));
+  await db.batch(['DELETE FROM days WHERE player = ?', 'DELETE FROM months WHERE player = ?', 'DELETE FROM medals WHERE player = ?',
+    'DELETE FROM logins WHERE player = ?', 'DELETE FROM phones WHERE player = ?', 'DELETE FROM saves WHERE player = ?', 'DELETE FROM players WHERE id = ?'].map((q) => db.prepare(q).bind(me.id)));
   return { gone: true };
 }
 

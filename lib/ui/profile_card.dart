@@ -4,6 +4,7 @@ import '../app/app.dart';
 import '../core/duel.dart';
 import '../core/levels.dart';
 import 'duel.dart';
+import 'keep_page.dart';
 import 'kit.dart';
 
 /// One line of a list or of a profile. [gold]: the one that matters most here.
@@ -117,17 +118,21 @@ class _ProfileCardState extends State<ProfileCard> {
   /// The locked frame he tapped: the line below says how to earn it.
   int? _asked;
 
+  /// The page of his saved progress is open.
+  bool _keeping = false;
+
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s, p = app.profile;
-    return Row(
+    final app = AppScope.of(context), s = app.s, p = app.profile, cloud = app.cloud;
+    if (cloud != null && (_keeping || cloud.other != null)) return KeepPage(cloud, onBack: () => setState(() => _keeping = false));
+    final row = Row(
       // on an upright phone the keyboard covers the right half
       textDirection: Stage.of(context).upright ? TextDirection.ltr : null,
       children: [
         SizedBox(
           width: playerSide,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(padding: const EdgeInsets.only(top: 18, bottom: 30), child: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 84)),
+            Padding(padding: EdgeInsets.only(top: cloud == null ? 18 : 10, bottom: cloud == null ? 30 : 16), child: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 84)),
             const NameField(),
             const SizedBox(height: 10),
             Row(children: [
@@ -150,6 +155,25 @@ class _ProfileCardState extends State<ProfileCard> {
         Expanded(child: PlayerLines(road: p.road, medals: app.online?.medals, stars: p.starCount, wins: p.duelsWon)),
       ],
     );
+    if (cloud == null) return row;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      row,
+      const SizedBox(height: 11),
+      Chunky(
+        height: 40,
+        width: double.infinity,
+        colors: Look.teal,
+        pulse: cloud.calls,
+        onTap: () {
+          cloud.open();
+          setState(() => _keeping = true);
+        },
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          if (cloud.on) ...[const SignIcon(Sign.check, size: 18), const SizedBox(width: 9)],
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(cloud.on ? s.kept : s.keepIt, size: 19))),
+        ]),
+      ),
+    ]);
   }
 }
 

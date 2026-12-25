@@ -376,9 +376,11 @@ class _FriendsSheetState extends State<FriendsSheet> {
           ),
           const Spacer(),
           _wide(
-            _sure == 'forget' ? s.sure : s.forgetMe,
+            _sure == 'forget' ? s.sure : (AppScope.of(context).cloud?.on ?? false ? s.deleteAccount : s.forgetMe),
             () => _twice('forget', () async {
-              if (await o.forget() && mounted) _go(_Page.list);
+              // the login goes too: Google and Apple want it to be one step
+              final cloud = AppScope.read(context).cloud;
+              if (await (cloud?.on ?? false ? cloud!.delete() : o.forget()) && mounted) _go(_Page.list);
             }),
             colors: _sure == 'forget' ? Look.red : Look.teal,
             height: 38,

@@ -27,7 +27,15 @@ Future<void> main() async {
     // the first language follows the phone
     profile.lang = WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'ar' ? 'ar' : 'en';
   }
-  final app = App(store: store, profile: profile, sfx: Sfx(), botSkill: double.tryParse(hook['bot'] ?? ''));
+  final sfx = Sfx();
+  App open(Profile p) => App(
+        store: store,
+        profile: p,
+        sfx: sfx,
+        botSkill: double.tryParse(hook['bot'] ?? ''),
+        renew: open,
+      );
+  final app = open(profile);
   applyHook(app);
   // a link from a friend: the game opens with his duel
   if (kIsWeb) app.openInvite('#${Uri.base.fragment}');
@@ -49,6 +57,7 @@ class RimalApp extends StatefulWidget {
 }
 
 class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
+  late App _app = widget.app;
   late Art? _art = widget.art;
   double _loaded = 0;
   bool _dressing = false, _failed = false;
@@ -61,20 +70,20 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.app.addListener(_changed);
+    _app.addListener(_changed);
     if (_art == null) _load();
   }
 
   /// Pictures of the chosen hero, and of the hero in the run or the saved run.
   Set<String> get _wanted {
-    final p = widget.app.profile;
+    final p = _app.profile;
     return {
       ...Art.show(p.hero, p.outfits[p.hero]),
       ...Art.fight(p.hero, p.outfits[p.hero]),
-      for (final s in [widget.app.sim, widget.app.saved])
+      for (final s in [_app.sim, _app.saved])
         if (s != null) ...Art.fight(s.loadout.hero, s.loadout.outfit),
-      if (widget.app.sim case final s?) ...Art.world(s.era.id),
-      if (widget.app.duel?.rival case final r?) ...Art.fight(r.run.hero, r.run.outfit),
+      if (_app.sim case final s?) ...Art.world(s.era.id),
+      if (_app.duel?.rival case final r?) ...Art.fight(r.run.hero, r.run.outfit),
     };
   }
 
@@ -109,7 +118,13 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
   }
 
   void _changed() {
-    final run = widget.app.sim != null;
+    // his progress from another phone: everything is built again with it
+    if (_app.next case final next?) {
+      _app.removeListener(_changed);
+      setState(() => _app = next..addListener(_changed));
+      _home = GlobalKey<HomeScreenState>();
+    }
+    final run = _app.sim != null;
     if (run) _home = GlobalKey<HomeScreenState>();
     if (!run && !(_undress?.isActive ?? false)) return;
     // only when the old screen is gone: StarDoor still draws it for a moment
@@ -122,29 +137,31 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     _undress?.cancel();
-    widget.app.removeListener(_changed);
+    _app.removeListener(_changed);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    widget.app.sfx.setHidden(state != AppLifecycleState.resumed && state != AppLifecycleState.inactive);
-    if (state == AppLifecycleState.resumed) widget.app.wake();
+    _app.sfx.setHidden(state != AppLifecycleState.resumed && state != AppLifecycleState.inactive);
+    if (state == AppLifecycleState.resumed) _app.wake();
+    // the phone may close the game now without a word
+    if (state == AppLifecycleState.paused) _app.cloud?.save();
   }
 
   /// A friend's link opened in a tab where the game already runs: the browser
   /// changes only what stands behind the #. Never a screen of its own.
   @override
   Future<bool> didPushRouteInformation(RouteInformation info) async {
-    widget.app.openInvite('#${info.uri}');
+    _app.openInvite('#${info.uri}');
     return true;
   }
 
   /// The Android back button: close, pause, and only then leave the game.
   @override
   Future<bool> didPopRoute() async {
-    final sim = widget.app.sim;
+    final sim = _app.sim;
     if (sim != null) {
       GlobalObjectKey<RunScreenState>(sim).currentState?.back();
       return true;
@@ -154,11 +171,12 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => AppScope(
-        app: widget.app,
+        key: ObjectKey(_app),
+        app: _app,
         child: ListenableBuilder(
-          listenable: widget.app,
+          listenable: _app,
           builder: (context, _) {
-            final app = widget.app, sim = app.sim;
+            final app = _app, sim = app.sim;
             var art = _art;
             if (art != null && !art.hasAll(_wanted)) {
               if (!_failed) _dress(art);

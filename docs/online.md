@@ -67,6 +67,49 @@ free plan only friends see each other. The lists for countries and the world, an
 - Friends are called «ربعي» or «أصدقائي».
 - No open chat, only ready phrases. Countries by name, not by flag: a flag can carry the Shahada.
 
+### Login and saved progress (built, not switched on yet)
+
+The owner left the choice to Claude on 25 December 2026. Why: progress is only on the phone. Who deletes the game or buys
+a new phone starts from zero, and loses his groups and medals.
+
+- **Nobody has to sign in.** The game starts as before. One button in the profile, "Save my progress" («احفظ تقدمك»), and
+  after the first boss a red sign on his picture until he has opened that page once. Apple's rule 5.1.1 also wants a game
+  without a wall at the door.
+- **Apple and Google, no email and password.** On the iPhone both (rule 4.8: who offers Google must offer an equal private
+  way, and that is Apple), on Android Google. Passwords need emails, resets and support. On the web page there is none.
+- **No Firebase.** The phone gets a signed letter from Apple or Google, and our own server checks it with their public
+  keys: 0.06 ms on the M1, of 10 ms allowed. One service instead of two, and no limit of monthly players.
+- **We keep** a SHA-256 of the number Apple or Google gives this game for him, and his save (1 to 3 KB). No email and no real
+  name. 500 MB on the free plan is enough for more than 100,000 saves. The secret of the lists, the language and the
+  sound settings never leave the phone.
+- **When it saves:** two minutes after a change, and at once when he puts the phone away. That is about two questions to
+  the server for a short visit.
+- **Two phones:** every save has a number that grows by one. A phone that has nothing new takes the newer save at once,
+  but never during a run. When both have something new he sees both (stars, metres, gold) and chooses. Never merged in
+  silence. A save of a newer game (more levels) is not opened by an older one: "Update the game first".
+- **Sign out** saves first, and his progress stays on the phone. **Delete my account and data** removes login, save, groups
+  and medals from the server, and tells Apple. The game on the phone goes on.
+- Code: `lib/app/cloud.dart` (saving), `lib/app/sign_in.dart` (the windows of Apple and Google), `lib/ui/keep_page.dart`,
+  `server/login.js`. Tests: `test/login_test.dart`, `server/login.test.js`. Pictures: `SET=login`.
+
+To switch it on, all with the owner's yes:
+
+1. Apple: "Sign in with Apple" for the app, a new App Store profile, `ios/Runner/Runner.entitlements` with
+   `com.apple.developer.applesignin`, and a key for telling Apple about a deleted account.
+2. Google: a free Google Cloud project with three client ids: web, iPhone, Android (with the SHA-1 of the signing key of
+   Google Play). In `ios/Runner/Info.plist` the reversed iPhone id as an address of the app (`CFBundleURLTypes`).
+3. The server: new tables, `APPLE_IDS`, `GOOGLE_IDS` and the secrets of Apple's key (`server/README.md`), deploy.
+4. The build commands get `--dart-define=APPLE_LOGIN=true --dart-define=GOOGLE_WEB=… --dart-define=GOOGLE_IOS=…`. Without
+   them the button is not there. The ids are not secrets.
+5. A page with the privacy rules and the way to ask for deletion (Google Play wants the address), and the answers about
+   data in both stores.
+
+### Before many players come
+
+- A limit of requests for each player: today there is none.
+- The database can go back to any minute of the last 7 days (free plan). A weekly copy on the Mac would reach further.
+- Web address of our own, the $5 plan with checked runs, a word filter, reporting and blocking: before strangers see each other.
+
 ### Leaderboards
 
 The owner asked for lists by friends, country, world, medals and the Endless Road, with a reset every week

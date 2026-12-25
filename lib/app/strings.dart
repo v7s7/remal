@@ -554,8 +554,25 @@ class S {
         Trouble.full => _t('This group is full', 'هذه المجموعة مكتملة'),
         Trouble.tooMany => _t('You are in 5 groups already', 'أنت في 5 مجموعات، وهذا هو الحد'),
         Trouble.gone => _t('This group does not exist any more', 'هذه المجموعة لم تعد موجودة'),
-        Trouble.server => _t('It did not work. Try again later', 'لم ينجح ذلك. حاول لاحقًا'),
+        Trouble.out || Trouble.server => _t('It did not work. Try again later', 'لم ينجح ذلك. حاول لاحقًا'),
       };
+
+  // ---- his progress on the server ----
+  String get keepIt => _t('Save my progress', 'احفظ تقدمك');
+  String get keepWhy => _t('New phone, or deleted the game? Everything comes back.', 'إذا غيّرت هاتفك أو حذفت اللعبة، يرجع لك كل شيء.');
+  String get keepPrivate => _t('We do not keep your real name or your email.', 'لا نحفظ اسمك الحقيقي ولا بريدك.');
+  String signWith(bool apple) => apple ? _t('Sign in with Apple', 'تسجيل الدخول باستخدام Apple') : _t('Sign in with Google', 'تسجيل الدخول باستخدام Google');
+  String get kept => _t('Progress saved', 'تقدمك محفوظ');
+  String keptWith(bool apple) => _t('Your progress is saved with your ${apple ? 'Apple' : 'Google'} account.', 'تقدمك محفوظ مع حسابك في ${apple ? 'Apple' : 'Google'}.');
+  String get moment => _t('One moment…', 'لحظة…');
+  String get signOut => _t('Sign out', 'تسجيل الخروج');
+  String get deleteAccount => _t('Delete my account and data', 'احذف حسابي وبياناتي');
+  String get whichOne => _t('Which progress do you want?', 'أي تقدم تكمل به؟');
+  String get hereSaved => _t('On this phone', 'على هذا الهاتف');
+  String get thereSaved => _t('Saved in your account', 'المحفوظ في حسابك');
+  String get goOnWithIt => _t('Go on with this', 'أكمل بهذا');
+  String get otherGoes => _t('The other one is deleted.', 'التقدم الآخر يُحذف.');
+  String keepTrouble(Trouble t) => switch (t) { Trouble.offline => offline, Trouble.old => _t('Update the game first', 'حدّث اللعبة أولًا'), _ => trouble(t) };
 
   // ---- the gift ----
 
