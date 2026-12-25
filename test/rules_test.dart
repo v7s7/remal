@@ -869,7 +869,10 @@ void main() {
       if (j['medals'] is List) j['medals'] = (j['medals'] as List).sublist(0, math.min(30, (j['medals'] as List).length));
       j['wins'] = [1, 1, 1];
       j['best'] = [100, 100, 100];
+      j['stage'] = 29;
+      j['era'] = 2;
       final again = Profile.fromJson(j);
+      expect([again.stage, again.era], [30, 3], reason: 'Home shows the world of his next level');
       expect([again.stars.length, again.best.length, again.wins.length], [allLevels.length, eras.length, eras.length]);
       expect(again.erasUnlocked, 4);
       expect(again.levelOpen(30), isTrue);
