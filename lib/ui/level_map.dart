@@ -7,6 +7,7 @@ import '../core/balance.dart';
 import '../core/book.dart';
 import '../core/gear.dart';
 import '../core/levels.dart';
+import '../game/art.dart';
 import 'kit.dart';
 
 /// Pictures of the materials, one for every world.
@@ -82,7 +83,7 @@ class _LevelMapState extends State<LevelMap> {
                   Expanded(
                     child: _Frame(
                       child: Stack(fit: StackFit.expand, children: [
-                        Pic(const ['bg_desert', 'bg_coast', 'bg_mountain'][_world], fit: BoxFit.cover, align: const Alignment(0.2, 0.6)),
+                        Pic(Art.painting(_world), fit: BoxFit.cover, align: const Alignment(0.2, 0.6)),
                         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x80321208), Color(0x33321208), Color(0x66321208)]))),
                         LayoutBuilder(
                           builder: (context, box) {

@@ -8,7 +8,8 @@ import '../core/balance.dart';
 import '../core/gear.dart';
 
 /// The pictures. Scenery, enemies and icons load once behind the logo. The
-/// heroes come in 15 outfits, so only those that are needed are kept.
+/// heroes come in 21 outfits, so only those that are needed are kept, and the
+/// scenery of the later worlds comes when somebody goes there.
 class Art extends ChangeNotifier {
   Art._();
 
@@ -21,15 +22,36 @@ class Art extends ChangeNotifier {
   static const _icons = [
     'bow', 'chest', 'chest_open', 'clothes', 'coin', 'crit', 'eagle', 'gift', 'glove', 'gold', 'heavy', 'journey', 'lock', 'marksman', 'medal', //
     'net', 'pierce', 'quick', 'rate', 'road', 'sandstorm', 'scroll', 'shield', 'spyglass', 'tent', 'thorns', 'trade', 'twin', 'weapon', 'wind',
-    'bag', 'buckler', 'map', 'star', 'stuff0', 'stuff1', 'stuff2', //
+    'bag', 'buckler', 'map', 'star', 'stuff0', 'stuff1', 'stuff2', 'stuff3', 'stuff4', 'stuff5', //
   ];
+
+  static const _worlds = ['desert', 'coast', 'mountain', 'night', 'dhofar', 'harrat'], _late = ['prop_n_', 'prop_d_', 'prop_h_'];
+
+  /// The painting of a world.
+  static String painting(int world) => 'bg_${_worlds[world]}';
+
+  /// The scenery of one of the later worlds. That of the first three is always
+  /// there.
+  static List<String> world(int w) => w < _worlds.length - _late.length
+      ? const []
+      : [
+          painting(w),
+          'sand_${_worlds[w]}',
+          for (final k in spriteSize.keys)
+            if (k.startsWith(_late[w - _worlds.length + _late.length])) k,
+        ];
+  static final Set<String> _later = {for (var w = 0; w < _worlds.length; w++) ...world(w)};
+
+  /// A picture that may still have to come. The screens show nothing in its
+  /// place for a moment.
+  static bool comesLater(String name) => _later.contains(name);
 
   /// What the game always needs.
   static List<String> get basics => [
-        for (final k in const ['desert', 'coast', 'mountain']) ...['bg_$k', 'sand_$k'],
+        for (final k in _worlds.take(_worlds.length - _late.length)) ...['bg_$k', 'sand_$k'],
         'bg_home',
         for (final k in spriteSize.keys)
-          if (!k.startsWith('h_')) k,
+          if (!k.startsWith('h_') && !_later.contains(k)) k,
         for (final i in _icons) 'ic_$i',
         for (final g in gear) 'ic_gear${g.id}',
         for (final h in heroes)
@@ -54,7 +76,7 @@ class Art extends ChangeNotifier {
       ];
 
   static Future<Art> load({void Function(double)? onProgress, Iterable<String> extra = const [], bool everything = false}) async {
-    final art = Art._().._keepAll = everything, all = [...basics, if (everything) ...allHeroes else ...extra];
+    final art = Art._().._keepAll = everything, all = {...basics, if (everything) ...[...allHeroes, ..._later] else ...extra}.toList();
     var done = 0, next = 0;
     // a few at a time: a browser on a weak connection loses requests when
     // hundreds start together

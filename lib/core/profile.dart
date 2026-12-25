@@ -315,6 +315,7 @@ class Profile {
   bool ownsArm(int i) {
     final w = weapons[i];
     if (w.price > 0) return _boughtArms.contains(i);
+    if (w.afterEra >= 0) return wins[w.afterEra] > 0;
     return i == firstGun ? erasUnlocked > 1 : level(Upgrade.weapon) >= w.atLevel;
   }
 
@@ -352,6 +353,9 @@ class Profile {
       if (weapons[arm].price > 0) _boughtArms.add(arm);
       if (weapons[arm].atLevel > level(Upgrade.weapon)) levels[Upgrade.weapon] = weapons[arm].atLevel;
       if (arm == firstGun) wins[0] = math.max(1, wins[0]);
+      for (var i = 0; i <= weapons[arm].afterEra; i++) {
+        wins[i] = math.max(1, wins[i]);
+      }
       useArm(arm);
     }
     if (hero != null) {
@@ -698,14 +702,24 @@ class Profile {
     into(gearStep, j['gear']);
     into(stuff, j['stuff']);
     stage = (j['stage'] as int).clamp(0, allLevels.length - 1);
-    if (!levelOpen(stage)) stage = nextLevel;
+    // the game had fewer levels when this was saved: on to the new ones, and
+    // the losses on hard are counted after all levels
+    final had = (j['stars'] as List).length;
+    if (!levelOpen(stage) || had < allLevels.length && stage == had - 1 && stars[stage] > 0) {
+      stage = nextLevel;
+    }
     if (j['medals'] is List) into(medals, j['medals']);
     hard = j['hard'] == true && hardOpen(allLevels[stage].world);
     if (j['starTaken'] is List) into(starTaken, j['starTaken']);
     for (final (to, from) in [(felled, j['felled']), (bookTaken, j['bookTaken'])]) {
       if (from is Map) to.addAll({for (final e in from.entries) if (enemies.containsKey(e.key)) e.key as String: e.value as int});
     }
-    if (j['losses'] case final Map lost) losses.addAll({for (final e in lost.entries) int.parse(e.key as String): e.value as int});
+    if (j['losses'] case final Map lost) {
+      for (final e in lost.entries) {
+        final k = int.parse(e.key as String);
+        losses[k < had ? k : k - had + allLevels.length] = e.value as int;
+      }
+    }
     for (final i in (j['wears'] as List).cast<int>()) {
       if (i < gear.length) wear(i);
     }

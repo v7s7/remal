@@ -13,6 +13,9 @@ import 'package:rimal2/core/sim.dart';
 /// Far better armed than anybody comes, so a whole level is always seen.
 const strong = Loadout(weapon: 120, rate: 12, arm: 7);
 
+/// In the later worlds he wears the best set as well.
+final stronger = Loadout(weapon: 120, rate: 12, arm: 7, worn: Worn.of([for (final g in gear) g.world == 5 ? 5 : 0], [for (final g in gear) if (g.world == 5) g.id]));
+
 /// Plays a level to its end.
 Sim play(int level, {Loadout loadout = strong, int seed = 4, double skill = 0.9, void Function(Sim)? watch}) {
   final s = Sim.level(allLevels[level], loadout: loadout, seed: seed), bot = Bot(skill, seed);
@@ -62,9 +65,11 @@ void main() {
       expect(l.stars(won: true, heads: l.heads, closest: 0), 2);
       expect(l.stars(won: true, heads: l.heads, closest: l.near.toDouble()), 3);
     }
-    // on the whole every level is harder than the one three before it
+    // on the whole every level is harder than the one three before it. In the
+    // later worlds the enemies are stronger by themselves, see [EraDef.even]
     for (var i = 3; i < allLevels.length; i++) {
-      expect(levelTough(i), greaterThan(levelTough(i - 3)), reason: 'level ${i + 1}');
+      if (i >= 30 && i % 10 < 3) continue;
+      expect(levelTough(i), greaterThan(levelTough(i - 3) * (i < 30 ? 1 : 0.95)), reason: 'level ${i + 1}');
     }
   });
 
@@ -74,7 +79,7 @@ void main() {
       var won = 0;
       for (var seed = 1; seed <= 4; seed++) {
         final seen = <String>[], told = <String>[];
-        final s = play(i, seed: seed, watch: (s) {
+        final s = play(i, seed: seed, loadout: l.world < 3 ? strong : stronger, watch: (s) {
           for (final e in s.foes) {
             if (!seen.contains(e.def.id)) seen.add(e.def.id);
           }
@@ -283,8 +288,10 @@ void main() {
 
   test('the enemy book has everybody once, and pays every goal once', () {
     final all = book.expand((l) => l).toList();
-    expect(all.toSet(), enemies.keys.toSet());
-    expect(all.length, enemies.length);
+    // the halves of a stone man count as the whole one
+    final pages = {for (final e in enemies.values) if (!e.small) e.id};
+    expect(all.toSet(), pages);
+    expect(all.length, pages.length);
     final p = Profile();
     expect(p.met('scorpion'), isFalse);
     final s = play(0);

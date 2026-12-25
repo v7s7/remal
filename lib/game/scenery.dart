@@ -38,6 +38,7 @@ class _Theme {
     required this.layers,
     required this.near,
     required this.front,
+    this.shade = const Color(0xD93A1A12),
   });
 
   final String painting, sand;
@@ -48,7 +49,9 @@ class _Theme {
   /// Where the horizon is in the painting (share of its height) and how far
   /// above the ground line it goes.
   final double horizon, horizonUp;
-  final Color hazeColor, dark, rim;
+
+  /// [shade] is laid over the plants close to the camera.
+  final Color hazeColor, dark, rim, shade;
   final List<_Layer> layers;
   final List<String> near, front;
 }
@@ -101,6 +104,56 @@ const _themes = [
     ],
     near: ['prop_m_rocks', 'prop_m_bush', 'prop_m_hives', 'prop_m_bush', 'prop_m_wall', 'prop_m_juniper'],
     front: ['prop_m_bush', 'prop_m_rocks'],
+  ),
+  _Theme(
+    painting: 'bg_night',
+    sun: Offset(0.152, 0.147),
+    sand: 'sand_night',
+    horizon: 0.565,
+    horizonUp: 116,
+    hazeColor: Color(0xFF6A6DB4),
+    dark: Color(0xFF23224E),
+    rim: Color(0xFFDDE4FF),
+    shade: Color(0xE0161638),
+    layers: [
+      _Layer(speed: 7, rise: 42, size: 0.52, haze: 0.56, spacing: 350, wave: 12, props: ['prop_n_tower', 'prop_n_ghaf', 'prop_n_arch', 'prop_n_ghaf', 'prop_n_tent']),
+      _Layer(speed: 15, rise: 15, size: 0.80, haze: 0.28, spacing: 430, wave: 10, props: ['prop_n_ghaf', 'prop_n_tent', 'prop_n_arch', 'prop_n_rocks', 'prop_n_tower']),
+    ],
+    near: ['prop_n_rocks', 'prop_n_shrub', 'prop_n_meteor', 'prop_n_shrub', 'prop_n_saddle', 'prop_n_ghaf'],
+    front: ['prop_n_shrub', 'prop_n_rocks'],
+  ),
+  _Theme(
+    painting: 'bg_dhofar',
+    sun: Offset(0.222, 0.167),
+    sand: 'sand_dhofar',
+    horizon: 0.66,
+    horizonUp: 118,
+    hazeColor: Color(0xFFC6DCD6),
+    dark: Color(0xFF2C4A2E),
+    rim: Color(0xFFF4FFD2),
+    shade: Color(0xD91B3420),
+    layers: [
+      _Layer(speed: 7, rise: 36, size: 0.54, haze: 0.50, spacing: 350, wave: 13, props: ['prop_d_tower', 'prop_d_palm', 'prop_d_hut', 'prop_d_luban', 'prop_d_palm']),
+      _Layer(speed: 15, rise: 12, size: 0.82, haze: 0.24, spacing: 420, wave: 11, props: ['prop_d_palm', 'prop_d_luban', 'prop_d_hut', 'prop_d_falls', 'prop_d_tower']),
+    ],
+    near: ['prop_d_fern', 'prop_d_wall', 'prop_d_baskets', 'prop_d_fern', 'prop_d_falls', 'prop_d_luban'],
+    front: ['prop_d_fern', 'prop_d_fern'],
+  ),
+  _Theme(
+    painting: 'bg_harrat',
+    sun: Offset(0.248, 0.515),
+    sand: 'sand_harrat',
+    horizon: 0.585,
+    horizonUp: 116,
+    hazeColor: Color(0xFFC2735A),
+    dark: Color(0xFF38191A),
+    rim: Color(0xFFFFB678),
+    layers: [
+      _Layer(speed: 7, rise: 38, size: 0.52, haze: 0.52, spacing: 350, wave: 13, props: ['prop_h_tower', 'prop_h_columns', 'prop_h_acacia', 'prop_h_columns', 'prop_h_forge']),
+      _Layer(speed: 15, rise: 13, size: 0.82, haze: 0.24, spacing: 430, wave: 11, props: ['prop_h_acacia', 'prop_h_columns', 'prop_h_lava', 'prop_h_forge', 'prop_h_tower']),
+    ],
+    near: ['prop_h_lava', 'prop_h_bush', 'prop_h_cart', 'prop_h_wall', 'prop_h_bush', 'prop_h_acacia'],
+    front: ['prop_h_bush', 'prop_h_bush'],
   ),
 ];
 
@@ -267,6 +320,36 @@ class Scenery {
     );
   }
 
+  /// A heap of loose sand around the point (0, 0), where somebody digs.
+  void mound(Canvas c, double wide, double high) {
+    final path = Path()
+      ..moveTo(-wide / 2, 3)
+      ..quadraticBezierTo(-wide * 0.3, -high * 0.7, -wide * 0.06, -high)
+      ..quadraticBezierTo(wide * 0.12, -high * 1.1, wide * 0.24, -high * 0.6)
+      ..quadraticBezierTo(wide * 0.38, -high * 0.3, wide / 2, 3)
+      ..close();
+    // the ground is painted, so its colour comes from the light and the shadow
+    c.drawPath(path, Paint()..color = Color.lerp(_t.hazeColor, _t.dark, 0.22)!);
+    c.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..strokeJoin = StrokeJoin.round
+        ..color = const Color(0xFF3A1D0E),
+    );
+    c.drawPath(
+      Path()
+        ..moveTo(-wide * 0.3, -high * 0.45)
+        ..quadraticBezierTo(-wide * 0.14, -high * 0.85, wide * 0.02, -high * 0.8),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.4
+        ..color = _t.rim.withValues(alpha: 0.7),
+    );
+  }
+
   /// Dark plants and rocks close to the camera.
   void inFront(Canvas c, double w, double h, double scroll, {double alpha = 1}) {
     final off = scroll * 1.75;
@@ -281,7 +364,7 @@ class Scenery {
         Paint()
           ..filterQuality = FilterQuality.medium
           ..color = Color.fromRGBO(255, 255, 255, alpha)
-          ..colorFilter = const ColorFilter.mode(Color(0xD93A1A12), BlendMode.srcATop),
+          ..colorFilter = ColorFilter.mode(_t.shade, BlendMode.srcATop),
       );
     });
   }

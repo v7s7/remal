@@ -15,13 +15,14 @@ double _hash(int i, double seed) {
 class Air {
   Air(this.world);
 
-  /// 0 desert, 1 coast, 2 mountains.
+  /// 0 desert, 1 coast, 2 mountains, 3 the desert by night, 4 the green hills in
+  /// the rainy season, 5 the black lava fields.
   final int world;
 
-  static const _sunColor = [Color(0xFFFFD08A), Color(0xFFFFE9C4), Color(0xFFFFDDC2)];
+  static const _sunColor = [Color(0xFFFFD08A), Color(0xFFFFE9C4), Color(0xFFFFDDC2), Color(0xFFBFD2FF), Color(0xFFFFF4D2), Color(0xFFFF9C5C)];
 
   /// The light late in the run. It is multiplied with the whole picture.
-  static const _late = [Color(0xFFF2B9A6), Color(0xFFF6C9AE), Color(0xFFB4BDDC)];
+  static const _late = [Color(0xFFF2B9A6), Color(0xFFF6C9AE), Color(0xFFB4BDDC), Color(0xFFC9C6EA), Color(0xFFBCD2D0), Color(0xFFE3A392)];
 
   /// One soft round spot, used in all sizes.
   /// One for every colour: a colour filter would need an extra canvas each time.
@@ -47,7 +48,8 @@ class Air {
   /// on the screen.
   void sunlight(Canvas c, double w, Offset sun, double sea, double t, {double power = 1}) {
     if (sun.dx < -260 || sun.dx > w + 260) return;
-    rays(c, sun, t, power);
+    // the moon only shines, it has no beams
+    if (world != 3) rays(c, sun, t, power * (world == 5 ? 0.6 : 1), down: world == 4);
     spot(c, sun.dx, sun.dy, 230, 130, _sunColor[world].withValues(alpha: (0.26 + 0.05 * math.sin(t * 0.9)) * power), blend: BlendMode.plus);
     if (world == 1) _glints(c, w, sun, sea, t);
   }
@@ -60,17 +62,49 @@ class Air {
         spot(c, x, horizon + 34 + 34 * _hash(i, 2), wide, 13 + 9 * _hash(i, 4), const Color(0x73F4F2FF));
       }
     }
+    switch (world) {
+      case 3:
+        return _stars(c, w, horizon, t);
+      case 4:
+        // mist that climbs up the hills
+        for (var i = 0; i < 8; i++) {
+          final wide = 200 + 150 * _hash(i, 3), x = (_hash(i, 1) * (w + 2 * wide) + t * (4 + 7 * _hash(i, 5))) % (w + 2 * wide) - wide;
+          spot(c, x, horizon - 22 + 96 * _hash(i, 2), wide, 15 + 13 * _hash(i, 4), const Color(0x80F6FBFA));
+        }
+    }
     birds(c, w, horizon, t);
+  }
+
+  /// A few stars that twinkle, and now and then one that falls.
+  void _stars(Canvas c, double w, double horizon, double t) {
+    final p = Paint()..blendMode = BlendMode.plus;
+    for (var i = 0; i < 34; i++) {
+      final k = 0.5 + 0.5 * math.sin(t * (0.9 + 1.8 * _hash(i, 1)) + 6 * _hash(i, 2)), x = _hash(i, 3) * w, y = _hash(i, 4) * (horizon - 96), r = 0.7 + 1.1 * _hash(i, 5);
+      c.drawCircle(Offset(x, y), r, p..color = Color.fromRGBO(226, 234, 255, 0.85 * k * k));
+    }
+    const every = 11.0;
+    final run = ((t + 5) / every).floor(), k = ((t + 5) / every - run) * every / 0.75;
+    if (k >= 1) return;
+    final x = w * (0.25 + 0.65 * _hash(run, 6)) - 210 * k, y = 24 + 60 * _hash(run, 7) + 74 * k;
+    c.drawLine(
+      Offset(x, y),
+      Offset(x + 62, y - 22),
+      Paint()
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round
+        ..blendMode = BlendMode.plus
+        ..shader = Gradient.linear(Offset(x, y), Offset(x + 62, y - 22), [Color.fromRGBO(240, 244, 255, math.sin(math.pi * k)), const Color(0x00F0F4FF)]),
+    );
   }
 
   /// Broad, soft beams that turn slowly. Four fans of different width lie over
   /// each other, so a beam has no edge.
-  void rays(Canvas c, Offset sun, double t, double power, {double reach = 460, int n = 6}) {
+  void rays(Canvas c, Offset sun, double t, double power, {double reach = 460, int n = 6, bool down = false}) {
     final color = _sunColor[world], shade = Gradient.radial(sun, reach, [color.withValues(alpha: 0.050 * power), color.withValues(alpha: 0.032 * power), color.withValues(alpha: 0)], const [0, 0.45, 1]);
     for (var wide = 1; wide <= 4; wide++) {
       final path = Path();
       for (var i = 0; i < n; i++) {
-        final a = -math.pi * (0.07 + 0.86 * (i + 0.2 + 0.6 * _hash(i, 7)) / n) + 0.06 * math.sin(t * 0.13 + i * 2.1);
+        final a = (down ? 1 : -1) * math.pi * (0.07 + 0.86 * (i + 0.2 + 0.6 * _hash(i, 7)) / n) + 0.06 * math.sin(t * 0.13 + i * 2.1);
         final half = (0.045 + 0.05 * _hash(i, 9) + 0.012 * math.sin(t * 0.33 + i)) * wide / 3;
         path
           ..moveTo(sun.dx, sun.dy)
@@ -115,7 +149,7 @@ class Air {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round
-      ..color = world == 1 ? const Color(0xB3FFFFFF) : const Color(0x804A2A22);
+      ..color = world == 1 || world == 4 ? const Color(0xB3FFFFFF) : const Color(0x804A2A22);
     final path = Path();
     for (var i = 0; i < n; i++) {
       final along = k / 0.75 * (w + 200) - 100 - 17 * i - 6 * _hash(i, 3), x = left ? w - along : along;
@@ -148,6 +182,17 @@ class Air {
         sand(c, w, baseY, t, 0.35 + 0.65 * late);
       case 1:
         sand(c, w, baseY, t, 0.18);
+      case 3:
+        sand(c, w, baseY, t, 0.12 + 0.2 * late);
+      case 4:
+        // it drizzles from the start, and the mist comes down to the road
+        _rain(c, w, h, baseY, t, 0.3 + 0.55 * smooth((day - 0.3) / 0.4));
+        for (var i = 0; i < 4; i++) {
+          final wide = 200 + 130 * _hash(i, 11), span = w + 2 * wide, x = w + wide - (t * (16 + 14 * _hash(i, 12)) + span * _hash(i, 13)) % span;
+          spot(c, x, baseY - 6 - 26 * _hash(i, 14), wide, 24, Color.fromRGBO(240, 248, 246, 0.16 + 0.12 * late));
+        }
+      case 5:
+        _embers(c, w, h, baseY, t, 0.45 + 0.55 * late);
       default:
         final rain = smooth((day - 0.35) / 0.2);
         if (rain > 0) _rain(c, w, h, baseY, t, rain);
@@ -171,6 +216,21 @@ class Air {
     for (var i = 0; i < 3; i++) {
       final wide = 170 + 120 * _hash(i, 11), span = w + 2 * wide, x = w + wide - (t * (60 + 40 * _hash(i, 12)) + span * _hash(i, 13)) % span;
       spot(c, x, baseY + 2 - 16 * _hash(i, 14), wide, 20 + 16 * power, Color.fromRGBO(244, 208, 160, 0.20 * power));
+    }
+  }
+
+  /// Sparks that rise from the lava, and ash that sinks.
+  void _embers(Canvas c, double w, double h, double baseY, double t, double power) {
+    final p = Paint();
+    for (var i = 0; i < 34; i++) {
+      final ash = i.isOdd, life = t * (0.10 + 0.13 * _hash(i, 1)) + _hash(i, 2), turn = life.floor(), k = life - turn;
+      if (_hash(i, 9) > 0.35 + 0.65 * power) continue;
+      final x = _hash(i + turn * 53, 3) * (w + 120) - 60 - 70 * k + 14 * math.sin(t * 1.3 + i), y = ash ? (h + 20) * k - 10 : baseY + 40 - (baseY + 30) * k;
+      final a = math.sin(math.pi * k);
+      p
+        ..blendMode = ash ? BlendMode.srcOver : BlendMode.plus
+        ..color = ash ? Color.fromRGBO(74, 52, 52, 0.5 * a) : Color.fromRGBO(255, 138 + (60 * _hash(i, 5)).round(), 62, a * (0.6 + 0.4 * math.sin(t * 9 + i)));
+      c.drawCircle(Offset(x, y), ash ? 1.2 + 1.3 * _hash(i, 4) : 0.9 + 1.3 * _hash(i, 4), p);
     }
   }
 

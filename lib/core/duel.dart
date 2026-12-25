@@ -153,8 +153,9 @@ class Rival {
 /// The strength of both players. The seed picks one of these, so a duel is not
 /// always the same bow.
 const _kits = [(0, 4, 4), (4, 4, 4), (1, 4, 3), (2, 4, 4), (5, 4, 4), (3, 4, 5), (6, 4, 4), (7, 3, 4)];
+const int duelArms = 8;
 int duelArm(int seed) => _kits[seed % _kits.length].$1;
-int duelEra(int seed) => seed ~/ _kits.length % eras.length;
+int duelEra(int seed) => seed ~/ _kits.length % duelWorlds;
 
 Sim duelSim(int seed, {required int hero, required int outfit, bool aimLine = true, List<int>? tape}) {
   final (arm, weapon, rate) = _kits[seed % _kits.length];

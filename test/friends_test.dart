@@ -9,6 +9,7 @@ import 'package:rimal2/app/store.dart';
 import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/duel.dart';
 import 'package:rimal2/core/ladder.dart';
+import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/ui/friends.dart';
@@ -107,7 +108,7 @@ void main() {
     await t.tap(find.text('Abood').last);
     await p.run(0.4);
     expect(find.text('2310 m'), findsWidgets);
-    expect(find.text('58/90'), findsWidgets);
+    expect(find.text('58/${allLevels.length * 3}'), findsWidgets);
     expect([for (final m in t.widgetList<Medal>(find.byType(Medal))) m.count], [2, 1, 0]);
     await t.tap(find.text('Back').last);
     await p.run(0.3);

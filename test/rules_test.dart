@@ -6,6 +6,7 @@ import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/daily.dart';
 import 'package:rimal2/core/duel.dart';
+import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 
@@ -383,11 +384,201 @@ void main() {
     });
   });
 
+  group('the later worlds', () {
+    /// Steps [seconds] without a shot of his own and gives every event back.
+    List<SimEvent> wait(Sim s, double seconds, {bool Function()? until}) {
+      final all = <SimEvent>[];
+      for (var t = 0.0; t < seconds; t += 1 / 60) {
+        s.reload = 0;
+        s.step(1 / 60);
+        all.addAll(s.events);
+        s.events.clear();
+        if (until != null && until()) break;
+      }
+      return all;
+    }
+
+    test('a spiny lizard digs: nothing hits it under the sand, and close to him it stays up', () {
+      final s = plain(), e = put(s, 'dhabb', 700);
+      final seen = wait(s, 6, until: () => e.deep == 1);
+      expect(e.hidden, isTrue);
+      expect(seen.where((v) => v.type == Ev.dig).map((v) => v.value), [1]);
+      s.shots.add(Shot(e.x - 30, s.enemyBase(e) + e.def.h * 0.5, 900, 0, 0));
+      wait(s, 0.2);
+      expect(e.hp, 100);
+      final x = e.x;
+      expect(wait(s, 4, until: () => e.deep == 0).where((v) => v.type == Ev.dig).map((v) => v.value), [0]);
+      expect(e.x, lessThan(x));
+      e.x = heroX + digNear;
+      wait(s, 3);
+      expect(e.deep, 0);
+    });
+
+    test('an owl warns before it comes down, and a hit in the face stops a leopard', () {
+      final s = plain(), owl = put(s, 'owl', 590)
+        ..alt = 205
+        ..act = 0;
+      expect(wait(s, 1, until: () => owl.rush > 0).any((v) => v.type == Ev.warn), isTrue);
+      expect(owl.warning, isTrue);
+      final high = owl.alt;
+      wait(s, 0.6);
+      expect(owl.warning, isTrue, reason: 'there is time to aim');
+      wait(s, 1.6);
+      expect(owl.alt, lessThan(high - 60));
+
+      final f = plain(), king = put(f, 'king_leopard', 700, hp: 9000)..act = 0.01;
+      f.aim = aimMin;
+      wait(f, 0.1);
+      expect(king.warning, isTrue);
+      final (x, y) = f.headOf(king);
+      f.shots.add(Shot(x - 25, y, 900, 0, 0));
+      wait(f, 0.1);
+      expect(king.rush, lessThanOrEqualTo(0));
+      expect(king.x, greaterThan(690));
+      // nobody stops this one: he jumps, and lands long before he is there
+      king.act = 0.01;
+      final from = king.x;
+      wait(f, pounceWarn + pounceRun + 0.1);
+      expect(king.rush, lessThanOrEqualTo(0));
+      expect(king.x, lessThan(from - 25));
+      expect(f.phase, Phase.running);
+    });
+
+    test('a slinger stands to throw; his stone falls to one hit and makes dizzy only for a moment', () {
+      final s = plain(), e = put(s, 'slinger', 600)..act = slingWind;
+      s.aim = aimMax;
+      final x = e.x;
+      expect(wait(s, slingWind + 0.1, until: () => s.rocks.isNotEmpty).where((v) => v.type == Ev.rock), hasLength(1));
+      expect(e.x, closeTo(x, 1), reason: 'he stands while he swings');
+      expect(s.rocks.single.small, isTrue);
+      wait(s, stoneFlight + 0.2, until: () => s.stun > 0);
+      expect(s.stun, inInclusiveRange(0.1, stunTime * stoneStun));
+      expect(s.phase, Phase.running);
+      final r = s.rocks;
+      r.add(Rock(400, 200, 0, 0, small: true));
+      s.shots.add(Shot(370, 200, 900, 0, 0));
+      wait(s, 0.1);
+      expect(r, isEmpty);
+    });
+
+    test('behind his flag everybody is faster, but not the one who carries it', () {
+      double walked(String id, {required bool flag}) {
+        final s = plain(), e = put(s, id, 700);
+        if (flag) put(s, 'bearer', 760);
+        s.aim = aimMin;
+        wait(s, 1);
+        return 700 - e.x;
+      }
+
+      expect(walked('mongoose', flag: true) / walked('mongoose', flag: false), closeTo(bannerPace, 0.02));
+      expect(walked('bearer', flag: true), closeTo(walked('bearer', flag: false), 0.01));
+    });
+
+    test('a rolled-up porcupine feels little, also in the head', () {
+      final s = plain(), e = put(s, 'porcupine', 600);
+      double hurt() {
+        final hp = e.hp;
+        s.shots.add(Shot(e.x - 60, s.enemyBase(e) + e.def.h * 0.5, 900, 0, 0));
+        s.aim = aimMin;
+        wait(s, 0.15);
+        return hp - e.hp;
+      }
+
+      final open = hurt();
+      e.clock = rollWalk + 0.1;
+      expect(e.rolled, isTrue);
+      final ball = hurt();
+      expect(ball, greaterThan(0));
+      expect(ball, lessThanOrEqualTo(open * rollHurt + 1e-9));
+    });
+
+    test('a man gets off his fallen camel, a stone man breaks in two, all on one page of the book', () {
+      final s = plain();
+      put(s, 'rider', 600, hp: 0.1);
+      s.shots.add(Shot(560, s.enemyBase(s.foes.single) + 40, 900, 0, 0));
+      expect(wait(s, 0.3).where((v) => v.type == Ev.leave), hasLength(1));
+      expect(s.foes.single.def.id, 'raider');
+      final b = plain();
+      put(b, 'basalt', 600, hp: 0.1);
+      b.shots.add(Shot(500, b.enemyBase(b.foes.single) + 40, 900, 0, 0));
+      wait(b, 0.3);
+      expect([for (final e in b.foes) e.def.id], ['basalt_s', 'basalt_s']);
+      expect(b.foes.every((e) => e.hp > 0), isTrue);
+      expect(enemies['basalt_s']!.page, 'basalt', reason: 'the book has one page for all of them');
+    });
+
+    test('the four new weapons: jumps on, holds back, two balls, pushes away', () {
+      expect([for (final w in weapons.skip(8)) (w.bounce > 0, w.sticky > 0, w.burst > 1, w.push > 5)], [(true, false, false, false), (false, true, false, false), (false, false, true, false), (false, false, false, true)]);
+
+      final a = plain(loadout: const Loadout(arm: 8)), a1 = put(a, 'raider', 500), a2 = put(a, 'raider', 620);
+      shootAt(a, 500, a.enemyBase(a1) + 25);
+      wait(a, 0.5);
+      expect([a1.hp < 100, a2.hp < 100], [true, true]);
+      expect(100 - a2.hp, lessThan(100 - a1.hp), reason: 'weaker with every jump');
+
+      final b = plain(loadout: const Loadout(arm: 9)), b1 = put(b, 'raider', 500);
+      shootAt(b, 500, b.enemyBase(b1) + 25);
+      expect(b1.sticky, greaterThan(1));
+
+      final c = plain(loadout: const Loadout(arm: 10));
+      put(c, 'raider', 780);
+      c.reload = 0.9999;
+      final before = c.fired;
+      for (var t = 0.0; t < 0.5; t += 1 / 60) {
+        c.step(1 / 60);
+      }
+      expect(c.fired - before, 2);
+
+      final d = plain(loadout: const Loadout(arm: 11)), d1 = put(d, 'raider', 500);
+      shootAt(d, 500, d.enemyBase(d1) + 25);
+      final e = plain(), e1 = put(e, 'raider', 500);
+      shootAt(e, 500, e.enemyBase(e1) + 25);
+      expect(d1.shove, greaterThan(e1.shove * 5));
+    });
+
+    test("the hunter's dog holds the closest, and the tracker's first hit is harder", () {
+      final s = plain(loadout: const Loadout(hero: hunter)), e = put(s, 'raider', 500);
+      put(s, 'raider', 700);
+      s.helpIn = 0.01;
+      final heard = wait(s, 2, until: () => e.net > 0);
+      expect(heard.any((v) => v.type == Ev.hound), isTrue);
+      expect([e.hound, e.net > 1, e.hp < 100], [true, true, true]);
+
+      double first(int hero) {
+        final s = plain(loadout: Loadout(hero: hero)), e = put(s, 'raider', 500);
+        shootAt(s, 500, s.enemyBase(e) + 25);
+        return 100 - e.hp;
+      }
+
+      expect(first(tracker) / first(0), closeTo(trackerFirst, 0.01));
+      final t = plain(loadout: const Loadout(hero: tracker)), one = put(t, 'raider', 500);
+      shootAt(t, 500, t.enemyBase(one) + 25);
+      final hp = one.hp;
+      shootAt(t, one.x, t.enemyBase(one) + 25);
+      expect(hp - one.hp, closeTo(first(0), 0.01), reason: 'only the first hit');
+    });
+
+    test('everything new is in a saved run', () {
+      final s = plain(era: 3), e = put(s, 'dhabb', 600)
+        ..clock = 3
+        ..sticky = 1.2
+        ..known = true;
+      final again = Sim.fromJson((jsonDecode(jsonEncode(s.toJson())) as Map).cast<String, dynamic>(), s.loadout).foes.single;
+      expect([again.clock, again.deep, again.sticky, again.known], [e.clock, e.deep, e.sticky, true]);
+    });
+
+    test('the road of a day that has begun does not change, and all six worlds join on 27 December 2026', () {
+      expect(Daily.laterFrom, dayNumber(DateTime(2026, 12, 27)));
+      expect([for (var d = Daily.laterFrom - 30; d < Daily.laterFrom; d++) Daily(d).era], everyElement(lessThan(3)));
+      expect({for (var d = Daily.laterFrom; d < Daily.laterFrom + Daily.kinds; d++) Daily(d).era}, {0, 1, 2, 3, 4, 5});
+    });
+  });
+
   group('the endless road', () {
     test('beating a boss leads to the next world, with tougher enemies', () {
       final s = Sim(era: eras[0], loadout: const Loadout(), seed: 1, endless: true);
       s.choose(s.offer.first);
-      for (var lap = 1; lap <= 4; lap++) {
+      for (var lap = 1; lap <= eras.length + 1; lap++) {
         s.powers.clear();
         s.foes.clear();
         s.spawnIn = 999;
@@ -397,7 +588,7 @@ void main() {
         final (x, y) = s.headOf(b);
         shootAt(s, x, y);
         expect(s.lap, lap);
-        expect(s.era.id, lap % 3);
+        expect([s.era.id, s.round], [lap % eras.length, lap ~/ 3 + 1]);
         expect(s.phase, anyOf(Phase.running, Phase.choosing));
         if (s.phase == Phase.choosing) s.choose(s.offer.first);
       }
@@ -432,7 +623,7 @@ void main() {
     });
 
     test('takes nothing from his own progress: no gold on the way, no gold cards', () {
-      for (var day = 1; day <= Daily.kinds; day++) {
+      for (var day = Daily.laterFrom; day < Daily.laterFrom + Daily.kinds; day++) {
         final s = Daily(day).start(), bot = Bot(0.8, 3);
         for (var t = 0.0; t < 200 && s.phase != Phase.lost; t += 1 / 60) {
           expect(s.offer, isNot(contains(Power.trade)));
@@ -467,7 +658,7 @@ void main() {
     });
 
     test('the goals rise, and good players can reach them', () {
-      for (var day = 1000; day < 1000 + Daily.kinds; day++) {
+      for (var day = Daily.laterFrom; day < Daily.laterFrom + Daily.kinds; day++) {
         final g = Daily(day).goals;
         expect(g[0] < g[1] && g[1] < g[2], isTrue);
         final runs = [for (var i = 0; i < 6; i++) runToEnd(Daily(day + i * Daily.kinds).start(), Bot(0.8, i), 1500).metres]..sort();
@@ -525,8 +716,23 @@ void main() {
         j.remove(k);
       }
       final q = Profile.fromJson(j);
-      expect([q.gold, q.era, q.best, q.erasUnlocked, q.arm, q.hero], [77, 1, [1, 0.4, 0], 2, 0, 0]);
+      expect([q.gold, q.era, q.best, q.erasUnlocked, q.arm, q.hero], [77, 1, [1, 0.4, 0, 0, 0, 0], 2, 0, 0]);
       expect([for (var i = 0; i < weapons.length; i++) if (q.ownsArm(i)) i], [0, 1, 2, 4, 5, 6], reason: 'his musket looks stay his');
+    });
+
+    test('a player who had won all thirty levels goes on in the fourth world', () {
+      final p = Profile()..reach(30);
+      final j = (jsonDecode(jsonEncode(p.toJson())) as Map).cast<String, dynamic>();
+      // as the version with three worlds saved him
+      j['stars'] = (j['stars'] as List).sublist(0, 30);
+      if (j['medals'] is List) j['medals'] = (j['medals'] as List).sublist(0, math.min(30, (j['medals'] as List).length));
+      j['wins'] = [1, 1, 1];
+      j['best'] = [100, 100, 100];
+      final again = Profile.fromJson(j);
+      expect([again.stars.length, again.best.length, again.wins.length], [allLevels.length, eras.length, eras.length]);
+      expect(again.erasUnlocked, 4);
+      expect(again.levelOpen(30), isTrue);
+      expect(again.levelOpen(31), isFalse);
     });
 
     test('daily gift grows, restarts after a missed day, and pays once a day', () {

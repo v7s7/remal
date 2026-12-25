@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../app/app.dart';
 import '../core/balance.dart';
 import '../core/book.dart';
+import '../game/art.dart';
 import 'kit.dart';
 
 /// One enemy on a painting of his world, big.
@@ -17,7 +18,7 @@ class BookLook extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppScope.of(context).profile, w = book.indexWhere((l) => l.contains(id)), d = enemies[id]!;
     return Stack(fit: StackFit.expand, children: [
-      Pic(const ['bg_desert', 'bg_coast', 'bg_mountain'][w], fit: BoxFit.cover, align: const Alignment(0.2, 1)),
+      Pic(Art.painting(w), fit: BoxFit.cover, align: const Alignment(0.2, 1)),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00FFF4DC), Color(0x66FFF4DC)]))),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
@@ -49,17 +50,18 @@ class BookTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final (w, page) in book.indexed) ...[
-          if (w > 0) const SizedBox(height: 7),
-          Expanded(
-            child: Row(children: [
+        Expanded(
+          child: Rows(
+            count: book.length,
+            at: book.indexWhere((l) => l.contains(chosen)),
+            row: (w) => Row(children: [
               for (var i = 0; i < 8; i++) ...[
                 if (i > 0) const SizedBox(width: 6),
-                Expanded(child: i < page.length ? _Face(page[i], chosen: chosen == page[i], onTap: () => onChoose(page[i])) : const SizedBox()),
+                Expanded(child: i < book[w].length ? _Face(book[w][i], chosen: chosen == book[w][i], onTap: () => onChoose(book[w][i])) : const SizedBox()),
               ],
             ]),
           ),
-        ],
+        ),
         const SizedBox(height: 9),
         _Page(chosen, onTake: onTake),
       ]);

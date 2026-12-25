@@ -8,7 +8,7 @@ enum Slot { quiver, boots, guard, skin, glass, vest }
 /// The levels of every world that bring a piece, in the order of [Slot].
 const gearLevels = [1, 2, 4, 5, 7, 9];
 
-/// One of 18 pieces: six for each world. Every piece comes from one known
+/// One of 36 pieces: six for each world. Every piece comes from one known
 /// level, never by chance, and he owns each of them once.
 class GearDef {
   const GearDef(this.id);
@@ -23,12 +23,18 @@ class GearDef {
 
   /// What it gives at a step, as a share (0.12 = 12% more). Later worlds have
   /// stronger pieces.
-  double power(int step) => step <= 0 ? 0 : _base[slot]! * (1 + 0.6 * world) * (step + 2);
+  double power(int step) => step <= 0 ? 0 : _base[slot]! * (slot == Slot.vest ? _calm : _worth)[world] * (step + 2);
+
+  /// Every set is better than the one before it, by less each time.
+  static const _worth = [1.0, 1.6, 2.2, 2.7, 3.1, 3.4];
+
+  /// Nothing makes a boulder harmless, so the vests grow more slowly.
+  static const _calm = [1.0, 1.6, 2.2, 2.32, 2.41, 2.49];
 
   static const _base = {Slot.quiver: 0.03, Slot.boots: 0.03, Slot.guard: 0.015, Slot.skin: 0.04, Slot.glass: 0.04, Slot.vest: 0.03};
 }
 
-final gear = [for (var i = 0; i < 18; i++) GearDef(i)];
+final gear = [for (var i = 0; i < 6 * Slot.values.length; i++) GearDef(i)];
 
 /// The piece a level brings, or null.
 GearDef? gearFrom(int level) {
@@ -59,7 +65,7 @@ class Worn {
   /// [steps] has the step of every piece in [gear], [on] the pieces he wears.
   factory Worn.of(List<int> steps, Iterable<int> on) {
     double sum(Slot s) => on.where((i) => gear[i].slot == s).fold(0.0, (v, i) => v + gear[i].power(steps[i]));
-    final sets = [for (var w = 0; w < 3; w++) on.where((i) => gear[i].world == w).length];
+    final sets = [for (var w = 0; w < gear.length ~/ Slot.values.length; w++) on.where((i) => gear[i].world == w).length];
     bool any(int n) => sets.any((c) => c >= n);
     return Worn(
       damage: sum(Slot.quiver) + (any(4) ? 0.15 : 0),
@@ -67,7 +73,7 @@ class Worn {
       rate: sum(Slot.guard),
       gold: sum(Slot.skin) + (any(2) ? 0.10 : 0),
       head: sum(Slot.glass),
-      calm: math.min(0.8, sum(Slot.vest)),
+      calm: math.min(0.9, sum(Slot.vest)),
       winds: on.any((i) => gear[i].slot == Slot.vest && steps[i] >= vestWind) ? 1 : 0,
       cards: any(6) ? 1 : 0,
     );

@@ -38,8 +38,13 @@ class WeaponDef {
     this.head = 0,
     this.pellets = 1,
     this.splash = 0,
+    this.bounce = 0,
+    this.sticky = 0,
+    this.burst = 1,
+    this.push = 1,
     this.price = 0,
     this.atLevel = 0,
+    this.afterEra = -1,
   });
 
   final int id;
@@ -57,8 +62,18 @@ class WeaponDef {
   /// Share of the damage that enemies close to the hit take.
   final double splash;
 
-  /// Gold it costs, or the weapon level that brings it.
-  final int price, atLevel;
+  /// How often a shot jumps on to the next enemy, and how long resin on a shot
+  /// holds an enemy back, in seconds.
+  final int bounce;
+  final double sticky;
+
+  /// Shots for one pull of the trigger, and how much harder it pushes back.
+  final int burst;
+  final double push;
+
+  /// Gold it costs, or the weapon level that brings it, or the world whose boss
+  /// had it.
+  final int price, atLevel, afterEra;
 
   bool get isBow => kind == WeaponKind.bow;
 }
@@ -74,11 +89,22 @@ const weapons = [
   WeaponDef(5, WeaponKind.gun, damage: 3, rate: 0.36, cap: 1.2, speed: 3000, pierce: 1, price: 600),
   WeaponDef(6, WeaponKind.gun, damage: 0.68, rate: 0.6, cap: 1.9, speed: 2300, pellets: 3, price: 1200),
   WeaponDef(7, WeaponKind.gun, damage: 1.5, rate: 0.6, cap: 1.9, speed: 2400, splash: 0.5, price: 3000),
+  WeaponDef(8, WeaponKind.bow, damage: 0.80, rate: 1, cap: 3.2, speed: 1700, bounce: 2, afterEra: 3),
+  WeaponDef(9, WeaponKind.bow, damage: 0.95, rate: 0.95, cap: 3, speed: 1600, sticky: 1.8, price: 5000),
+  WeaponDef(10, WeaponKind.gun, damage: 1.05, rate: 0.55, cap: 1.7, speed: 2500, burst: 2, price: 4000),
+  WeaponDef(11, WeaponKind.gun, damage: 1.9, rate: 0.5, cap: 1.6, speed: 2200, pierce: 2, push: 14, afterEra: 5),
 ];
 
 /// The musket that comes with the second world.
 const int firstGun = 4;
 const double splashRange = 60, pelletSpread = 0.045;
+
+/// A shot that jumps on: how far, and what is left of its strength each time.
+const double bounceRange = 330, bounceLeft = 0.7;
+
+/// How fast an enemy with resin on it still goes, and the seconds between the
+/// two shots of the double barrel.
+const double stickySpeed = 0.5, burstGap = 0.14;
 
 /// How long the weapons are in his hands.
 const double bowLength = 71, gunLength = 56;
@@ -101,13 +127,20 @@ const heroes = [
   HeroDef('nokhatha', price: 900),
   HeroDef('guard', afterEra: 2),
   HeroDef('knight', price: 2500),
+  HeroDef('hunter', price: 3500),
+  HeroDef('tracker', afterEra: 4),
 ];
-const int falconer = 1, nokhatha = 2, guard = 3, knight = 4;
+const int falconer = 1, nokhatha = 2, guard = 3, knight = 4, hunter = 5, tracker = 6;
 
 const outfitPrices = [0, 150, 350];
 
 const double falconEvery = 7, falconFlight = 0.45, falconHit = 1.6;
 const double netEvery = 9, netFlight = 0.3, netRange = 260, netHold = 2.2, netHoldBoss = 0.8;
+
+/// The hunter's Saluki runs to the closest enemy on the ground and holds him
+/// back. The tracker has read the tracks: his first hit on everybody is harder.
+const double houndEvery = 8, houndSpeed = 620, houndRange = 560, houndHold = 1.9, houndHoldBoss = 0.7, houndHit = 0.7;
+const double trackerFirst = 1.8;
 const double nokhathaGold = 0.15, guardRate = 0.92, knightHead = 0.6;
 
 /// Where the hands are in a picture of a hero, measured from his sash, y down:
@@ -209,7 +242,50 @@ const eras = [
     shielded: 'brute_s',
     even: 0.85,
   ),
+  EraDef(
+    id: 3,
+    hpMul: 2,
+    length: 75,
+    weak: 'viper',
+    medium: 'dhabb',
+    tank: 'rider',
+    flyer: 'owl',
+    boss: 'king_dhabb',
+    jumper: 'jerboa',
+    shielded: 'raider',
+    even: 0.8,
+  ),
+  EraDef(
+    id: 4,
+    hpMul: 2.3,
+    length: 75,
+    weak: 'mongoose',
+    medium: 'slinger',
+    tank: 'bull',
+    flyer: 'stork',
+    boss: 'king_leopard',
+    jumper: 'caracal',
+    shielded: 'bearer',
+    even: 0.8,
+  ),
+  EraDef(
+    id: 5,
+    hpMul: 2.6,
+    length: 80,
+    weak: 'beetle',
+    medium: 'porcupine',
+    tank: 'oryx',
+    flyer: 'eagle',
+    boss: 'volcano',
+    jumper: 'basalt',
+    shielded: 'smith',
+    even: 0.72,
+  ),
 ];
+
+/// Duels are played in the first three worlds, so a link also opens in an app
+/// that does not know the later ones.
+const int duelWorlds = 3;
 
 // ---- the endless road: world after world until he is overrun ----
 
@@ -222,6 +298,10 @@ double lapGap(int lap) => math.max(0.6, exact.power(0.95, lap));
 
 /// Health of the enemies on the road, as a share of what stands in [enemies].
 double roadHp(EraDef first, EraDef now, int lap) => first.hpMul / first.even * now.even * exact.power(lapHp, lap);
+
+/// A round of the road: from the second one on jumpers and men with shields join
+/// in, and every sixth enemy is a strong one.
+const int roundLaps = 3;
 const double unitsPerMetre = 10;
 int roadBonus(int metres) => 2 + metres ~/ 20;
 
@@ -257,7 +337,30 @@ const double thornShare = 0.25;
 const double flyerChance = 0.24, tankChance = 0.50, mediumBase = 0.90, mediumGrow = 0.1;
 double mediumChance(double p) => mediumBase + mediumGrow * p;
 
-enum Motion { skitter, bound, trot, stomp, run, walk, fly, hop }
+enum Motion { skitter, bound, trot, stomp, run, walk, fly, hop, slither }
+
+/// What an enemy of the later worlds can do besides walking.
+enum Trick {
+  none,
+
+  /// Goes under the sand for a while: nothing hits it there.
+  dig,
+
+  /// Hangs in the air, gives a warning and dives at him.
+  swoop,
+
+  /// Stops and throws stones, which can be shot down.
+  sling,
+
+  /// Everybody walks faster while he holds his flag up.
+  banner,
+
+  /// Rolls up into a ball of quills: shots hardly hurt it until it opens.
+  roll,
+
+  /// Leaps far ahead after a warning. A headshot in time stops it.
+  pounce,
+}
 
 enum Rank { weak, medium, tank, flyer, boss }
 
@@ -278,6 +381,9 @@ class EnemyDef {
     this.sway = 9,
     this.charges = false,
     this.shield = 0,
+    this.trick = Trick.none,
+    this.leaves = const [],
+    this.small = false,
   });
 
   final String id;
@@ -294,6 +400,15 @@ class EnemyDef {
 
   /// What his shield takes before it breaks, as a share of his health.
   final double shield;
+  final Trick trick;
+
+  /// Who goes on when this one is beaten: the rider without his camel, and the
+  /// two halves of a stone man.
+  final List<String> leaves;
+
+  /// One of those halves. It counts as the whole one in the enemy book.
+  final bool small;
+  String get page => small ? pic! : id;
   String get art => 'en_${pic ?? id}';
   final Rank rank;
   final Motion motion;
@@ -319,8 +434,10 @@ class EnemyDef {
       ? 100
       : switch (rank) { Rank.weak => 10, Rank.medium => 20, Rank.flyer => 25, Rank.tank => 50, Rank.boss => 100 };
 
-  /// Giants throw boulders; the captain calls his men instead.
-  bool get throws => id == 'golem' || id == 'chief';
+  /// Giants throw boulders, and the one of the black fields a stone or two with
+  /// each. The captain and the king of the lizards call others instead.
+  bool get throws => id == 'golem' || id == 'chief' || id == 'volcano';
+  int boulders({required bool angry}) => id == 'volcano' ? (angry ? 3 : 2) : 1;
 }
 
 const Map<String, EnemyDef> enemies = {
@@ -373,6 +490,59 @@ const Map<String, EnemyDef> enemies = {
       hp: 125, speed: 15, gold: 45, head: (0.475, 0.135), headR: 16, box: (0.18, 0.14, 0.88, 1), pic: 'brute', scale: 1.4, shield: 0.4),
   'big_bear': EnemyDef('big_bear', Rank.tank, Motion.trot,
       hp: 140, speed: 16, gold: 55, head: (0.13, 0.41), headR: 19, box: (0.10, 0.08, 0.95, 0.97), pic: 'bear', scale: 1.5, charges: true),
+  // the Empty Quarter by night
+  'viper': EnemyDef('viper', Rank.weak, Motion.slither,
+      hp: 4, speed: 42, gold: 3, head: (0.12, 0.39), headR: 9, box: (0.05, 0.26, 0.94, 1)),
+  'jerboa': EnemyDef('jerboa', Rank.medium, Motion.hop,
+      hp: 9, speed: 42, gold: 6, head: (0.13, 0.38), headR: 10, box: (0.08, 0.20, 0.62, 0.96), leap: 95),
+  'dhabb': EnemyDef('dhabb', Rank.medium, Motion.skitter,
+      hp: 14, speed: 30, gold: 7, head: (0.11, 0.34), headR: 10.5, box: (0.05, 0.08, 0.92, 0.96), trick: Trick.dig),
+  'owl': EnemyDef('owl', Rank.flyer, Motion.fly,
+      hp: 7, speed: 46, gold: 5, head: (0.13, 0.67), headR: 8, box: (0.06, 0.42, 0.62, 0.94), sway: 9, trick: Trick.swoop),
+  'rider': EnemyDef('rider', Rank.tank, Motion.trot,
+      hp: 30, speed: 22, gold: 12, head: (0.60, 0.08), headR: 11.5, box: (0.06, 0.20, 0.90, 1), leaves: ['raider']),
+  'raider': EnemyDef('raider', Rank.medium, Motion.run,
+      hp: 11, speed: 40, gold: 6, head: (0.40, 0.11), headR: 9.5, box: (0.22, 0.12, 0.74, 1)),
+  'big_viper': EnemyDef('big_viper', Rank.tank, Motion.slither,
+      hp: 145, speed: 17, gold: 60, head: (0.12, 0.39), headR: 19, box: (0.05, 0.26, 0.94, 1), pic: 'viper', scale: 2.3, charges: true),
+  'king_dhabb': EnemyDef('king_dhabb', Rank.boss, Motion.trot,
+      hp: 215, speed: 10.5, gold: 120, head: (0.12, 0.35), headR: 14.5, box: (0.05, 0.20, 0.90, 1), trick: Trick.dig),
+  // the rainy season in Dhofar
+  'mongoose': EnemyDef('mongoose', Rank.weak, Motion.bound,
+      hp: 3.6, speed: 46, gold: 3, head: (0.10, 0.36), headR: 9, box: (0.06, 0.10, 0.90, 0.96)),
+  'slinger': EnemyDef('slinger', Rank.medium, Motion.walk,
+      hp: 13, speed: 27, gold: 7, head: (0.47, 0.265), headR: 9.5, box: (0.12, 0.26, 0.92, 1), trick: Trick.sling),
+  'stork': EnemyDef('stork', Rank.flyer, Motion.fly,
+      hp: 7, speed: 48, gold: 5, head: (0.12, 0.64), headR: 7.5, box: (0.08, 0.44, 0.80, 0.86), sway: 40),
+  'caracal': EnemyDef('caracal', Rank.medium, Motion.hop,
+      hp: 10, speed: 36, gold: 7, head: (0.17, 0.46), headR: 10.5, box: (0.08, 0.26, 0.92, 0.95), leap: 120),
+  'bearer': EnemyDef('bearer', Rank.medium, Motion.walk,
+      hp: 18, speed: 24, gold: 9, head: (0.38, 0.35), headR: 9, box: (0.14, 0.34, 0.80, 1), trick: Trick.banner),
+  'bull': EnemyDef('bull', Rank.tank, Motion.trot,
+      hp: 36, speed: 19, gold: 15, head: (0.15, 0.49), headR: 13, box: (0.10, 0.06, 0.94, 0.97), charges: true),
+  'big_bull': EnemyDef('big_bull', Rank.tank, Motion.trot,
+      hp: 130, speed: 16, gold: 65, head: (0.15, 0.49), headR: 19, box: (0.10, 0.06, 0.94, 0.97), pic: 'bull', scale: 1.45, charges: true),
+  'king_leopard': EnemyDef('king_leopard', Rank.boss, Motion.trot,
+      hp: 200, speed: 10, gold: 140, head: (0.12, 0.51), headR: 14.5, box: (0.06, 0.24, 0.90, 0.98), trick: Trick.pounce),
+  // the black lava fields
+  'beetle': EnemyDef('beetle', Rank.weak, Motion.skitter,
+      hp: 3.6, speed: 38, gold: 3, head: (0.15, 0.45), headR: 10, box: (0.06, 0.05, 0.92, 0.95), shield: 0.5),
+  'porcupine': EnemyDef('porcupine', Rank.medium, Motion.trot,
+      hp: 14, speed: 30, gold: 8, head: (0.13, 0.60), headR: 10.5, box: (0.08, 0.18, 0.90, 0.96), trick: Trick.roll),
+  'eagle': EnemyDef('eagle', Rank.flyer, Motion.fly,
+      hp: 7, speed: 46, gold: 6, head: (0.14, 0.65), headR: 8.5, box: (0.08, 0.45, 0.68, 0.95), sway: 20, shield: 0.9),
+  'basalt': EnemyDef('basalt', Rank.medium, Motion.stomp,
+      hp: 15, speed: 24, gold: 6, head: (0.36, 0.17), headR: 13, box: (0.08, 0.12, 0.92, 1), leaves: ['basalt_s', 'basalt_s']),
+  'basalt_s': EnemyDef('basalt_s', Rank.weak, Motion.stomp,
+      hp: 5, speed: 33, gold: 2, head: (0.36, 0.17), headR: 9, box: (0.08, 0.12, 0.92, 1), pic: 'basalt', scale: 0.58, small: true),
+  'oryx': EnemyDef('oryx', Rank.tank, Motion.bound,
+      hp: 32, speed: 20, gold: 16, head: (0.14, 0.50), headR: 11.5, box: (0.08, 0.40, 0.94, 1), charges: true),
+  'smith': EnemyDef('smith', Rank.tank, Motion.stomp,
+      hp: 25, speed: 17, gold: 18, head: (0.53, 0.085), headR: 11, box: (0.04, 0.14, 0.92, 1), shield: 0.9),
+  'big_basalt': EnemyDef('big_basalt', Rank.tank, Motion.stomp,
+      hp: 115, speed: 14, gold: 70, head: (0.36, 0.17), headR: 19, box: (0.08, 0.12, 0.92, 1), pic: 'basalt', scale: 1.55, leaves: ['basalt', 'basalt']),
+  'volcano': EnemyDef('volcano', Rank.boss, Motion.stomp,
+      hp: 165, speed: 9.5, gold: 160, head: (0.51, 0.255), headR: 13.5, box: (0.14, 0.25, 0.88, 1)),
 };
 
 /// A jump: how long one takes, and how much of it he crouches on the ground.
@@ -382,6 +552,29 @@ const double hopEvery = 1.5, hopRest = 0.4;
 /// headshot stops it.
 const double chargeWarn = 0.8, chargeRun = 1.0, chargeSpeed = 5.5, chargeEvery = 4.5, chargeFrom = 620;
 
+// The tricks of the later worlds. All of them follow from [Enemy.clock], the
+// seconds an enemy has been on the road, so everybody sees the same.
+
+/// Digging: walking, going down, under the sand, coming up again, and how much
+/// faster it is down there. Close to the hero it stays above.
+const double digWalk = 2.4, digDown = 0.4, digUnder = 1.3, digUp = 0.4, digSpeed = 1.7, digNear = 300;
+
+/// Diving: from here, the warning in the air, and how much faster it comes down.
+const double swoopFrom = 600, swoopWarn = 0.9, swoopRun = 5, swoopSpeed = 2.2, swoopHigh = 205;
+
+/// Slinging: how often, how long he swings the sling, how long a stone flies,
+/// how much of a boulder's dizziness it brings, and how close he has to stay away.
+const double slingEvery = 3.8, slingWind = 1.1, stoneFlight = 1.5, stoneR = 13, stoneStun = 0.45, slingFrom = 700, slingNear = 220;
+
+/// How much faster everybody goes behind the flag.
+const double bannerPace = 1.35;
+
+/// Rolling: walking, rolled up, how much faster, and what a shot still does.
+const double rollWalk = 2.5, rollBall = 1.9, rollSpeed = 1.75, rollHurt = 0.2, rollNear = 270;
+
+/// Pouncing: the warning, the leap, how high and how much faster, and the pause.
+const double pounceWarn = 0.9, pounceRun = 0.8, pounceLeap = 70, pounceSpeed = 7, pounceEvery = 4.6, pounceNear = 200;
+
 /// Strong ones on the endless road, from the second round on: every so many
 /// enemies, with this much more health and gold.
 const int strongEvery = 6;
@@ -389,7 +582,7 @@ const double strongHp = 2.5, strongGold = 3;
 
 /// How much tougher every level is than the one before, in each world. He grows
 /// fast at first and slower later, and so do they.
-const levelGrow = [1.215, 1.10, 1.045];
+const levelGrow = [1.215, 1.10, 1.045, 1.02, 1.015, 1.015];
 
 /// After every loss in a row the enemies of a level have this much less
 /// health, but never less than [easeLeast].
@@ -468,7 +661,7 @@ int levelGold(int level, {required bool first}) => ((first ? 20 : 6) * (1 + 0.18
 /// strong one among every [strongEvery], and they come a little closer together.
 /// The health is this many times the normal one in the first and in the last
 /// level of a world: he hardly gets stronger on the way, so it rises slowly.
-const hardHp = [(6.5, 2.0), (2.7, 1.35), (1.6, 1.15)];
+const hardHp = [(6.5, 2.0), (2.7, 1.35), (1.6, 1.15), (1.35, 1.15), (1.3, 1.15), (1.3, 1.15)];
 const double hardCrowd = 1.1;
 
 /// The first win brings a medal and this, every other win twice what the

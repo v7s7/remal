@@ -41,6 +41,22 @@ enum Ev {
 
   /// A jumper is back on the ground.
   land,
+
+  /// Somebody goes under the sand or comes up again.
+  dig,
+
+  /// A porcupine rolls up, or opens again.
+  roll,
+
+  /// A slinger begins to swing his sling.
+  sling,
+
+  /// One goes on where another was beaten.
+  leave,
+
+  /// A shot jumps on to the next enemy.
+  bounce,
+  hound,
   fresh,
   lap,
   win,
@@ -80,9 +96,41 @@ class Enemy {
   /// What his shield still takes, and what it took when it was whole.
   double shield = 0, maxShield = 0;
 
-  /// Seconds left of a charge: first the warning, then the run.
+  /// Seconds left of a charge, a dive or a pounce: first the warning, then the
+  /// run.
   double rush = 0;
-  bool get warning => rush > chargeRun;
+  double get runTime => switch (def.trick) { Trick.swoop => swoopRun, Trick.pounce => pounceRun, _ => chargeRun };
+  double get warnTime => switch (def.trick) { Trick.swoop => swoopWarn, Trick.pounce => pounceWarn, _ => chargeWarn };
+  bool get warning => rush > runTime;
+
+  /// Seconds on the road, for those who dig or roll.
+  double clock = 0;
+
+  /// 0-1: how far it is under the sand. Below a half nothing hits it.
+  double get deep {
+    if (def.trick != Trick.dig) return 0;
+    final t = clock % (digWalk + digDown + digUnder + digUp) - digWalk;
+    if (t <= 0) return 0;
+    if (t < digDown) return t / digDown;
+    return t < digDown + digUnder ? 1 : 1 - (t - digDown - digUnder) / digUp;
+  }
+
+  bool get hidden => deep > 0.5;
+
+  /// It is a ball of quills now.
+  bool get rolled => def.trick == Trick.roll && clock % (rollWalk + rollBall) >= rollWalk;
+
+  /// He stands and swings his sling, 0-1.
+  double get swinging => def.trick == Trick.sling && act < slingWind ? 1 - act / slingWind : 0;
+
+  /// Seconds the resin of the frankincense bow still holds it back.
+  double sticky = 0;
+
+  /// It is the hunter's dog that holds it, not a net.
+  bool hound = false;
+
+  /// The tracker's first hit has found it.
+  bool known = false;
 
   /// A strong one of the endless road, and a boss with little health left.
   bool strong = false, angry = false;
@@ -101,6 +149,10 @@ class Enemy {
         'b': sting, 'bd': stingDps, 'st': step, 'n': net, 'ac': act,
         if (maxShield > 0) 'sh': [shield, maxShield],
         if (rush > 0) 'r': rush,
+        if (def.trick != Trick.none) 'c': clock,
+        if (sticky > 0) 'sy': sticky,
+        if (hound) 'hd': true,
+        if (known) 'k': true,
         if (strong) 'big': true,
         if (angry) 'an': true,
       };
@@ -114,6 +166,10 @@ class Enemy {
     ..shield = _d((j['sh'] as List?)?[0] ?? 0)
     ..maxShield = _d((j['sh'] as List?)?[1] ?? 0)
     ..rush = _d(j['r'] ?? 0)
+    ..clock = _d(j['c'] ?? 0)
+    ..sticky = _d(j['sy'] ?? 0)
+    ..hound = j['hd'] as bool? ?? false
+    ..known = j['k'] as bool? ?? false
     ..strong = j['big'] as bool? ?? false
     ..angry = j['an'] as bool? ?? false;
 }
@@ -121,14 +177,21 @@ class Enemy {
 double _d(Object? v) => (v as num).toDouble();
 
 class Shot {
-  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false});
+  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false, this.bounce = 0});
 
   double x, y, vx, vy;
   int pierce;
 
   /// One of the outer balls of a scatter gun: it hurts, but it neither makes
   /// nor breaks a headshot streak.
-  final bool side;
+  bool side;
+
+  /// How often it may still jump on, and what is left of its strength.
+  int bounce;
+  double power = 1;
+
+  /// It has just changed its way and stands where it struck.
+  bool turned = false;
   final Set<int> hit = {};
   bool gone = false;
 }
@@ -140,20 +203,25 @@ class Chest {
   final bool golden;
 }
 
-/// A boulder on its way to the hero.
+/// A boulder on its way to the hero, or the small stone of a slinger.
 class Rock {
-  Rock(this.x, this.y, this.vx, this.vy);
+  Rock(this.x, this.y, this.vx, this.vy, {this.small = false}) : hp = small ? 0.5 : rockHp;
 
-  double x, y, vx, vy, hp = rockHp, t = 0;
+  final bool small;
+  double x, y, vx, vy, hp, t = 0;
+  double get r => small ? stoneR : rockR;
 }
 
-/// Something his falcon or net will do in a moment.
+/// Who comes to his help: every hero has at most one of them.
+enum Helper { falcon, net, hound }
+
+/// Something his falcon, net or dog will do in a moment.
 class _Soon {
-  _Soon(this.t, this.uid, this.net);
+  _Soon(this.t, this.uid, this.helper);
 
   double t;
   final int uid;
-  final bool net;
+  final Helper helper;
 }
 
 /// Everything one run needs to know about the player's permanent progress.
@@ -180,6 +248,9 @@ class Loadout {
   /// In a duel every hero is equally strong: his looks count, his gift does not.
   final bool fair;
   bool _is(int h) => !fair && hero == h;
+
+  /// The animal or the net of his hero.
+  Helper? get helper => fair ? null : switch (hero) { falconer => Helper.falcon, nokhatha => Helper.net, hunter => Helper.hound, _ => null };
 
   Loadout wearing({required int arm, required int hero, required int outfit}) =>
       Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn, fair: fair);
@@ -287,7 +358,7 @@ class Sim {
 
   /// Bosses beaten on the endless road, and how often he has been in this world.
   int lap = 0;
-  int get round => lap ~/ eras.length + 1;
+  int get round => lap ~/ roundLaps + 1;
   double gold = 0, xp = 0, xpNeed = firstLevelXp;
   int fired = 0, landed = 0;
   int level = 1, kills = 0, headshots = 0, headKills = 0, streak = 0, bestStreak = 0, bossKills = 0, secondWinds = 0;
@@ -333,7 +404,14 @@ class Sim {
 
   /// How high a leap, bob or wing beat carries an enemy right now. The drawing
   /// uses the same number, so the head is always exactly where it looks.
-  static double lift(Enemy e) => switch (e.def.motion) {
+  static double lift(Enemy e) {
+    var up = _stepLift(e);
+    if (e.def.trick == Trick.dig) up -= e.deep * e.def.h * 1.02;
+    if (e.def.trick == Trick.pounce && e.rush > 0 && !e.warning) up += pounceLeap * 4 * (e.rush / pounceRun) * (1 - e.rush / pounceRun);
+    return up;
+  }
+
+  static double _stepLift(Enemy e) => switch (e.def.motion) {
         Motion.bound => 15 * exact.sin(math.pi * ((e.step / 0.62 + e.seed) % 1)),
         Motion.trot => 3.5 * exact.sin(math.pi * ((e.step / 0.42 + e.seed) % 1)),
         Motion.run => 6 * exact.sin(math.pi * ((e.step / 0.36 + e.seed) % 1)),
@@ -344,7 +422,7 @@ class Sim {
             return t <= 0 ? 0.0 : e.def.leap * 4 * t * (1 - t);
           }(),
         Motion.stomp => e.def.isBoss ? 0 : 3 * exact.sin(math.pi * ((e.step / stompEvery(e)) % 1)),
-        Motion.skitter => 0,
+        Motion.skitter || Motion.slither => 0,
       };
 
   /// 0-1 through one jump: first he crouches, then he is in the air.
@@ -436,6 +514,7 @@ class Sim {
       _moveRocks(dt);
       _help(dt);
     }
+    _bringBorn();
     _moveChests(dt);
     final beaten = endless ? loadout.bestRoad > 20 && metres > loadout.bestRoad : stage == null && loadout.best > 0.02 && progress > loadout.best;
     if (!passedBest && beaten) {
@@ -466,6 +545,11 @@ class Sim {
       stun -= dt;
       return;
     }
+    if (_again > 0 && (_againIn -= dt) <= 0) {
+      _again--;
+      _againIn += burstGap;
+      _fire(more: true);
+    }
     reload += fireRate * dt;
     bool passed(double t) => before < t && reload >= t;
     if (arm.isBow) {
@@ -482,8 +566,16 @@ class Sim {
     }
   }
 
-  void _fire() {
+  /// Shots of the double barrel that still follow the first one.
+  int _again = 0;
+  double _againIn = 0;
+
+  void _fire({bool more = false}) {
     sinceShot = 0;
+    if (!more && arm.burst > 1) {
+      _again = arm.burst - 1;
+      _againIn = burstGap;
+    }
     if (duel) {
       final t = tape, n = aims.length, step = t == null || t.isEmpty ? aimStep(aim) : t[math.min(n, t.length - 1)];
       aims.add(step);
@@ -497,7 +589,7 @@ class Sim {
       final mid = aim + (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * 0.085;
       for (var k = 0; k < w.pellets; k++) {
         final a = mid + (k == 0 ? 0 : (k.isOdd ? 1 : -1) * ((k + 1) ~/ 2) * pelletSpread);
-        shots.add(Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, w.pierce + power(Power.pierce), side: k > 0));
+        shots.add(Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, w.pierce + power(Power.pierce), side: k > 0, bounce: w.bounce));
       }
     }
     events.add(SimEvent(Ev.shot, x: x, y: y, angle: aim));
@@ -516,7 +608,30 @@ class Sim {
       ..maxShield = def.shield * hp
       ..strong = strong;
     if (def.charges) e.act = 0.8;
+    if (def.trick == Trick.sling) e.act = slingWind + 0.9;
+    if (def.trick == Trick.pounce) e.act = 2.4;
+    if (def.trick == Trick.swoop) e.act = 0;
+    // not all of them dig or roll at the same moment
+    e.clock = e.seed * 1.4;
     foes.add(e);
+  }
+
+  /// Those who go on where another one was beaten.
+  final List<(EnemyDef, Enemy)> _born = [];
+
+  void _bringBorn() {
+    if (_born.isEmpty) return;
+    for (final (i, (def, from)) in _born.indexed) {
+      final hp = def.hp * from.maxHp / from.def.hp / (from.strong ? strongHp : 1), two = from.def.leaves.length > 1;
+      final e = Enemy(def, from.x + (two ? (i.isEven ? -0.24 : 0.3) * from.def.w : 0), 0, hp, hp, _uid++, hitRng.next())
+        ..shield = def.shield * hp
+        ..maxShield = def.shield * hp
+        ..slow = 0.45
+        ..shove = two ? 16 : 26;
+      foes.add(e);
+      events.add(SimEvent(Ev.leave, x: e.x, y: enemyBase(e), id: def.id, foe: e));
+    }
+    _born.clear();
   }
 
   /// The enemies of a level: a new one alone at first, then all of them, near
@@ -625,8 +740,14 @@ class Sim {
 
   void _moveFoes(double dt) {
     final storm = 1 - 0.12 * power(Power.sandstorm);
+    final led = foes.any((e) => e.def.trick == Trick.banner && e.x < stageW);
     for (final e in foes) {
       var v = e.def.speed * enemySpeedScale * storm * lapSpeed(lap);
+      if (led && !e.def.isBoss && e.def.trick != Trick.banner) v *= bannerPace;
+      if (e.sticky > 0) {
+        e.sticky -= dt;
+        v *= stickySpeed;
+      }
       if (e.slow > 0) {
         e.slow -= dt;
         v *= 0.3;
@@ -634,6 +755,9 @@ class Sim {
       if (e.net > 0) {
         e.net -= dt;
         v = 0;
+        if (e.net <= 0) e.hound = false;
+      } else if (e.def.trick != Trick.none) {
+        v *= _trick(e, dt);
       }
       if (e.def.charges && (stage != null || round > 1)) v *= _charge(e, dt);
       if (e.def.motion == Motion.hop && e.net <= 0) v *= hopAt(e) < hopRest ? 0.15 : 1.55;
@@ -652,8 +776,9 @@ class Sim {
       }
       if (e.def.flies) {
         final near = ((e.x - 170) / 620).clamp(0.0, 1.0);
-        final target = 34 + (e.def.h < 42 ? 4 : 0) + (120 + 55 * e.seed) * near * near;
-        e.alt += (target - e.alt) * math.min(1, dt * 1.6);
+        final high = e.def.trick == Trick.swoop && (e.warning || e.rush <= 0 && e.x > swoopFrom);
+        final target = high ? swoopHigh + 20 * e.seed : math.max(34, e.def.sway + 4) + (e.def.h < 42 ? 4 : 0) + (120 + 55 * e.seed) * near * near;
+        e.alt += (target - e.alt) * math.min(1, dt * (e.def.trick == Trick.swoop && e.rush > 0 ? 2.6 : 1.6));
       }
       if (e.sting > 0) {
         e.sting -= dt;
@@ -703,6 +828,75 @@ class Sim {
     return 1;
   }
 
+  /// What the enemies of the later worlds do on their way, and how fast they walk
+  /// meanwhile, as a share of their own speed.
+  double _trick(Enemy e, double dt) {
+    if (e.x > stageW - 20) return 1;
+    switch (e.def.trick) {
+      case Trick.dig:
+        final before = e.hidden;
+        // close to him it stays on the sand
+        if (e.deep > 0 || e.front > heroX + digNear) e.clock += dt;
+        if (e.hidden != before) events.add(SimEvent(Ev.dig, x: e.x, y: groundAt(e.x), value: e.hidden ? 1 : 0, id: e.def.id, foe: e));
+        return e.hidden ? digSpeed : 1;
+      case Trick.roll:
+        final before = e.rolled;
+        if (before || e.front > heroX + rollNear) e.clock += dt;
+        if (e.rolled != before) events.add(SimEvent(Ev.roll, x: e.x, y: groundAt(e.x), value: e.rolled ? 1 : 0, id: e.def.id, foe: e));
+        return e.rolled ? rollSpeed : 1;
+      case Trick.swoop:
+        if (e.rush > 0) {
+          final warned = e.warning;
+          e.rush -= dt;
+          if (warned && !e.warning) events.add(SimEvent(Ev.charge, x: e.x, id: e.def.id, foe: e));
+          return e.warning ? 0.12 : swoopSpeed;
+        }
+        e.act -= dt;
+        if (e.x > swoopFrom || e.act > 0 || e.front < heroX + 220) return 1;
+        e.rush = swoopWarn + swoopRun;
+        events.add(SimEvent(Ev.warn, x: e.x, y: enemyBase(e) + e.def.h, id: e.def.id, foe: e));
+        return 0.12;
+      case Trick.pounce:
+        if (e.rush > 0) {
+          final warned = e.warning;
+          e.rush -= dt;
+          if (warned && !e.warning) events.add(SimEvent(Ev.charge, x: e.x, id: e.def.id, foe: e));
+          if (e.rush <= 0) {
+            e.act = pounceEvery * (e.angry ? angryPace : 1) * lapGap(lap);
+            events.add(SimEvent(Ev.stomp, x: e.x, y: groundAt(e.x), value: 1));
+          }
+          return e.warning ? 0 : pounceSpeed;
+        }
+        e.act -= dt;
+        if (e.act > 0 || e.front < heroX + pounceNear) return 1;
+        e.rush = pounceWarn + pounceRun;
+        events.add(SimEvent(Ev.warn, x: e.x, y: enemyBase(e) + e.def.h, id: e.def.id, foe: e));
+        return 0;
+      case Trick.sling:
+        if (e.x > slingFrom) return 1;
+        if (e.front < heroX + slingNear) {
+          e.act = slingWind + 0.1; // too close for the sling: he only walks
+          return 1;
+        }
+        final before = e.act;
+        e.act -= dt;
+        if (before >= slingWind && e.act < slingWind) events.add(SimEvent(Ev.sling, x: e.x, y: enemyBase(e) + e.def.h, id: e.def.id, foe: e));
+        if (e.act <= 0) {
+          e.act = slingEvery;
+          _throw(e.x - e.def.w * 0.1, enemyBase(e) + e.def.h * 0.95, stoneFlight, small: true, id: e.def.id);
+        }
+        return before < slingWind ? 0 : 1;
+      case Trick.banner || Trick.none:
+        return 1;
+    }
+  }
+
+  void _throw(double x, double y, double time, {bool small = false, required String id}) {
+    final ty = groundAt(heroX) + 45;
+    rocks.add(Rock(x, y, (heroX + 8 - x) / time, (ty - y) / time + rockGravity * time / 2, small: small));
+    events.add(SimEvent(Ev.rock, x: x, y: y, id: id));
+  }
+
   // ---- bosses ----
 
   void _bossActs(double dt) {
@@ -713,6 +907,7 @@ class Sim {
       b.act = math.min(b.act, 1.5);
       events.add(SimEvent(Ev.angry, x: b.x, y: enemyBase(b) + b.def.h, id: b.def.id, foe: b));
     }
+    if (b.def.trick == Trick.pounce) return; // he comes himself, see [_trick]
     final before = b.act, pace = b.angry ? angryPace : 1.0;
     b.act -= dt;
     if (!b.def.throws) {
@@ -732,9 +927,10 @@ class Sim {
     if (b.act > 0) return;
     b.act = throwEvery * lapGap(lap) * pace;
     final (x, y) = rockAt(b);
-    final ty = groundAt(heroX) + 45;
-    rocks.add(Rock(x, y, (heroX + 8 - x) / rockFlight, (ty - y) / rockFlight + rockGravity * rockFlight / 2));
-    events.add(SimEvent(Ev.rock, x: x, y: y, id: b.def.id));
+    // the smaller stones come down after the boulder, so he can shoot them all
+    for (var i = 0; i < b.def.boulders(angry: b.angry); i++) {
+      _throw(x, y, rockFlight + 0.55 * i, small: i > 0, id: b.def.id);
+    }
   }
 
   /// Where a giant holds his boulder.
@@ -749,10 +945,10 @@ class Sim {
       if (r.x > heroX + 14 && r.y > groundAt(r.x)) continue;
       r.hp = 0;
       if (!loadout.invincible) {
-        stun = stunTime * (1 - loadout.worn.calm);
-        reload = 0;
+        stun = math.max(stun, stunTime * (r.small ? stoneStun : 1) * (1 - loadout.worn.calm));
+        if (!r.small) reload = 0;
       }
-      events.add(SimEvent(Ev.rockLand, x: r.x, y: r.y));
+      events.add(SimEvent(Ev.rockLand, x: r.x, y: r.y, value: r.small ? 0 : 1));
     }
     rocks.removeWhere((r) => r.hp <= 0);
   }
@@ -764,37 +960,46 @@ class Sim {
       h.t -= dt;
       if (h.t > 0) continue;
       for (final e in foes) {
-        if (e.uid != h.uid || e.dead) continue;
-        if (h.net) {
+        if (e.uid != h.uid || e.dead || e.hidden) continue;
+        if (h.helper == Helper.net) {
           e.net = e.def.isBoss ? netHoldBoss : netHold;
-        } else {
-          final hurt = falconHit * weaponMul(loadout.weapon);
-          e.flash = hitFlash;
-          e.slow = 0.5;
-          events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: hurt, id: 'falcon', foe: e));
-          _hurt(e, hurt);
+          continue;
         }
+        final dog = h.helper == Helper.hound, hurt = (dog ? houndHit : falconHit) * weaponMul(loadout.weapon);
+        e.flash = hitFlash;
+        if (dog) {
+          e.net = e.def.isBoss ? houndHoldBoss : houndHold;
+          e.hound = true;
+        } else {
+          e.slow = 0.5;
+        }
+        events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: hurt, id: h.helper.name, foe: e));
+        _hurt(e, hurt);
       }
       if (phase != Phase.running) return;
     }
     _soon.removeWhere((h) => h.t <= 0);
     foes.removeWhere((e) => e.dead);
-    if (!loadout._is(falconer) && !loadout._is(nokhatha)) return;
+    final helper = loadout.helper;
+    if (helper == null) return;
     helpIn -= dt;
     if (helpIn > 0) return;
-    final net = loadout.hero == nokhatha;
+    final net = helper == Helper.net, dog = helper == Helper.hound;
     Enemy? best;
     for (final e in foes) {
-      if (e.x > stageW - 60 || (net && (e.front > heroX + netRange || e.net > 0))) continue;
+      if (e.x > stageW - 60 || e.hidden || (net && (e.front > heroX + netRange || e.net > 0)) || (dog && (e.def.flies || e.front > heroX + houndRange || e.net > 0))) continue;
       // the falcon likes birds best, then whoever is closest
-      bool first(Enemy a, Enemy b) => !net && a.def.flies != b.def.flies ? a.def.flies : a.front < b.front;
+      bool first(Enemy a, Enemy b) => helper == Helper.falcon && a.def.flies != b.def.flies ? a.def.flies : a.front < b.front;
       if (best == null || first(e, best)) best = e;
     }
     if (best == null) return;
-    helpIn = net ? netEvery : falconEvery;
-    _soon.add(_Soon(net ? netFlight : falconFlight, best.uid, net));
-    events.add(SimEvent(net ? Ev.net : Ev.falcon, x: best.x, y: enemyBase(best) + best.def.h * 0.6, foe: best));
+    helpIn = net ? netEvery : (dog ? houndEvery : falconEvery);
+    _soon.add(_Soon(net ? netFlight : (dog ? houndTime(best.front) : falconFlight), best.uid, helper));
+    events.add(SimEvent(net ? Ev.net : (dog ? Ev.hound : Ev.falcon), x: best.x, y: enemyBase(best) + best.def.h * 0.6, foe: best));
   }
+
+  /// How long the dog runs to somebody at [x].
+  static double houndTime(double x) => math.max(0.15, (x - heroX) / houndSpeed);
 
   static double stompEvery(Enemy e) => e.def.isBoss ? 0.95 : 0.62;
 
@@ -814,13 +1019,17 @@ class Sim {
       final nx = s.x + s.vx * dt, ny = s.y + s.vy * dt;
       if (phase == Phase.running) _sweep(s, nx, ny); // never past the edge of the screen: no unseen kills
       if (s.gone) continue;
+      if (s.turned) {
+        s.turned = false;
+        continue;
+      }
       s.x = nx;
       s.y = ny;
       final g = groundAt(s.x);
       if (s.y < g) {
         s.gone = true;
         events.add(SimEvent(Ev.stuck, x: s.x, y: g, angle: exact.atan2(s.vy, s.vx)));
-      } else if (s.x >= stageW || s.y > 700) {
+      } else if (s.x >= stageW || s.y > 700 || s.x < heroX - 60) {
         s.gone = true;
       }
     }
@@ -829,13 +1038,13 @@ class Sim {
 
   void _sweep(Shot s, double nx, double ny) {
     for (final r in rocks) {
-      if (r.hp <= 0 || _circle(s.x, s.y, nx, ny, r.x, r.y, rockR) == null) continue;
+      if (r.hp <= 0 || _circle(s.x, s.y, nx, ny, r.x, r.y, r.r) == null) continue;
       r.hp -= arm.pellets > 1 ? 0.7 : (arm.damage > 1.4 ? 2 : 1);
       s.gone = true;
       if (r.hp > 0) {
         events.add(SimEvent(Ev.hit, x: r.x, y: r.y, id: 'rock'));
       } else {
-        final earned = !paid ? 0.0 : (3 * goldMul).roundToDouble();
+        final earned = !paid ? 0.0 : ((r.small ? 1 : 3) * goldMul).roundToDouble();
         gold += earned;
         events.add(SimEvent(Ev.rockBreak, x: r.x, y: r.y, value: earned));
       }
@@ -843,10 +1052,10 @@ class Sim {
     }
     final found = <(double, Enemy, bool)>[];
     for (final e in foes) {
-      if (e.dead || s.hit.contains(e.uid) || e.left > nx + 5) continue;
+      if (e.dead || e.hidden || s.hit.contains(e.uid) || e.left > nx + 5) continue;
       final (hx, hy) = headOf(e);
       if (hx > stageW - 12) continue; // not on the screen yet
-      final head = _circle(s.x, s.y, nx, ny, hx, hy, e.def.headR);
+      final ball = e.rolled, head = ball ? null : _circle(s.x, s.y, nx, ny, hx, hy, e.def.headR);
       final base = enemyBase(e), b = e.def.box, w = e.def.w, h = e.def.h;
       final body = _box(s.x, s.y, nx, ny, e.left + b.$1 * w, base + (1 - b.$4) * h, e.left + b.$3 * w, base + (1 - b.$2) * h);
       if (head == null && body == null) continue;
@@ -856,30 +1065,59 @@ class Sim {
       final ux = (nx - s.x) / len, uy = (ny - s.y) / len;
       final t0 = body ?? head!;
       final px = s.x + (nx - s.x) * t0, py = s.y + (ny - s.y) * t0;
-      final onHead = head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null;
+      final onHead = !ball && (head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null);
       found.add((math.min(head ?? 9, body ?? 9), e, onHead));
     }
     found.sort((a, b) => a.$1.compareTo(b.$1));
     for (final (t, e, head) in found) {
       _strike(s, e, head, s.x + (nx - s.x) * t, s.y + (ny - s.y) * t);
       if (s.pierce <= 0) {
-        s.gone = true;
+        s.gone = !_bounce(s, e, s.x + (nx - s.x) * t, s.y + (ny - s.y) * t);
         return;
       }
       s.pierce--;
     }
   }
 
+  /// A shot of the star bow jumps on to the closest enemy it has not hit yet.
+  /// Such a hit neither makes nor breaks a headshot streak.
+  bool _bounce(Shot s, Enemy from, double x, double y) {
+    if (s.bounce <= 0) return false;
+    Enemy? best;
+    double far(Enemy e) => (e.x - x) * (e.x - x) + (enemyBase(e) + e.def.h / 2 - y) * (enemyBase(e) + e.def.h / 2 - y);
+    for (final e in foes) {
+      if (e.dead || e.hidden || s.hit.contains(e.uid) || e.x > stageW - 20 || far(e) > bounceRange * bounceRange) continue;
+      if (best == null || far(e) < far(best)) best = e;
+    }
+    if (best == null) return false;
+    final a = exact.atan2(enemyBase(best) + best.def.h * 0.55 - y, best.x - x);
+    s
+      ..x = x
+      ..y = y
+      ..vx = exact.cos(a) * arm.speed
+      ..vy = exact.sin(a) * arm.speed
+      ..bounce = s.bounce - 1
+      ..power = s.power * bounceLeft
+      ..side = true
+      ..turned = true;
+    events.add(SimEvent(Ev.bounce, x: x, y: y, angle: a, foe: best));
+    return true;
+  }
+
   void _strike(Shot s, Enemy e, bool head, double x, double y) {
     s.hit.add(e.uid);
     landed++;
-    var dmg = damage;
+    var dmg = damage * s.power;
+    if (loadout._is(tracker) && !e.known) dmg *= trackerFirst;
+    e.known = true;
+    if (e.rolled) dmg *= rollHurt;
+    if (arm.sticky > 0) e.sticky = math.max(e.sticky, arm.sticky * (e.def.isBoss ? 0.4 : 1));
     if (head) {
       dmg *= loadout.headMul(power(Power.marksman));
       // a headshot stops a charge
       if (e.rush > 0) {
         e.rush = 0;
-        e.act = chargeEvery;
+        e.act = e.def.trick == Trick.pounce ? pounceEvery : (e.def.trick == Trick.swoop ? 2 : chargeEvery);
       }
       if (!s.side) {
         headshots++;
@@ -900,19 +1138,21 @@ class Sim {
     e.slow = 0.12;
     e.flash = hitFlash;
     final heavy = 1 + 1.3 * power(Power.heavy);
-    e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy;
+    e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy * arm.push;
     if (!head && e.shield > 0) {
       e.shield -= dmg;
       events.add(SimEvent(e.shield > 0 ? Ev.clang : Ev.shieldBreak, x: x, y: y, foe: e));
       if (arm.splash <= 0) return;
       dmg = 0;
+    } else if (e.rolled) {
+      events.add(SimEvent(Ev.clang, x: x, y: y, foe: e));
     } else {
       events.add(SimEvent(Ev.hit, x: x, y: y, value: dmg, head: head, crit: crit, id: e.def.id, foe: e));
     }
     if (arm.splash > 0) {
       events.add(SimEvent(Ev.splash, x: x, y: y));
       for (final o in foes) {
-        if (o == e || o.dead || (o.x - x).abs() > splashRange + o.def.w / 2 || (enemyBase(o) + o.def.h / 2 - y).abs() > splashRange + o.def.h / 2) continue;
+        if (o == e || o.dead || o.hidden || (o.x - x).abs() > splashRange + o.def.w / 2 || (enemyBase(o) + o.def.h / 2 - y).abs() > splashRange + o.def.h / 2) continue;
         o.flash = hitFlash;
         _hurt(o, damage * arm.splash);
       }
@@ -934,7 +1174,10 @@ class Sim {
     if (head) headKills++;
     final won = duel ? (e.def.points * (head ? 2 : 1) * streakMul).round() : 0;
     points += won;
-    felled[e.def.id] = (felled[e.def.id] ?? 0) + 1;
+    felled[e.def.page] = (felled[e.def.page] ?? 0) + 1;
+    for (final id in e.def.leaves) {
+      _born.add((enemies[id]!, e));
+    }
     final earned = !paid ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul * (e.strong ? strongGold : 1)).round()).toDouble();
     gold += earned;
     xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold)) * (1 + loadout.worn.xp);

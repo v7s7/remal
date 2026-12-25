@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
 import 'collection.dart';
+import '../game/art.dart';
 import 'kit.dart';
 
 /// His result as a picture for friends. He sees it before it goes out, then
@@ -100,7 +101,7 @@ class ShareCard extends StatelessWidget {
       width: side,
       height: side,
       child: Stack(fit: StackFit.expand, children: [
-        Pic(const ['bg_desert', 'bg_coast', 'bg_mountain'][sim.era.id], fit: BoxFit.cover, align: const Alignment(0.2, 1)),
+        Pic(Art.painting(sim.era.id), fit: BoxFit.cover, align: const Alignment(0.2, 1)),
         // dark at the top and at the bottom, so the words can be read
         const DecoratedBox(
           decoration: BoxDecoration(

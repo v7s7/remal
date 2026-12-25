@@ -1,5 +1,5 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel, pause, friends)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel, pause, friends)
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/art_data.g.dart';
@@ -25,15 +25,15 @@ import '../test/support/lists.dart';
 const _set = String.fromEnvironment('SET', defaultValue: 'run');
 
 void main() {
-  if (_set == 'run') {
-    for (final era in [0, 1, 2]) {
+  if (_set == 'run' || _set == 'later') {
+    for (final era in _set == 'run' ? [0, 1, 2] : [3, 4, 5]) {
       testWidgets('run $era', (t) async {
         final p = await Player.open(t, bot: 0.75, setup: (p) {
           p.lang = era == 1 ? 'en' : 'ar';
           p.wins.fillRange(0, era, 1);
           p.era = era;
           p.best[era] = 0.62;
-          p.grant(arm: [1, 4, 6][era], hero: [0, 2, 4][era], outfit: [0, 1, 0][era]);
+          p.grant(arm: [1, 4, 6, 8, 10, 11][era], hero: [0, 2, 4, 5, 6, 5][era], outfit: [0, 1, 0, 0, 1, 2][era]);
           p.levels[Upgrade.weapon] = 13 + 4 * era;
           p.levels[Upgrade.rate] = 12;
           p.reach(era * levelsPerWorld + 9, step: 4);
@@ -60,6 +60,50 @@ void main() {
         await p.run(4);
         await p.shot('run${era}_result');
         debugPrint('era $era ${sim.phase} ${(sim.distance * 100).round()}% kills ${sim.kills} heads ${sim.headshots} streak ${sim.bestStreak}');
+        await p.close();
+      });
+    }
+  }
+
+  // the enemies of the later worlds, one at a time, and the new weapons and heroes
+  if (_set == 'tricks') {
+    for (final (name, id, x, arm, hero, every) in [
+      ('dig', 'dhabb', 640.0, 8, 0, 0.42), ('king', 'king_dhabb', 640.0, 8, 0, 0.42), ('swoop', 'owl', 620.0, 9, 6, 0.3), ('sling', 'slinger', 560.0, 9, 6, 0.33), //
+      ('flag', 'bearer', 600.0, 0, 6, 0.3), ('roll', 'porcupine', 560.0, 10, 5, 0.4), ('leap', 'king_leopard', 600.0, 10, 5, 0.17), ('volcano', 'volcano', 620.0, 11, 5, 0.5), //
+      ('rider', 'rider', 520.0, 11, 6, 0.25), ('stone', 'basalt', 520.0, 11, 6, 0.25), ('dog', 'marine', 470.0, 1, 5, 0.17), ('viper', 'viper', 560.0, 0, 5, 0.1), //
+    ]) {
+      testWidgets('trick $name', (t) async {
+        final era = eras.indexWhere((e) => [e.weak, e.medium, e.tank, e.flyer, e.boss, e.jumper, e.shielded].contains(id));
+        final p = await Player.open(t, setup: (p) => p
+          ..wins.fillRange(0, eras.length, 1)
+          ..era = era
+          ..grant(arm: arm, hero: hero)
+          ..levels[Upgrade.weapon] = 12
+          ..reach(era * levelsPerWorld + 9));
+        p.app.newRun(seed: 5);
+        await p.run(0.4);
+        final sim = p.app.sim!;
+        while (sim.phase == Phase.choosing) {
+          sim.choose(sim.offer.first);
+        }
+        sim
+          ..spawnIn = 999
+          ..helpIn = name == 'dog' ? 0.3 : 99
+          ..aim = 1.0;
+        await p.run(4, until: () => sim.phase == Phase.running);
+        final d = enemies[id]!, fall = name == 'rider' || name == 'stone', e = Enemy(d, x, d.flies ? 200 : 0, fall ? 1 : 900, 900, 901, 0.0)
+          ..act = 0.3
+          ..clock = name == 'roll' ? 1.9 : (d.trick == Trick.dig ? 1.8 : 0);
+        sim.foes.add(e);
+        if (name == 'flag') sim.foes.addAll([Enemy(enemies['mongoose']!, 500, 0, 900, 900, 902, 0.3), Enemy(enemies['caracal']!, 700, 0, 900, 900, 903, 0.6)]);
+        await p.run(0.1);
+        for (var i = 0; i < 9; i++) {
+          sim.xp = -999;
+          if (fall && i == 1) sim.shots.add(Shot(e.x - 60, sim.enemyBase(e) + d.h * 0.4, 1500, 0, 0));
+          if ((name == 'sling' || name == 'swoop') && i == 2) sim.shots.add(Shot(e.x - 60, sim.enemyBase(e) + d.h * 0.5, 1500, 0, 0));
+          await p.shot('trick_${name}_$i');
+          await p.run(every);
+        }
         await p.close();
       });
     }

@@ -54,9 +54,12 @@ class S {
   String eraName(int e) => switch (e) {
         0 => _t('Desert Raids', 'غارات الصحراء'),
         1 => _t('The Pearl Coast', 'ساحل اللؤلؤ'),
-        _ => _t('Sarawat Heights', 'قمم السروات'),
+        2 => _t('Sarawat Heights', 'قمم السروات'),
+        3 => _t('Empty Quarter Night', 'ليل الربع الخالي'),
+        4 => _t('The Rains of Dhofar', 'خريف ظفار'),
+        _ => _t('The Black Harrat', 'الحرّة السوداء'),
       };
-  String eraNumber(int e) => _t('Era ${const ['I', 'II', 'III'][e]}', const ['العصر الأول', 'العصر الثاني', 'العصر الثالث'][e]);
+  String eraNumber(int e) => _t('Era ${const ['I', 'II', 'III', 'IV', 'V', 'VI'][e]}', const ['العصر الأول', 'العصر الثاني', 'العصر الثالث', 'العصر الرابع', 'العصر الخامس', 'العصر السادس'][e]);
   String get nextWorld => _t('Next world', 'العالم التالي');
   String get previousWorld => _t('Previous world', 'العالم السابق');
   String get road => _t('Endless Road', 'الطريق بلا نهاية');
@@ -100,6 +103,10 @@ class S {
         _t('Long musket', 'البندقية الطويلة'),
         _t('Silver scatter musket', 'البندقية الفضية'),
         _t('Ornate musket', 'البندقية المزخرفة'),
+        _t('Meteorite bow', 'قوس النيزك'),
+        _t('Frankincense bow', 'قوس اللبان'),
+        _t('Double barrel', 'البندقية المزدوجة'),
+        _t('Thunder gun', 'بندقية الرعد'),
       ][i];
 
   String weaponText(int i) => [
@@ -111,6 +118,10 @@ class S {
         _t('Very strong, very slow, and goes through one enemy', 'قوية جدًّا وبطيئة، وتخترق عدوًّا'),
         _t('Three balls at once, best up close', 'ثلاث كرات معًا، والأفضل عن قرب'),
         _t('Also hurts everyone next to the target', 'تصيب أيضًا من حول الهدف'),
+        _t('Every arrow jumps on to two more enemies', 'كل سهم يقفز إلى عدوّين آخرين'),
+        _t('Its resin slows down everyone it hits', 'صمغه يبطئ كل من يصيبه'),
+        _t('Two quick shots, one after the other', 'طلقتان سريعتان متتاليتان'),
+        _t('Pushes enemies back, and goes through two', 'تدفع الأعداء للوراء، وتخترق عدوّين'),
       ][i];
 
   String get newWeapon => _t('NEW WEAPON!', 'سلاح جديد!');
@@ -125,6 +136,8 @@ class S {
         _t('The Nokhatha', 'النوخذة'),
         _t('The Tower Guard', 'حارس البرج'),
         _t('The Knight', 'الفارس'),
+        _t('The Hunter', 'الصيّاد'),
+        _t('The Tracker', 'قصّاص الأثر'),
       ][i];
 
   String heroText(int i) => [
@@ -133,6 +146,8 @@ class S {
         _t('His net holds a near enemy every 9 seconds, and he earns +15% gold', 'شبكته تمسك عدوًّا قريبًا كل 9 ثوانٍ، ويكسب +15% ذهبًا'),
         _t('Starts with one Second Wind, but shoots 8% slower', 'يبدأ بنَفَس ثانٍ، لكن رميه أبطأ بنسبة 8%'),
         _t('His headshots do +0.6× damage', 'إصابته للرأس أقوى بمقدار 0.6×'),
+        _t('His Saluki holds an enemy every 8 seconds', 'كلبه السلوقي يمسك عدوًّا كل 8 ثوانٍ'),
+        _t('His first hit on every enemy is 1.8× as strong', 'أول إصابة له لكل عدو أقوى 1.8×'),
       ][i];
 
   String get opened => _t('Now open', 'فُتح لك');
@@ -160,6 +175,30 @@ class S {
         'big_ibex' => _t('Great Ibex', 'الوعل العملاق'),
         'big_brute' => _t('Giant Clubman', 'العملاق صاحب الهراوة'),
         'big_bear' => _t('Great Bear', 'الدب العملاق'),
+        'viper' => _t('Horned Viper', 'الأفعى المقرّنة'),
+        'jerboa' => _t('Jerboa', 'الجربوع'),
+        'dhabb' => _t('Dhabb Lizard', 'الضب'),
+        'owl' => _t('Desert Owl', 'البومة'),
+        'rider' => _t('Camel Rider', 'راكب الذلول'),
+        'raider' => _t('Raider', 'قاطع الطريق'),
+        'big_viper' => _t('Giant Viper', 'الأفعى العملاقة'),
+        'king_dhabb' => _t('King of the Dhabbs', 'ملك الضبّان'),
+        'mongoose' => _t('Mongoose', 'النمس'),
+        'slinger' => _t('Slinger', 'رامي المقلاع'),
+        'stork' => _t('Stork', 'اللقلق'),
+        'caracal' => _t('Caracal', 'الوشق'),
+        'bearer' => _t('Flag Bearer', 'حامل الراية'),
+        'bull' => _t('Mountain Bull', 'الثور'),
+        'big_bull' => _t('Great Bull', 'الثور العملاق'),
+        'king_leopard' => _t('King of the Leopards', 'ملك النمور'),
+        'beetle' => _t('Armoured Beetle', 'الخنفساء'),
+        'porcupine' => _t('Porcupine', 'النيص'),
+        'eagle' => _t('Armoured Eagle', 'العُقاب المدرّعة'),
+        'basalt' || 'basalt_s' => _t('Basalt Man', 'رجل البازلت'),
+        'big_basalt' => _t('Basalt Giant', 'عملاق البازلت'),
+        'oryx' => _t('Oryx', 'المها'),
+        'smith' => _t('The Smith', 'الحدّاد'),
+        'volcano' => _t('Volcano Giant', 'عملاق البركان'),
         _ => _t('Crow', 'الغراب'),
       };
 
@@ -171,22 +210,38 @@ class S {
         'crow' => _t('Up and down in the air', 'يعلو ويهبط في الهواء'),
         'vulture' => _t('It dives and climbs', 'ينقضّ ثم يرتفع'),
         'locust' => _t('It jumps! Shoot when it lands', 'تقفز! أصبها حين تنزل'),
-        'crab' || 'baboon' => _t('It jumps! Shoot when it lands', 'يقفز! أصبه حين ينزل'),
-        'ibex' || 'bear' || 'big_ibex' || 'big_bear' => _t('It stops, then charges. Shoot the head!', 'يتوقف ثم يهجم، أصب رأسه!'),
-        'corsair' => _t('He runs straight at you', 'يركض نحوك مباشرة'),
+        'crab' || 'baboon' || 'jerboa' => _t('It jumps! Shoot when it lands', 'يقفز! أصبه حين ينزل'),
+        'caracal' => _t('It jumps very high! Shoot when it lands', 'يقفز عاليًا جدًّا! أصبه حين ينزل'),
+        'ibex' || 'bear' || 'big_ibex' || 'big_bear' || 'bull' || 'big_bull' || 'oryx' => _t('It stops, then charges. Shoot the head!', 'يتوقف ثم يهجم، أصب رأسه!'),
+        'big_viper' => _t('It stops, then charges. Shoot the head!', 'تتوقف ثم تهجم، أصب رأسها!'),
+        'corsair' || 'raider' => _t('He runs straight at you', 'يركض نحوك مباشرة'),
         'marine' => _t('Slow, but strong', 'بطيء لكنه قوي'),
-        'marine_s' || 'brute_s' || 'big_brute' => _t('A shield! Shoot over it, at the head', 'معه ترس! صوّب فوقه على الرأس'),
+        'marine_s' || 'brute_s' || 'big_brute' || 'smith' => _t('A shield! Shoot over it, at the head', 'معه ترس! صوّب فوقه على الرأس'),
         'brute' => _t('Many hits, or a few to the head', 'يحتاج إصابات كثيرة، أو قليلة في الرأس'),
         'jackal' => _t('They come in groups', 'تأتي في جماعات'),
         'wolf' => _t('Very fast', 'سريع جدًا'),
         'golem' || 'chief' => _t('Shoot the boulders out of the air', 'أصب الصخور وهي في الهواء'),
         'captain' => _t('He calls his men again and again', 'ينادي رجاله مرة بعد مرة'),
+        'viper' => _t('Low on the sand, and quick', 'تزحف على الرمل بسرعة'),
+        'dhabb' || 'king_dhabb' => _t('It digs in. Shoot when it comes up', 'يختفي تحت الرمل، أصبه حين يخرج'),
+        'owl' => _t('It waits in the air, then dives. Be quick!', 'تحوم ثم تنقضّ، أسرع!'),
+        'rider' => _t('Without his camel he goes on running', 'إذا سقط عن ذلوله أكمل راكضًا'),
+        'mongoose' => _t('They come in groups', 'يأتي في جماعات'),
+        'slinger' => _t('Shoot his stones out of the air', 'أصب أحجاره وهي في الهواء'),
+        'stork' => _t('Far up and down in the air', 'يعلو كثيرًا ويهبط'),
+        'bearer' => _t('Everyone is faster behind his flag. Beat him first!', 'الكل أسرع خلف رايته، اهزمه أولًا!'),
+        'king_leopard' => _t('A headshot stops his leap', 'إصابة رأسه توقف قفزته'),
+        'beetle' => _t('A hard shell! Aim at the head', 'درعها قوي! صوّب على رأسها'),
+        'eagle' => _t('Armour on its body! Aim at the head', 'درعها على جسمها! صوّب على رأسها'),
+        'porcupine' => _t('It rolls up. Shoot when it opens', 'يتكوّر على نفسه، أصبه حين يفتح'),
+        'basalt' || 'big_basalt' => _t('It breaks into two', 'ينكسر إلى اثنين'),
+        'volcano' => _t('A boulder, and stones after it. Shoot them down!', 'يرمي صخرة وبعدها أحجار، أصبها في الهواء'),
         _ => '',
       };
 
   // ---- the enemy book ----
 
-  String meetIn(String id, int level) => _t('Meet it in ${levelIn(level)}', '${const {'locust', 'kite', 'scorpion'}.contains(id) ? 'تلقاها' : 'تلقاه'} في ${levelIn(level)}');
+  String meetIn(String id, int level) => _t('Meet it in ${levelIn(level)}', '${const {'locust', 'kite', 'scorpion', 'viper', 'big_viper', 'owl', 'beetle', 'eagle'}.contains(id) ? 'تلقاها' : 'تلقاه'} في ${levelIn(level)}');
   String beatMore(int n) => _t('Beat $n more', 'اهزم $n بعد');
   String get angry => _t('He is angry!', 'لقد غضب!');
   String easier(int p) => _t('Next try: enemies $p% weaker', 'المحاولة القادمة: الأعداء أضعف $p%');
@@ -229,7 +284,10 @@ class S {
   String setName(int w) => switch (w) {
         0 => _t('Traveller', 'الرحّالة'),
         1 => _t('Pearl Diver', 'الغوّاص'),
-        _ => _t('Mountain Guard', 'حارس الجبل'),
+        2 => _t('Mountain Guard', 'حارس الجبل'),
+        3 => _t('Night Walker', 'ساري الليل'),
+        4 => _t('Incense Trader', 'تاجر اللبان'),
+        _ => _t('Master Smith', 'الحدّاد'),
       };
   String gearName(int i) => _t(
       '${setName(gear[i].world)} ${slotName(gear[i].slot).toLowerCase()}',
@@ -255,7 +313,10 @@ class S {
   String stuffName(int w) => switch (w) {
         0 => _t('Leather', 'جلد'),
         1 => _t('Pearls', 'لؤلؤ'),
-        _ => _t('Iron', 'حديد'),
+        2 => _t('Iron', 'حديد'),
+        3 => _t('Meteorite', 'نيزك'),
+        4 => _t('Frankincense', 'لبان'),
+        _ => _t('Obsidian', 'سبج'),
       };
   String gearWhere(int level) => _t('Win ${eraName(level ~/ 10)}, level ${level % 10 + 1}', 'اكسب ${eraName(level ~/ 10)}، المرحلة ${level % 10 + 1}');
   String step(int n) => _t('Step $n', 'الدرجة $n');
@@ -272,6 +333,7 @@ class S {
   String get bossOnRoad => _t('Defeat it to go on', 'اهزمه لتُكمل الطريق');
   String get shootRock => _t('Shoot the boulder!', 'أصب الصخرة قبل أن تصل!');
   String get callMen => _t('To me, men!', 'إليّ يا رجال!');
+  String get shootStone => _t('Shoot the stone!', 'أصب الحجر قبل أن يصل!');
 
   String get chooseTitle => _t('Choose a power', 'اختر قوة');
   String levelUp(int l) => _t('Power level $l', 'مستوى القوة $l');

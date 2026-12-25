@@ -12,6 +12,7 @@ import '../game/air.dart';
 import 'collection.dart';
 import 'duel.dart';
 import 'friends.dart';
+import '../game/art.dart';
 import 'kit.dart';
 import 'level_map.dart';
 import 'numbers.dart';
@@ -444,7 +445,7 @@ class _PlaceChooser extends StatelessWidget {
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 260),
                   child: Stack(key: ValueKey(page), fit: StackFit.expand, children: [
-                    Pic(const ['bg_desert', 'bg_coast', 'bg_mountain'][last], fit: BoxFit.cover, align: const Alignment(0.5, 0.3)),
+                    Pic(Art.painting(last), fit: BoxFit.cover, align: const Alignment(0.5, 0.3)),
                     PositionedDirectional(
                       end: road ? 10 : 12,
                       bottom: road ? 34 : -8,
