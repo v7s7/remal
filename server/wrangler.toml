@@ -7,6 +7,8 @@ compatibility_date = "2026-12-01"
 # who may sign the letters of a login (login.js). None of it is a secret: the ids are in every copy of the app
 [vars]
 APPLE_IDS = "com.rimal.rimal2"
+# the server's own id (Android asks for it) and the one of the iPhone app
+GOOGLE_IDS = "362898747847-uo7f4rolruaq67rsj1g8p30m3igvspv0.apps.googleusercontent.com,362898747847-icsne1j6v35esemrr9on5q6pcs23qark.apps.googleusercontent.com"
 
 # one answer asks the database several times: the server runs beside it
 [placement]
