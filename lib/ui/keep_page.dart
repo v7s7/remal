@@ -5,26 +5,88 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart' show AppleLogoPainte
 
 import '../app/app.dart';
 import '../app/cloud.dart';
+import '../app/share.dart';
 import '../app/sign_in.dart';
 import '../core/profile.dart';
 import 'kit.dart';
+import 'pages.dart';
 
-/// Behind the button in his profile: signing in, or what is saved, or the
+const _red = Color(0xFFB3261E);
+
+/// What went wrong, or that it takes a moment. An iPhone without an Apple
+/// account gets the way out, not a riddle.
+class _Note extends StatelessWidget {
+  const _Note(this.cloud);
+
+  final Cloud cloud;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context).s, c = cloud;
+    if (c.noApple) {
+      return Slab(
+        border: _red,
+        width: double.infinity,
+        colors: const [Color(0xFFFBE0D6), Color(0xFFFBE0D6)],
+        pad: const EdgeInsets.fromLTRB(16, 7, 16, 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          FittedBox(fit: BoxFit.scaleDown, child: Words(s.noApple, size: 20, big: true, color: _red)),
+          Words(c.ways.contains(Way.google) ? s.noAppleGoogle : s.noAppleHow, size: 14.5, weight: 600, align: TextAlign.center, lines: 2),
+        ]),
+      );
+    }
+    final text = c.trouble != null ? s.keepTrouble(c.trouble!) : (c.busy ? s.moment : null);
+    return text == null ? const SizedBox() : FittedBox(fit: BoxFit.scaleDown, child: Words(text, size: 16, weight: 700, color: c.trouble != null ? _red : Look.brown));
+  }
+}
+
+/// The small window over Home after the first boss: now he has something to
+/// lose. "Later" is always there.
+class KeepWindow extends StatelessWidget {
+  const KeepWindow(this.cloud, {super.key});
+
+  final Cloud cloud;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), s = app.s, c = cloud;
+    return SmallWindow(
+      width: 500,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        FittedBox(fit: BoxFit.scaleDown, child: Words(s.youBeat('golem'), size: 28, big: true)),
+        const SizedBox(height: 3),
+        Words(s.keepStars(app.profile.starTotal), size: 17, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
+        const SizedBox(height: 12),
+        for (final w in c.ways) Padding(padding: const EdgeInsets.fromLTRB(26, 0, 26, 10), child: LoginButton(w, onTap: c.busy ? null : () => c.signIn(w))),
+        _Note(c),
+        QuietButton(s.notNow, onTap: c.busy ? null : c.later, size: 18),
+      ]),
+    );
+  }
+}
+
+/// Behind his profile and the settings: signing in, or what is saved, or the
 /// question which of two phones is right.
-class KeepPage extends StatefulWidget {
-  const KeepPage(this.cloud, {super.key, required this.onBack});
+class AccountPage extends StatefulWidget {
+  const AccountPage(this.cloud, {super.key, required this.onBack});
 
   final Cloud cloud;
   final VoidCallback onBack;
 
   @override
-  State<KeepPage> createState() => _KeepPageState();
+  State<AccountPage> createState() => _AccountPageState();
 }
 
-class _KeepPageState extends State<KeepPage> {
+class _AccountPageState extends State<AccountPage> {
   /// What the next tap does. Deleting and choosing need two.
   String? _sure;
   Timer? _calm;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.cloud.open() : null);
+  }
 
   @override
   void dispose() {
@@ -42,56 +104,163 @@ class _KeepPageState extends State<KeepPage> {
     _calm = Timer(const Duration(seconds: 3), () => setState(() => _sure = null));
   }
 
-  Widget _button(String text, VoidCallback? tap, {List<Color> colors = Look.teal, double height = 42, double size = 17}) =>
-      Chunky(height: height, width: double.infinity, colors: colors, onTap: widget.cloud.busy ? null : tap, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: size)));
-
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s, c = widget.cloud, other = c.other, apple = c.way == Way.apple;
-    final note = c.trouble != null ? s.keepTrouble(c.trouble!) : (c.busy ? s.moment : null);
-    return SizedBox(
-      height: other != null ? 290 : 262,
-      child: Column(children: [
-        FittedBox(fit: BoxFit.scaleDown, child: Words(other != null ? s.whichOne : (c.on ? s.kept : s.keepIt), size: 23, big: true)),
-        const SizedBox(height: 3),
-        FittedBox(fit: BoxFit.scaleDown, child: Words(other != null ? s.otherGoes : (c.on ? s.keptWith(apple) : s.keepWhy), size: 16, weight: 600, color: Look.brown)),
-        const SizedBox(height: 13),
-        if (other != null)
+    final app = AppScope.of(context), s = app.s, p = app.profile, c = widget.cloud, other = c.other;
+    if (other != null) {
+      return GamePage(
+        title: s.whichOne,
+        onBack: widget.onBack,
+        child: Column(children: [
           Expanded(
             child: Row(children: [
-              Expanded(child: _Side(s.hereSaved, app.profile, _sure == 'mine', () => _twice('mine', c.keepMine))),
-              const SizedBox(width: 14),
-              Expanded(child: _Side(s.thereSaved, other, _sure == 'other', () => _twice('other', c.takeOther))),
+              Expanded(child: _Save(s.hereSaved, p, _sure == 'mine', () => _twice('mine', c.keepMine))),
+              const SizedBox(width: 18),
+              Expanded(child: _Save(s.thereSaved, other, _sure == 'other', () => _twice('other', c.takeOther))),
             ]),
-          )
-        else
-          Expanded(
-            child: SizedBox(
-              width: 360,
+          ),
+          const SizedBox(height: 10),
+          Words(s.otherGoes, size: 16, weight: 600, color: Look.brown),
+          _Note(c),
+        ]),
+      );
+    }
+    return GamePage(
+      title: c.on ? s.account : s.keepIt,
+      onBack: widget.onBack,
+      child: Row(children: [
+        Expanded(flex: 32, child: SceneCard(hero: p.hero, outfit: p.outfits[p.hero], arm: p.arm)),
+        const SizedBox(width: 22),
+        Expanded(flex: 62, child: c.on ? _saved(app, c) : _open(app, c)),
+      ]),
+    );
+  }
+
+  /// What is on this phone only, and how to keep it.
+  Widget _open(App app, Cloud c) {
+    final s = app.s, p = app.profile, heroesOwn = [for (var i = 0; i < p.outfits.length; i++) if (p.ownsHero(i)) i].length;
+    Widget one(String pic, int n, String name) => Expanded(
+          child: Slab(
+            pad: const EdgeInsets.fromLTRB(6, 7, 6, 6),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Column(children: [
-                if (c.on) ...[
-                  _button(s.signOut, c.signOut),
-                  const SizedBox(height: 10),
-                  _button(_sure == 'delete' ? s.sure : s.deleteAccount, () => _twice('delete', c.delete), colors: _sure == 'delete' ? Look.red : Look.teal),
-                ] else ...[
-                  for (final w in c.ways) ...[LoginButton(w, onTap: c.busy ? null : () => c.signIn(w)), const SizedBox(height: 11)],
-                  Words(s.keepPrivate, size: 14, weight: 600, color: Look.brown),
-                ],
-                const Spacer(),
-                if (note != null) FittedBox(fit: BoxFit.scaleDown, child: Words(note, size: 15, weight: 700, color: c.trouble != null ? const Color(0xFFB3261E) : Look.brown)),
-                const SizedBox(height: 7),
-                SizedBox(width: 130, child: _button(s.back, widget.onBack, height: 40, size: 18)),
+                Row(textDirection: TextDirection.ltr, children: [Pic(pic, width: 29, height: 29), const SizedBox(width: 7), Text(thousands(n), textDirection: TextDirection.ltr, style: lalezar(23))]),
+                Words(name, size: 14.5, weight: 600, color: Look.brown),
               ]),
             ),
           ),
+        );
+    return Column(children: [
+      FittedBox(fit: BoxFit.scaleDown, child: Words(s.onlyHere, size: 23, big: true)),
+      const SizedBox(height: 9),
+      SizedBox(
+        height: 72,
+        child: Row(children: [
+          one('ic_star', p.starTotal, s.starsLabel),
+          const SizedBox(width: 10),
+          one('ic_coin', p.gold, s.goldStat),
+          const SizedBox(width: 10),
+          one('ic_clothes', heroesOwn, s.heroesTab),
+          const SizedBox(width: 10),
+          one('ic_road', p.road, s.metresLabel),
+        ]),
+      ),
+      Expanded(
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: 430,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final (i, w) in (c.noApple ? c.ways.reversed : c.ways).indexed) ...[if (i > 0) const SizedBox(height: 11), LoginButton(w, onTap: c.busy ? null : () => c.signIn(w))],
+                if (c.noApple || c.trouble != null || c.busy) ...[const SizedBox(height: 11), _Note(c)],
+              ]),
+            ),
+          ),
+        ),
+      ),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Words(s.keepPrivate, size: 14.5, weight: 600, color: Look.brown))),
+        QuietButton(s.privacy, onTap: () => openLink('$privacyLink#${s.ar ? 'ar' : 'en'}'), size: 14.5, color: Look.teal[2], line: true),
       ]),
+    ]);
+  }
+
+  Widget _saved(App app, Cloud c) {
+    final s = app.s;
+    return Column(children: [
+      Expanded(
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 72, height: 72, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Look.green[0], Look.green[1]]), border: Border.all(color: Look.ink, width: 2.6)), child: const SignIcon(Sign.check, size: 38)),
+              const SizedBox(height: 7),
+              Words(s.kept, size: 27, big: true),
+              Words(s.keptWith(c.way == Way.apple), size: 16, weight: 600, color: Look.brown),
+              Words(s.keptHow, size: 15, weight: 500, color: Look.brown),
+            ]),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        width: 460,
+        child: Slab(
+          child: Column(children: [
+            ListLine(s.lastSaved, end: Words(c.savedAt == null ? s.moment : s.ago(DateTime.now().difference(c.savedAt!)), size: 16, weight: 600, color: Look.brown)),
+            const Seam(),
+            ListLine(s.signOut, onTap: c.busy ? null : c.signOut),
+          ]),
+        ),
+      ),
+      if (c.trouble != null || c.busy || c.noApple) Padding(padding: const EdgeInsets.only(top: 7), child: _Note(c)),
+      QuietButton(_sure == 'delete' ? s.sure : s.deleteAccount, onTap: c.busy ? null : () => _twice('delete', c.delete), size: 16, color: _red, line: _sure != 'delete'),
+    ]);
+  }
+}
+
+/// One line of a list of things to tap: a name, and what is there now.
+class ListLine extends StatelessWidget {
+  const ListLine(this.name, {super.key, this.end, this.onTap, this.height = 48});
+
+  final String name;
+  final Widget? end;
+  final VoidCallback? onTap;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), line = SizedBox(
+      height: height,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 17),
+        child: Row(children: [
+          Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: FittedBox(fit: BoxFit.scaleDown, child: Words(name, size: 17.5, weight: 600)))),
+          if (end != null) ...[const SizedBox(width: 10), end!],
+          if (onTap != null) ...[const SizedBox(width: 11), Text(app.s.ar ? '‹' : '›', textDirection: TextDirection.ltr, style: rubik(25, weight: 600, color: Look.brown).copyWith(height: 1))],
+        ]),
+      ),
+    );
+    if (onTap == null) return line;
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          app.tap();
+          onTap!();
+        },
+        child: line,
+      ),
     );
   }
 }
 
 /// One of two saves: what he would go on with.
-class _Side extends StatelessWidget {
-  const _Side(this.title, this.p, this.sure, this.onTap);
+class _Save extends StatelessWidget {
+  const _Save(this.title, this.p, this.sure, this.onTap);
 
   final String title;
   final Profile p;
@@ -101,20 +270,26 @@ class _Side extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context).s;
-    Widget line(String pic, Widget value) => Row(children: [Pic(pic, width: 30, height: 30), const SizedBox(width: 10), Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: FittedBox(fit: BoxFit.scaleDown, child: value)))]);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 9, 14, 12),
-      decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(14)),
+    Widget line(String pic, String name, String value) => Expanded(
+          child: Row(children: [
+            Pic(pic, width: 36, height: 36),
+            const SizedBox(width: 13),
+            Expanded(child: Words(name, size: 16.5, weight: 600, color: Look.brown)),
+            Words(value, size: 25, big: true),
+          ]),
+        );
+    return Slab(
+      pad: const EdgeInsets.fromLTRB(20, 11, 20, 16),
       child: Column(children: [
-        FittedBox(fit: BoxFit.scaleDown, child: Words(title, size: 19, big: true, color: Look.brown)),
-        const Spacer(),
-        line('ic_star', InkWords('${p.starCount}', size: 23, color: const Color(0xFFFFE9A0))),
-        const Spacer(),
-        line('ic_road', InkWords(s.metres(p.road), size: 23)),
-        const Spacer(),
-        line('ic_coin', InkWords(thousands(p.gold), size: 23)),
-        const Spacer(),
-        Chunky(height: 44, width: double.infinity, colors: sure ? Look.red : Look.amber, onTap: onTap, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(sure ? s.sure : s.goOnWithIt, size: 18))),
+        FittedBox(fit: BoxFit.scaleDown, child: Words(title, size: 23, big: true)),
+        const SizedBox(height: 6),
+        line('ic_star', s.starsLabel, thousands(p.starTotal)),
+        const Seam(),
+        line('ic_road', s.roadShort, s.metres(p.road)),
+        const Seam(),
+        line('ic_coin', s.goldStat, thousands(p.gold)),
+        const SizedBox(height: 8),
+        Chunky(height: 50, width: double.infinity, colors: sure ? Look.red : Look.amber, onTap: onTap, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(sure ? s.sure : s.goOnWithIt, size: 21))),
       ]),
     );
   }

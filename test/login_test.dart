@@ -7,7 +7,6 @@ import 'package:rimal2/app/sign_in.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/ui/keep_page.dart';
-import 'package:rimal2/ui/sheets.dart';
 
 import 'support/harness.dart';
 import 'support/lists.dart';
@@ -23,6 +22,7 @@ Profile far(int level, int gold) => Profile(seed: 9)
 void saved(FakeLists lists, Profile p, {String player = 'otherphone01'}) => lists.logins['a:aziz'] = (player: player, rev: 4, save: saveText(p));
 
 Future<void> page(Player p) async {
+  if (find.byType(KeepWindow).evaluate().isNotEmpty) await t(p, find.text(p.app.s.notNow));
   await t(p, find.bySemanticsLabel(p.app.s.profile));
   await t(p, find.text(p.app.cloud!.on ? p.app.s.kept : p.app.s.keepIt));
 }
@@ -219,14 +219,33 @@ void main() {
     await p.close();
   });
 
-  testWidgets('after the first boss a sign on his picture, until he has looked once', (w) async {
+  testWidgets('after the first boss he is asked once, never at the door', (w) async {
     final lists = FakeLists(), p = await Player.open(w, online: lists.call, cloud: lists.keep, setup: (p) => p.lang = 'en');
-    expect(p.app.cloud!.calls, isFalse);
+    expect((p.app.cloud!.calls, find.byType(KeepWindow).evaluate().length), (false, 0));
     p.app.profile.wins[0] = 1;
-    expect(p.app.cloud!.calls, isTrue);
+    p.app.changed();
+    await p.run(0.5);
+    expect((p.app.cloud!.calls, find.byType(KeepWindow).evaluate().length), (true, 1));
+    await t(p, find.text('Later'));
+    expect((p.app.cloud!.calls, find.byType(KeepWindow).evaluate().length), (false, 0));
+    expect(lists.asked, isEmpty);
+    // the page is still behind his picture
     await page(p);
-    expect(find.byType(SideSheet), findsOneWidget);
-    expect(p.app.cloud!.calls, isFalse);
+    expect(find.byType(AccountPage), findsOneWidget);
+    await p.close();
+  });
+
+  testWidgets('from the small window straight into the game', (w) async {
+    final lists = FakeLists(), p = await Player.open(w, online: lists.call, cloud: lists.keep, setup: (p) => p
+      ..lang = 'en'
+      ..reach(10)
+      ..gold = 70);
+    expect(find.byType(KeepWindow), findsOneWidget);
+    await t(p, find.text(p.app.s.signWith(true)));
+    expect(p.app.cloud!.on, isTrue);
+    expect(find.byType(KeepWindow), findsNothing);
+    await t(p, find.text(p.app.s.play));
+    expect(p.app.sim, isNotNull);
     await p.close();
   });
 

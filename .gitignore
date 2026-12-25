@@ -39,3 +39,4 @@ coverage/
 
 # Cloudflare's tool keeps its test data here
 server/.wrangler/
+.claude/worktrees/

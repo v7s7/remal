@@ -19,8 +19,10 @@ import 'package:rimal2/game/art.dart';
 import 'package:rimal2/game/run_game.dart';
 import 'package:rimal2/main.dart';
 import 'package:rimal2/ui/collection.dart';
+import 'package:rimal2/ui/gear_tab.dart';
 import 'package:rimal2/ui/home_screen.dart';
 import 'package:rimal2/ui/kit.dart';
+import 'package:rimal2/ui/shop.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart';
@@ -231,11 +233,11 @@ void main() {
     await p.run(0.3);
     expect(p.app.profile.lang, 'ar');
     expect(find.text('الإعدادات'), findsWidgets);
-    await t.tap(find.text('مسح كل التقدم').last);
+    await t.tap(find.text(p.app.s.reset).last);
     await p.run(0.2);
     expect(p.app.profile.gold, 500);
     await p.run(4.2);
-    await t.tap(find.text('مسح كل التقدم').last);
+    await t.tap(find.text(p.app.s.reset).last);
     await p.run(0.2);
     expect(p.app.profile.gold, 500, reason: 'the first tap had run out');
     await t.tap(find.text(p.app.s.resetSure).last);
@@ -250,6 +252,8 @@ void main() {
       ..lang = 'en'
       ..gold = 100
       ..levels[Upgrade.weapon] = 4);
+    await t.tap(find.text('Upgrades').last);
+    await p.run(0.5);
     await t.tap(find.text('29').last);
     await p.run(1);
     expect(p.app.profile.level(Upgrade.weapon), 5);
@@ -259,6 +263,10 @@ void main() {
     await p.run(0.3);
     expect(find.text('Recurve bow'), findsNothing);
     expect(p.app.profile.arm, 0, reason: 'Back keeps his old weapon');
+    // and once more, out of the upgrades
+    await t.binding.handlePopRoute();
+    await p.run(0.3);
+    expect(find.byType(UpgradePage), findsNothing);
     await t.tap(find.text('Daily gift').last);
     await p.run(0.5);
     await t.tap(find.text('Claim').last);
@@ -276,6 +284,8 @@ void main() {
       ..lang = 'en'
       ..gold = 100
       ..levels[Upgrade.weapon] = 4);
+    await t.tap(find.text('Upgrades').last);
+    await p.run(0.5);
     await t.tap(find.text('29').last);
     await p.run(1);
     await t.tap(find.text('Use it').last);
@@ -324,7 +334,6 @@ void main() {
     expect(p.app.profile.gold, 650);
     await t.tap(find.text('Weapons').last);
     await p.run(0.2);
-    expect((t.widget(find.byType(HeroView).last) as HeroView).hero, falconer, reason: 'weapons are shown in the hands of his own hero');
     await t.tap(card(p.app.s.weaponName(5)));
     await p.run(0.2);
     await t.tap(find.text('Buy').last);
@@ -543,17 +552,32 @@ void main() {
           p.levels[Upgrade.weapon] = 22;
           p.missions = [Mission(MissionKind.streak, 4), Mission(MissionKind.kills, 5), Mission(MissionKind.bosses, 4)];
         });
-        // the logo, the upgrades and the buttons below stay clear of each other
-        final logo = t.getRect(find.byType(Logo)), gift = t.getRect(find.text(p.app.s.gift).last), coin = t.getRect(find.byWidgetPredicate((w) => w is Chunky && w.colors == Look.green).first);
-        expect(logo.overlaps(coin) || logo.overlaps(gift) || coin.overlaps(gift), isFalse);
-        expect((Offset.zero & size).contains(logo.topLeft) && (Offset.zero & size).contains(logo.bottomRight), isTrue);
-        for (final name in [p.app.s.missions, p.app.s.gift, p.app.s.collection]) {
+        // the logo, his picture, the gift and the way into the game stay clear of each other
+        final places = [t.getRect(find.byType(Logo)), for (final f in [find.text(p.app.s.gift), find.text(p.app.s.play), find.bySemanticsLabel(p.app.s.profile), find.bySemanticsLabel(p.app.s.settings), find.text(p.app.s.collection)]) t.getRect(f.last)];
+        for (final (i, a) in places.indexed) {
+          expect((Offset.zero & size).contains(a.topLeft) && (Offset.zero & size).contains(a.bottomRight), isTrue, reason: '$size $lang $i');
+          for (final b in places.skip(i + 1)) {
+            expect(a.overlaps(b), isFalse, reason: '$size $lang $i');
+          }
+        }
+        for (final name in [p.app.s.missions, p.app.s.gift, p.app.s.upgrades, p.app.s.shop, p.app.s.collection]) {
           await t.tap(find.text(name).last);
           await p.run(0.4);
+          if (name == p.app.s.shop) {
+            for (final tab in [p.app.s.heroesTab, p.app.s.outfits]) {
+              await t.tap(find.text(tab).last);
+              await p.run(0.4);
+            }
+          }
           if (name == p.app.s.collection) {
-            for (var i = 0; i < gear.length; i++) {
-              await tapRow(t, p.app.s.gearName(i));
+            for (final slot in Slot.values) {
+              // the six places around him, then the seven pieces for this one
+              await t.tap(find.descendant(of: find.byType(GearSlots), matching: find.bySemanticsLabel(p.app.s.slotName(slot))).last);
               await p.run(0.05);
+              for (final g in gear) {
+                if (g.slot == slot) await t.tap(find.descendant(of: find.byType(GearTab), matching: find.bySemanticsLabel(p.app.s.gearName(g.id))).last);
+                await p.run(0.03);
+              }
             }
             await t.tap(find.text(p.app.s.enemiesHere).last);
             await p.run(0.05);
@@ -576,6 +600,16 @@ void main() {
           }
           await t.binding.handlePopRoute();
           await p.run(0.1);
+        }
+        for (final name in [p.app.s.settings, p.app.s.profile]) {
+          await t.tap(find.bySemanticsLabel(name).last);
+          await p.run(0.4);
+          if (name == p.app.s.profile) {
+            await t.tap(find.text(p.app.s.frames).last);
+            await p.run(0.4);
+          }
+          await t.binding.handlePopRoute();
+          await p.run(0.3);
         }
         await t.tap(find.text(p.app.s.map).last);
         await p.run(0.4);

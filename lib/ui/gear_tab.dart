@@ -5,6 +5,7 @@ import '../core/balance.dart';
 import '../core/gear.dart';
 import 'kit.dart';
 import 'level_map.dart';
+import 'pages.dart';
 
 String gearPic(int id) => 'ic_gear$id';
 
@@ -19,9 +20,12 @@ const gearColors = [
 
 /// One piece in its frame, or the shadow of one he does not have yet.
 class GearTile extends StatelessWidget {
-  const GearTile(this.id, {super.key, required this.step, this.chosen = false, this.worn = false, this.fresh = false, this.up = false, this.onTap, this.label});
+  const GearTile(this.id, {super.key, required this.step, this.empty = false, this.chosen = false, this.worn = false, this.fresh = false, this.up = false, this.onTap, this.label});
 
   final int id, step;
+
+  /// A place on him with nothing on it.
+  final bool empty;
   final bool chosen, worn, fresh, up;
   final VoidCallback? onTap;
   final String? label;
@@ -38,7 +42,7 @@ class GearTile extends StatelessWidget {
         );
     final tile = DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: own ? gearColors[gearTier(step)] : const [Color(0xFFD3BD93), Color(0xFFBCA379)]),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: own ? gearColors[gearTier(step)] : (empty ? const [Color(0xC8FFF4DC), Color(0xC8FFF4DC)] : const [Color(0xFFD3BD93), Color(0xFFBCA379)])),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: chosen ? Look.red[1] : Look.ink, width: chosen ? 3.4 : 2),
         boxShadow: [if (chosen) const BoxShadow(color: Color(0xAAFFC94A), blurRadius: 7, spreadRadius: 1)],
@@ -46,7 +50,7 @@ class GearTile extends StatelessWidget {
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(child: Padding(padding: const EdgeInsets.all(5), child: Pic(gearPic(id), tint: own ? null : const Color(0xE07A5A38)))),
         if (own) PositionedDirectional(start: 4, bottom: 0, child: InkWords('$step', size: 15)),
-        if (!own) const Positioned.fill(child: Center(child: SignIcon(Sign.lock, size: 20))),
+        if (!own && !empty) const Positioned.fill(child: Center(child: SignIcon(Sign.lock, size: 20))),
         if (worn) PositionedDirectional(top: -5, end: -5, child: dot(const SignIcon(Sign.check, size: 11), Look.green[1])),
         if (fresh)
           PositionedDirectional(top: -5, end: -5, child: dot(Text('!', style: lalezar(15, color: Look.cream).copyWith(height: 1)), Look.red[1]))
@@ -106,23 +110,18 @@ class GearSlots extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile;
     Widget slot(Slot s) {
-      final id = p.wears[s];
+      final id = p.wears[s], fresh = p.newGear.any((i) => gear[i].slot == s);
+      // an empty place shows the first piece for it, and where that one is
       return SizedBox(
-        width: 50,
-        height: 50,
-        child: id == null
-            ? Container(
-                decoration: BoxDecoration(color: const Color(0x99FFF4DC), borderRadius: BorderRadius.circular(12), border: Border.all(color: Look.ink, width: 2)),
-                padding: const EdgeInsets.all(8),
-                child: Pic(gearPic(s.index), tint: const Color(0xCC8A6440)),
-              )
-            : GearTile(id, step: p.gearStep[id], chosen: chosen == id, up: p.canImprove(id), label: app.s.gearName(id), onTap: () => onTap(id)),
+        width: 62,
+        height: 62,
+        child: GearTile(id ?? s.index, step: id == null ? 0 : p.gearStep[id], empty: id == null, chosen: gear[chosen].slot == s, fresh: fresh, up: id != null && p.canImprove(id), label: app.s.slotName(s), onTap: () => onTap(id ?? s.index)),
       );
     }
 
     Widget side(List<Slot> list) => Column(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [for (final s in list) slot(s)]);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         side(const [Slot.glass, Slot.vest, Slot.boots]),
         side(const [Slot.quiver, Slot.guard, Slot.skin]),
@@ -131,12 +130,15 @@ class GearSlots extends StatelessWidget {
   }
 }
 
-/// Every piece there is: a row for each set. Below it, what the chosen one
-/// gives, what it costs to improve, or where to get it.
+/// The seven pieces for one place on him, one from each world. Below them what
+/// the chosen one gives, and what it costs to improve or where to get it.
 class GearTab extends StatelessWidget {
-  const GearTab({super.key, required this.chosen, required this.onChoose, required this.onImprove, required this.onLevel});
+  const GearTab({super.key, required this.chosen, required this.totals, required this.action, required this.onChoose, required this.onImprove, required this.onLevel});
 
   final int chosen;
+
+  /// His six numbers, and the button that puts something on.
+  final Widget totals, action;
   final void Function(int) onChoose;
   final VoidCallback onImprove;
 
@@ -145,30 +147,29 @@ class GearTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), p = app.profile, s = app.s;
+    final app = AppScope.of(context), p = app.profile, s = app.s, g = gear[chosen], step = p.gearStep[chosen], own = step > 0, n = Slot.values.length;
+    final (cost, stuff) = gearCost(g, step);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: 28,
+        child: Row(children: [
+          Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: FittedBox(fit: BoxFit.scaleDown, child: Words(s.slotName(g.slot), size: 23, big: true)))),
+          // what he has of the material of this set
+          Pic(stuffPic(g.world), width: 25, height: 25),
+          const SizedBox(width: 6),
+          Words('${s.stuffName(g.world)}: ${p.stuff[g.world]}', size: 16, weight: 700, color: Look.brown),
+        ]),
+      ),
+      const SizedBox(height: 7),
       Expanded(
-        child: Rows(
-          count: eras.length,
-          at: gear[chosen].world,
-          row: (w) => Row(children: [
-            SizedBox(
-              // wide enough for the longest name, so all of them are one size
-              width: 108,
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: Words(s.setName(w), size: 16, big: true))),
-                const SizedBox(height: 2),
-                Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
-                  Pic(stuffPic(w), width: 25, height: 25),
-                  const SizedBox(width: 4),
-                  Text('${p.stuff[w]}', style: rubik(16, weight: 700, color: Look.brown)),
-                ]),
-              ]),
-            ),
-            for (var i = w * 6; i < w * 6 + 6; i++) ...[
-              if (i > w * 6) const SizedBox(width: 7),
-              Expanded(
-                child: GearTile(
+        flex: 10,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var w = 0; w < eras.length; w++) ...[
+            if (w > 0) const SizedBox(width: 9),
+            Expanded(
+              child: Builder(builder: (context) {
+                final i = w * n + g.slot.index;
+                return GearTile(
                   i,
                   step: p.gearStep[i],
                   chosen: chosen == i,
@@ -177,105 +178,106 @@ class GearTab extends StatelessWidget {
                   up: p.wearing(i) && p.canImprove(i),
                   label: s.gearName(i),
                   onTap: () => onChoose(i),
-                ),
-              ),
-            ],
-          ]),
-        ),
+                );
+              }),
+            ),
+          ],
+        ]),
       ),
+      const SizedBox(height: 11),
+      Expanded(flex: 15, child: _Chosen(chosen)),
       const SizedBox(height: 9),
-      _Chosen(chosen, onImprove: onImprove, onLevel: onLevel),
+      totals,
+      const SizedBox(height: 11),
+      Row(children: [
+        Expanded(flex: 5, child: action),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 6,
+          child: !own
+              ? Chunky(height: 54, width: double.infinity, colors: Look.amber, onTap: () => onLevel(g.from), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.showLevel, size: 22)))
+              : p.gearMaxed(chosen)
+                  ? SizedBox(height: 54, child: Center(child: InkWords(s.max, size: 26, color: Look.gold)))
+                  : Chunky(
+                      height: 54,
+                      width: double.infinity,
+                      quiet: true,
+                      colors: Look.green,
+                      onTap: p.canImprove(chosen) ? onImprove : null,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(children: [
+                          InkWords(s.improve, size: 23),
+                          const SizedBox(width: 13),
+                          GoldText(cost, size: 20, color: p.gold >= cost ? Look.cream : const Color(0xFFFFB3A0)),
+                          const SizedBox(width: 11),
+                          Pic(stuffPic(g.world), width: 25, height: 25),
+                          const SizedBox(width: 4),
+                          InkWords('$stuff', size: 20, color: p.stuff[g.world] >= stuff ? Look.cream : const Color(0xFFFFB3A0)),
+                        ]),
+                      ),
+                    ),
+        ),
+      ]),
     ]);
   }
 }
 
+/// What the chosen piece gives now and one step further.
 class _Chosen extends StatelessWidget {
-  const _Chosen(this.id, {required this.onImprove, required this.onLevel});
+  const _Chosen(this.id);
 
   final int id;
-  final VoidCallback onImprove;
-  final void Function(int) onLevel;
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s, g = gear[id], step = p.gearStep[id], own = step > 0, worn = [for (final i in p.wears.values) if (gear[i].world == g.world) i].length;
-    final now = s.gearText(g.slot, g.power(own ? step : 1));
-    final (cost, stuff) = gearCost(g, step);
     // compared with what he wears in the same place
     final on = p.wears[g.slot], better = own && on != null && on != id ? g.power(step) - gear[on].power(p.gearStep[on]) : 0.0;
-    return Container(
-      height: 112,
-      padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
-      decoration: BoxDecoration(color: const Color(0x2E93522A), borderRadius: BorderRadius.circular(13)),
+    return Slab(
+      pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       child: Row(children: [
+        AspectRatio(aspectRatio: 0.9, child: Pic(gearPic(id), tint: own ? null : const Color(0xCC7A5A38))),
+        const SizedBox(width: 14),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-            Row(children: [
-              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Words(s.gearName(id), size: 22, big: true))),
-              if (own) ...[const SizedBox(width: 9), Words(s.step(step), size: 14, weight: 600, color: Look.brown)],
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [Words(s.gearName(id), size: 23, big: true), if (own) ...[const SizedBox(width: 11), Words(s.stepOf(step, gearSteps), size: 15, weight: 600, color: Look.brown)]]),
+              if (!own)
+                Words(s.gearWhere(g.from), size: 16, weight: 700, color: Look.brown)
+              else
+                Row(children: [
+                  Words(s.gearText(g.slot, g.power(step)), size: 18, weight: 700),
+                  if (!p.gearMaxed(id)) ...[
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: SignIcon(s.ar ? Sign.back : Sign.next, size: 14)),
+                    Text('${(g.power(step + 1) * 100).round()}%', textDirection: TextDirection.ltr, style: rubik(18, weight: 700, color: Look.green[2])),
+                  ],
+                  if (better.abs() >= 0.005) ...[
+                    const SizedBox(width: 11),
+                    Text('(${better > 0 ? '+' : '−'}${(better.abs() * 100).round()}%)', textDirection: TextDirection.ltr, style: rubik(16, weight: 700, color: better > 0 ? Look.green[2] : Look.red[1])),
+                  ],
+                ]),
+              if (g.slot == Slot.vest) Words(s.vestExtra, size: 13.5, weight: 600, color: step >= vestWind ? Look.green[2] : Look.brown),
             ]),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(children: [
-                Words(now, size: 16.5, weight: 700),
-                if (own && !p.gearMaxed(id)) ...[
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 7), child: SignIcon(s.ar ? Sign.back : Sign.next, size: 13)),
-                  Text('${(g.power(step + 1) * 100).round()}%', textDirection: TextDirection.ltr, style: rubik(16.5, weight: 700, color: Look.green[2])),
-                ],
-                if (better.abs() >= 0.005) ...[
-                  const SizedBox(width: 10),
-                  Text('(${better > 0 ? '+' : '−'}${(better.abs() * 100).round()}%)', textDirection: TextDirection.ltr, style: rubik(15, weight: 700, color: better > 0 ? Look.green[2] : Look.red[1])),
-                ],
-              ]),
+              ),
             ),
-            if (g.slot == Slot.vest) FittedBox(fit: BoxFit.scaleDown, child: Words(s.vestExtra, size: 13, weight: 600, color: step >= vestWind ? Look.green[2] : Look.brown)),
             const SizedBox(height: 3),
+            // the whole set: how much of it he wears, and what the next pieces bring
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(children: [
-                for (final n in const [2, 4, 6]) ...[
-                  if (n > 2) const SizedBox(width: 12),
-                  Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: worn >= n ? Look.green[1] : const Color(0xFFC4AB7E), border: Border.all(color: Look.ink, width: 1.4))),
-                  const SizedBox(width: 5),
-                  Words(s.setText(n), size: 14, weight: 600, color: worn >= n ? Look.green[2] : Look.brown),
-                ],
+                Words('${s.setName(g.world)} $worn/6', size: 15, weight: 700, color: worn >= 2 ? Look.green[2] : Look.brown),
+                const SizedBox(width: 12),
+                Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: worn >= 6 ? Look.green[1] : const Color(0xFFC4AB7E), border: Border.all(color: Look.ink, width: 1.4))),
+                const SizedBox(width: 6),
+                Words(s.setText(worn >= 4 ? 6 : (worn >= 2 ? 4 : 2)), size: 15, weight: 600, color: worn >= 6 ? Look.green[2] : Look.brown),
               ]),
             ),
           ]),
-        ),
-        const SizedBox(width: 12),
-        SizedBox(
-          width: 158,
-          child: !own
-              ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Words(s.gearWhere(g.from), size: 13.5, weight: 600, lines: 2, align: TextAlign.center),
-                  const SizedBox(height: 5),
-                  Chunky(height: 44, width: double.infinity, colors: Look.amber, onTap: () => onLevel(g.from), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.showLevel, size: 18))),
-                ])
-              : p.gearMaxed(id)
-                  ? Center(child: InkWords(s.max, size: 26, color: Look.gold))
-                  : Chunky(
-                      height: 84,
-                      width: double.infinity,
-                      quiet: true,
-                      colors: Look.green,
-                      pad: const EdgeInsets.symmetric(horizontal: 6),
-                      onTap: p.canImprove(id) ? onImprove : null,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          InkWords(s.improve, size: 23),
-                          const SizedBox(height: 2),
-                          Row(textDirection: TextDirection.ltr, children: [
-                            GoldText(cost, size: 19, color: p.gold >= cost ? Look.cream : const Color(0xFFFFB3A0)),
-                            const SizedBox(width: 11),
-                            Pic(stuffPic(g.world), width: 24, height: 24),
-                            const SizedBox(width: 4),
-                            InkWords('$stuff', size: 19, color: p.stuff[g.world] >= stuff ? Look.cream : const Color(0xFFFFB3A0)),
-                          ]),
-                        ]),
-                      ),
-                    ),
         ),
       ]),
     );

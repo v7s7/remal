@@ -413,6 +413,8 @@ class App extends ChangeNotifier {
     final firstWin = !s.endless && s.phase == Phase.won && (s.stage?.last ?? true) && profile.wins[s.era.id] == 0;
     final bonus = profile.payRun(s);
     _walked(s);
+    // new stars for his country
+    if (profile.land.isNotEmpty) online?.sync();
     store.saveProfile(profile);
     store.clearRun();
     return RunResult(s, bonus: bonus, missions: [..._done], newBest: now > before && before > 0.02, bestBefore: before, opened: firstWin ? _openedBy(s.era.id) : const [], starsBefore: stars, prize: s.stage == null ? null : profile.prize, week: day == null ? (0, 0) : profile.weekWon);

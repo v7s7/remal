@@ -17,7 +17,7 @@ import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
 import 'results.dart';
-import 'sheets.dart';
+import 'settings.dart';
 
 class RunScreen extends StatefulWidget {
   const RunScreen({super.key, required this.sim});
@@ -728,7 +728,7 @@ class _PausePanel extends StatelessWidget {
                   const SizedBox(height: 9),
                 ],
                 if (counted) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.tryCounts(d.attempt, ladderTries), size: 14.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 3)),
-                const SettingsList(short: true),
+                const SwitchList(),
               ]),
             ),
             SizedBox(width: sim.powers.isEmpty ? 30 : 24),

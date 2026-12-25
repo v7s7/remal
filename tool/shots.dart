@@ -1,5 +1,5 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel, pause, friends, login)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel, pause, friends, login, pages)
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -18,6 +18,7 @@ import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
 import 'package:rimal2/game/golem.dart';
 import 'package:rimal2/game/hero.dart';
+import 'package:rimal2/ui/gear_tab.dart';
 import 'package:rimal2/ui/home_screen.dart';
 import 'package:rimal2/ui/kit.dart';
 import 'package:rimal2/ui/sheets.dart';
@@ -215,11 +216,11 @@ void main() {
         await tap(find.bySemanticsLabel(s.close));
         await tap(find.text(s.collection));
         await p.shot('w_gear_$name');
-        await row(s.gearName(20));
+        await piece(p, 20);
         await p.shot('w_gear3_$name');
-        await row(s.gearName(33));
+        await piece(p, 33);
         await p.shot('w_gear5_$name');
-        await row(s.gearName(39));
+        await piece(p, 39);
         await p.shot('w_gear6_$name');
         await tap(find.text(s.enemiesHere));
         for (final id in ['owl', 'slinger', 'basalt', 'volcano', 'gazelle', 'lion']) {
@@ -260,6 +261,7 @@ void main() {
         }
 
         await p.shot('login_home_$name');
+        await tap(find.text(p.app.s.notNow));
         await tap(find.bySemanticsLabel(p.app.s.profile));
         await p.shot('login_profile_$name');
         await tap(find.text(p.app.s.keepIt));
@@ -278,6 +280,140 @@ void main() {
         await p.close();
       });
     }
+  }
+
+  // every page behind Home, with lists of countries that are only made up here
+  if (_set == 'pages') {
+    const only = String.fromEnvironment('ONLY');
+    for (final (name, lang, size, safe) in const [
+      ('ar', 'ar', Size(874, 402), EdgeInsets.fromLTRB(59, 0, 59, 20)), ('en', 'en', Size(667, 375), EdgeInsets.zero), //
+      ('tab', 'ar', Size(1180, 820), EdgeInsets.zero), ('up', 'ar', Size(390, 844), EdgeInsets.fromLTRB(0, 47, 0, 34)),
+    ]) {
+      if (only.isNotEmpty && only != name) continue;
+      testWidgets('pages $name', (t) async {
+        final fake = FakeLists()..people = _people();
+        final p = await Player.open(t, size: size, safe: safe, online: fake.call, cloud: fake.keep, setup: (p) {
+          p
+            ..lang = lang
+            ..name = lang == 'ar' ? 'عزيز' : 'Aziz'
+            ..earnFrame(1)
+            ..frame = 1
+            ..reach(23, step: 3)
+            ..gold = 5240
+            ..road = 2310
+            ..duelsWon = 14
+            ..levels[Upgrade.weapon] = 9
+            ..levels[Upgrade.rate] = 6
+            ..grant(hero: 2)
+            ..grant(hero: 1, outfit: 1)
+            ..grant(arm: 5)
+            ..grant(arm: 3);
+        });
+        final home = t.state<HomeScreenState>(find.byType(HomeScreen)), s = p.app.s;
+        Future<void> look(String what) async {
+          await p.run(0.7);
+          // flags come from files, which takes real time
+          for (var i = 0; i < 3; i++) {
+            await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+            await p.run(0.1);
+          }
+          await p.shot('page_${what}_$name');
+        }
+
+        Future<void> tap(String text) async {
+          await t.tap(find.text(text).last);
+          await p.run(0.4);
+        }
+
+        Future<void> show(SheetKind kind) async {
+          while (home.back()) {}
+          home.show(kind);
+          await look(kind.name);
+        }
+
+        await look('home');
+        await show(SheetKind.shop);
+        await tap(s.heroesTab);
+        await look('shop_heroes');
+        await tap(s.outfits);
+        await look('shop_outfits');
+        await show(SheetKind.upgrades);
+        await show(SheetKind.bag);
+        await tap(s.heroesTab);
+        await look('bag_heroes');
+        await tap(s.weaponsTab);
+        await t.tap(find.bySemanticsLabel(s.weaponName(8)).last);
+        await look('bag_weapons');
+        await tap(s.enemiesHere);
+        await look('bag_foes');
+        await show(SheetKind.settings);
+        await show(SheetKind.account);
+        await tap(s.signWith(true));
+        await look('account_on');
+        fake.logins['a:aziz'] = (player: p.app.profile.ladder.id, rev: 7, save: saveText(Profile(seed: 9)..reach(33, step: 3)..gold = 760));
+        p.app.profile.gold = 5230;
+        await p.app.cloud!.save();
+        await look('account_two');
+        await tap(s.goOnWithIt);
+        await p.run(5);
+        // without a country, then with one
+        await show(SheetKind.leaders);
+        await tap(s.myLand);
+        await look('leaders_none');
+        await show(SheetKind.land);
+        await tap(s.arabLands);
+        await look('land_arab');
+        await tap(s.otherLands);
+        await look('land_others');
+        await p.app.online!.playFor('om');
+        await show(SheetKind.leaders);
+        await look('leaders_few');
+        p.app.profile
+          ..land = ''
+          ..landDay = 0;
+        fake.group('ABCD23', 'ربع الجمعة', [
+          FakeLists.friend('a', 'عبود', hero: 2, frame: 2, today: 1510, week: 5230, metres: 1240, medals: [2, 1, 0], road: 2310, stars: 101, wins: 7),
+          FakeLists.friend('b', 'سعود', hero: 3, outfit: 1, week: 3100, metres: 830, stars: 77),
+          FakeLists.friend('c', 'بو يوسف', hero: 4, frame: 3, week: 2790, metres: 610, stars: 41),
+          FakeLists.friend('d', '', hero: 0, outfit: 2, today: 300, week: 900, metres: 200, stars: 12),
+        ]);
+        fake.match = {'a': 'bh', 'b': 'sa', 'x': 412, 'y': 388, 'days': 3, 'best': [_people().where((p) => p['land'] == 'bh').take(3).toList(), _people().where((p) => p['land'] == 'sa').take(3).toList()]};
+        await p.app.online!.playFor('bh');
+        await p.app.online!.join('ABCD23');
+        await show(SheetKind.leaders);
+        await tap(s.friends);
+        await look('leaders_friends');
+        await tap(s.worldTab);
+        await look('leaders_world');
+        await tap(s.landsTab);
+        await look('leaders_lands');
+        await show(SheetKind.match);
+        await show(SheetKind.leaders);
+        await tap('سعود المالكي');
+        await look('other');
+        await show(SheetKind.profile);
+        await t.tap(find.bySemanticsLabel(s.yourName).last);
+        await look('profile_name');
+        FocusManager.instance.primaryFocus?.unfocus();
+        while (home.back()) {}
+        await show(SheetKind.profile);
+        await tap(s.frames);
+        await look('profile_frames');
+        while (home.back()) {}
+        await look('home_land');
+        await p.close();
+      });
+    }
+    testWidgets('page keep', (t) async {
+      final fake = FakeLists();
+      final p = await Player.open(t, size: const Size(874, 402), safe: const EdgeInsets.fromLTRB(59, 0, 59, 20), online: fake.call, cloud: fake.keep, setup: (p) => p
+        ..lang = 'ar'
+        ..reach(10)
+        ..wins[0] = 1);
+      await p.run(0.7);
+      await p.shot('page_keep');
+      await p.close();
+    });
   }
 
   // levels, the map, his gear, and the enemies that jump, charge and hide
@@ -307,10 +443,10 @@ void main() {
         await t.tap(find.text(p.app.s.collection).last);
         await p.run(0.8);
         await p.shot('gear_$lang');
-        await t.tap(find.bySemanticsLabel(p.app.s.gearName(6)).last);
+        await piece(p, 6);
         await p.run(0.3);
         await p.shot('gear_worn_$lang');
-        await t.tap(find.bySemanticsLabel(p.app.s.gearName(16)).last);
+        await piece(p, 16);
         await p.run(0.3);
         await p.shot('gear_closed_$lang');
         await t.tap(find.text(p.app.s.enemiesHere).last);
@@ -552,7 +688,7 @@ void main() {
         await t.tap(find.bySemanticsLabel(p.app.s.weaponName(6)).last);
         await p.run(0.3);
         await p.shot('weapons_$lang');
-        await t.tap(find.bySemanticsLabel(p.app.s.close).last);
+        await t.tap(find.bySemanticsLabel(p.app.s.back).last);
         await p.run(0.3);
         for (final (i, name) in [p.app.s.missions, p.app.s.gift].indexed) {
           await t.tap(find.text(name).last);
@@ -567,7 +703,11 @@ void main() {
         await p.shot('sheet2$lang');
         await t.tapAt(const Offset(60, 200));
         await p.run(0.3);
+        while (t.state<HomeScreenState>(find.byType(HomeScreen)).back()) {}
+        await p.run(0.4);
         // buying weapon level 10 shows the new bow
+        await t.tap(find.text(p.app.s.upgrades).last);
+        await p.run(0.5);
         await t.tap(find.byWidgetPredicate((w) => w is Chunky && w.colors == Look.green).first);
         await p.run(1.2);
         await p.shot('reveal_$lang');
@@ -885,7 +1025,7 @@ void main() {
         await look('week');
         await t.tap(find.text(ar ? 'عبود' : 'Abood').last);
         await look('friend');
-        await t.tap(find.text(p.app.s.back).last);
+        await t.tap(find.bySemanticsLabel(p.app.s.back).last);
         await p.run(0.3);
         await t.tap(find.text(p.app.s.month).last);
         await look('month');
@@ -1024,10 +1164,10 @@ void main() {
         await p.shot('num_home_$lang');
         await t.tap(find.text(p.app.s.collection).last);
         await p.run(0.8);
-        await t.tap(find.bySemanticsLabel(p.app.s.gearName(6)).last);
+        await piece(p, 6);
         await p.run(0.3);
         await p.shot('num_improve_$lang');
-        await t.tap(find.bySemanticsLabel(p.app.s.gearName(0)).last);
+        await piece(p, 0);
         await p.run(0.3);
         await p.shot('num_wear_$lang');
         await t.tap(find.text(p.app.s.weaponsTab).last);
@@ -1281,3 +1421,21 @@ class _Poses extends CustomPainter {
   @override
   bool shouldRepaint(_Poses old) => true;
 }
+
+/// Looks at a piece in his bag: first its place on him, then the piece.
+Future<void> piece(Player p, int i) async {
+  final s = p.app.s;
+  await p.t.tap(find.descendant(of: find.byType(GearSlots), matching: find.bySemanticsLabel(s.slotName(gear[i].slot))).last);
+  await p.run(0.2);
+  await p.t.tap(find.descendant(of: find.byType(GearTab), matching: find.bySemanticsLabel(s.gearName(i))).last);
+  await p.run(0.2);
+}
+
+List<Map<String, dynamic>> _people() => [
+      for (final (i, (name, land, stars)) in const [
+        ('سعود المالكي', 'bh', 214), ('Faisal', 'sa', 210), ('أبو ناصر', 'kw', 206), ('نواف', 'sa', 201), ('Hamad', 'qa', 190), ('خليفة', 'ae', 188), ('بو يوسف', 'bh', 176), //
+        ('سالم', 'om', 171), ('Yousif', 'bh', 168), ('عبود', 'bh', 160), ('ماجد', 'sa', 158), ('مشعل', 'kw', 151), ('راشد', 'ae', 149), ('خالد', 'bh', 142), ('تميم', 'qa', 140), //
+        ('عمر', 'eg', 133), ('ليث', 'jo', 131), ('بدر', 'kw', 126), ('جاسم', 'bh', 118), ('حمزة', 'eg', 110), ('زيد', 'ae', 104), ('أنس', 'jo', 99), ('ناصر', 'qa', 95), ('علي', 'eg', 90), ('كرم', 'jo', 71),
+      ].indexed)
+        FakeLists.citizen('w$i', name, land, stars, hero: i % 7, outfit: i % 3, frame: const [0, 1, 0, 2, 3][i % 5], road: stars * 11, wins: i, medals: [i % 3, 1, 0]),
+    ];

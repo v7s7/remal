@@ -19,6 +19,11 @@ class Pass {
   final String? code;
 }
 
+/// This iPhone is not signed in to Apple, so there is nothing to sign in with.
+class NoAppleAccount implements Exception {
+  const NoAppleAccount();
+}
+
 /// Null when he closed the window.
 typedef Signer = Future<Pass?> Function(Way way);
 
@@ -46,6 +51,8 @@ Future<Pass?> signInWith(Way way) async {
       return a.identityToken == null ? null : Pass(a.identityToken!, nonce: nonce, code: a.authorizationCode);
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) return null;
+      // what Apple says when the phone has no account, or no password for it
+      if (e.code == AuthorizationErrorCode.unknown || e.code == AuthorizationErrorCode.notInteractive) throw const NoAppleAccount();
       rethrow;
     }
   }

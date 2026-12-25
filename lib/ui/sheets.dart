@@ -1,54 +1,75 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
-import '../app/hook.dart';
+import '../app/online.dart';
 import '../core/balance.dart';
 import '../core/daily.dart';
 import '../core/duel.dart';
 import '../core/profile.dart';
 import '../game/art.dart';
-import 'collection.dart';
 import 'duel.dart';
+import 'figures.dart';
 import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
-import 'profile_card.dart';
 
-enum SheetKind { missions, gift, settings, daily, duel, profile, friends }
+/// Everything that opens over Home. The first ones are sheets from the side,
+/// the others are pages of their own.
+enum SheetKind {
+  missions,
+  gift,
+  daily,
+  duel,
+  friends,
+  settings(page: true),
+  profile(page: true),
+  leaders(page: true),
+  match(page: true),
+  land(page: true),
+  shop(page: true),
+  upgrades(page: true),
+  bag(page: true),
+  account(page: true);
+
+  const SheetKind({this.page = false});
+
+  /// It covers the whole screen.
+  final bool page;
+}
 
 /// A sheet that slides in from the side. Tapping outside closes it.
 class SideSheet extends StatelessWidget {
-  const SideSheet({super.key, required this.kind, required this.onClose});
+  const SideSheet({super.key, required this.kind, required this.onClose, required this.onWho});
 
   final SheetKind kind;
   final VoidCallback onClose;
 
+  /// Opens the page of a friend.
+  final void Function(Ranked) onWho;
+
   @override
   Widget build(BuildContext context) {
-    final stage = Stage.of(context), s = AppScope.of(context).s, right = kind == SheetKind.settings || kind == SheetKind.profile && !stage.upright;
-    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.profile => 620.0, SheetKind.friends => 660.0, _ => 420.0 };
+    final stage = Stage.of(context), s = AppScope.of(context).s;
+    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.friends => 660.0, _ => 420.0 };
     return Stack(children: [
       Shade(onTap: onClose),
       Positioned(
         top: stage.safe.top + (kind == SheetKind.friends ? 16 : 28),
         bottom: stage.safe.bottom + 14,
-        left: right ? null : stage.safe.left + 24,
-        right: right ? stage.safe.right + 24 : null,
+        left: stage.safe.left + 24,
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 1, end: 0),
           duration: const Duration(milliseconds: 280),
           curve: Curves.easeOutCubic,
-          builder: (context, t, child) => Transform.translate(offset: Offset((right ? 1 : -1) * t * (width + 60), 0), child: child),
+          builder: (context, t, child) => Transform.translate(offset: Offset(-t * (width + 60), 0), child: child),
           child: Align(
             alignment: Alignment.topCenter,
             child: Stack(clipBehavior: Clip.none, children: [
               Panel(
                 width: width,
-                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.settings => s.settings, SheetKind.daily => s.daily, SheetKind.duel => s.duelTitle, SheetKind.profile => s.profile, SheetKind.friends => null },
+                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.daily => s.daily, SheetKind.duel => s.duelTitle, _ => null },
                 pad: kind == SheetKind.friends ? const EdgeInsets.fromLTRB(20, 13, 20, 14) : const EdgeInsets.fromLTRB(24, 34, 24, 18),
-                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.settings => const SettingsList(), SheetKind.daily => const _Challenge(), SheetKind.duel => const DuelMenu(), SheetKind.profile => const ProfileCard(), SheetKind.friends => const FriendsSheet() },
+                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.daily => const _Challenge(), SheetKind.duel => const DuelMenu(), _ => FriendsSheet(onWho: onWho) },
               ),
               PositionedDirectional(
                 top: -10,
@@ -343,186 +364,6 @@ class _GiftDay extends StatelessWidget {
           Pic(day % 7 == 0 ? 'ic_chest' : 'ic_gift', width: 46, height: 46),
         InkWords('$amount', size: 19, color: state == 0 ? const Color(0xFFE9D9B5) : Look.gold),
       ]),
-    );
-  }
-}
-
-// ---- settings ----
-
-class SettingsList extends StatefulWidget {
-  const SettingsList({super.key, this.short = false});
-
-  /// Only the switches, for the pause panel.
-  final bool short;
-
-  @override
-  State<SettingsList> createState() => _SettingsListState();
-}
-
-class _SettingsListState extends State<SettingsList> {
-  Timer? _sure;
-  bool _told = false;
-
-  @override
-  void dispose() {
-    _sure?.cancel();
-    super.dispose();
-  }
-
-  Widget _row(String label, Widget end) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2.5),
-        child: Row(children: [Expanded(child: Words(label, size: 17, weight: 600)), end]),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context), p = app.profile, s = app.s;
-    final switches = [
-      _row(
-        s.sound,
-        Toggle(
-          label: s.sound,
-          on: p.sound,
-          onTap: () {
-            p.sound = app.sfx.enabled = !p.sound;
-            app.changed();
-          },
-        ),
-      ),
-      _row(
-        s.vibration,
-        Toggle(
-          label: s.vibration,
-          on: p.vibration,
-          onTap: () {
-            p.vibration = !p.vibration;
-            app.buzz(2);
-            app.changed();
-          },
-        ),
-      ),
-      _row(
-        s.aimLine,
-        Toggle(
-          label: s.aimLine,
-          on: p.aimLine,
-          onTap: () {
-            p.aimLine = !p.aimLine;
-            app.changed();
-          },
-        ),
-      ),
-    ];
-    if (widget.short) return Column(mainAxisSize: MainAxisSize.min, children: switches);
-    final stage = Stage.of(context);
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: stage.size.height - stage.safe.vertical - 94),
-      child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ...switches,
-          _row(
-            s.language,
-            Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
-              for (final (code, name) in const [('ar', 'العربية'), ('en', 'English')])
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 6),
-                  child: Chunky(
-                    width: 96,
-                    height: 40,
-                    radius: 12,
-                    colors: p.lang == code ? Look.teal : Look.grey,
-                    onTap: () {
-                      p.lang = code;
-                      app.changed();
-                    },
-                    child: InkWords(name, size: 18),
-                  ),
-                ),
-            ]),
-          ),
-          const SizedBox(height: 6),
-          Chunky(
-            height: 42,
-            width: double.infinity,
-            colors: Look.amber,
-            onTap: () {
-              p.tutorialDone = false;
-              app.changed();
-              setState(() => _told = true);
-            },
-            child: InkWords(_told ? s.tutorialReset : s.showTutorial, size: 18),
-          ),
-          const SizedBox(height: 7),
-          Chunky(
-            height: 42,
-            width: double.infinity,
-            colors: _sure == null ? Look.grey : Look.red,
-            onTap: () {
-              if (_sure == null) {
-                setState(() => _sure = Timer(const Duration(seconds: 4), () => setState(() => _sure = null)));
-              } else {
-                _sure!.cancel();
-                setState(() => _sure = null);
-                app.resetProgress();
-              }
-            },
-            child: InkWords(_sure == null ? s.reset : s.resetSure, size: 18),
-          ),
-          const SizedBox(height: 4),
-          if (devTools)
-            _row(
-              s.dev,
-              Toggle(
-                label: s.dev,
-                on: p.dev,
-                onTap: () {
-                  p.dev = !p.dev;
-                  app.changed();
-                },
-              ),
-            ),
-          if (devTools && p.dev)
-            Row(children: [
-              Expanded(
-                child: Chunky(
-                  height: 40,
-                  colors: Look.amber,
-                  onTap: () {
-                    p.gold += 5000;
-                    app.changed();
-                  },
-                  child: InkWords(s.devGold, size: 16),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Chunky(
-                  height: 40,
-                  colors: Look.amber,
-                  onTap: () {
-                    p.levels[Upgrade.weapon] = 15;
-                    p.levels[Upgrade.rate] = maxRateLevel;
-                    p.levels[Upgrade.income] = 10;
-                    final arm = p.arm, hero = p.hero, outfit = p.outfits[hero];
-                    for (var i = 0; i < weapons.length; i++) {
-                      p.grant(arm: i);
-                    }
-                    for (var i = 0; i < heroes.length; i++) {
-                      p.grant(hero: i, outfit: 2);
-                      p.grant(hero: i, outfit: 1);
-                    }
-                    p.grant(arm: arm);
-                    p.grant(hero: hero, outfit: outfit);
-                    app.changed();
-                  },
-                  child: InkWords(s.devMax, size: 16),
-                ),
-              ),
-            ]),
-          const SizedBox(height: 6),
-          Words(s.version, size: 13, color: Look.brown),
-        ]),
-      ),
     );
   }
 }

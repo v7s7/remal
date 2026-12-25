@@ -171,6 +171,8 @@ void main() {
     await p.run(0.6);
     expect(find.text('1240 m'), findsWidgets);
     expect(find.text('Medals'), findsNothing, reason: 'there are no lists without a server');
+    await t.tap(find.text('Frames').last);
+    await p.run(0.4);
     await t.tap(find.bySemanticsLabel(RegExp('Arabic shal')).last);
     await p.run(0.3);
     expect(find.text('Beat trainer 10'), findsWidgets);
@@ -268,6 +270,9 @@ void main() {
           await p.run(0.7);
           expect(t.takeException(), isNull, reason: '$size $lang $kind');
           if (kind == SheetKind.profile) {
+            await t.tap(find.bySemanticsLabel(p.app.s.yourName).last);
+            await p.run(0.5);
+            expect(t.takeException(), isNull, reason: '$size $lang name');
             // a keyboard takes a bit less than the lower half of an upright phone:
             // the place where his twelve letters stand must be above it
             final field = t.getRect(find.byType(NameField));
@@ -301,6 +306,8 @@ void main() {
     final p = await Player.open(t, setup: (p) => p.lang = 'ar');
     t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.profile);
     await p.run(0.8);
+    await t.tap(find.bySemanticsLabel(p.app.s.yourName).last);
+    await p.run(0.5);
     await t.enterText(find.byType(EditableText), 'عبدالرحمن بن خالد');
     await p.run(0.3);
     expect(p.app.profile.name.runes.length, lessThanOrEqualTo(12));

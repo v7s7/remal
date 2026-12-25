@@ -72,8 +72,14 @@ class Change extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context).s, a = statText(s, stat, now.stat(stat)), next = then;
-    final b = next == null ? a : statText(s, stat, next.stat(stat));
+    final s = AppScope.of(context).s, next = then;
+    var a = statText(s, stat, now.stat(stat));
+    var b = next == null ? a : statText(s, stat, next.stat(stat));
+    // a small step in speed needs one more digit to be seen
+    if (a == b && next != null && stat == Stat.speed && (next.stat(stat) - now.stat(stat)).abs() >= 0.005) {
+      a = now.stat(stat).toStringAsFixed(2);
+      b = next.stat(stat).toStringAsFixed(2);
+    }
     Widget number(String t, Color c) => Text(t, textDirection: TextDirection.ltr, style: lalezar(size, color: c));
     if (a == b) return number(a, Look.ink);
     final better = next!.stat(stat) > now.stat(stat);

@@ -748,3 +748,6 @@ int medalGold(int level) => levelGold(level, first: true) * 3;
 const int chestEvery = 10, streakForTreasure = 10;
 const double chestGold = 15, treasureGold = 40;
 int lossBonus(double progress) => (2 + 10 * progress).round();
+
+/// Stand-in until the new weapon numbers are merged.
+int weaponPower(int id) => const [40, 44, 60, 72, 48, 56, 66, 80, 86, 102, 94, 112, 124][id];
