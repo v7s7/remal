@@ -133,7 +133,7 @@ double _health(int arm, int world, bool raw) {
 String _whole(double skill, {bool hard = false, bool free = false}) {
   const players = 16, most = 30;
   final tries = [for (final _ in allLevels) <int>[]], near = [for (final _ in allLevels) <double>[]], stars = [for (final _ in allLevels) <int>[]], heads = [for (final _ in allLevels) <int>[]], arms = [for (final _ in allLevels) <int>[]], power = [for (final _ in allLevels) <int>[]];
-  final minutes = <double>[], first = <int>[], tenth = <int>[], weapon = <int>[];
+  final minutes = <double>[], early = <double>[], first = <int>[], tenth = <int>[], weapon = <int>[];
   var walls = 0;
   for (var i = 0; i < players; i++) {
     final p = Profile(seed: i + 1);
@@ -189,6 +189,7 @@ String _whole(double skill, {bool hard = false, bool free = false}) {
         heads[l.index].add(s.headKills);
         arms[l.index].add(p.level(Upgrade.weapon));
         power[l.index].add(weaponPower(p.bestArm));
+        if (l.index == 29) early.add(time / 60);
         break;
       }
     }
@@ -200,7 +201,7 @@ String _whole(double skill, {bool hard = false, bool free = false}) {
   }
   T mid<T extends num>(List<T> l) => (l..sort())[l.length ~/ 2];
   double avg(List<num> l) => l.fold<double>(0, (a, b) => a + b) / l.length;
-  final out = StringBuffer('skill $skill: ${mid(minutes).toStringAsFixed(0)} min, weapon ${mid(weapon)}, road ${mid(first)} m, best of six ${mid(tenth)} m, not won after $most tries: $walls of ${players * allLevels.length}\n');
+  final out = StringBuffer('skill $skill: ${mid(minutes).toStringAsFixed(0)} min (${mid(early).toStringAsFixed(0)} for the first 30 levels), weapon ${mid(weapon)}, road ${mid(first)} m, best of six ${mid(tenth)} m, not won after $most tries: $walls of ${players * allLevels.length}\n');
   for (var w = 0; w < eras.length; w++) {
     final at = [for (var n = 0; n < levelsPerWorld; n++) w * levelsPerWorld + n];
     out.writeln('  world ${w + 1} tries ${[for (final i in at) avg(tries[i]).toStringAsFixed(1)].join(' ')}  = ${at.fold(0.0, (a, i) => a + avg(tries[i])).toStringAsFixed(0)}, most ${at.map((i) => tries[i].reduce(math.max)).reduce(math.max)}'
