@@ -10,6 +10,7 @@ import '../core/art_data.g.dart';
 import '../core/balance.dart';
 import '../core/bot.dart';
 import '../core/daily.dart';
+import '../core/duel.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
 import 'art.dart';
@@ -99,6 +100,20 @@ class RunGame extends Game {
     _turned = hero.turn(_arms, sim.aim);
     _phase = sim.scroll / (2 * HeroPainter.stride);
   }
+
+  /// Set in a duel: the other player, who walks beside him, half see-through.
+  late final Duel? duel = sim.duel ? app.duel : null;
+  late final Rival? rival = duel?.rival;
+  late final HeroPainter? _ghost = rival == null ? null : HeroPainter(art, hero: rival!.run.hero, outfit: rival!.run.outfit, arm: sim.loadout.arm, small: true);
+
+  /// Time that is not a whole [duelStep] yet, and the other's picture: how much
+  /// of him is there, his steps and where he aims.
+  double _rest = 0, _ghostThere = 1, _ghostTurned = 0, _ghostAim = 0;
+  bool _rivalFell = false;
+
+  /// 1 at new points, falling to 0: the number of whoever got them jumps.
+  double minePulse = 0, theirsPulse = 0;
+  int _mineSeen = 0, _theirsSeen = 0;
 
   /// Set in a daily challenge, with the stars of this run.
   late final Daily? daily = sim.daily == null ? null : Daily(sim.daily!);
@@ -241,9 +256,12 @@ class RunGame extends Game {
       if (!lesson) {
         _slow = math.max(0, _slow - dt);
         var left = dt * (!calm && (_slow > 0 || (ended && _endT < 1.3)) ? 0.4 : 1);
+        if (sim.duel && !ended) left = _duelSteps(left);
         while (left > 1e-6) {
           final step = math.min(left, 1 / 60);
-          sim.step(step);
+          if (!sim.duel) {
+            sim.step(step);
+          }
           _hear();
           _moveBodies(step);
           _moveFlights(step);
@@ -254,6 +272,7 @@ class RunGame extends Game {
           left -= step;
         }
       }
+      if (sim.duel) _moveRival(dt);
       if (ended) _afterEnd(dt);
       if (sim.phase == Phase.running) {
         _saveIn -= dt;
@@ -299,6 +318,47 @@ class RunGame extends Game {
     _refreshHud();
     // paused and everything at rest: nothing to draw until he goes on
     if (held && _walk == 0 && _tremble == 0 && coinPulse == 0 && streakPulse == 0 && (_zoom - _zoomTo).abs() < 1e-3 && [_camera, _recoil, _rise].every((s) => s.at == 0 && s.speed == 0)) pauseEngine();
+  }
+
+  /// Both runs of a duel go on in steps that are always the same, so they come
+  /// out the same on every phone. Returns the time that went by.
+  double _duelSteps(double dt) {
+    // a screen's own beat is a whole number of steps: nothing is left over, so
+    // the walk never stutters
+    var n = (dt / duelStep).round();
+    if ((dt - n * duelStep).abs() > 0.0006) {
+      _rest += dt;
+      n = (_rest / duelStep).floor();
+      _rest -= n * duelStep;
+    }
+    final other = rival;
+    for (var i = 0; i < n && sim.phase == Phase.running; i++) {
+      sim.step(duelStep);
+      if (other != null && !other.over) other.step();
+    }
+    return n * duelStep;
+  }
+
+  /// The other player's picture and points.
+  void _moveRival(double dt) {
+    if (sim.points > _mineSeen) minePulse = 1;
+    _mineSeen = sim.points;
+    minePulse = math.max(0, minePulse - dt * 5);
+    final r = rival;
+    if (r == null) return;
+    if (r.sim.points > _theirsSeen) theirsPulse = 1;
+    _theirsSeen = r.sim.points;
+    theirsPulse = math.max(0, theirsPulse - dt * 5);
+    // only the aim of each shot is known, so he turns toward the next one
+    final shots = r.run.aims, next = r.sim.aims.length, want = next < shots.length ? stepAim(shots[next]) : r.sim.aim;
+    _ghostAim += (want - _ghostAim) * (1 - math.exp(-7 * dt));
+    _ghostTurned += (_ghost!.turn(_armsOf(r.sim), _ghostAim) - _ghostTurned) * (1 - math.exp(-60 * dt));
+    if (r.sim.phase != Phase.lost) return;
+    _ghostThere = math.max(0, _ghostThere - dt / 0.7);
+    if (_rivalFell || ended) return;
+    _rivalFell = true;
+    _say(Shout.head, app.s.rivalFell(r.run.name.isEmpty ? app.s.friend : r.run.name), r.sim.points >= sim.points ? app.s.rivalStays(r.sim.points) : '');
+    app.sfx.play('knock', volume: 0.8);
   }
 
   /// Shakes the ground: 1 is a small knock, 10 a falling giant.
@@ -351,7 +411,7 @@ class RunGame extends Game {
   void _refreshHud() {
     final b = sim.boss;
     final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
-        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), lesson, held, (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), sim.marks);
+        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), Object.hash(lesson, held, sim.duel ? Object.hash(sim.points, rival?.sim.points, sim.time.floor(), (minePulse * 5).ceil(), (theirsPulse * 5).ceil()) : 0), (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), sim.marks);
     if (now != _hash) {
       _hash = now;
       tick.value++;
@@ -409,7 +469,10 @@ class RunGame extends Game {
           _shake(1.4);
         case Ev.kill:
           _fall(e);
-          if (e.value > 0) {
+          if (sim.duel) {
+            fx.word('+${e.value.round()}', e.x, e.y + enemies[e.id]!.h * 0.8, size: e.head ? 30 : 24, color: e.head ? const Color(0xFFFFC94A) : const Color(0xFFFFF4DC));
+            if (e.head) app.sfx.play('pick', volume: 0.35);
+          } else if (e.value > 0) {
             fx.word('+${e.value.round()}', e.x, e.y + enemies[e.id]!.h * 0.8);
             fx.coins(e.x, e.y + enemies[e.id]!.h * 0.4, 1 + e.value ~/ 3);
             app.sfx.play('coin', volume: 0.5);
@@ -541,6 +604,8 @@ class RunGame extends Game {
           _shake(9);
           _slow = 0.7;
           if (daily == null) _spill = 1.7;
+        case Ev.win when sim.duel:
+          _timeUp();
         case Ev.win:
           _result = app.finishRunAfter(() {
             if (enemies[e.id]?.isBoss ?? false) _mission(MissionKind.bosses, 1);
@@ -566,6 +631,21 @@ class RunGame extends Game {
       app.sfx.play('mission');
       app.buzz(3);
     }
+  }
+
+  /// The clock of a duel has run out and he still stands. Whoever is left on the
+  /// road is gone in a cloud of dust.
+  void _timeUp() {
+    _result = app.finishRunAfter(() {});
+    for (final f in sim.foes) {
+      fx.dust(f.x, sim.enemyBase(f) + f.def.h * 0.3, 1);
+    }
+    sim.foes.clear();
+    sim.shots.clear();
+    _say(Shout.best, app.s.timeUp);
+    app.sfx.play(duel!.lead >= 0 ? 'win' : 'gameover', volume: 0.85);
+    app.buzz(3);
+    _shake(3);
   }
 
   void _hit(SimEvent e) {
@@ -710,6 +790,7 @@ class RunGame extends Game {
     for (final e in foes) {
       _drawFoe(c, e);
     }
+    _drawRival(c);
     _drawHero(c);
     if (!ended && app.profile.aimLine) _drawAimLine(c);
     for (final s in sim.shots) {
@@ -1064,7 +1145,8 @@ class RunGame extends Game {
   void _drawHero(Canvas c) {
     final x = sx(heroX), y = sy(sim.groundAt(heroX)) + 2;
     if (sim.phase == Phase.lost) return _drawLoss(c, x, y);
-    if (sim.phase == Phase.won && _endT >= _cheer) return _drawCheer(c, x, y);
+    // in a duel he cheers only when he won it
+    if (sim.phase == Phase.won && _endT >= _cheer && (duel?.lead ?? 1) >= 0) return _drawCheer(c, x, y);
     final dip = _dip;
     if (dip <= 0) return _drawArcher(c, x, y);
     c.save();
@@ -1079,7 +1161,7 @@ class RunGame extends Game {
   /// would have two bows. So he bends his knees before the first jump, and
   /// the picture changes at the lowest point, as he leaves the ground.
   double get _dip {
-    if (sim.phase != Phase.won) return 0;
+    if (sim.phase != Phase.won || (duel?.lead ?? 1) < 0) return 0;
     final t = _endT - _cheer;
     return 0.06 * (t < 0 ? smooth((t + 0.14) / 0.14) : 1 - smooth(t / 0.08));
   }
@@ -1093,6 +1175,26 @@ class RunGame extends Game {
     final land = math.max(_dip, jumps ? 0.05 * math.pow(1 - jump / 16, 4) * smooth((_endT - _cheer) / 0.1) * smooth((_cheered - _endT) / 0.1) : 0.0);
     c.scale(1 + land, 1 - land);
     hero.win(c);
+    c.restore();
+  }
+
+  Arms _armsOf(Sim s) => _bow ? Arms.bow(s.reload, fresh: s.fired == 0, rate: s.fireRate) : Arms.gun(s.sinceShot, 1 / s.fireRate);
+
+  /// The other player of a duel, a step behind and half see-through, until he
+  /// falls.
+  void _drawRival(Canvas c) {
+    final r = rival, g = _ghost;
+    if (r == null || g == null || _ghostThere <= 0 || ended) return;
+    const at = heroX - 66;
+    final x = sx(at), here = sim.groundAt(at), y = sy(here) + 2, bob = 1.2 * _walk * -math.cos(4 * math.pi * (_phase + 0.25));
+    final twang = _bow && r.sim.sinceShot < 0.4 ? 3.4 * math.exp(-r.sim.sinceShot * 11) * math.sin(r.sim.sinceShot * 95) : 0.0;
+    _shadow(c, at, 50, 0.13 * _ghostThere);
+    c.saveLayer(Rect.fromLTRB(x - 70, y - 135, x + 85, y + 8), Paint()..color = Color.fromRGBO(0, 0, 0, 0.5 * _ghostThere));
+    c.translate(x, y - waistY);
+    g.legs(c, _phase + 0.25, _walk, (dx) => sim.groundAt(at + dx) - here);
+    c.translate(0, -bob);
+    c.rotate(_ghostTurned);
+    g.body(c, _armsOf(r.sim), twang: twang, t: _t + 1.7);
     c.restore();
   }
 

@@ -29,6 +29,8 @@ Future<void> main() async {
   }
   final app = App(store: store, profile: profile, sfx: Sfx(), botSkill: double.tryParse(hook['bot'] ?? ''));
   applyHook(app);
+  // a link from a friend: the game opens with his duel
+  if (kIsWeb && Uri.base.fragment.startsWith('d=')) app.openInvite(Uri.base.fragment);
   // at once, so the first sounds are there; a browser waits for the first touch
   if (!kIsWeb) unawaited(app.sfx.unlock());
   runApp(RimalApp(app: app));
@@ -71,6 +73,7 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
       ...Art.fight(p.hero, p.outfits[p.hero]),
       for (final s in [widget.app.sim, widget.app.saved])
         if (s != null) ...Art.fight(s.loadout.hero, s.loadout.outfit),
+      if (widget.app.duel?.rival case final r?) ...Art.fight(r.run.hero, r.run.outfit),
     };
   }
 

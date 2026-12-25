@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'art_data.g.dart';
+import 'exact.dart' as exact;
 
 /// Every number that decides how the game plays lives here.
 
@@ -120,7 +121,7 @@ const double nokhathaGold = 0.15, guardRate = 0.92, knightHead = 0.6;
 /// Angle of the arrow or barrel in a picture, y down.
 double axisOf(int hero, String pose) {
   final (b, f) = handsOf(hero, pose);
-  return math.atan2(f.$2 - b.$2, f.$1 - b.$1);
+  return exact.atan2(f.$2 - b.$2, f.$1 - b.$1);
 }
 
 /// Where shots leave the weapon at a level aim, measured from the sash, y up.
@@ -134,7 +135,7 @@ final List<(double, double)> _muzzles = [
 (double, double) _muzzle(int hero, bool bow) {
   final pose = bow ? 'draw4' : 'musket1', a = -axisOf(hero, pose);
   final (b, f) = handsOf(hero, pose);
-  final x = b.$1 * math.cos(a) - b.$2 * math.sin(a), y = b.$1 * math.sin(a) + b.$2 * math.cos(a);
+  final x = b.$1 * exact.cos(a) - b.$2 * exact.sin(a), y = b.$1 * exact.sin(a) + b.$2 * exact.cos(a);
   final reach = math.sqrt((f.$1 - b.$1) * (f.$1 - b.$1) + (f.$2 - b.$2) * (f.$2 - b.$2));
   if (bow) return (x + reach + 7, -y);
   final g = weaponShape[firstGun];
@@ -217,10 +218,10 @@ const eras = [
 /// feet, less time between enemies, and bosses who act more often.
 const double lapStart = 0.3, lapHp = 1.5;
 double lapSpeed(int lap) => math.min(1.45, 1 + 0.04 * lap);
-double lapGap(int lap) => math.max(0.6, math.pow(0.95, lap).toDouble());
+double lapGap(int lap) => math.max(0.6, exact.power(0.95, lap));
 
 /// Health of the enemies on the road, as a share of what stands in [enemies].
-double roadHp(EraDef first, EraDef now, int lap) => first.hpMul / first.even * now.even * math.pow(lapHp, lap);
+double roadHp(EraDef first, EraDef now, int lap) => first.hpMul / first.even * now.even * exact.power(lapHp, lap);
 const double unitsPerMetre = 10;
 int roadBonus(int metres) => 2 + metres ~/ 20;
 
@@ -313,6 +314,11 @@ class EnemyDef {
   bool get flies => rank == Rank.flyer;
   bool get isBoss => rank == Rank.boss;
 
+  /// What he is worth in a duel, before a headshot or a row of them.
+  int get points => id.startsWith('big_')
+      ? 100
+      : switch (rank) { Rank.weak => 10, Rank.medium => 20, Rank.flyer => 25, Rank.tank => 50, Rank.boss => 100 };
+
   /// Giants throw boulders; the captain calls his men instead.
   bool get throws => id == 'golem' || id == 'chief';
 }
@@ -389,11 +395,26 @@ const levelGrow = [1.215, 1.10, 1.045];
 /// health, but never less than [easeLeast].
 const double easeStep = 0.06, easeLeast = 0.58;
 
+// ---- duels ----
+
+/// Seconds of a duel, and the length of one step of it. The steps are always the
+/// same, so a run comes out the same on a slow phone, a fast one and a page.
+/// 1/360 fits the screens of 60, 90 and 120 pictures a second without a rest.
+const double duelTime = 90, duelStep = 1 / 360;
+
+/// Health of the enemies in a duel, [p] is 0-1 through it.
+double duelHp(double p) => 1.3 + 2.8 * p * p;
+
+/// An aim as a whole number, 0 to 1023: a fourteenth of a degree apart, finer
+/// than a thumb can feel.
+int aimStep(double a) => ((a - aimMin) / (aimMax - aimMin) * 1023).round().clamp(0, 1023);
+double stepAim(int s) => aimMin + s / 1023 * (aimMax - aimMin);
+
 /// Seconds an enemy lights up after a hit.
 const double hitFlash = 0.12;
 
 /// Height of the rolling ground above its base line at a point of the map.
-double hill(double worldX) => 9 * math.sin(worldX * 0.0071) + 5 * math.sin(worldX * 0.0173 + 1.3);
+double hill(double worldX) => 9 * exact.sin(worldX * 0.0071) + 5 * exact.sin(worldX * 0.0173 + 1.3);
 
 // ---- power-ups during a run ----
 
@@ -423,9 +444,9 @@ const double bossXp = 12;
 enum Upgrade { weapon, rate, income }
 
 const int maxRateLevel = 12;
-int upgradeCost(int level) => (5 * math.pow(1.55, level)).round();
+int upgradeCost(int level) => (5 * exact.power(1.55, level)).round();
 double weaponMul(int level) => 1 + 0.35 * level;
-double rateMul(int level) => 1 + 1.6 * (1 - math.pow(0.84, level));
+double rateMul(int level) => 1 + 1.6 * (1 - exact.power(0.84, level));
 double incomeMul(int level) => 1 + 0.3 * level;
 
 /// The weapon level that brings the next bow, or null when he has them all.

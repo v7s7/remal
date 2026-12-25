@@ -6,13 +6,15 @@ import '../app/app.dart';
 import '../app/hook.dart';
 import '../core/balance.dart';
 import '../core/daily.dart';
+import '../core/duel.dart';
 import '../core/profile.dart';
 import '../game/art.dart';
 import 'collection.dart';
+import 'duel.dart';
 import 'kit.dart';
 import 'level_map.dart';
 
-enum SheetKind { missions, gift, settings, daily }
+enum SheetKind { missions, gift, settings, daily, duel, profile }
 
 /// A sheet that slides in from the side. Tapping outside closes it.
 class SideSheet extends StatelessWidget {
@@ -23,8 +25,8 @@ class SideSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stage = Stage.of(context), s = AppScope.of(context).s, right = kind == SheetKind.settings;
-    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, _ => 420.0 };
+    final stage = Stage.of(context), s = AppScope.of(context).s, right = kind == SheetKind.settings || kind == SheetKind.profile && !stage.upright;
+    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.profile => 580.0, _ => 420.0 };
     return Stack(children: [
       Shade(onTap: onClose),
       Positioned(
@@ -42,9 +44,9 @@ class SideSheet extends StatelessWidget {
             child: Stack(clipBehavior: Clip.none, children: [
               Panel(
                 width: width,
-                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.settings => s.settings, SheetKind.daily => s.daily },
+                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.settings => s.settings, SheetKind.daily => s.daily, SheetKind.duel => s.duelTitle, SheetKind.profile => s.profile },
                 pad: const EdgeInsets.fromLTRB(24, 34, 24, 18),
-                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.settings => const SettingsList(), SheetKind.daily => const _Challenge() },
+                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.settings => const SettingsList(), SheetKind.daily => const _Challenge(), SheetKind.duel => const DuelMenu(), SheetKind.profile => const ProfileCard() },
               ),
               PositionedDirectional(
                 top: -10,
@@ -255,8 +257,8 @@ class _Gift extends StatelessWidget {
         ],
       ]),
       const SizedBox(height: 14),
-      if (p.giftMissed(today)) ...[
-        Words(s.giftMissed, size: 15, align: TextAlign.center, color: Look.brown),
+      if (p.giftMissed(today) || p.restNeeded(today) > 0) ...[
+        Words(p.giftMissed(today) ? s.giftMissed : s.restUsed(p.restNeeded(today)), size: 15, weight: 600, align: TextAlign.center, color: Look.brown),
         const SizedBox(height: 10),
       ],
       if (ready)
@@ -282,6 +284,28 @@ class _Gift extends StatelessWidget {
         Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Words(s.claimed, size: 24, big: true, color: Look.brown)),
       const SizedBox(height: 10),
       Words(s.tomorrow(p.giftTomorrow(today)), size: 16, weight: 600, color: Look.brown),
+      const SizedBox(height: 11),
+      // his row, the days that protect it, and what the seventh gift brings
+      Container(
+        padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+        decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          if (!p.frames.contains(silkFrame)) ...[Pic('fr_${frameNames[silkFrame]}', width: 44, height: 44), const SizedBox(width: 10)],
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Words(s.inRow(p.giftMissed(today) ? 0 : p.giftStreak), size: 16, weight: 700),
+                const SizedBox(width: 18),
+                Words(s.restDays, size: 14, weight: 600, color: Look.brown),
+                const SizedBox(width: 6),
+                for (var i = 0; i < maxRest; i++) Opacity(opacity: i < p.rest - p.restNeeded(today) ? 1 : 0.28, child: const Pic('ic_tent', width: 26, height: 26)),
+              ]),
+              const SizedBox(height: 2),
+              Words(p.frames.contains(silkFrame) ? s.restHow : '${s.frameName(silkFrame)}: ${s.frameHow(silkFrame)}', size: 13, weight: 500, color: Look.brown, lines: 2),
+            ]),
+          ),
+        ]),
+      ),
     ]);
   }
 }

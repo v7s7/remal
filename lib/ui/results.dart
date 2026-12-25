@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
 import '../core/balance.dart';
 import '../core/levels.dart';
 import '../core/profile.dart';
+import '../core/sim.dart';
 import 'gear_tab.dart';
 import 'kit.dart';
 import 'level_map.dart';
@@ -160,7 +163,9 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                 ),
               if (near != null) ...[
                 const SizedBox(height: 9),
-                Words(near, size: 17, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center),
+                Words(near, size: 19, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center),
+                const SizedBox(height: 5),
+                _Near(sim),
               ],
               if (!r.won && stage != null && app.profile.ease(stage.index, hard: sim.hard) < 1) ...[
                 const SizedBox(height: 5),
@@ -227,6 +232,23 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
         ]))),
       ),
       Shown(_sharing ? ShareSheet(result: r, onClose: () => setState(() => _sharing = false)) : null),
+    ]);
+  }
+}
+
+/// How little was missing, as a bar: what is left of the boss, or of the way.
+class _Near extends StatelessWidget {
+  const _Near(this.sim);
+
+  final Sim sim;
+
+  @override
+  Widget build(BuildContext context) {
+    final boss = sim.boss, ar = AppScope.of(context).s.ar;
+    return Row(mainAxisAlignment: MainAxisAlignment.center, textDirection: ar ? TextDirection.ltr : TextDirection.rtl, children: [
+      SizedBox(width: 250, child: boss != null ? InkBar(value: boss.hp / boss.maxHp, height: 15, colors: Look.red) : InkBar(value: sim.endless ? sim.metres / math.max(1, sim.loadout.bestRoad) : sim.distance, height: 15, colors: Look.amber, fromRight: ar)),
+      const SizedBox(width: 7),
+      if (boss != null) Pic(boss.def.art, height: 32) else const StarMark(true, size: 24),
     ]);
   }
 }

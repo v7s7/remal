@@ -1,9 +1,12 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel)
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/art_data.g.dart';
+import 'package:rimal2/app/share.dart';
 import 'package:rimal2/core/balance.dart';
+import 'package:rimal2/core/bot.dart';
+import 'package:rimal2/core/duel.dart';
 import 'package:rimal2/core/gear.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
@@ -11,7 +14,9 @@ import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
 import 'package:rimal2/game/golem.dart';
 import 'package:rimal2/game/hero.dart';
+import 'package:rimal2/ui/home_screen.dart';
 import 'package:rimal2/ui/kit.dart';
+import 'package:rimal2/ui/sheets.dart';
 
 import '../test/support/harness.dart';
 
@@ -600,6 +605,52 @@ void main() {
   }
 
   // the first minutes of a new player, and the numbers of upgrades, weapons and gear
+  if (_set == 'duel') {
+    for (final lang in ['ar', 'en']) {
+      testWidgets('duel $lang', (t) async {
+        final p = await Player.open(t, bot: 0.9, setup: (p) {
+          p.lang = lang;
+          p.name = lang == 'ar' ? 'عزيز' : 'Aziz';
+          p.earnFrame(1);
+          p.frame = 1;
+          p.trainer = 4;
+          p.giftStreak = 3;
+          p.giftDay = 20810;
+          p.grant(hero: 1, outfit: 0);
+          p.reach(6);
+        });
+        await p.shot('duel_home_$lang');
+        final home = t.state<HomeScreenState>(find.byType(HomeScreen));
+        for (final kind in [SheetKind.duel, SheetKind.profile, SheetKind.gift]) {
+          home.show(kind);
+          await p.run(1.2);
+          await p.shot('duel_${kind.name}_$lang');
+          home.back();
+          await p.run(0.4);
+        }
+        final friend = DuelRun(seed: 424242, name: lang == 'ar' ? 'عبود' : 'Abood', hero: 3, outfit: 1, frame: 3, picks: playDuel(0.8, 424242).picks, aims: playDuel(0.8, 424242).aims);
+        p.app.openInvite(duelLink(friend.code));
+        await p.run(1.4);
+        await p.shot('duel_invite_$lang');
+        p.app.playDuel(friend: friend);
+        await p.run(8);
+        await p.shot('duel_run0_$lang');
+        final sim = p.app.sim!;
+        await p.run(60, until: () => sim.time > 30 && sim.phase == Phase.running && sim.foes.length > 1 || p.game.ended);
+        await p.shot('duel_run1_$lang');
+        await p.run(60, until: () => sim.time > 60 && sim.phase == Phase.running || p.game.ended);
+        await p.shot('duel_run2_$lang');
+        await p.run(60, until: () => p.game.ended);
+        await p.run(1.2);
+        await p.shot('duel_end_$lang');
+        await p.run(5);
+        await p.shot('duel_result_$lang');
+        debugPrint('$lang: ${sim.phase} at ${sim.time.toStringAsFixed(1)} s, ${sim.points} against ${friend.points}');
+        await p.close();
+      });
+    }
+  }
+
   if (_set == 'first') {
     for (final lang in ['ar', 'en']) {
       testWidgets('first minutes $lang', (t) async {

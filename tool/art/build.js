@@ -9,7 +9,8 @@ fs.mkdirSync(OUT, { recursive: true });
 fs.copyFileSync(RAW + 'logo.webp', OUT + 'logo.webp'); // the owner's logo, used exactly as it came
 const PX = 4.2; // picture pixels per game unit (sharp on big phones and tablets)
 const RAW_UNIT = 100 / 850; // game units per pixel of the first archer paintings: he is 100 units tall
-const data = { sprites: {}, part: {}, hands: {}, weapons: [] };
+const data = { sprites: {}, part: {}, hands: {}, weapons: [], frames: {} };
+const heroTall = {}; // game units from his head to his feet, in his large picture
 
 // [margin]: clear pixels around the picture. Android's renderer mixes opposite
 // edges of tinted pictures, which draws a thin frame around them without it.
@@ -54,6 +55,7 @@ async function hero(name) {
   const put = (im, f, id, k = 1) => {
     let x0 = im.w, x1 = 0, y0 = im.h, y1 = 0; for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) if (im.data[(y * im.w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const t = crop(im, x0, y0, x1, y1), s = Math.min(1, PX * f.unit * k), w = Math.round(t.w * s), h = Math.round(t.h * s);
+    if (id === 'bow') heroTall[name] = t.h * f.unit;
     data.part[name + '_' + id] = [x0 - f.cx, y0 - f.cy, t.w, t.h].map((v) => fix(v * f.unit));
     for (let o = 0; o < 3; o++) jobs.push(() => img(dress(t, name, o, { x: f.cx - x0, y: f.cy - y0, unit: f.unit, wrap: WRAP_TIP[{ bow: 'draw4', gun: 'musket1' }[id] ?? id], hands: [f.front, f.back].filter(Boolean).map((b) => b.box.map((v, i) => (v - (i % 2 ? f.cy : f.cx)) * f.unit)) })).resize(w, h, { kernel: 'lanczos3' }).webp({ quality: k > 1 ? 90 : 91, alphaQuality: 95, effort: 5 }).toFile(OUT + `h_${name}_${o}_${id}.webp`));
   };
@@ -214,6 +216,35 @@ async function pieces() {
   }
 }
 
+// ---------- profiles ----------
+// the head of every hero in every outfit, cut from his large picture, and the
+// owner's frames that go around it
+async function profiles() {
+  const view = 33, side = 168; // game units and picture pixels
+  for (const name of HEROES) {
+    for (let o = 0; o < 3; o++) {
+      const file = OUT + `h_${name}_${o}_bow.webp`, { data: d, info: { width: w, height: h } } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const u = h / heroTall[name], row = (y) => { let a = w, b = 0; for (let x = 0; x < w * 0.72; x++) if (d[(y * w + x) * 4 + 3] > 128) { a = Math.min(a, x); b = Math.max(b, x); } return [a, b]; };
+      // the middle of his head, a little below its top
+      const spans = []; for (let y = Math.round(5 * u); y < 9 * u; y++) spans.push(row(y)); const mid = spans.reduce((t, [a, b]) => t + (a + b) / 2, 0) / spans.length;
+      const box = { left: Math.round(mid - view * u / 2), top: 0, width: Math.round(view * u), height: Math.round((view - 2.4) * u) };
+      const l = Math.max(0, -box.left), piece = await sharp(file).extract({ left: Math.max(0, box.left), top: 0, width: Math.min(w - Math.max(0, box.left), box.width - l), height: box.height }).png().toBuffer();
+      const full = await sharp({ create: { width: box.width, height: Math.round(view * u), channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: piece, left: l, top: Math.round(2.4 * u) }]).png().toBuffer();
+      await sharp(full).resize(side, side, { kernel: 'lanczos3' }).webp({ quality: 90, alphaQuality: 95, effort: 5 }).toFile(OUT + `av_${name}_${o}.webp`);
+    }
+  }
+  for (const name of ['shemagh', 'silk', 'shal']) {
+    const { data: d, info: { width: w, height: h } } = await sharp(RAW + `frames/${name}.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const clear = (x, y) => d[(y * w + x) * 4 + 3] < 128, far = (x, y, dx, dy) => { while (x > 0 && y > 0 && x < w - 1 && y < h - 1 && clear(x, y)) { x += dx; y += dy; } return dx ? x : y; };
+    let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    // the round hole: from its middle to the left, right, up and down
+    let cx = w >> 1, cy = h >> 1, r = 0; for (let i = 0; i < 4; i++) { const a = far(cx, cy, -1, 0), b = far(cx, cy, 1, 0); cx = Math.round((a + b) / 2); const t = far(cx, cy, 0, -1), q = far(cx, cy, 0, 1); cy = Math.round((t + q) / 2); r = (b - a + q - t) / 4; }
+    const tw = x1 - x0 + 1, th = y1 - y0 + 1, s = 240 / Math.max(tw, th);
+    data.frames[name] = [tw / r, th / r, (cx - x0) / r, (cy - y0) / r];
+    await sharp(RAW + `frames/${name}.png`).extract({ left: x0, top: y0, width: tw, height: th }).resize(Math.round(tw * s), Math.round(th * s), { kernel: 'lanczos3' }).webp({ quality: 88, alphaQuality: 95, effort: 5 }).toFile(OUT + `fr_${name}.webp`);
+  }
+}
+
 // ---------- backgrounds ----------
 async function backgrounds() {
   await sharp(RAW + 'bg_desert.png').removeAlpha().webp({ quality: 88, effort: 5 }).toFile(OUT + 'bg_desert.webp');
@@ -254,6 +285,7 @@ async function backgrounds() {
   // old pictures that nothing makes any more must not stay in the app
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.webp') && f !== 'logo.webp') fs.unlinkSync(OUT + f);
   await Promise.all([...HEROES.map(hero), weapons(), enemies(), pieces(), backgrounds()]);
+  await profiles();
   const f = (v) => v.map((x) => x.toFixed(2)).join(', ');
   let s = '// Made by tool/art/build.js. Do not edit by hand.\n// Sizes are in game units (the stage is 440 units high).\n\n/// Width and height of each sprite.\nconst Map<String, (double, double)> spriteSize = {\n';
   for (const [k, v] of Object.entries(data.sprites).sort()) s += `  '${k}': (${f(v)}),\n`;
@@ -263,7 +295,9 @@ async function backgrounds() {
   for (const [k, v] of Object.entries(data.hands).sort()) s += `  '${k}': [${f(v)}],\n`;
   s += '};\n\n/// Bows (0-3): width / height, then as shares of the picture: grip, string, top\n/// and bottom of the string. Guns (4-7): width / height, tilt of the barrel, then\n/// heights of the wrist, the muzzle and the underside of the barrel.\nconst List<List<double>> weaponShape = [\n';
   for (const v of data.weapons) s += `  [${v.map((x) => x.toFixed(4)).join(', ')}],\n`;
-  s += '];\n';
+  s += '];\n\n/// The frames around a profile: width, height, and the middle of the hole, all\n/// measured in the size of the hole (its radius is 1).\nconst Map<String, (double, double, double, double)> frameShape = {\n';
+  for (const [k, v] of Object.entries(data.frames)) s += `  '${k}': (${v.map((x) => x.toFixed(4)).join(', ')}),\n`;
+  s += '};\n';
   fs.mkdirSync(path.join(ROOT, 'lib', 'core'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'lib', 'core', 'art_data.g.dart'), s);
   let total = 0; for (const x of fs.readdirSync(OUT)) total += fs.statSync(OUT + x).size; console.log(fs.readdirSync(OUT).length, 'pictures', (total / 1e6).toFixed(2), 'MB');
 })();

@@ -371,6 +371,61 @@ class S {
   String get starsLabel => _t('Stars', 'النجوم');
   String get bossesLabel => _t('Bosses', 'الزعماء');
 
+  // ---- duels ----
+
+  String get duel => _t('Duel a friend', 'تحدي ربعي');
+  String get duelTitle => _t('1 against 1', '1 ضد 1');
+  String get duelRule => _t('A minute and a half. The same road, the same weapon and the same strength for both. Most points win.', 'دقيقة ونصف. الطريق نفسه والسلاح نفسه والقوة نفسها للاثنين، والأكثر نقاطًا يفوز.');
+  String get friends => _t('My friends', 'ربعي');
+  String get friendsHow => _t('Play a road and send it. They play against you right from the link.', 'العب طريقًا وأرسله لربعك. يلعبون ضدك من الرابط مباشرة، بلا تحميل.');
+  String get playAndSend => _t('Play and send', 'العب وأرسل');
+  String get pasteLink => _t('Got a link? Paste it', 'وصلك تحدٍّ؟ الصق الرابط');
+  String get noLink => _t('Copy the link first, then tap here', 'انسخ الرابط أولًا، ثم اضغط هنا');
+  String get trainers => _t('Trainers', 'المدربون');
+  String trainerOf(int n, int all) => _t('Trainer $n of $all, a computer player', 'المدرب $n من $all، لاعب كمبيوتر');
+  static const _trainerNames = [('Salem', 'سالم'), ('Rashid', 'راشد'), ('Jassim', 'جاسم'), ('Khalfan', 'خلفان'), ('Mubarak', 'مبارك'), ('Ghanim', 'غانم'), ('Saif', 'سيف'), ('Nasser', 'ناصر'), ('Hamad', 'حمد'), ('Bu Fahad', 'بو فهد')];
+  String trainerName(int n) => ar ? _trainerNames[n - 1].$2 : _trainerNames[n - 1].$1;
+  String get trainersDone => _t('You beat every trainer', 'غلبت كل المدربين');
+  String points(int n) => _t(n == 1 ? '1 point' : '$n points', count(n, 'نقطة واحدة', 'نقطتان', 'نقاط', 'نقطة', 'نقطة'));
+  String toBeat(int n) => _t('To beat: ${points(n)}', 'اغلب ${points(n)}');
+  String inviteFrom(String name) => name.isEmpty ? _t('A friend challenges you', 'واحد من ربعك يتحداك') : _t('$name challenges you', '$name يتحداك');
+  String get accept => _t('Accept', 'اقبل التحدي');
+  String get oldLink => _t('This duel comes from another version of the game. Update the game, or ask for a new link.', 'هذا التحدي من نسخة أخرى من اللعبة. حدّث اللعبة أو اطلب رابطًا جديدًا.');
+  String get you => _t('You', 'أنت');
+  String get friend => _t('Friend', 'صديقك');
+  String get timeUp => _t('TIME!', 'انتهى الوقت!');
+  String rivalFell(String name) => _t('$name has fallen', 'سقط $name');
+  String rivalStays(int n) => _t('${points(n)} to beat', 'اغلب ${points(n)}');
+  String get duelWon => _t('YOU WIN!', 'فزت!');
+  String get duelLost => _t('NEXT TIME', 'المرة الجاية لك');
+  String get duelDraw => _t('A DRAW', 'تعادل');
+  String get duelFirst => _t('YOUR ROAD IS READY', 'طريقك جاهز');
+  String behind(int n) => _t('${points(n)} behind', 'الفرق ${points(n)}');
+  String get sendNow => _t('Send it: whoever opens the link plays against you', 'أرسله: من يفتح الرابط يلعب ضدك');
+  String get sendFriends => _t('Send to friends', 'أرسل لربعي');
+  String get sendBack => _t('Send it back', 'رد عليه');
+  String get nextTrainer => _t('Next trainer', 'المدرب التالي');
+  String get linkCopied => _t('The link is copied: paste it in WhatsApp', 'نُسخ الرابط: الصقه في الواتساب');
+  String duelMessage(int n) => ar ? 'رمال 2 | تحدي 1 ضد 1 🏹\nجبت ${points(n)} في دقيقة ونص، تقدر تغلبني؟\nنفس الطريق ونفس السلاح، والعب من الرابط على طول:' : 'Rimal 2 | 1 against 1 🏹\nI got ${points(n)} in 90 seconds. Can you beat me?\nThe same road and the same weapon, playable right from the link:';
+  String duelReply(int mine, int theirs) => ar ? 'رمال 2 | غلبتك 🏹\nأنا $mine وأنت $theirs. تقدر ترد؟' : 'Rimal 2 | I beat you 🏹\n$mine to $theirs. Your turn:';
+  String get newFrame => _t('A new frame!', 'إطار جديد!');
+  String get profile => _t('My profile', 'ملفي');
+  String get yourName => _t('Your name', 'اسمك');
+  String get nameHint => _t('Your friends see it', 'يظهر لربعك');
+  String get frames => _t('Frames', 'الإطارات');
+  String frameName(int f) => _t(const ['No frame', 'Royal shemagh', 'Rose silk', 'Arabic shal'][f], const ['بلا إطار', 'الشماغ الملكي', 'الحرير الوردي', 'الشال العربي'][f]);
+  String frameHow(int f) => switch (f) { 1 => _t('Beat trainer 5', 'اغلب المدرب 5'), 2 => _t('7 gifts in a row', '7 هدايا متتالية'), 3 => _t('Beat trainer 10', 'اغلب المدرب 10'), _ => '' };
+  String get duelsWon => _t('Duels won', 'تحديات فزت بها');
+  String get daysInRow => _t('Days in a row', 'أيام متتالية');
+  String get done => _t('Done', 'تم');
+
+  // ---- the gift ----
+
+String inRow(int n) => _t('Days in a row: $n', 'أيام متتالية: $n');
+  String get restDays => _t('Rest days', 'أيام راحة');
+  String get restHow => _t('Miss a day and a rest day keeps your row. Every seventh gift brings one back.', 'إذا غبت يومًا، يوم الراحة يحفظ أيامك. وكل سابع هدية ترجع لك واحدًا.');
+  String restUsed(int n) => _t(n == 1 ? 'A rest day kept your row' : '$n rest days kept your row', n == 1 ? 'يوم راحة حفظ أيامك' : 'يوما راحة حفظا أيامك');
+
   String get giftTitle => _t('Daily gift', 'هدية اليوم');
   String day(int n) => _t('Day $n', 'اليوم $n');
   String get claim => _t('Claim', 'استلم');

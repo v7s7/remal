@@ -32,6 +32,9 @@ class Art extends ChangeNotifier {
           if (!k.startsWith('h_')) k,
         for (final i in _icons) 'ic_$i',
         for (final g in gear) 'ic_gear${g.id}',
+        for (final h in heroes)
+          for (var o = 0; o < outfitPrices.length; o++) 'av_${h.id}_$o',
+        for (final f in frameShape.keys) 'fr_$f',
         for (final w in weapons) ...['wp_${w.id}', if (w.isBow) 'wb_${w.id}'],
       ];
 
