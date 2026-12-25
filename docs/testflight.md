@@ -39,15 +39,19 @@ daily challenge. It works offline and has no ads and no purchases.
 ## Beta App Review
 
 - Sign-in required: no.
-- Notes: The game has no account, no server, no ads and no purchases. Progress is saved only on the
-  phone. Level 1 starts with the Play button.
+- Notes: The game has no sign-in, no ads and no purchases, and it works offline. Progress is saved on
+  the phone. The friends' lists are optional: only when a player makes or joins a group does the game
+  send his chosen nickname, his character and his scores to our own small server. No email, contacts,
+  location or tracking. "Delete my data from the lists" in the game removes them. Level 1 starts with
+  the Play button.
 - Encryption: none (`ITSAppUsesNonExemptEncryption` is false).
 
 ## Sending a new build (Mac only)
 
 The app is in App Store Connect as «رمال 2» (`com.rimal.rimal2`), since 25 December 2026.
 
-1. Raise the build number in `pubspec.yaml` (`8.0.0+8` was the first one). Apple takes each number once.
+1. Raise the build number in `pubspec.yaml` (`8.0.0+8` was the first one, `8.0.0+9` has seven worlds and the
+   friends' lists). Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev`
 3. `xcodebuild -exportArchive` with an options file outside the repo: method `app-store-connect`, manual
    signing, certificate `Apple Distribution`, profile `Rimal2 AppStore`. Automatic signing fails: the

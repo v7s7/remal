@@ -689,6 +689,11 @@ void main() {
     store.log.clear();
     app.finishRunAfter(() {});
     expect(store.log, ['profile', 'clear']);
+    // the last hit of the run finishes a mission: its gold is saved at once
+    store.log.clear();
+    expect(app.countMission(MissionKind.streak, 99), isNotEmpty);
+    expect(store.log, ['profile']);
+    expect(store.loadProfile()!.gold, app.profile.gold);
     app.closeResults();
     app.newDaily();
     app.leaveRun();

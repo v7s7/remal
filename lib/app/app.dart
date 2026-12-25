@@ -435,6 +435,8 @@ class App extends ChangeNotifier {
   List<Mission> countMission(MissionKind kind, int value) {
     final done = profile.advance(kind, value);
     _done.addAll(done);
+    // the last hit of a run can come after the run was paid and saved
+    if (done.isNotEmpty) store.saveProfile(profile);
     return done;
   }
 

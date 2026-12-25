@@ -707,6 +707,7 @@ class Profile {
     final had = (j['stars'] as List).length;
     if (!levelOpen(stage) || had < allLevels.length && stage == had - 1 && stars[stage] > 0) {
       stage = nextLevel;
+      era = allLevels[stage].world;
     }
     if (j['medals'] is List) into(medals, j['medals']);
     hard = j['hard'] == true && hardOpen(allLevels[stage].world);
