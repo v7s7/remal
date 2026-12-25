@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/daily.dart';
+import 'package:rimal2/core/duel.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
@@ -16,11 +17,30 @@ import 'package:rimal2/core/sim.dart';
 /// dart run tool/balance.dart heroes   every hero in the middle of the game
 /// dart run tool/balance.dart road     metres on the endless road
 /// dart run tool/balance.dart daily    metres in every kind of daily challenge
+/// dart run tool/balance.dart duel     points of every trainer in a duel, and how often he falls
 /// dart run tool/balance.dart hard     tries for every hard level, right after its world
 /// dart run tool/balance.dart stars    can the goals of every level be reached, weak or strong?
 /// dart run tool/balance.dart whole    the whole game: how many tries every level takes
 Future<void> main(List<String> args) async {
   final what = args.isEmpty ? 'all' : args.first;
+  if (what == 'duel') {
+    print('trainer | points: low middle high | stood to the end | beats the one before | letters in the link');
+    final rows = await Future.wait([for (var k = 1; k <= trainers; k++) Isolate.run(() => _duel(k))]);
+    for (var k = 0; k < rows.length; k++) {
+      final r = rows[k], points = [for (final x in r) x.$1]..sort(), letters = [for (final x in r) x.$3]..sort();
+      final won = k == 0 ? 0 : [for (var i = 0; i < r.length; i++) if (r[i].$1 > rows[k - 1][i].$1) 1].length;
+      print('${'${k + 1}'.padLeft(7)} | ${[0.1, 0.5, 0.9].map((q) => '${points[(points.length * q).floor()]}'.padLeft(6)).join()} | ${(100 * r.where((x) => x.$2).length / r.length).round()}% | ${k == 0 ? '-' : '${(100 * won / r.length).round()}%'} | ${letters[letters.length ~/ 2]}, at most ${letters.last}');
+    }
+    // the same strength for both, whatever weapon the seed picks
+    final arms = <int, List<int>>{};
+    for (var i = 0; i < 48; i++) {
+      (arms[duelArm(i)] ??= []).add(Rival(DuelRun.trainer(6, seed: i, name: 'x')).finish());
+    }
+    for (final a in arms.entries) {
+      print('weapon ${a.key}: ${a.value.reduce((x, y) => x + y) ~/ a.value.length} points for trainer 6');
+    }
+    return;
+  }
   if (what == 'daily') {
     for (var i = 0; i < Daily.kinds; i += 6) {
       final lines = await Future.wait([for (var k = i; k < Daily.kinds && k < i + 6; k++) Isolate.run(() => _daily(k))]);
@@ -198,3 +218,12 @@ String _table((String, int, Loadout, bool) job) {
   }
   return line.toString();
 }
+
+/// Points, whether he stood until the end, and the letters of his link.
+List<(int, bool, int)> _duel(int step) => [
+      for (var i = 0; i < 72; i++)
+        () {
+          final run = DuelRun.trainer(step, seed: 1000 + i, name: 'عبدالعزيز'), r = Rival(run), points = r.finish();
+          return (points, r.sim.phase == Phase.won, run.code.length);
+        }(),
+    ];
