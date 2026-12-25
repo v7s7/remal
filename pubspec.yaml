@@ -1,7 +1,7 @@
 name: rimal2
 description: "Rimal 2 (رمال 2): a one-thumb roguelite archer game set in historic Arabia."
 publish_to: 'none'
-version: 8.0.0+9
+version: 8.0.0+10
 
 environment:
   sdk: ^3.14.4

@@ -211,6 +211,11 @@ void main() {
     p.app.profile.gold = 80;
     await p.app.cloud!.save();
     expect((p.app.cloud!.on, p.app.cloud!.trouble, p.app.profile.gold), (false, null, 80));
+    // the same when he only opens the game and nothing is new
+    await p.app.cloud!.signIn(Way.google);
+    lists.logins.clear();
+    await p.app.cloud!.look();
+    expect((p.app.cloud!.on, p.app.cloud!.trouble), (false, null), reason: 'never "saved" when nothing is');
     await p.close();
   });
 

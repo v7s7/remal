@@ -225,6 +225,8 @@ class Cloud extends ChangeNotifier {
         _keep();
         return _meet(save, fresh: saveText(_me) == _sent);
       }
+      // his account is gone: nothing is there of what this phone had saved
+      if (j['rev'] != _rev) return _gone(Trouble.out);
       return _send();
     });
   }

@@ -67,7 +67,7 @@ free plan only friends see each other. The lists for countries and the world, an
 - Friends are called «ربعي» or «أصدقائي».
 - No open chat, only ready phrases. Countries by name, not by flag: a flag can carry the Shahada.
 
-### Login and saved progress (built, not switched on yet)
+### Login and saved progress (built; the server is ready since 25 December 2026)
 
 The owner left the choice to Claude on 25 December 2026. Why: progress is only on the phone. Who deletes the game or buys
 a new phone starts from zero, and loses his groups and medals.
@@ -94,15 +94,28 @@ a new phone starts from zero, and loses his groups and medals.
 
 To switch it on, all with the owner's yes:
 
-1. Apple: "Sign in with Apple" for the app, a new App Store profile, `ios/Runner/Runner.entitlements` with
-   `com.apple.developer.applesignin`, and a key for telling Apple about a deleted account.
-2. Google: a free Google Cloud project with three client ids: web, iPhone, Android (with the SHA-1 of the signing key of
-   Google Play). In `ios/Runner/Info.plist` the reversed iPhone id as an address of the app (`CFBundleURLTypes`).
-3. The server: new tables, `APPLE_IDS`, `GOOGLE_IDS` and the secrets of Apple's key (`server/README.md`), deploy.
-4. The build commands get `--dart-define=APPLE_LOGIN=true --dart-define=GOOGLE_WEB=… --dart-define=GOOGLE_IOS=…`. Without
-   them the button is not there. The ids are not secrets.
-5. A page with the privacy rules and the way to ask for deletion (Google Play wants the address), and the answers about
-   data in both stores.
+1. Apple, done: "Sign in with Apple" for the app, the profile `Rimal2 AppStore Login`, `ios/Runner/Runner.entitlements`, and a key
+   for telling Apple about a deleted account. The key is outside the repo and a secret of the server. Apple does not say
+   whether it is right before a real player deletes a real account: try that once.
+2. Google, done but for the public: the free Google Cloud project `rimal-2` has a client id for the server (web), one for the
+   iPhone (reversed in `ios/Runner/Info.plist`, `CFBundleURLTypes`) and four for Android: our upload key and the three keys
+   Google Play signs with (normal, quantum-safe, and the first one). A new signing key needs a new id. The project is
+   "in testing": **only Gmail addresses on its list can sign in**, at most 100. "Publish app" opens it for everybody, and
+   Google wants the address of the game's page and of its privacy page for that. No review is needed: the game asks for nothing
+   but who he is.
+3. The server, done: the new tables, `APPLE_IDS`, `GOOGLE_IDS`, the secrets of Apple's key (`server/README.md`).
+4. The build commands get the switches below. Without them the button is not there. The ids are not secrets.
+5. The page with the privacy rules and the way to delete is written (`web/privacy.html`, both languages). `tool/site.js publish`
+   puts it at https://v7s7.github.io/remal/privacy.html. Then come "Publish app" at Google and the answers about data in both
+   stores. When the server stores something new, that page changes too.
+
+```
+iPhone:   --dart-define=APPLE_LOGIN=true
+          --dart-define=GOOGLE_IOS=362898747847-icsne1j6v35esemrr9on5q6pcs23qark.apps.googleusercontent.com
+both:     --dart-define=GOOGLE_WEB=362898747847-uo7f4rolruaq67rsj1g8p30m3igvspv0.apps.googleusercontent.com
+```
+
+The address players see is a Google Group of the game. Its mail goes to the owner.
 
 ### Before many players come
 
