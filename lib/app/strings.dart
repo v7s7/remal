@@ -437,7 +437,7 @@ class S {
   String todayBest(int n) => _t('Today: $n', 'اليوم: $n');
   String get myBest => _t('Your best', 'أفضل رقم لك');
   String pass(String score, String name) => _t('$score to pass $name', 'باقي $score وتسبق $name');
-  String passed(String name) => _t('You passed $name!', 'سبقت $name!');
+  String passed(String name) => _t('You beat $name today!', 'سبقت $name اليوم!');
   String get onTop => _t('You are first. Keep your place!', 'أنت الأول، حافظ على مكانك!');
   String endsIn(int days) => days == 1 ? _t('Last day!', 'آخر يوم!') : _t('Ends in $days days', 'تنتهي القائمة بعد ${count(days, 'يوم', 'يومين', 'أيام', 'يومًا', 'يوم')}');
   String lastBest(String name, {required bool month}) => month ? _t('First last month: $name', 'الأول في الشهر الماضي: $name') : _t('First last week: $name', 'الأول في الأسبوع الماضي: $name');

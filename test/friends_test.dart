@@ -155,7 +155,7 @@ void main() {
     expect(find.byType(DayResult), findsOneWidget);
     expect(sim.points, greaterThan(theirs.points));
     expect(find.text('YOUR BEST TODAY!'), findsWidgets);
-    expect(find.text('You passed Abood!'), findsWidgets);
+    expect(find.text('You beat Abood today!'), findsWidgets);
     final sent = lists.asked.lastWhere((a) => (a.$2['days'] as List?)?.isNotEmpty ?? false).$2['days'] as List;
     expect([sent.single['day'], sent.single['points']], [today, sim.points]);
     // what is sent is worth exactly what the screen showed
