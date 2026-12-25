@@ -9,6 +9,7 @@ import '../core/levels.dart';
 import '../core/sim.dart';
 import '../game/air.dart';
 import 'collection.dart';
+import 'duel.dart';
 import 'kit.dart';
 import 'level_map.dart';
 import 'numbers.dart';
@@ -42,8 +43,16 @@ class HomeScreenState extends State<HomeScreen> {
   /// The world he is looking at, which may still be closed.
   int? _page;
 
+  /// For tests and pictures.
+  void show(SheetKind kind) => setState(() => _sheet = kind);
+
   /// Closes what is open. Returns false when nothing was.
   bool back() {
+    final app = AppScope.of(context);
+    if (app.invite != null || app.oldInvite) {
+      app.closeInvite();
+      return true;
+    }
     if (_reveal == null && !_collection && !_map && _sheet == null) return false;
     setState(() {
       if (_reveal != null) {
@@ -94,13 +103,13 @@ class HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), stage = Stage.of(context), safe = stage.safe, size = stage.size;
     final p = app.profile, page = _page ?? (p.endless ? roadPage : p.era), open = page == roadPage ? p.roadOpen : page < p.erasUnlocked;
-    final left = safe.left + 18, right = safe.right + 18, middle = (left + 312 + size.width - right - 236) / 2;
+    final left = safe.left + 18, right = safe.right + 18, middle = (left + 312 + size.width - right - 236) / 2, row = math.min(2 * (middle - left - 312) - 18, 400.0);
     final foot = safe.bottom + 72, tall = math.min(size.height - foot - safe.top - 96, 330.0);
     // expand: what opens on top must never decide how big the screen is
     // the logo takes the room that the panel and the buttons below it leave
     final logo = (size.height - safe.vertical - 14 - 54 - 10 - 240 - 9).clamp(76.0, 165.0);
     return PopScope(
-      canPop: _sheet == null && _reveal == null && !_collection && !_map,
+      canPop: app.invite == null && !app.oldInvite && _sheet == null && _reveal == null && !_collection && !_map,
       child: Stack(fit: StackFit.expand, children: [
       const Positioned.fill(child: Pic('bg_home', fit: BoxFit.cover, align: _EveningPainter.align)),
       const Positioned.fill(child: _Evening()),
@@ -120,7 +129,17 @@ class HomeScreenState extends State<HomeScreen> {
         bottom: safe.bottom + 14,
         child: _SideButton(pic: 'ic_bag', text: app.s.collection, badge: p.canCollect, onTap: () => setState(() => _collection = true)),
       ),
-      Positioned(left: middle - 116, width: 232, top: safe.top + 12, child: Center(child: _DailyButton(onTap: () => setState(() => _sheet = SheetKind.daily)))),
+      // the two games that are the same for everybody, side by side
+      Positioned(
+        left: middle - row / 2,
+        width: row,
+        top: safe.top + 12,
+        child: Row(children: [
+          Expanded(child: _DailyButton(onTap: () => setState(() => _sheet = SheetKind.daily))),
+          const SizedBox(width: 9),
+          Expanded(child: _SideButton(pic: 'ic_medal', text: app.s.duel, height: 50, onTap: () => setState(() => _sheet = SheetKind.duel))),
+        ]),
+      ),
       Positioned(left: left + (312 - logo * Logo.shape) / 2, top: safe.top + 5, child: Logo(height: logo)),
       Positioned(left: left, top: safe.top + logo + 9, width: 312, child: _Upgrades(onBuy: (u) => _buy(app, u))),
       Positioned(
@@ -137,6 +156,19 @@ class HomeScreenState extends State<HomeScreen> {
         right: right,
         top: safe.top + 14,
         child: Row(textDirection: TextDirection.ltr, children: [
+          // his own picture opens his profile
+          Semantics(
+            button: true,
+            label: app.s.profile,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                app.tap();
+                setState(() => _sheet = SheetKind.profile);
+              },
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 40)),
+            ),
+          ),
           Pill(pad: const EdgeInsets.fromLTRB(8, 4, 14, 4), child: CountingGold(app.profile.gold, size: 24)),
           const SizedBox(width: 10),
           Chunky(
@@ -154,6 +186,7 @@ class HomeScreenState extends State<HomeScreen> {
       Positioned(right: right, top: safe.top + 74, width: 236, child: _PlaceChooser(page: page, open: open, onPage: (i) => _look(app, i), onMap: _openMap)),
       Positioned(right: right, bottom: safe.bottom + 14, width: 236, child: _PlayColumn(page: page, open: open, onMap: _openMap)),
       Shown(_sheet == null ? null : SideSheet(kind: _sheet!, onClose: () => setState(() => _sheet = null))),
+      Shown(app.invite == null && !app.oldInvite ? null : const DuelInvite()),
       Shown(!_collection ? null : Collection(page: widget.page, onLevel: _openMap, onClose: () => setState(() => _collection = false))),
       Shown(!_map ? null : LevelMap(level: _level, onClose: () => setState(() => _map = false))),
       Shown(_reveal == null
@@ -287,15 +320,15 @@ class _DailyButton extends StatelessWidget {
     return Stack(clipBehavior: Clip.none, children: [
       Chunky(
         height: 50,
-        width: 218,
+        width: double.infinity,
         radius: 16,
         colors: Look.teal,
-        pad: const EdgeInsets.symmetric(horizontal: 10),
+        pad: const EdgeInsets.symmetric(horizontal: 9),
         onTap: onTap,
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(app.s.daily, size: 20))),
-          const SizedBox(width: 8),
-          for (var i = 0; i < 3; i++) Padding(padding: const EdgeInsets.symmetric(horizontal: 1), child: StarMark(i < got, size: 21)),
+          const SizedBox(width: 6),
+          for (var i = 0; i < 3; i++) StarMark(i < got, size: 19),
         ]),
       ),
       // a new road every day: the sign stays until he has walked today's

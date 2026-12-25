@@ -239,7 +239,7 @@ class Sim {
   final bool hard;
 
   /// Seconds of walking until the boss or the last enemy.
-  double get length => stage?.length ?? era.length;
+  double get length => duel ? duelTime : stage?.length ?? era.length;
 
   /// The closest anybody came to him, in game units.
   double closest = stageW;
@@ -886,7 +886,7 @@ class Sim {
         streak++;
         bestStreak = math.max(bestStreak, streak);
         if (streak % 5 == 0) events.add(SimEvent(Ev.streak, value: streak.toDouble(), x: x, y: y));
-        if (streak % streakForTreasure == 0 && daily == null) _drop(e.x, golden: true);
+        if (streak % streakForTreasure == 0 && paid) _drop(e.x, golden: true);
       }
     } else if (!s.side) {
       streak = 0;
@@ -932,12 +932,13 @@ class Sim {
     e.dead = true;
     kills++;
     if (head) headKills++;
-    if (duel) points += (e.def.points * (head ? 2 : 1) * streakMul).round();
+    final won = duel ? (e.def.points * (head ? 2 : 1) * streakMul).round() : 0;
+    points += won;
     felled[e.def.id] = (felled[e.def.id] ?? 0) + 1;
     final earned = !paid ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul * (e.strong ? strongGold : 1)).round()).toDouble();
     gold += earned;
     xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold)) * (1 + loadout.worn.xp);
-    events.add(SimEvent(Ev.kill, x: e.x, y: enemyBase(e), value: earned, id: e.def.id, head: head, foe: e));
+    events.add(SimEvent(Ev.kill, x: e.x, y: enemyBase(e), value: duel ? won.toDouble() : earned, id: e.def.id, head: head, foe: e));
     if (e.def.isBoss) {
       bossKills++;
       bossOut = false;

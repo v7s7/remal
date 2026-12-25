@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'balance.dart';
+import 'duel.dart';
 import 'rng.dart';
 import 'sim.dart';
 
@@ -66,4 +67,16 @@ Sim runToEnd(Sim s, Bot bot, double maxTime, [double dt = 1 / 60]) {
     s.events.clear();
   }
   return s;
+}
+
+/// Lets a computer player play a duel and writes it down.
+DuelRun playDuel(double skill, int seed, {int hero = 0, int outfit = 0}) {
+  final s = duelSim(seed, hero: hero, outfit: outfit), bot = Bot(skill, seed % 100003);
+  for (var i = 0; s.phase != Phase.won && s.phase != Phase.lost; i++) {
+    // a thumb needs no 360 looks a second
+    if (i % 6 == 0 || s.phase == Phase.choosing) bot.play(s, duelStep * 6);
+    s.step(duelStep);
+    s.events.clear();
+  }
+  return DuelRun.of(s, name: '', frame: 0);
 }

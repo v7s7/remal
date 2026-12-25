@@ -26,7 +26,18 @@ List<List<String>> met(Sim s, double skill, {double time = 200}) {
   return worlds;
 }
 
+DuelRun named(DuelRun r, String name) => DuelRun(seed: r.seed, name: name, hero: r.hero, outfit: r.outfit, picks: r.picks, aims: r.aims);
+
 void main() {
+  test('the trainers get stronger, and the first is easy', () {
+    final points = [for (var k = 1; k <= trainers; k++) Rival(trainerRun(k)).finish()];
+    for (var k = 1; k < trainers; k++) {
+      expect(points[k], greaterThan(points[k - 1]), reason: 'trainer ${k + 1}. After a change of the rules run tool/trainers.dart again');
+    }
+    expect(points.first, inInclusiveRange(250, 500));
+    expect(points.last, inInclusiveRange(1600, 2200));
+  });
+
   test('two players meet the same enemies in a duel', () {
     for (var seed = 1; seed <= 24; seed++) {
       final a = met(duelSim(seed, hero: 0, outfit: 0), 0.2).single, b = met(duelSim(seed, hero: 3, outfit: 1), 0.95).single;
@@ -51,7 +62,7 @@ void main() {
 
   test('a run in a link comes out the same on the other side', () {
     for (var i = 0; i < 20; i++) {
-      final run = DuelRun.trainer(1 + i % trainers, seed: 5 + i * 104729, name: 'عبدالعزيز');
+      final run = named(playDuel(0.1 + 0.09 * (i % 11), 5 + i * 104729, hero: i % 5, outfit: i % 3), 'عبدالعزيز');
       final first = Rival(run)..finish();
       final read = DuelRun.read('لعبت ضدك https://example.com/#d=${run.code}\nاغلبني')!, second = Rival(read)..finish();
       expect(read.name, 'عبدالعزيز');
@@ -62,7 +73,7 @@ void main() {
   });
 
   test('a broken link is refused, one from another version is named', () {
-    final code = DuelRun.trainer(3, seed: 77, name: 'x').code;
+    final code = playDuel(0.3, 77).code;
     expect(DuelRun.read(code), isNotNull, reason: 'the code alone is enough');
     for (final bad in ['', 'hello', 'd=abc', code.substring(0, code.length - 9), code.replaceRange(30, 31, code[30] == 'A' ? 'B' : 'A')]) {
       expect(DuelRun.read(bad), isNull, reason: bad);
@@ -114,7 +125,7 @@ void main() {
   });
 
   test('the rules of a duel are still the ones of its version', () {
-    final points = [for (var i = 0; i < 8; i++) (Rival(DuelRun.trainer(4 + i % 6, seed: 40 + i, name: 'x'))..finish()).sim.points];
-    expect([duelRules, ...points], [1, 774, 760, 1284, 1442, 942, 1623, 1291, 676], reason: 'A number or a rule of the duel changed. Links that friends already sent would come out differently: raise duelRules in duel.dart, then write the new points here.');
+    final points = [for (var i = 0; i < 8; i++) Rival(playDuel(0.4 + 0.1 * i / 2, 40 + i)).finish()];
+    expect([duelRules, ...points], [1, 1204, 150, 1363, 858, 1066, 1445, 1685, 1360], reason: 'A number or a rule of the duel changed. Links that friends already sent would come out differently: raise duelRules in duel.dart, then write the new points here.');
   });
 }

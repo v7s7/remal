@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'balance.dart';
-import 'bot.dart';
 import 'sim.dart';
+import 'trainers.g.dart';
 
 /// Raise this whenever a number or a rule changes that a duel uses. Runs from
 /// another version would come out differently, so the game does not play them.
@@ -14,28 +14,16 @@ const int duelRules = 1;
 /// One player's side of a duel: who he is and everything he did. The other
 /// phone plays it again by the same rules, so points cannot be written in by hand.
 class DuelRun {
-  const DuelRun({required this.seed, required this.name, this.hero = 0, this.outfit = 0, this.frame = 0, this.trainer = 0, this.picks = const [], this.aims = const []});
+  DuelRun({required this.seed, required this.name, this.hero = 0, this.outfit = 0, this.frame = 0, this.picks = const [], this.aims = const []});
 
   factory DuelRun.of(Sim s, {required String name, required int frame}) =>
       DuelRun(seed: s.seed, name: name, hero: s.loadout.hero, outfit: s.loadout.outfit, frame: frame, picks: [...s.picks], aims: [...s.aims]);
 
-  /// The trainer of a step, 1 to [trainers]. He is a computer player and the
-  /// game says so.
-  factory DuelRun.trainer(int step, {required int seed, required String name}) {
-    final hero = step % heroes.length, outfit = step % outfitPrices.length, bot = Bot(trainerSkill(step), seed + step * 97);
-    final s = duelSim(seed, hero: hero, outfit: outfit);
-    while (s.phase != Phase.won && s.phase != Phase.lost) {
-      bot.play(s, duelStep);
-      s.step(duelStep);
-      s.events.clear();
-    }
-    return DuelRun(seed: seed, name: name, hero: hero, outfit: outfit, trainer: step, picks: s.picks, aims: s.aims);
-  }
-
   final int seed, hero, outfit, frame;
 
-  /// 0 for a person.
-  final int trainer;
+  /// What it is worth. Played once, the first time somebody asks.
+  late final Sim played = (Rival(this)..finish()).sim;
+  int get points => played.points;
   final String name;
   final List<int> picks, aims;
 
@@ -104,7 +92,7 @@ class DuelRun {
       }
       final hero = b[5] ~/ 16, outfit = b[5] % 16;
       if (at > end || hero >= heroes.length || outfit >= outfitPrices.length || picks.any((p) => p >= Power.values.length)) return null;
-      return DuelRun(seed: b[1] << 24 | b[2] << 16 | b[3] << 8 | b[4], name: cleanName(name), hero: hero, outfit: outfit, frame: b[6], picks: picks, aims: aims);
+      return DuelRun(seed: b[1] << 24 | b[2] << 16 | b[3] << 8 | b[4], name: cleanName(name), hero: hero, outfit: outfit, frame: b[6] < frameNames.length ? b[6] : 0, picks: picks, aims: aims);
     } on RangeError {
       return null;
     }
@@ -139,7 +127,7 @@ class Rival {
   final Sim sim;
   int _pick = 0;
 
-  /// He falls and stays where he is, or he stood until the end.
+  /// He fell, or he stood until the end.
   bool get over => sim.phase == Phase.won || sim.phase == Phase.lost;
 
   /// One step of [duelStep]. His choices take no time.
@@ -153,7 +141,7 @@ class Rival {
     sim.events.clear();
   }
 
-  /// Plays the rest at once: for the result when the player fell first.
+  /// Plays the rest at once: for the result, when the player fell first.
   int finish() {
     while (!over) {
       step();
@@ -173,6 +161,21 @@ Sim duelSim(int seed, {required int hero, required int outfit, bool aimLine = tr
   return Sim(era: eras[duelEra(seed)], seed: seed, duel: true, tape: tape, loadout: Loadout(weapon: weapon, rate: rate, arm: arm, hero: hero, outfit: outfit, aimLine: aimLine, fair: true));
 }
 
-/// Ten trainers, from clumsy to sharp.
+/// Ten trainers, from clumsy to sharp: computer players, and the game says so.
+/// Each has his own road and always plays it the same way, so the player knows
+/// the points to beat and can get better at it. `tool/trainers.dart` makes them.
 const int trainers = 10;
-double trainerSkill(int step) => 0.1 + 0.9 * (step - 1) / (trainers - 1);
+final Map<(int, String), DuelRun> _trainers = {};
+DuelRun trainerRun(int step, {String name = ''}) => _trainers.putIfAbsent((step, name), () {
+  final r = DuelRun.read(trainerCodes[step - 1])!;
+  return DuelRun(seed: r.seed, name: name, hero: r.hero, outfit: r.outfit, picks: r.picks, aims: r.aims);
+});
+
+/// What the first win over a trainer brings. Shown before the duel.
+int trainerGold(int step) => 40 + 20 * step;
+int? trainerFrame(int step) => switch (step) { 5 => shemaghFrame, 10 => shalFrame, _ => null };
+
+/// The frames around a profile. All are earned: two from trainers, the silk one
+/// with the seventh gift in a row.
+const frameNames = ['none', 'shemagh', 'silk', 'shal'];
+const int shemaghFrame = 1, silkFrame = 2, shalFrame = 3;

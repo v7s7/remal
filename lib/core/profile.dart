@@ -3,10 +3,13 @@ import 'dart:math' as math;
 import 'balance.dart';
 import 'book.dart';
 import 'daily.dart';
+import 'duel.dart';
 import 'gear.dart';
 import 'levels.dart';
 import 'rng.dart';
 import 'sim.dart';
+
+const int maxRest = 2;
 
 enum MissionKind { kills, headshots, streak, levels, bosses, power }
 
@@ -102,6 +105,22 @@ class Profile {
   int marksTaken = 0;
 
   int giftStreak = 0, giftDay = 0;
+
+  /// Days he may miss without losing his row. Every seventh gift brings one
+  /// back. They are never sold.
+  int rest = maxRest;
+
+  // ---- who he is, for his friends ----
+
+  /// Up to twelve letters, or empty until he has chosen one.
+  String name = '';
+
+  /// What goes around his picture: a place in [frameNames], and those he earned.
+  int frame = 0;
+  final Set<int> frames = {0};
+
+  /// Trainers he has beaten (he meets them in order), and his duels.
+  int trainer = 0, duelsWon = 0, duelsPlayed = 0;
 
   /// The last day he played the daily challenge, his metres and his stars on it.
   int dailyDay = 0, dailyBest = 0, dailyStars = 0;
@@ -418,15 +437,26 @@ class Profile {
   // ---- daily gift ----
 
   bool giftReady(int today) => today > giftDay;
-  bool giftMissed(int today) => giftStreak > 0 && today > giftDay + 1;
+  int _missed(int today) => giftStreak > 0 ? math.max(0, today - giftDay - 1) : 0;
+  bool giftMissed(int today) => _missed(today) > rest;
+
+  /// Rest days that today's gift would use to keep the row.
+  int restNeeded(int today) => giftMissed(today) || !giftReady(today) ? 0 : _missed(today);
 
   /// The day of the streak that today's gift belongs to (1, 2, 3 ...).
   int giftNext(int today) => giftStreak == 0 || giftMissed(today) ? 1 : (giftReady(today) ? giftStreak + 1 : giftStreak);
 
   int claimGift(int today) {
     if (!giftReady(today)) return 0;
-    giftStreak = giftNext(today);
+    final next = giftNext(today);
+    // a new row begins with all its rest days
+    rest = giftMissed(today) ? maxRest : rest - restNeeded(today);
+    giftStreak = next;
     giftDay = today;
+    if (giftStreak % 7 == 0) {
+      rest = math.min(maxRest, rest + 1);
+      earnFrame(silkFrame);
+    }
     final amount = giftAmount(giftStreak, erasUnlocked);
     gold += amount;
     return amount;
@@ -443,6 +473,24 @@ class Profile {
     if (challenge) dailyDay = today;
     if (week) weekId = weekOf(today);
     return gift || challenge || week;
+  }
+
+  // ---- duels ----
+
+  /// Returns true when the frame is new.
+  bool earnFrame(int f) => frames.add(f);
+
+  /// Counts a duel. The first win over a trainer pays its gold and may bring a
+  /// frame: both were shown before the duel. Friends bring neither, so nobody
+  /// has a reason to lose to himself.
+  (int gold, int? newFrame) payDuel({required bool won, int step = 0}) {
+    duelsPlayed++;
+    if (won) duelsWon++;
+    if (!won || step != trainer + 1) return (0, null);
+    trainer = step;
+    final prize = trainerGold(step), f = trainerFrame(step);
+    gold += prize;
+    return (prize, f != null && earnFrame(f) ? f : null);
   }
 
   // ---- daily challenge ----
@@ -580,6 +628,11 @@ class Profile {
     arm = hero = road = marksTaken = 0;
     dailyDay = dailyBest = dailyStars = allStars = allKills = allHeads = allBosses = longestStreak = 0;
     weekId = weekStars = weekTaken = 0;
+    frames
+      ..clear()
+      ..add(0);
+    frame = trainer = duelsWon = duelsPlayed = 0;
+    rest = maxRest;
     weekWon = (0, 0);
     outfits.fillRange(0, outfits.length, 0);
     _boughtArms.clear();
@@ -600,7 +653,8 @@ class Profile {
         'arm': arm, 'hero': hero, 'outfits': outfits,
         'arms': [..._boughtArms], 'heroes': [..._boughtHeroes], 'clothes': [..._boughtOutfits],
         'missions': [for (final m in missions) m.toJson()],
-        'giftStreak': giftStreak, 'giftDay': giftDay,
+        'giftStreak': giftStreak, 'giftDay': giftDay, 'rest': rest,
+        'name': name, 'frame': frame, 'frames': [...frames], 'duels': [trainer, duelsWon, duelsPlayed],
         'daily': [dailyDay, dailyBest, dailyStars],
         'week': [weekId, weekStars, weekTaken],
         'all': [allStars, allKills, allHeads, allBosses, longestStreak],
@@ -668,6 +722,17 @@ class Profile {
     p.missions = [for (final m in j['missions'] as List) Mission.fromJson(m as List)];
     p.giftStreak = j['giftStreak'] as int;
     p.giftDay = j['giftDay'] as int;
+    p.rest = (j['rest'] as int? ?? maxRest).clamp(0, maxRest);
+    p.name = cleanName(j['name'] as String? ?? '');
+    p.frames.addAll([for (final f in j['frames'] as List? ?? const []) if ((f as int) >= 0 && f < frameNames.length) f]);
+    final worn = j['frame'] as int? ?? 0;
+    p.frame = p.frames.contains(worn) ? worn : 0;
+    if (j['duels'] case [final int t, final int w, final int n]) {
+      p
+        ..trainer = t.clamp(0, trainers)
+        ..duelsWon = w
+        ..duelsPlayed = n;
+    }
     p.lang = j['lang'] as String;
     p.sound = j['sound'] as bool;
     p.vibration = j['vibration'] as bool;

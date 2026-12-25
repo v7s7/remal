@@ -192,3 +192,11 @@ const List<List<double>> weaponShape = [
   [4.4793, -0.0066, 0.4959, 0.2996, 0.4835],
   [4.4476, 0.0065, 0.5040, 0.3085, 0.4879],
 ];
+
+/// The frames around a profile: width, height, and the middle of the hole, all
+/// measured in the size of the hole (its radius is 1).
+const Map<String, (double, double, double, double)> frameShape = {
+  'shemagh': (3.3277, 3.2530, 1.6774, 1.5008),
+  'silk': (3.3411, 3.2752, 1.6744, 1.4922),
+  'shal': (3.4973, 3.4390, 1.7195, 1.5519),
+};

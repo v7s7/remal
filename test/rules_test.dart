@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/daily.dart';
+import 'package:rimal2/core/duel.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 
@@ -532,10 +533,48 @@ void main() {
       final p = Profile();
       expect([for (var d = 100; d < 107; d++) p.claimGift(d)], giftDays);
       expect(p.claimGift(106), 0);
-      expect(p.giftMissed(109), isTrue);
-      expect(p.claimGift(109), 20);
+      expect(p.giftMissed(110), isTrue);
+      expect(p.claimGift(110), 20);
       p.wins[0] = 1;
-      expect(p.claimGift(110), 45);
+      expect(p.claimGift(111), 45);
+    });
+
+    test('two rest days keep the row of gifts, and a week brings one back', () {
+      final p = Profile();
+      for (var d = 100; d < 103; d++) {
+        p.claimGift(d);
+      }
+      expect([p.restNeeded(103), p.restNeeded(104), p.giftNext(104)], [0, 1, 4]);
+      p.claimGift(104);
+      expect([p.giftStreak, p.rest], [4, 1]);
+      expect(p.giftMissed(107), isTrue, reason: 'two days, and only one is left');
+      p
+        ..claimGift(105)
+        ..claimGift(106);
+      expect(p.frames, {0});
+      p.claimGift(107);
+      expect([p.giftStreak, p.rest], [7, 2]);
+      expect(p.frames, {0, silkFrame}, reason: 'a week in a row earns the silk frame');
+      p.claimGift(120);
+      expect([p.giftStreak, p.rest], [1, 2]);
+    });
+
+    test('a trainer pays once and in order, a friend never, and all of it is kept', () {
+      final p = Profile()..name = 'أبو فهد';
+      expect(p.payDuel(won: true, step: 2), (0, null), reason: 'the first one comes first');
+      for (var k = 1; k <= trainers; k++) {
+        expect(p.payDuel(won: false, step: k), (0, null));
+        expect(p.payDuel(won: true, step: k), (trainerGold(k), trainerFrame(k)));
+        expect(p.payDuel(won: true, step: k), (0, null));
+      }
+      final gold = p.gold;
+      expect(p.payDuel(won: true), (0, null));
+      expect(p.gold, gold);
+      p.frame = shalFrame;
+      final q = Profile.fromJson(jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>);
+      expect([q.name, q.frame, q.trainer, q.duelsWon, q.duelsPlayed, q.frames.length], ['أبو فهد', shalFrame, trainers, 22, 32, 3]);
+      final old = p.toJson()..removeWhere((k, _) => const ['rest', 'name', 'frame', 'frames', 'duels'].contains(k));
+      expect(Profile.fromJson(jsonDecode(jsonEncode(old)) as Map<String, dynamic>).rest, maxRest, reason: 'saves from before still load');
     });
 
     test('missions pay, get harder, and never show the same kind twice', () {

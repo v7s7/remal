@@ -10,6 +10,7 @@ import '../app/app.dart';
 import '../core/balance.dart';
 import '../core/sim.dart';
 import '../game/run_game.dart';
+import 'duel.dart';
 import 'kit.dart';
 import 'level_map.dart';
 import 'results.dart';
@@ -155,7 +156,7 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           ),
         ),
       Shown(game.held ? _PausePanel(game: game, onResume: resume) : null),
-      if (_result != null) Results(result: _result!),
+      if (_result case final r?) r.duel != null ? DuelResult(result: r) : Results(result: r),
     ]));
   }
 }
@@ -184,7 +185,7 @@ class _Hud extends StatelessWidget {
           const SizedBox(width: 10),
           IgnorePointer(
             child: SizedBox(
-              width: 160,
+              width: sim.duel ? 104 : 160,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 FittedBox(fit: BoxFit.scaleDown, child: InkWords(level == null ? s.eraName(sim.era.id) : s.levelName(level.index, hard: sim.hard), size: 20)),
                 const SizedBox(height: 3),
@@ -202,6 +203,9 @@ class _Hud extends StatelessWidget {
           ),
         ]),
       ),
+      if (sim.duel)
+        Positioned(left: safe.left, right: safe.right, top: top + 3, child: IgnorePointer(child: Center(child: DuelBar(game))))
+      else
       Positioned(
         left: stage.size.width / 2 - 140 + (safe.left - safe.right) / 2,
         width: 280,
@@ -269,12 +273,12 @@ class _Hud extends StatelessWidget {
                   if (game.stars < 3) InkWords(s.nextGoal(d.goals[game.stars]), size: 15),
                 ]),
               )
-            else
+            else if (!sim.duel)
               Transform.scale(
                 scale: 1 + 0.12 * game.coinPulse,
                 child: Pill(pad: const EdgeInsets.fromLTRB(8, 3, 14, 3), child: GoldText(sim.gold.round(), size: 23)),
               ),
-            const SizedBox(height: 5),
+            if (!sim.duel) const SizedBox(height: 5),
             Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < sim.secondWinds; i++) const Padding(padding: EdgeInsets.only(right: 5), child: Pic('ic_wind', width: 28, height: 28)),
               Pill(
@@ -308,7 +312,7 @@ class _Streak extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final paid = sim.daily == null;
+    final paid = sim.paid;
     return Pill(
       pad: const EdgeInsets.fromLTRB(8, 2, 11, 3),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [

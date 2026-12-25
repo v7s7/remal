@@ -7,6 +7,7 @@ import '../core/balance.dart';
 import '../core/book.dart';
 import '../core/bot.dart';
 import '../core/daily.dart';
+import '../core/duel.dart';
 import '../core/levels.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
@@ -17,7 +18,7 @@ import 'strings.dart';
 
 /// What the results screen shows.
 class RunResult {
-  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0, this.prize, this.week = (0, 0)});
+  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0, this.prize, this.duel, this.week = (0, 0)});
 
   /// Gold and material from the week's prizes of the daily challenge.
   final (int, int) week;
@@ -39,9 +40,32 @@ class RunResult {
   /// Stars, gear and material of a level, or null when it was not a level.
   final LevelPrize? prize;
 
+  /// Set when this was a duel.
+  final Duel? duel;
+
   bool get won => sim.phase == Phase.won;
   Daily? get daily => sim.daily == null ? null : Daily(sim.daily!);
   int get total => sim.gold.round() + bonus;
+}
+
+/// One duel, on its way or over.
+class Duel {
+  Duel(this.seed, {DuelRun? run, this.step = 0}) : rival = run == null ? null : Rival(run);
+
+  final int seed;
+
+  /// The trainer he plays against, 1 to [trainers], or 0 against a friend.
+  final int step;
+
+  /// Null when he goes first and sends his run to a friend.
+  final Rival? rival;
+
+  /// Set when it is over: points of both, and what the win brought.
+  int mine = 0, theirs = 0, gold = 0;
+  int? frame;
+
+  /// Above 0 he won, below 0 he lost, 0 is a draw.
+  int get lead => rival == null ? 1 : mine - theirs;
 }
 
 /// The one object that knows the player's progress and which screen is open.
@@ -69,6 +93,15 @@ class App extends ChangeNotifier {
   /// A run that was left halfway.
   Sim? saved;
   List<Mission> _done = [];
+
+  /// The duel being played, with [sim] as his side of it.
+  Duel? duel;
+
+  /// A friend's duel that waits for his answer, from a link.
+  DuelRun? invite;
+
+  /// The link came from another version of the game.
+  bool oldInvite = false;
 
   /// The phone missed frames in an earlier run. Kept while the app is open.
   bool slowPhone = false;
@@ -146,6 +179,69 @@ class App extends ChangeNotifier {
     changed();
   }
 
+  // ---- duels ----
+
+  /// Takes a link, a code or a whole message. False when there is no duel in it.
+  bool openInvite(String text) {
+    try {
+      final run = DuelRun.read(text);
+      if (run == null) return false;
+      invite = run;
+    } on OldDuel {
+      oldInvite = true;
+    }
+    notifyListeners();
+    return true;
+  }
+
+  void closeInvite() {
+    invite = null;
+    oldInvite = false;
+    notifyListeners();
+  }
+
+  /// Against a friend's run, against a trainer, or alone on a new road that a
+  /// friend plays afterwards. A run that he left halfway stays where it is.
+  void playDuel({DuelRun? friend, int step = 0, int? seed}) {
+    final run = step > 0 ? trainerRun(step, name: s.trainerName(step)) : friend, d = Duel(run?.seed ?? seed ?? _clock().microsecondsSinceEpoch % 0x7fffffff, run: run, step: step);
+    invite = null;
+    oldInvite = false;
+    _done = [];
+    duel = d;
+    sim = duelSim(d.seed, hero: profile.hero, outfit: profile.outfits[profile.hero], aimLine: profile.aimLine);
+    changed();
+  }
+
+  void _duelAgain() {
+    final d = duel!;
+    playDuel(friend: d.rival?.run, step: d.step, seed: d.seed);
+  }
+
+  RunResult _endDuel(Sim s) {
+    final d = duel!, rival = d.rival;
+    d.mine = s.points;
+    if (rival != null) {
+      d.theirs = rival.run.points;
+      final (gold, frame) = profile.payDuel(won: d.lead > 0, step: d.step);
+      d
+        ..gold = gold
+        ..frame = frame;
+    }
+    // a new frame goes on at once when he has none
+    if (d.frame != null && profile.frame == 0) profile.frame = d.frame!;
+    store.saveProfile(profile);
+    return RunResult(s, bonus: 0, missions: [..._done], newBest: false, bestBefore: 0, duel: d);
+  }
+
+  /// His own side of the duel that is over, for the link.
+  DuelRun get myRun => DuelRun.of(sim!, name: profile.name, frame: profile.frame);
+
+  /// The words that go with the link.
+  String duelText(Duel d) {
+    final link = duelLink(myRun.code), rival = d.rival;
+    return '${rival != null && d.step == 0 && d.lead > 0 ? s.duelReply(d.mine, d.theirs) : s.duelMessage(d.mine)}\n$link';
+  }
+
   /// Straight into a level, from the results.
   void playLevel(int i, {bool hard = false}) {
     profile.chooseLevel(i, hard: hard);
@@ -168,20 +264,23 @@ class App extends ChangeNotifier {
   void saveRun() {
     final s = sim;
     if (s == null || s.phase == Phase.won || s.phase == Phase.lost) return;
-    store.saveRun(s);
+    // a duel has no second half: both played it in one go
+    if (!s.duel) store.saveRun(s);
     store.saveProfile(profile);
   }
 
   void leaveRun() {
     final s = sim!;
     saveRun();
-    saved = Sim.fromJson(s.toJson(), s.loadout);
+    if (!s.duel) saved = Sim.fromJson(s.toJson(), s.loadout);
     sim = null;
+    duel = null;
     notifyListeners();
   }
 
   void restartRun() {
     final s = sim!;
+    if (s.duel) return _duelAgain();
     profile.payCollected(s);
     sim = null;
     if (s.daily != null) return newDaily();
@@ -194,6 +293,7 @@ class App extends ChangeNotifier {
   /// [first] counts the last missions of the run.
   RunResult finishRunAfter(VoidCallback first) {
     first();
+    if (sim!.duel) return _endDuel(sim!);
     final s = sim!, day = s.daily, stars = day == null ? 0 : profile.starsOn(day);
     final before = day != null ? profile.bestOn(day).toDouble() : (s.endless ? profile.road.toDouble() : (s.stage == null ? profile.best[s.era.id] : 0.0)), now = s.endless ? s.metres.toDouble() : s.distance;
     if (s.stage != null && s.phase == Phase.won) countMission(MissionKind.levels, 1);
@@ -232,6 +332,7 @@ class App extends ChangeNotifier {
   /// The same kind of run once more, from the results.
   void again() {
     final s = sim!;
+    if (s.duel) return _duelAgain();
     if (s.stage != null) return playLevel(s.stage!.index, hard: s.hard);
     // he may have looked at another world before he went on with this road
     profile.endless = s.endless;
@@ -240,6 +341,7 @@ class App extends ChangeNotifier {
 
   void closeResults() {
     sim = null;
+    duel = null;
     notifyListeners();
   }
 

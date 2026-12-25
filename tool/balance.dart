@@ -17,14 +17,14 @@ import 'package:rimal2/core/sim.dart';
 /// dart run tool/balance.dart heroes   every hero in the middle of the game
 /// dart run tool/balance.dart road     metres on the endless road
 /// dart run tool/balance.dart daily    metres in every kind of daily challenge
-/// dart run tool/balance.dart duel     points of every trainer in a duel, and how often he falls
+/// dart run tool/balance.dart duel     points of ten players in a duel, clumsy to sharp, and how often they fall
 /// dart run tool/balance.dart hard     tries for every hard level, right after its world
 /// dart run tool/balance.dart stars    can the goals of every level be reached, weak or strong?
 /// dart run tool/balance.dart whole    the whole game: how many tries every level takes
 Future<void> main(List<String> args) async {
   final what = args.isEmpty ? 'all' : args.first;
   if (what == 'duel') {
-    print('trainer | points: low middle high | stood to the end | beats the one before | letters in the link');
+    print(' player | points: low middle high | stood to the end | beats the one before | letters in the link');
     final rows = await Future.wait([for (var k = 1; k <= trainers; k++) Isolate.run(() => _duel(k))]);
     for (var k = 0; k < rows.length; k++) {
       final r = rows[k], points = [for (final x in r) x.$1]..sort(), letters = [for (final x in r) x.$3]..sort();
@@ -34,10 +34,10 @@ Future<void> main(List<String> args) async {
     // the same strength for both, whatever weapon the seed picks
     final arms = <int, List<int>>{};
     for (var i = 0; i < 48; i++) {
-      (arms[duelArm(i)] ??= []).add(Rival(DuelRun.trainer(6, seed: i, name: 'x')).finish());
+      (arms[duelArm(i)] ??= []).add(Rival(playDuel(0.6, i)).finish());
     }
     for (final a in arms.entries) {
-      print('weapon ${a.key}: ${a.value.reduce((x, y) => x + y) ~/ a.value.length} points for trainer 6');
+      print('weapon ${a.key}: ${a.value.reduce((x, y) => x + y) ~/ a.value.length} points for player 6');
     }
     return;
   }
@@ -223,7 +223,7 @@ String _table((String, int, Loadout, bool) job) {
 List<(int, bool, int)> _duel(int step) => [
       for (var i = 0; i < 72; i++)
         () {
-          final run = DuelRun.trainer(step, seed: 1000 + i, name: 'عبدالعزيز'), r = Rival(run), points = r.finish();
+          final run = playDuel(0.1 * step, 1000 + i), r = Rival(run), points = r.finish();
           return (points, r.sim.phase == Phase.won, run.code.length);
         }(),
     ];
