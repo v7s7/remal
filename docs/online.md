@@ -108,7 +108,9 @@ How it was switched on, on 25 December 2026:
 5. The page with the privacy rules and the way to delete is online: https://v7s7.github.io/remal/privacy.html (`web/privacy.html`,
    put there by `tool/site.js publish`). When the server stores something new, that page changes too. **Open:** the answers
    about data in both stores.
-6. **Open:** a login with a real account on a real phone, and the deletion of one.
+6. Proved on 26 December 2026 with build 10 on a real iPhone: the login with Apple, and his progress is on the server.
+   **Open:** the login with Google (none on the server yet), getting the progress back on a second phone or after a new
+   install, and the deletion of a real account.
 
 ```
 iPhone:   --dart-define=APPLE_LOGIN=true
