@@ -464,9 +464,10 @@ void main() {
     await p.close();
   });
 
-  for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 17), (1, 'ar', 21), (1, 'en', 0), (2, 'en', 25), (2, 'ar', 0)]) {
+  // strong enough to win 19 roads of 20, so that a change of the road is no loss
+  for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 42), (1, 'ar', 46), (1, 'en', 0), (2, 'en', 50), (2, 'ar', 0)]) {
     testWidgets('a bot plays a whole run: era ${era + 1}, $lang, upgrades $level', (t) async {
-      final p = await Player.open(t, ratio: 1, bot: 0.8, setup: (p) => p
+      final p = await Player.open(t, ratio: 1, bot: level == 0 ? 0.8 : 1, setup: (p) => p
         ..lang = lang
         ..wins.fillRange(0, era, 1)
         ..era = era

@@ -1,0 +1,237 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rimal2/app/share.dart';
+import 'package:rimal2/core/balance.dart';
+import 'package:rimal2/core/bot.dart';
+import 'package:rimal2/core/duel.dart';
+import 'package:rimal2/core/profile.dart';
+import 'package:rimal2/core/sim.dart';
+import 'package:rimal2/ui/duel.dart';
+import 'package:rimal2/ui/home_screen.dart';
+import 'package:rimal2/ui/sheets.dart';
+
+import 'support/harness.dart';
+
+/// Watches the clipboard: what the game puts there, and what it finds there.
+class Clip {
+  Clip(WidgetTester t) {
+    final m = t.binding.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') text = (call.arguments as Map)['text'] as String;
+      if (call.method == 'Clipboard.getData') return text == null ? null : {'text': text};
+      return null;
+    });
+    addTearDown(() => m.setMockMethodCallHandler(SystemChannels.platform, null));
+  }
+
+  String? text;
+}
+
+DuelRun friend(double skill, int seed, {String name = 'Abood'}) {
+  final r = playDuel(skill, seed, hero: 3, outfit: 1);
+  return DuelRun(seed: seed, name: name, hero: 3, outfit: 1, frame: shalFrame, picks: r.picks, aims: r.aims);
+}
+
+void main() {
+  testWidgets('a link opens the duel; he wins and sends it back', (t) async {
+    final clip = Clip(t);
+    String? words;
+    Uint8List? picture;
+    final p = await Player.open(t, bot: 1, setup: (p) => p.lang = 'en', share: (png, text, _) async {
+      picture = png;
+      words = text;
+    });
+    final rival = friend(0, 7001);
+    expect(p.app.openInvite('look at this ${duelLink(rival.code)} !'), true);
+    await p.run(1);
+    expect(find.text('Abood challenges you'), findsWidgets);
+    expect(find.text('To beat: ${rival.points} points'), findsWidgets);
+    await t.tap(find.text('Accept').last);
+    await p.run(1);
+    final sim = p.app.sim!;
+    expect([sim.duel, sim.seed, p.app.invite], [true, 7001, null]);
+    await p.run(100, until: () => p.game.ended);
+    await p.run(5);
+    expect(p.app.duel!.lead, greaterThan(0), reason: '${sim.points} against ${rival.points}');
+    expect(find.byType(DuelResult), findsOneWidget);
+    expect(find.text('YOU WIN!'), findsWidgets);
+    expect([p.app.duel!.gold, p.app.profile.duelsWon, p.app.profile.duelsPlayed], [0, 1, 1], reason: 'a friend brings no gold');
+    // what his screen showed is what comes out when the run is played again
+    expect(p.app.myRun.points, sim.points);
+
+    // his friends should know who it is: the name is asked once
+    await t.tap(find.text('Send it back').last);
+    await p.run(0.5);
+    expect(words, isNull, reason: 'nothing leaves before he has seen the question');
+    await t.enterText(find.byType(EditableText), 'Aziz');
+    await p.run(0.2);
+    await t.tap(find.text('Send').last);
+    await p.run(0.6);
+    expect(p.app.profile.name, 'Aziz');
+    expect(picture, isNull, reason: 'a link goes alone, so that chat apps show its card');
+    expect(words, contains('${sim.points} to ${rival.points}'));
+    final back = DuelRun.read(words!)!;
+    expect([back.name, back.seed, back.points], ['Aziz', 7001, sim.points]);
+    expect(DuelRun.read(clip.text!)!.points, sim.points);
+    expect(find.textContaining('copied'), findsWidgets);
+    // no second question
+    words = null;
+    await t.tap(find.text('Send it back').last);
+    await p.run(0.5);
+    expect(words, isNotNull);
+    await t.tap(find.text('Home').last);
+    await p.run(1.5);
+    expect([p.app.sim, p.app.duel], [null, null]);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await p.close();
+  });
+
+  testWidgets('he plays first and sends; a friend can answer the pasted text', (t) async {
+    final clip = Clip(t);
+    final p = await Player.open(t, bot: 0.5, setup: (p) => p
+      ..lang = 'ar'
+      ..name = 'عزيز');
+    t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.duel);
+    await p.run(1);
+    await t.tap(find.text('وصلك تحدٍّ؟ الصق الرابط').last);
+    await p.run(0.3);
+    expect(find.text('انسخ الرابط أولًا، ثم اضغط هنا'), findsWidgets, reason: 'there is nothing to paste yet');
+    await t.tap(find.text('العب وأرسل').last);
+    await p.run(1);
+    final sim = p.app.sim!;
+    expect([sim.duel, p.app.duel!.rival], [true, null]);
+    await p.run(100, until: () => p.game.ended);
+    await p.run(5);
+    expect(find.text('طريقك جاهز'), findsWidgets);
+    await t.tap(find.text('أرسل لربعي').last);
+    await p.run(0.5);
+    expect(clip.text, allOf(contains('رمال 2'), contains('${sim.points}'), contains(gameLink)));
+    await t.tap(find.text('الرئيسية').last);
+    await p.run(1.5);
+    t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.duel);
+    await p.run(0.6);
+    await t.tap(find.text('وصلك تحدٍّ؟ الصق الرابط').last);
+    await p.run(1);
+    expect(find.text('عزيز يتحداك'), findsWidgets);
+    expect(p.app.invite!.points, sim.points);
+    // Back closes only the invitation
+    await t.binding.handlePopRoute();
+    await p.run(0.6);
+    expect(p.app.invite, isNull);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await p.close();
+  });
+
+  testWidgets('a duel leaves the run he had begun alone', (t) async {
+    final p = await Player.open(t, setup: (p) => p.lang = 'en');
+    await t.tap(find.text('PLAY').last);
+    await p.run(2);
+    final first = p.app.sim!;
+    p.app.leaveRun();
+    await p.run(1.2);
+    final saved = p.app.saved!;
+    expect(saved.stage, same(first.stage));
+    p.app.playDuel(step: 1);
+    await p.run(2);
+    expect(p.app.sim!.duel, true);
+    p.app.restartRun();
+    await p.run(1);
+    expect([p.app.sim!.duel, p.app.duel!.step], [true, 1]);
+    p.app.leaveRun();
+    await p.run(1.2);
+    expect(p.app.saved, same(saved));
+    expect(p.app.store.loadRun(p.app.profile)?.duel, isNot(true));
+    expect(p.app.profile.duelsPlayed, 0, reason: 'a duel he left does not count');
+    await p.close();
+  });
+
+  testWidgets('a trainer pays once, and the frame goes on', (t) async {
+    final p = await Player.open(t, bot: 1, setup: (p) => p
+      ..lang = 'en'
+      ..trainer = 4);
+    t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.duel);
+    await p.run(1);
+    expect(find.textContaining('a computer player'), findsWidgets, reason: 'he is told that it is not a person');
+    expect(find.text('+${trainerGold(5)}'), findsWidgets, reason: 'the prize is shown before');
+    p.app.playDuel(step: 5);
+    await p.run(1);
+    await p.run(100, until: () => p.game.ended);
+    await p.run(5);
+    final d = p.app.duel!, won = d.lead > 0;
+    expect(won, true, reason: '${d.mine} against ${d.theirs}');
+    // missions are counted in a duel too, and they pay for themselves
+    expect([d.gold, p.app.profile.trainer, p.app.profile.frame], [trainerGold(5), 5, shemaghFrame]);
+    expect(p.app.profile.gold, greaterThanOrEqualTo(trainerGold(5)));
+    expect(find.textContaining('A new frame!'), findsWidgets);
+    await t.tap(find.text('Next trainer').last);
+    await p.run(1);
+    expect(p.app.duel!.step, 6);
+    // the same trainer again brings nothing
+    expect(p.app.profile.payDuel(won: true, step: 5), (0, null));
+    await p.close();
+  });
+
+  testWidgets('a link from another version says so', (t) async {
+    final p = await Player.open(t, setup: (p) => p.lang = 'en');
+    p.app.oldInvite = true;
+    p.app.changed();
+    await p.run(0.6);
+    expect(find.textContaining('another version'), findsWidgets);
+    await t.tap(find.text('Close').last);
+    await p.run(0.6);
+    expect(p.app.oldInvite, false);
+    expect(p.app.openInvite('just some words'), false);
+    await p.close();
+  });
+
+  testWidgets('a new player who comes from a link learns to aim first', (t) async {
+    final p = await Player.open(t, setup: (p) => p
+      ..lang = 'ar'
+      ..tutorialDone = false);
+    p.app.openInvite(duelLink(friend(0.3, 88, name: '').code));
+    await p.run(1);
+    expect(find.text('واحد من ربعك يتحداك'), findsWidgets);
+    await t.tap(find.text('اقبل التحدي').last);
+    await p.run(1);
+    p.app.sim!.choose(p.app.sim!.offer.first);
+    expect(await p.run(8, until: () => p.game.lesson), true);
+    await p.shot('duel_lesson_ar');
+    await p.close();
+  });
+
+  testWidgets('steps are the same on every screen', (t) async {
+    // 60, 90, 120 and 144 pictures a second, and a slow phone
+    final app = await Player.open(t, setup: (p) => p.lang = 'en');
+    for (final fps in [60, 90, 120, 144, 41]) {
+      app.app.playDuel(friend: friend(0.5, 31));
+      await app.run(1);
+      final sim = app.app.sim!;
+      sim.choose(sim.offer.first);
+      final from = sim.time;
+      for (var i = 0; i < fps * 4; i++) {
+        await t.pump(Duration(microseconds: 1000000 ~/ fps));
+      }
+      expect(sim.phase, Phase.running);
+      expect(sim.time - from, closeTo(4, 0.08), reason: '$fps pictures a second');
+      expect((sim.time / duelStep - (sim.time / duelStep).round()).abs(), lessThan(1e-3), reason: 'whole steps only');
+      app.app.leaveRun();
+      await app.run(1.2);
+    }
+    await app.close();
+  });
+
+  testWidgets('his name: twelve letters, and it is kept', (t) async {
+    final p = await Player.open(t, setup: (p) => p.lang = 'ar');
+    t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.profile);
+    await p.run(0.8);
+    await t.enterText(find.byType(EditableText), 'عبدالرحمن بن خالد');
+    await p.run(0.3);
+    expect(p.app.profile.name.runes.length, lessThanOrEqualTo(12));
+    final again = p.app.store.loadProfile()!;
+    expect(again.name, p.app.profile.name);
+    expect(again.frames, {0});
+    expect(maxRest, again.rest);
+    await p.close();
+  });
+}
