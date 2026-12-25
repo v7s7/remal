@@ -34,6 +34,22 @@ DuelRun friend(double skill, int seed, {String name = 'Abood'}) {
 }
 
 void main() {
+  testWidgets('a link in a tab where the game already runs', (t) async {
+    final p = await Player.open(t, setup: (p) => p.lang = 'en'), rival = friend(0.3, 7003);
+    Future<void> address(String behind) async {
+      final call = const JSONMethodCodec().encodeMethodCall(MethodCall('pushRouteInformation', {'location': behind, 'state': null}));
+      await t.binding.defaultBinaryMessenger.handlePlatformMessage('flutter/navigation', call, (_) {});
+      await p.run(1);
+    }
+
+    await address('/');
+    expect(p.app.invite, isNull);
+    await address('d=${rival.code}');
+    expect(find.text('Abood challenges you'), findsWidgets);
+    expect(p.app.invite!.points, rival.points);
+    await p.close();
+  });
+
   testWidgets('a link opens the duel; he wins and sends it back', (t) async {
     final clip = Clip(t);
     String? words;
