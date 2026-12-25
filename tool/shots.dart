@@ -28,14 +28,14 @@ const _set = String.fromEnvironment('SET', defaultValue: 'run');
 
 void main() {
   if (_set == 'run' || _set == 'later') {
-    for (final era in _set == 'run' ? [0, 1, 2] : [3, 4, 5]) {
+    for (final era in _set == 'run' ? [0, 1, 2] : [3, 4, 5, 6]) {
       testWidgets('run $era', (t) async {
         final p = await Player.open(t, bot: 0.75, setup: (p) {
           p.lang = era == 1 ? 'en' : 'ar';
           p.wins.fillRange(0, era, 1);
           p.era = era;
           p.best[era] = 0.62;
-          p.grant(arm: [1, 4, 6, 8, 10, 11][era], hero: [0, 2, 4, 5, 6, 5][era], outfit: [0, 1, 0, 0, 1, 2][era]);
+          p.grant(arm: [1, 4, 6, 8, 10, 11, 12][era], hero: [0, 2, 4, 5, 6, 5, 0][era], outfit: [0, 1, 0, 0, 1, 2, 2][era]);
           p.levels[Upgrade.weapon] = 13 + 4 * era;
           p.levels[Upgrade.rate] = 12;
           p.reach(era * levelsPerWorld + 9, step: 4);
@@ -98,10 +98,12 @@ void main() {
     for (final (name, id, x, arm, hero, every) in [
       ('dig', 'dhabb', 640.0, 8, 0, 0.42), ('king', 'king_dhabb', 640.0, 8, 0, 0.42), ('swoop', 'owl', 620.0, 9, 6, 0.3), ('sling', 'slinger', 560.0, 9, 6, 0.33), //
       ('flag', 'bearer', 600.0, 0, 6, 0.3), ('roll', 'porcupine', 560.0, 10, 5, 0.4), ('leap', 'king_leopard', 600.0, 10, 5, 0.17), ('volcano', 'volcano', 620.0, 11, 5, 0.5), //
+      ('mend', 'fixer', 640.0, 12, 0, 0.3), ('carry', 'lantern', 520.0, 12, 0, 0.22), ('mirage', 'gazelle', 670.0, 12, 6, 0.2), ('refill', 'sentinel', 560.0, 12, 0, 0.45), //
+      ('camel', 'camel', 540.0, 12, 0, 0.22), ('falcon', 'big_hawk', 640.0, 9, 0, 0.35), ('lion', 'lion', 640.0, 12, 5, 0.42), ('ray', 'camel', 760.0, 12, 0, 0.05), //
       ('rider', 'rider', 520.0, 11, 6, 0.25), ('stone', 'basalt', 520.0, 11, 6, 0.25), ('dog', 'marine', 470.0, 1, 5, 0.17), ('viper', 'viper', 560.0, 0, 5, 0.1), //
     ]) {
       testWidgets('trick $name', (t) async {
-        final era = eras.indexWhere((e) => [e.weak, e.medium, e.tank, e.flyer, e.boss, e.jumper, e.shielded].contains(id));
+        final era = name == 'falcon' ? 6 : eras.indexWhere((e) => [e.weak, e.medium, e.tank, e.flyer, e.boss, e.jumper, e.shielded].contains(id));
         final p = await Player.open(t, setup: (p) => p
           ..wins.fillRange(0, eras.length, 1)
           ..era = era
@@ -117,16 +119,25 @@ void main() {
         sim
           ..spawnIn = 999
           ..helpIn = name == 'dog' ? 0.3 : 99
-          ..aim = 1.0;
+          ..aim = name == 'ray' ? 0.12 : 1.0;
         await p.run(4, until: () => sim.phase == Phase.running);
-        final d = enemies[id]!, fall = name == 'rider' || name == 'stone', e = Enemy(d, x, d.flies ? 200 : 0, fall ? 1 : 900, 900, 901, 0.0)
-          ..act = 0.3
+        final d = enemies[id]!, fall = const {'rider', 'stone', 'camel'}.contains(name), e = Enemy(d, x, d.flies ? 200 : 0, fall ? 1 : 900, 900, 901, 0.0)
+          ..act = name == 'mend' ? 1.9 : 0.3
           ..clock = name == 'roll' ? 1.9 : (d.trick == Trick.dig ? 1.8 : 0);
         sim.foes.add(e);
         if (name == 'flag') sim.foes.addAll([Enemy(enemies['mongoose']!, 500, 0, 900, 900, 902, 0.3), Enemy(enemies['caracal']!, 700, 0, 900, 900, 903, 0.6)]);
+        if (name == 'mend') sim.foes.addAll([Enemy(enemies['fennec']!, 520, 0, 300, 900, 902, 0.3), Enemy(enemies['camel']!, 760, 0, 800, 900, 903, 0.6)]);
+        if (name == 'carry' || name == 'refill') sim.foes.add(Enemy(enemies['fennec']!, 400, 0, 900, 900, 902, 0.3));
         await p.run(0.1);
+        if (name == 'ray') await p.run(20, until: () => sim.rayNext && sim.reload > 0.9);
         for (var i = 0; i < 9; i++) {
           sim.xp = -999;
+          if (name == 'refill' && i == 1) sim.shots.add(Shot(e.x - 60, sim.enemyBase(e) + d.h * 0.5, 1500, 0, 0));
+          if (name == 'mirage' && i == 5) {
+            for (final o in sim.foes.where((o) => o.fake).take(1)) {
+              sim.shots.add(Shot(o.x - 60, sim.enemyBase(o) + d.h * 0.4, 1500, 0, 0));
+            }
+          }
           if (fall && i == 1) sim.shots.add(Shot(e.x - 60, sim.enemyBase(e) + d.h * 0.4, 1500, 0, 0));
           if ((name == 'sling' || name == 'swoop') && i == 2) sim.shots.add(Shot(e.x - 60, sim.enemyBase(e) + d.h * 0.5, 1500, 0, 0));
           await p.shot('trick_${name}_$i');
@@ -160,8 +171,8 @@ void main() {
           p
             ..lang = lang
             ..gold = 21400
-            ..best = [1, 1, 1, 1, 1, 0.4]
-            ..reach(55, step: 4)
+            ..best = [1, 1, 1, 1, 1, 1, 0.4]
+            ..reach(65, step: 4)
             ..grant(arm: 9, hero: hunter, outfit: 1)
             ..grant(arm: 8, hero: tracker);
           for (final (i, id) in enemies.keys.indexed) {
@@ -184,19 +195,19 @@ void main() {
           }
         }
 
-        await p.shot('w_home5_$name');
-        for (final i in [4, 3]) {
+        await p.shot('w_home6_$name');
+        for (final i in [5, 4, 3]) {
           await tap(find.bySemanticsLabel(s.previousWorld));
           await p.shot('w_home${i}_$name');
         }
-        for (var i = 0; i < 3; i++) {
+        for (var i = 0; i < 4; i++) {
           await tap(find.bySemanticsLabel(s.nextWorld));
         }
         await p.shot('w_road_$name');
         await tap(find.bySemanticsLabel(s.previousWorld));
         await tap(find.text(s.map));
-        await p.shot('w_map5_$name');
-        for (final i in [4, 3]) {
+        await p.shot('w_map6_$name');
+        for (final i in [5, 4, 3]) {
           await tap(find.bySemanticsLabel(s.previousWorld));
           await p.shot('w_map${i}_$name');
         }
@@ -207,8 +218,10 @@ void main() {
         await p.shot('w_gear3_$name');
         await row(s.gearName(33));
         await p.shot('w_gear5_$name');
+        await row(s.gearName(39));
+        await p.shot('w_gear6_$name');
         await tap(find.text(s.enemiesHere));
-        for (final id in ['owl', 'slinger', 'basalt', 'volcano']) {
+        for (final id in ['owl', 'slinger', 'basalt', 'volcano', 'gazelle', 'lion']) {
           await row(s.enemyName(id));
           await p.shot('w_book_${id}_$name');
         }
@@ -218,7 +231,7 @@ void main() {
           await p.shot('w_hero${i}_$name');
         }
         await tap(find.text(s.weaponsTab));
-        for (var i = 8; i < 12; i++) {
+        for (var i = 8; i < weapons.length; i++) {
           await tap(find.bySemanticsLabel(s.weaponName(i)));
           await p.shot('w_arm${i}_$name');
         }

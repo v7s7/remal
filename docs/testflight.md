@@ -7,13 +7,13 @@ owner and never written here: this repo is public.
 
 **Arabic**
 
-رمال 2 لعبة رماية بإصبع واحد. تمشي مع رامٍ في الصحراء، وتحرّك إصبعك لتصوّب. فيها 60 مرحلة في ستة
+رمال 2 لعبة رماية بإصبع واحد. تمشي مع رامٍ في الصحراء، وتحرّك إصبعك لتصوّب. فيها 70 مرحلة في سبعة
 عوالم، وعتاد تجمعه وتطوّره، وطريق بلا نهاية، وتحدٍّ يومي. تعمل بدون إنترنت، ولا إعلانات فيها ولا شراء.
 
 **English**
 
 Rimal 2 is a one-finger archery game. You walk through the desert with an archer and slide your
-finger to aim. It has 60 levels in six worlds, gear to collect and improve, an endless road and a
+finger to aim. It has 70 levels in seven worlds, gear to collect and improve, an endless road and a
 daily challenge. It works offline and has no ads and no purchases.
 
 ## What to Test

@@ -16,13 +16,13 @@ class Air {
   Air(this.world);
 
   /// 0 desert, 1 coast, 2 mountains, 3 the desert by night, 4 the green hills in
-  /// the rainy season, 5 the black lava fields.
+  /// the rainy season, 5 the black lava fields, 6 the Arab future.
   final int world;
 
-  static const _sunColor = [Color(0xFFFFD08A), Color(0xFFFFE9C4), Color(0xFFFFDDC2), Color(0xFFBFD2FF), Color(0xFFFFF4D2), Color(0xFFFF9C5C)];
+  static const _sunColor = [Color(0xFFFFD08A), Color(0xFFFFE9C4), Color(0xFFFFDDC2), Color(0xFFBFD2FF), Color(0xFFFFF4D2), Color(0xFFFF9C5C), Color(0xFFFFEFC6)];
 
   /// The light late in the run. It is multiplied with the whole picture.
-  static const _late = [Color(0xFFF2B9A6), Color(0xFFF6C9AE), Color(0xFFB4BDDC), Color(0xFFC9C6EA), Color(0xFFBCD2D0), Color(0xFFE3A392)];
+  static const _late = [Color(0xFFF2B9A6), Color(0xFFF6C9AE), Color(0xFFB4BDDC), Color(0xFFC9C6EA), Color(0xFFBCD2D0), Color(0xFFE3A392), Color(0xFFD3BEDD)];
 
   /// One soft round spot, used in all sizes.
   /// One for every colour: a colour filter would need an extra canvas each time.
@@ -193,6 +193,8 @@ class Air {
         }
       case 5:
         _embers(c, w, h, baseY, t, 0.45 + 0.55 * late);
+      case 6:
+        _lamps(c, w, baseY, t, 0.25 + 0.75 * late);
       default:
         final rain = smooth((day - 0.35) / 0.2);
         if (rain > 0) _rain(c, w, h, baseY, t, rain);
@@ -216,6 +218,17 @@ class Air {
     for (var i = 0; i < 3; i++) {
       final wide = 170 + 120 * _hash(i, 11), span = w + 2 * wide, x = w + wide - (t * (60 + 40 * _hash(i, 12)) + span * _hash(i, 13)) % span;
       spot(c, x, baseY + 2 - 16 * _hash(i, 14), wide, 20 + 16 * power, Color.fromRGBO(244, 208, 160, 0.20 * power));
+    }
+  }
+
+  /// Small lamps that float over the road. More of them light up toward evening.
+  void _lamps(Canvas c, double w, double baseY, double t, double power) {
+    for (var i = 0; i < 15; i++) {
+      if (_hash(i, 9) > power) continue;
+      final span = w + 80, x = w + 40 - (t * (7 + 9 * _hash(i, 1)) + span * _hash(i, 2)) % span, y = baseY - 34 - 150 * _hash(i, 3) + 9 * math.sin(t * (0.5 + 0.5 * _hash(i, 4)) + 6 * _hash(i, 5));
+      final a = 0.55 + 0.35 * math.sin(t * 1.9 + i * 1.3), warm = i % 3 == 0;
+      spot(c, x, y, 13, 13, (warm ? const Color(0xFFFFD27A) : const Color(0xFF6FD6FF)).withValues(alpha: 0.5 * a), blend: BlendMode.plus);
+      c.drawCircle(Offset(x, y), 1.7, Paint()..color = (warm ? const Color(0xFFFFF1CC) : const Color(0xFFE2F8FF)).withValues(alpha: a));
     }
   }
 

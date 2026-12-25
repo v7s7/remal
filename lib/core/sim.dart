@@ -56,6 +56,19 @@ enum Ev {
 
   /// A shot jumps on to the next enemy.
   bounce,
+
+  /// One machine has mended another.
+  mend,
+
+  /// Two images of light appear beside a gazelle, and one of them is gone.
+  mirage,
+  pop,
+
+  /// A shield of light fills up again.
+  refill,
+
+  /// The lion shuts his mane (1), or opens it (0).
+  mane,
   hound,
   fresh,
   lap,
@@ -103,7 +116,8 @@ class Enemy {
   double get warnTime => switch (def.trick) { Trick.swoop => swoopWarn, Trick.pounce => pounceWarn, _ => chargeWarn };
   bool get warning => rush > runTime;
 
-  /// Seconds on the road, for those who dig or roll.
+  /// Seconds on the road, for those who dig, roll or shut their mane. For a
+  /// shield of light: seconds since the last hit.
   double clock = 0;
 
   /// 0-1: how far it is under the sand. Below a half nothing hits it.
@@ -117,8 +131,30 @@ class Enemy {
 
   bool get hidden => deep > 0.5;
 
-  /// It is a ball of quills now.
-  bool get rolled => def.trick == Trick.roll && clock % (rollWalk + rollBall) >= rollWalk;
+  /// It is a ball of quills now, or behind its shut mane.
+  bool get rolled => switch (def.trick) {
+        Trick.roll => clock % (rollWalk + rollBall) >= rollWalk,
+        Trick.mane => clock % (maneOpen + maneShut) >= maneOpen,
+        _ => false,
+      };
+
+  /// 0-1 while the lion gathers the light it is about to throw.
+  double get gathering {
+    if (def.trick != Trick.mane) return 0;
+    final t = (clock % (maneOpen + maneShut) - maneThrow) / maneWind + 1;
+    return t > 0 && t < 1 ? t : 0;
+  }
+
+  /// 0-1 while he stands and mends another machine.
+  double get mending => def.trick == Trick.mend && act < mendWind ? 1 - act / mendWind : 0;
+
+  /// It still carries a small one.
+  bool get loaded => def.trick == Trick.carry && act > 0;
+
+  /// An image of light: the uid of the real one, or 0. A hit makes it vanish, and
+  /// it brings nothing and does nothing.
+  int of = 0;
+  bool get fake => of > 0;
 
   /// He stands and swings his sling, 0-1.
   double get swinging => def.trick == Trick.sling && act < slingWind ? 1 - act / slingWind : 0;
@@ -155,6 +191,7 @@ class Enemy {
         if (known) 'k': true,
         if (strong) 'big': true,
         if (angry) 'an': true,
+        if (fake) 'of': of,
       };
 
   static Enemy fromJson(Map<String, dynamic> j) => Enemy(enemies[j['d']]!, _d(j['x']), _d(j['a']), _d(j['h']), _d(j['m']), j['u'] as int, _d(j['s']))
@@ -171,13 +208,14 @@ class Enemy {
     ..hound = j['hd'] as bool? ?? false
     ..known = j['k'] as bool? ?? false
     ..strong = j['big'] as bool? ?? false
-    ..angry = j['an'] as bool? ?? false;
+    ..angry = j['an'] as bool? ?? false
+    ..of = j['of'] as int? ?? 0;
 }
 
 double _d(Object? v) => (v as num).toDouble();
 
 class Shot {
-  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false, this.bounce = 0});
+  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false, this.bounce = 0, this.light = false}) : power = light ? rayPower : 1;
 
   double x, y, vx, vy;
   int pierce;
@@ -188,7 +226,10 @@ class Shot {
 
   /// How often it may still jump on, and what is left of its strength.
   int bounce;
-  double power = 1;
+  double power;
+
+  /// An arrow of light.
+  final bool light;
 
   /// It has just changed its way and stands where it struck.
   bool turned = false;
@@ -203,13 +244,14 @@ class Chest {
   final bool golden;
 }
 
-/// A boulder on its way to the hero, or the small stone of a slinger.
+/// A boulder on its way to the hero, or something small: the stone of a slinger
+/// or a ball of [light].
 class Rock {
-  Rock(this.x, this.y, this.vx, this.vy, {this.small = false}) : hp = small ? 0.5 : rockHp;
+  Rock(this.x, this.y, this.vx, this.vy, {this.small = false, this.light = false}) : hp = small ? 0.5 : rockHp;
 
-  final bool small;
+  final bool small, light;
   double x, y, vx, vy, hp, t = 0;
-  double get r => small ? stoneR : rockR;
+  double get r => light ? lightR : (small ? stoneR : rockR);
 }
 
 /// Who comes to his help: every hero has at most one of them.
@@ -416,7 +458,7 @@ class Sim {
         Motion.trot => 3.5 * exact.sin(math.pi * ((e.step / 0.42 + e.seed) % 1)),
         Motion.run => 6 * exact.sin(math.pi * ((e.step / 0.36 + e.seed) % 1)),
         Motion.walk => 3 * exact.sin(math.pi * ((e.step / 0.5 + e.seed) % 1)),
-        Motion.fly => e.def.sway * exact.sin((e.step / (e.def.sway > 9 ? 2.1 : 1.15) + e.seed) * 2 * math.pi),
+        Motion.fly || Motion.hover => e.def.sway * exact.sin((e.step / (e.def.sway > 9 ? 2.1 : 1.15) + e.seed) * 2 * math.pi),
         Motion.hop => () {
             final t = (hopAt(e) - hopRest) / (1 - hopRest);
             return t <= 0 ? 0.0 : e.def.leap * 4 * t * (1 - t);
@@ -566,6 +608,11 @@ class Sim {
     }
   }
 
+  /// How often he has shot with a bow that sends an arrow of light now and then,
+  /// and whether the next one is such an arrow.
+  int _volley = 0;
+  bool get rayNext => arm.ray > 0 && (_volley + 1) % arm.ray == 0;
+
   /// Shots of the double barrel that still follow the first one.
   int _again = 0;
   double _againIn = 0;
@@ -581,7 +628,8 @@ class Sim {
       aims.add(step);
       aim = stepAim(step);
     }
-    final n = 1 + power(Power.twin), w = arm;
+    final n = 1 + power(Power.twin), w = arm, light = rayNext;
+    if (w.ray > 0) _volley++;
     fired += n;
     final (x, y) = muzzle(aim);
     for (var i = 0; i < n; i++) {
@@ -589,10 +637,10 @@ class Sim {
       final mid = aim + (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * 0.085;
       for (var k = 0; k < w.pellets; k++) {
         final a = mid + (k == 0 ? 0 : (k.isOdd ? 1 : -1) * ((k + 1) ~/ 2) * pelletSpread);
-        shots.add(Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, w.pierce + power(Power.pierce), side: k > 0, bounce: w.bounce));
+        shots.add(Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + power(Power.pierce), side: k > 0, bounce: w.bounce, light: light));
       }
     }
-    events.add(SimEvent(Ev.shot, x: x, y: y, angle: aim));
+    events.add(SimEvent(Ev.shot, x: x, y: y, angle: aim, value: light ? 1 : 0));
   }
 
   // ---- enemies ----
@@ -611,6 +659,7 @@ class Sim {
     if (def.trick == Trick.sling) e.act = slingWind + 0.9;
     if (def.trick == Trick.pounce) e.act = 2.4;
     if (def.trick == Trick.swoop) e.act = 0;
+    if (def.trick == Trick.mend) e.act = mendWind + 1.6;
     // not all of them dig or roll at the same moment
     e.clock = e.seed * 1.4;
     foes.add(e);
@@ -619,7 +668,12 @@ class Sim {
   /// Those who go on where another one was beaten.
   final List<(EnemyDef, Enemy)> _born = [];
 
+  /// The images of light that appear in this step.
+  final List<Enemy> _images = [];
+
   void _bringBorn() {
+    foes.addAll(_images);
+    _images.clear();
     if (_born.isEmpty) return;
     for (final (i, (def, from)) in _born.indexed) {
       final hp = def.hp * from.maxHp / from.def.hp / (from.strong ? strongHp : 1), two = from.def.leaves.length > 1;
@@ -628,6 +682,12 @@ class Sim {
         ..maxShield = def.shield * hp
         ..slow = 0.45
         ..shove = two ? 16 : 26;
+      // the lantern lets go high up
+      if (from.def.trick == Trick.carry) {
+        e
+          ..alt = math.max(0, hangs(from) - groundAt(e.x))
+          ..shove = 0;
+      }
       foes.add(e);
       events.add(SimEvent(Ev.leave, x: e.x, y: enemyBase(e), id: def.id, foe: e));
     }
@@ -774,10 +834,14 @@ class Sim {
         e.x += d;
         e.shove -= d;
       }
+      if (e.alt > 0 && !e.def.flies) {
+        e.alt = math.max(0, e.alt - fallSpeed * dt);
+        if (e.alt == 0) events.add(SimEvent(Ev.land, x: e.x, id: e.def.id, foe: e));
+      }
       if (e.def.flies) {
         final near = ((e.x - 170) / 620).clamp(0.0, 1.0);
         final high = e.def.trick == Trick.swoop && (e.warning || e.rush <= 0 && e.x > swoopFrom);
-        final target = high ? swoopHigh + 20 * e.seed : math.max(34, e.def.sway + 4) + (e.def.h < 42 ? 4 : 0) + (120 + 55 * e.seed) * near * near;
+        final target = high ? swoopHigh + 20 * e.seed - math.max(0, e.def.h - 60) * 0.6 : math.max(34, e.def.sway + 4) + (e.def.h < 42 ? 4 : 0) + (120 + 55 * e.seed) * near * near;
         e.alt += (target - e.alt) * math.min(1, dt * (e.def.trick == Trick.swoop && e.rush > 0 ? 2.6 : 1.6));
       }
       if (e.sting > 0) {
@@ -788,6 +852,11 @@ class Sim {
     foes.removeWhere((e) => e.dead);
     if (phase != Phase.running) return;
     for (final e in foes) {
+      if (e.fake) {
+        // an image is gone before it could touch him
+        if (e.front < heroX + reach + 70) _pop(e);
+        continue;
+      }
       closest = math.min(closest, math.max(0, e.front - heroX - reach));
       if (e.front > heroX + reach) continue;
       if (loadout.invincible) {
@@ -828,6 +897,24 @@ class Sim {
     return 1;
   }
 
+  /// Whom somebody with a lamp mends next: the machine that is hurt most.
+  Enemy? mends(Enemy by) {
+    Enemy? worst;
+    for (final e in foes) {
+      if (e == by || e.dead || e.fake || e.def.isBoss || e.x > stageW - 10 || (e.x - by.x).abs() > mendRange || e.hp > e.maxHp * 0.97) continue;
+      if (worst == null || e.hp / e.maxHp < worst.hp / worst.maxHp) worst = e;
+    }
+    return worst;
+  }
+
+  /// How high the feet of the small one hang that a lantern carries.
+  double hangs(Enemy e) => enemyBase(e) + e.def.h * 0.16 - enemies['fennec']!.h * 0.62;
+
+  void _pop(Enemy e) {
+    e.dead = true;
+    events.add(SimEvent(Ev.pop, x: e.x, y: enemyBase(e) + e.def.h * 0.55, id: e.def.id, foe: e));
+  }
+
   /// What the enemies of the later worlds do on their way, and how fast they walk
   /// meanwhile, as a share of their own speed.
   double _trick(Enemy e, double dt) {
@@ -849,6 +936,7 @@ class Sim {
           final warned = e.warning;
           e.rush -= dt;
           if (warned && !e.warning) events.add(SimEvent(Ev.charge, x: e.x, id: e.def.id, foe: e));
+          if (e.rush <= 0 && e.def.scale > 1) e.act = 1.5; // a giant climbs again
           return e.warning ? 0.12 : swoopSpeed;
         }
         e.act -= dt;
@@ -886,14 +974,73 @@ class Sim {
           _throw(e.x - e.def.w * 0.1, enemyBase(e) + e.def.h * 0.95, stoneFlight, small: true, id: e.def.id);
         }
         return before < slingWind ? 0 : 1;
+      case Trick.mend:
+        if (e.act < mendWind) {
+          e.act -= dt;
+          if (e.act > 0) return 0;
+          e.act = mendEvery;
+          final to = mends(e);
+          if (to == null) return 0;
+          to.hp = math.min(to.maxHp, to.hp + to.maxHp * (to.def.scale > 1 ? mendGiant : mendShare));
+          events.add(SimEvent(Ev.mend, x: to.x, y: enemyBase(to) + to.def.h * 0.6, id: e.def.id, foe: to));
+          return 0;
+        }
+        // he only stops when somebody needs him
+        e.act = math.max(mendWind, e.act - dt);
+        if (e.act > mendWind || e.front < heroX + mendNear || mends(e) == null) return 1;
+        e.act = mendWind - dt;
+        return 0;
+      case Trick.carry:
+        if (e.act > 0 && e.x < carryTo) {
+          e.act = 0;
+          _born.add((enemies['fennec']!, e));
+        }
+        return e.act > 0 ? 1 : 1.2;
+      case Trick.mirage:
+        if (e.fake || e.act <= 0 || e.x > mirageAt) return 1;
+        e.act = 0;
+        // the real one is in front, in the middle or behind them
+        for (final n in const [[1, 2], [-1, 1], [-2, -1]][(e.seed * 3).floor().clamp(0, 2)]) {
+          _images.add(Enemy(e.def, e.x + n * mirageGap, 0, 1, 1, _uid++, e.seed)
+            ..step = e.step
+            ..act = 0
+            ..of = e.uid);
+        }
+        events.add(SimEvent(Ev.mirage, x: e.x, y: enemyBase(e) + e.def.h * 0.5, id: e.def.id, foe: e));
+        return 1;
+      case Trick.refill:
+        final before = e.clock;
+        e.clock += dt;
+        if (e.clock <= refillAfter || e.shield >= e.maxShield) return 1;
+        if (before <= refillAfter) events.add(SimEvent(Ev.refill, x: e.x, y: enemyBase(e) + e.def.h * 0.5, id: e.def.id, foe: e));
+        e.shield = math.min(e.maxShield, math.max(0, e.shield) + e.maxShield * dt / refillTime);
+        return 1;
+      case Trick.mane:
+        const all = maneOpen + maneShut;
+        final shut = e.rolled, from = e.clock % all;
+        e.clock += dt * (e.angry ? maneAngry : 1) / lapGap(lap);
+        final to = e.clock % all;
+        if (e.rolled != shut) events.add(SimEvent(Ev.mane, x: e.x, y: enemyBase(e) + e.def.h * 0.6, value: shut ? 0 : 1, id: e.def.id, foe: e));
+        if (e.front < heroX + 210) return e.rolled ? maneSpeed : 1; // too close to throw
+        if (from < maneThrow - maneWind && to >= maneThrow - maneWind) events.add(SimEvent(Ev.windUp, x: e.x, y: enemyBase(e) + e.def.h, id: e.def.id));
+        if (from < maneThrow && to >= maneThrow) {
+          final (x, y) = lightAt(e);
+          for (var i = 0; i < (e.angry ? 3 : 2); i++) {
+            _throw(x, y, stoneFlight + 0.5 * i, small: true, light: true, id: e.def.id);
+          }
+        }
+        return e.rolled ? maneSpeed : (e.gathering > 0 ? 0.3 : 1);
       case Trick.banner || Trick.none:
         return 1;
     }
   }
 
-  void _throw(double x, double y, double time, {bool small = false, required String id}) {
+  /// Where the lion gathers its balls of light: above its head.
+  (double, double) lightAt(Enemy e) => (e.left + e.def.w * 0.20, enemyBase(e) + e.def.h * 1.02);
+
+  void _throw(double x, double y, double time, {bool small = false, bool light = false, required String id}) {
     final ty = groundAt(heroX) + 45;
-    rocks.add(Rock(x, y, (heroX + 8 - x) / time, (ty - y) / time + rockGravity * time / 2, small: small));
+    rocks.add(Rock(x, y, (heroX + 8 - x) / time, (ty - y) / time + rockGravity * time / 2, small: small, light: light));
     events.add(SimEvent(Ev.rock, x: x, y: y, id: id));
   }
 
@@ -907,7 +1054,7 @@ class Sim {
       b.act = math.min(b.act, 1.5);
       events.add(SimEvent(Ev.angry, x: b.x, y: enemyBase(b) + b.def.h, id: b.def.id, foe: b));
     }
-    if (b.def.trick == Trick.pounce) return; // he comes himself, see [_trick]
+    if (b.def.trick == Trick.pounce || b.def.trick == Trick.mane) return; // see [_trick]
     final before = b.act, pace = b.angry ? angryPace : 1.0;
     b.act -= dt;
     if (!b.def.throws) {
@@ -948,7 +1095,7 @@ class Sim {
         stun = math.max(stun, stunTime * (r.small ? stoneStun : 1) * (1 - loadout.worn.calm));
         if (!r.small) reload = 0;
       }
-      events.add(SimEvent(Ev.rockLand, x: r.x, y: r.y, value: r.small ? 0 : 1));
+      events.add(SimEvent(Ev.rockLand, x: r.x, y: r.y, value: r.small ? 0 : 1, id: r.light ? 'light' : ''));
     }
     rocks.removeWhere((r) => r.hp <= 0);
   }
@@ -987,7 +1134,7 @@ class Sim {
     final net = helper == Helper.net, dog = helper == Helper.hound;
     Enemy? best;
     for (final e in foes) {
-      if (e.x > stageW - 60 || e.hidden || (net && (e.front > heroX + netRange || e.net > 0)) || (dog && (e.def.flies || e.front > heroX + houndRange || e.net > 0))) continue;
+      if (e.x > stageW - 60 || e.hidden || e.fake || (net && (e.front > heroX + netRange || e.net > 0)) || (dog && (e.def.flies || e.front > heroX + houndRange || e.net > 0))) continue;
       // the falcon likes birds best, then whoever is closest
       bool first(Enemy a, Enemy b) => helper == Helper.falcon && a.def.flies != b.def.flies ? a.def.flies : a.front < b.front;
       if (best == null || first(e, best)) best = e;
@@ -1007,6 +1154,7 @@ class Sim {
   double get danger {
     var d = 0.0;
     for (final e in foes) {
+      if (e.fake) continue;
       d = math.max(d, 1 - (e.front - heroX - reach) / 120);
     }
     return d.clamp(0, 1);
@@ -1046,7 +1194,7 @@ class Sim {
       } else {
         final earned = !paid ? 0.0 : ((r.small ? 1 : 3) * goldMul).roundToDouble();
         gold += earned;
-        events.add(SimEvent(Ev.rockBreak, x: r.x, y: r.y, value: earned));
+        events.add(SimEvent(Ev.rockBreak, x: r.x, y: r.y, value: earned, id: r.light ? 'light' : ''));
       }
       return;
     }
@@ -1057,7 +1205,9 @@ class Sim {
       if (hx > stageW - 12) continue; // not on the screen yet
       final ball = e.rolled, head = ball ? null : _circle(s.x, s.y, nx, ny, hx, hy, e.def.headR);
       final base = enemyBase(e), b = e.def.box, w = e.def.w, h = e.def.h;
-      final body = _box(s.x, s.y, nx, ny, e.left + b.$1 * w, base + (1 - b.$4) * h, e.left + b.$3 * w, base + (1 - b.$2) * h);
+      // whoever hits the small one under a lantern hits the lantern
+      final low = e.loaded ? hangs(e) + 6 : base + (1 - b.$4) * h;
+      final body = _box(s.x, s.y, nx, ny, e.left + b.$1 * w, low, e.left + b.$3 * w, base + (1 - b.$2) * h);
       if (head == null && body == null) continue;
       // The shot may touch a paw just before the head: look along its line so
       // a well aimed shot still counts as a headshot.
@@ -1086,7 +1236,7 @@ class Sim {
     Enemy? best;
     double far(Enemy e) => (e.x - x) * (e.x - x) + (enemyBase(e) + e.def.h / 2 - y) * (enemyBase(e) + e.def.h / 2 - y);
     for (final e in foes) {
-      if (e.dead || e.hidden || s.hit.contains(e.uid) || e.x > stageW - 20 || far(e) > bounceRange * bounceRange) continue;
+      if (e.dead || e.hidden || e.fake || s.hit.contains(e.uid) || e.x > stageW - 20 || far(e) > bounceRange * bounceRange) continue;
       if (best == null || far(e) < far(best)) best = e;
     }
     if (best == null) return false;
@@ -1106,11 +1256,14 @@ class Sim {
 
   void _strike(Shot s, Enemy e, bool head, double x, double y) {
     s.hit.add(e.uid);
+    // an image of light: the shot has only found it out
+    if (e.fake) return _pop(e);
     landed++;
     var dmg = damage * s.power;
     if (loadout._is(tracker) && !e.known) dmg *= trackerFirst;
     e.known = true;
     if (e.rolled) dmg *= rollHurt;
+    if (e.def.trick == Trick.refill) e.clock = 0;
     if (arm.sticky > 0) e.sticky = math.max(e.sticky, arm.sticky * (e.def.isBoss ? 0.4 : 1));
     if (head) {
       dmg *= loadout.headMul(power(Power.marksman));
@@ -1119,6 +1272,7 @@ class Sim {
         e.rush = 0;
         e.act = e.def.trick == Trick.pounce ? pounceEvery : (e.def.trick == Trick.swoop ? 2 : chargeEvery);
       }
+      if (e.mending > 0) e.act = mendEvery;
       if (!s.side) {
         headshots++;
         streak++;
@@ -1153,6 +1307,10 @@ class Sim {
       events.add(SimEvent(Ev.splash, x: x, y: y));
       for (final o in foes) {
         if (o == e || o.dead || o.hidden || (o.x - x).abs() > splashRange + o.def.w / 2 || (enemyBase(o) + o.def.h / 2 - y).abs() > splashRange + o.def.h / 2) continue;
+        if (o.fake) {
+          _pop(o);
+          continue;
+        }
         o.flash = hitFlash;
         _hurt(o, damage * arm.splash);
       }
@@ -1177,6 +1335,9 @@ class Sim {
     felled[e.def.page] = (felled[e.def.page] ?? 0) + 1;
     for (final id in e.def.leaves) {
       _born.add((enemies[id]!, e));
+    }
+    for (final o in foes) {
+      if (o.of == e.uid && !o.dead) _pop(o);
     }
     final earned = !paid ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul * (e.strong ? strongGold : 1)).round()).toDouble();
     gold += earned;
@@ -1237,6 +1398,7 @@ class Sim {
         'chests': [for (final c in chests) [c.x, c.t, c.golden]],
         'arm': loadout.arm, 'hero': loadout.hero, 'outfit': loadout.outfit,
         'endless': endless, 'daily': daily, 'stage': stage?.index, 'ease': ease, 'hard': hard, 'closest': closest, 'more': _more, 'fresh': _freshSeen, 'giant': _giantOut, 'came': _came, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn, 'felled': felled,
+        if (_volley > 0) 'volley': _volley,
       };
 
   /// Puts a saved run back, ready for the 3-second countdown.
@@ -1270,6 +1432,7 @@ class Sim {
       ..lap = j['lap'] as int? ?? 0
       ..bossKills = j['bossKills'] as int? ?? 0
       ..helpIn = _d(j['help'] ?? 3)
+      .._volley = j['volley'] as int? ?? 0
       ..closest = _d(j['closest'] ?? stageW)
       .._more = j['more'] as int? ?? 0
       .._freshSeen = j['fresh'] as bool? ?? false

@@ -125,4 +125,15 @@ const allLevels = [
   LevelDef(5, 7, 54, {'oryx': 1.1, 'beetle': 1, 'basalt': 0.7}, fresh: 'oryx', heads: 18, near: 10, crowd: 0.84),
   LevelDef(5, 8, 58, {'oryx': 0.8, 'smith': 0.6, 'eagle': 1, 'porcupine': 1, 'basalt': 0.8, 'beetle': 0.6}, heads: 18, near: 5, crowd: 0.82),
   LevelDef(5, 9, 60, {'oryx': 0.3, 'smith': 0.3, 'beetle': 1.4, 'porcupine': 0.6, 'eagle': 0.8, 'basalt': 0.6}, heads: 20, near: 5, crowd: 0.62),
+  // the Arab future: machines that carry, mend, deceive and shield each other
+  LevelDef(6, 0, 42, {'fennec': 1}, fresh: 'fennec', heads: 34, near: 30, crowd: 1.4),
+  LevelDef(6, 1, 44, {'fennec': 1.3, 'fixer': 1}, fresh: 'fixer', heads: 18, near: 15),
+  LevelDef(6, 2, 46, {'fennec': 0.8, 'fixer': 0.6, 'lantern': 1.4}, fresh: 'lantern', heads: 14, near: 10, crowd: 0.9),
+  LevelDef(6, 3, 46, {'fennec': 1, 'lantern': 0.5, 'gazelle': 1.4}, fresh: 'gazelle', heads: 15, near: 10, crowd: 0.9),
+  LevelDef(6, 4, 48, {'fennec': 1.2, 'fixer': 0.8, 'gazelle': 0.8}, giant: 'big_hawk', heads: 18, near: 10, crowd: 0.95),
+  LevelDef(6, 5, 50, {'sentinel': 1.1, 'fennec': 1.2, 'fixer': 0.8}, fresh: 'sentinel', heads: 18, near: 10, crowd: 0.9),
+  LevelDef(6, 6, 52, {'gazelle': 1, 'lantern': 1.1, 'fixer': 0.8, 'fennec': 0.6}, heads: 15, near: 5, crowd: 0.9),
+  LevelDef(6, 7, 54, {'camel': 1, 'fennec': 1, 'sentinel': 0.8}, fresh: 'camel', heads: 32, near: 10, crowd: 0.84),
+  LevelDef(6, 8, 58, {'camel': 0.6, 'sentinel': 0.8, 'lantern': 0.9, 'gazelle': 0.9, 'fixer': 0.8, 'fennec': 0.6}, heads: 18, near: 5, crowd: 0.82),
+  LevelDef(6, 9, 60, {'camel': 0.3, 'sentinel': 0.5, 'lantern': 0.7, 'gazelle': 0.7, 'fixer': 0.6, 'fennec': 1.2}, heads: 18, near: 5, crowd: 0.65),
 ];

@@ -28,7 +28,8 @@ class Bot {
       final t = (r.x - mx) / (s.arm.speed - r.vx);
       if (t > 0) return _turn(s, math.atan2(r.y + r.vy * t - 130 * t * t - my, r.x + r.vx * t - mx), dt);
     }
-    final seen = [for (final e in s.foes) if (!e.hidden) e];
+    // who plays well sees which gazelle has no shadow
+    final seen = [for (final e in s.foes) if (!e.hidden && !(e.fake && skill > 0.5)) e];
     if (seen.isEmpty) return;
     _retarget -= dt;
     Enemy? t;

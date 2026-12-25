@@ -25,8 +25,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 60 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
-| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet). |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
+| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `machines` (the light of the machines in world 7). |
 | `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results, `duel` (all of a duel), `profile_card` (his profile and that of a friend), `friends` (lists, groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `numbers.dart` the numbers of upgrades and gear. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists). |
 | `art/raw` | Original paintings, most on a green screen. |
@@ -40,7 +40,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
   (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`, `pause`, `friends`), then look in `renders/shots`.
-  `later` plays the runs of worlds 4 to 6 and the Endless Road through all worlds, `tricks` films every new enemy,
+  `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
   `door` shows the star door half open and the three power cards.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
@@ -79,8 +79,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 ## Game
 
-- Six worlds with ten levels each: Desert Raids, The Pearl Coast, Sarawat Heights, Empty Quarter Night, The Rains
-  of Dhofar, The Black Harrat. What worlds 4 to 6 brought is in `docs/new-worlds.md`. New enemies
+- Seven worlds with ten levels each: Desert Raids, The Pearl Coast, Sarawat Heights, Empty Quarter Night, The Rains
+  of Dhofar, The Black Harrat, The Arab Future. What worlds 4 to 7 brought is in `docs/new-worlds.md`. New enemies
   come one at a time: runners, birds, a giant (level 5), jumpers or shield men, chargers, and the
   boss in level 10. Beating a boss opens the next world.
 - Three stars for a level: win, enough enemies beaten with a headshot, nobody came too close. Check
@@ -88,7 +88,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   world bring gold and material.
 - After every loss the enemies of that level get 6% weaker (at most 42%) until he wins it, and he is
   told.
-- Gear: 36 pieces in six sets (Traveller, Pearl Diver, Mountain Guard, Night Walker, Incense Trader, Master Smith). Each comes from one known
+- Gear: 42 pieces in seven sets (Traveller, Pearl Diver, Mountain Guard, Night Walker, Incense Trader, Master Smith, Inventor). Each comes from one known
   level, never by chance. Gold and the material of its world improve it, ten steps.
 - Hard mode: when the boss of a world is beaten, its levels can be played on hard for a medal, gold
   and material. More health (`hardHp`), and every sixth enemy is a strong one with a red tint. Check
@@ -96,7 +96,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The enemy book pays fixed gold for beating enough of each enemy.
 - Bosses get angry at half health and throw or call sooner.
 - Then the Endless Road, where enemies get ×1.42 health in every new world.
-- Seven heroes with three outfits each, and twelve weapons. Heroes and outfits cost gold or are
+- Seven heroes with three outfits each, and thirteen weapons. Heroes and outfits cost gold or are
   earned, and they are never drawn by chance.
 - Daily Challenge: everybody gets the same hero, weapon and road that day. Three goals in metres
   with fixed gold, paid once a day. No gold on the way and no treasure, so progress gives no
@@ -171,7 +171,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
 - The owner finished the old game quickly and asked for a harder one. Now the bots need about 45
-  minutes of pure playing (sharp) to 80 (clumsy) for the first 30 levels, and 107 to 192 for all 60. A boss takes a clumsy player
+  minutes of pure playing (sharp) to 80 (clumsy) for the first 30 levels, and 125 to 234 for all 70. A boss takes a clumsy player
   about 4, 8 and 11 tries. Run `tool/balance.dart whole` after every change to the numbers.
 - **No music**, by the owner's decision. Short sound effects only.
 - Movement has no jumps: hands, aim and feet blend between pictures, and
@@ -231,13 +231,18 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The green-screen sheets for heroes, foes and the mountain world are in `art/raw/heroes`,
   `art/raw/foes` and `art/raw/mountain`. `tool/art/heroes.js` cuts the heroes and paints
   outfits.
-- Only the pictures of the chosen hero are loaded for a run (`Art.fight`). The scenery of worlds 4 to 6 (`Art.world`)
+- Only the pictures of the chosen hero are loaded for a run (`Art.fight`). The scenery of worlds 4 to 7 (`Art.world`)
   is loaded when he goes there, and on the Endless Road one world ahead. Take a painting of a world from
   `Art.painting`, never by name: it may not be there yet.
 - Duels and the friends' road of the day stay in the first three worlds with the first eight weapons (`duelWorlds`,
   `duelArms`), so old links and the trainers stay good.
 - An enemy that comes out of another one (`leaves`) takes its numbers from `hitRng` and stands on the page of the big
   one in the book.
+- The Arab Future is Arab first and future second: wind towers, mashrabiya, an aqueduct, dhows that fly, Sadu
+  patterns made of light. No generic science fiction. Its enemies are machines that nobody steers any more, so they
+  break into bronze and light (`EnemyDef.machine`), never into feathers. Animals wear their masks here too.
+- An image of light (`Enemy.of`, the gazelle's) never counts: no gold, points, streak or danger, and it is gone
+  before it could touch him. The real one has a shadow.
 - Every world begins its background painting at the start (`Scenery.from`). Further on the painting is mirrored, and
   there were two suns in the sky.
 - 17 sound effects are real CC0 recordings by Kenney, cut and mixed by `tool/sfx/real.js` (needs

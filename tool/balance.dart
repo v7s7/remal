@@ -171,7 +171,7 @@ String _stars(LevelDef l) {
     for (final skill in [0.3, 0.7, 1.0]) {
       final kills = <int>[], heads = <int>[], near = <double>[];
       for (var i = 0; i < 48; i++) {
-        final s = runToEnd(Sim.level(l, loadout: Loadout(weapon: weapon, rate: math.min(12, weapon), arm: name == 'then' ? [1, 4, 6, 7, 8, 9][l.world] : i % weapons.length, worn: p.worn), seed: i * 17 + 3), Bot(skill, i * 31 + 5), 1500);
+        final s = runToEnd(Sim.level(l, loadout: Loadout(weapon: weapon, rate: math.min(12, weapon), arm: name == 'then' ? [1, 4, 6, 7, 8, 9, 10][l.world] : i % weapons.length, worn: p.worn), seed: i * 17 + 3), Bot(skill, i * 31 + 5), 1500);
         if (s.phase != Phase.won) continue;
         kills.add(s.kills);
         heads.add(s.headKills);

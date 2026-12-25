@@ -14,7 +14,7 @@ import 'package:rimal2/core/sim.dart';
 const strong = Loadout(weapon: 120, rate: 12, arm: 7);
 
 /// In the later worlds he wears the best set as well.
-final stronger = Loadout(weapon: 120, rate: 12, arm: 7, worn: Worn.of([for (final g in gear) g.world == 5 ? 5 : 0], [for (final g in gear) if (g.world == 5) g.id]));
+final stronger = Loadout(weapon: 120, rate: 12, arm: 7, worn: Worn.of([for (final g in gear) g.world == 6 ? 5 : 0], [for (final g in gear) if (g.world == 6) g.id]));
 
 /// Plays a level to its end.
 Sim play(int level, {Loadout loadout = strong, int seed = 4, double skill = 0.9, void Function(Sim)? watch}) {
@@ -99,7 +99,7 @@ void main() {
   });
 
   test('a jumper leaves the ground, comes back, and moves on in the air', () {
-    for (final id in ['locust', 'crab', 'baboon']) {
+    for (final id in ['locust', 'crab', 'baboon', 'gazelle']) {
       final s = alone(5), d = enemies[id]!;
       final e = Enemy(d, 700, 0, 9e9, 9e9, 901, 0);
       s.foes.add(e);

@@ -67,6 +67,9 @@ class Creature {
         // waves run from the neck to the tail; the head stays where it is
         final k = u <= 0.22 ? 0.0 : (u - 0.22) / 0.78, wave = _wave(step / 0.55 + seed - u * 1.5);
         return (k * w * 0.02 * wave, -k * h * 0.11 * (0.5 + 0.5 * wave) * v);
+      case Motion.hover:
+        // the claws swing under the lantern
+        return (v > 0.72 ? (v - 0.72) * w * 0.16 * _wave(step / 1.7 + seed) : 0, 0);
       case Motion.fly:
         final flap = 0.5 - 0.5 * _wave(step / 0.52 + seed);
         return (0, v < 0.5 ? (0.5 - v) * h * 0.62 * flap : 0);
@@ -76,7 +79,8 @@ class Creature {
   /// Draws it standing on the point (0, 0). [flash], 0-1, lights it up for a
   /// moment. The light is added on top, so the dark outline stays and the body
   /// never looks like a pale ghost. [bend], 1-0, brings the limbs to rest.
-  void draw(Canvas c, double step, double seed, {double flash = 0, double bend = 1, ColorFilter? tint}) {
+  /// [alpha] is below 1 for an image of light.
+  void draw(Canvas c, double step, double seed, {double flash = 0, double bend = 1, double alpha = 1, ColorFilter? tint}) {
     var k = 0;
     for (var j = 0; j <= _n; j++) {
       final v = j / _n;
@@ -88,7 +92,9 @@ class Creature {
       }
     }
     final mesh = Vertices.raw(VertexMode.triangles, _pos, textureCoordinates: _tex, indices: _idx);
-    c.drawVertices(mesh, BlendMode.srcOver, _paint..colorFilter = tint);
+    c.drawVertices(mesh, BlendMode.srcOver, _paint
+      ..color = Color.fromRGBO(255, 255, 255, alpha)
+      ..colorFilter = tint);
     if (flash > 0) {
       c.drawVertices(
         mesh,
