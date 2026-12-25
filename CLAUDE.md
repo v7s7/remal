@@ -181,9 +181,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   playing.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
-- The owner finished the old game quickly and asked for a harder one. Now the bots need about 45
-  minutes of pure playing (sharp) to 80 (clumsy) for the first 30 levels, and 146 to 253 for all 70. The first three bosses take a
-  clumsy player about 4, 6 and 7 tries. Who never buys a gun gets through too, but needs 177 to 308 minutes. Run
+- The owner finished the old game quickly and asked for a harder one. Now the bots need about 48
+  minutes of pure playing (sharp) to 89 (clumsy) for the first 30 levels, and 146 to 253 for all 70. The first three bosses take a
+  clumsy player about 4, 6 and 7 tries. Who never buys a gun gets through too, but needs 177 to 312 minutes. Run
   `tool/balance.dart whole` after every change to the numbers.
 - The ladder of the weapons is in `weapons` in `balance.dart`: `power` is the shown number (`weaponPower(id)`), `raw` how strong
   the weapon is without help, measured by `tool/balance.dart power raw`, and `might` follows from both and multiplies
