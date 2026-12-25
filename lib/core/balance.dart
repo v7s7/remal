@@ -753,7 +753,7 @@ enum Combo {
 
 /// One step of claw: his helper hits this much harder, and a net or a dog holds on
 /// longer. One step of call: he comes back in this share of the time.
-const double clawHit = 0.6, clawHold = 0.35, callShare = 0.78;
+const double clawHit = 1.2, clawHold = 0.6, callShare = 1 / 1.5;
 
 /// How far the extra shots of Twin Shot fan out, and close together (volley).
 const double twinFan = 0.085, volleyFan = 0.045;

@@ -367,6 +367,8 @@ class S {
   String levelUp(int l) => _t('Power level $l', 'مستوى القوة $l');
 
   String get myPowers => _t('Your powers', 'قواك في هذه الجولة');
+  static final _claw = '${(clawHit * 100).round()}%', _hold = '${(clawHold * 100).round()}%', _call = '${((1 / callShare - 1) * 100).round()}%';
+
   /// [h] is what the hero has with him: a falcon, a net or a dog.
   String powerName(Power p, [Helper? h]) => switch (p) {
         Power.claw => switch (h) { Helper.net => _t('Strong Net', 'شبكة متينة'), Helper.hound => _t('Strong Bite', 'عضّة قوية'), _ => _t('Sharp Talons', 'مخالب حادّة') },
@@ -386,14 +388,14 @@ class S {
 
   String powerText(Power p, [Helper? h]) => switch (p) {
         Power.claw => switch (h) {
-            Helper.net => _t('Your net holds 35% longer', 'شبكتك تمسك العدو مدة أطول بنسبة 35%'),
-            Helper.hound => _t('Your dog bites 60% harder and holds 35% longer', 'عضّة كلبك أقوى بنسبة 60% ويمسك أطول بنسبة 35%'),
-            _ => _t('Your falcon hits 60% harder', 'ضربة صقرك أقوى بنسبة 60%'),
+            Helper.net => _t('Your net holds $_hold longer', 'شبكتك تمسك العدو مدة أطول بنسبة $_hold'),
+            Helper.hound => _t('Your dog bites $_claw harder and holds $_hold longer', 'عضّة كلبك أقوى بنسبة $_claw ويمسك أطول بنسبة $_hold'),
+            _ => _t('Your falcon hits $_claw harder', 'ضربة صقرك أقوى بنسبة $_claw'),
           },
         Power.call => switch (h) {
-            Helper.net => _t('Your net flies 28% more often', 'ترمي شبكتك أكثر بنسبة 28%'),
-            Helper.hound => _t('Your dog attacks 28% more often', 'كلبك يهجم أكثر بنسبة 28%'),
-            _ => _t('Your falcon attacks 28% more often', 'صقرك ينقضّ أكثر بنسبة 28%'),
+            Helper.net => _t('Your net flies $_call more often', 'ترمي شبكتك أكثر بنسبة $_call'),
+            Helper.hound => _t('Your dog attacks $_call more often', 'كلبك يهجم أكثر بنسبة $_call'),
+            _ => _t('Your falcon attacks $_call more often', 'صقرك ينقضّ أكثر بنسبة $_call'),
           },
         Power.twin => _t('One more shot each time, fanned out', 'رمية إضافية كل مرة، تنتشر كالمروحة'),
         Power.pierce => _t('Shots pass through one more enemy', 'تخترق الرمية عدوًّا إضافيًّا'),

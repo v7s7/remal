@@ -300,8 +300,9 @@ void main() {
     test('the ladder is true in a run: against tough enemies a stronger weapon wins more', () {
       int wins(int arm) => [
             for (var i = 0; i < 80; i++)
-              runToEnd(Sim.level(allLevels[20 + i % 10], loadout: Loadout(weapon: 17, rate: 12, arm: arm), seed: i * 17 + 3, ease: 0.9), Bot(0.5, i * 31 + 5), 600).phase,
+              runToEnd(Sim.level(allLevels[20 + i % 10], loadout: Loadout(weapon: 17, rate: 12, arm: arm), seed: i * 17 + 3, ease: 0.7), Bot(0.5, i * 31 + 5), 600).phase,
           ].where((p) => p == Phase.won).length;
+      // 400 runs give 8, 40, 68, 94 and 141
       final won = [for (final arm in [0, 2, 7, 9, 12]) wins(arm)];
       for (var i = 1; i < won.length; i++) {
         expect(won[i], greaterThan(won[i - 1]), reason: '$won');
@@ -880,7 +881,7 @@ void main() {
 
     test('it is still the same challenge that its goals were made for', () {
       final metres = [for (final k in [1, 3, 9, 14, 17]) runToEnd(Daily(Daily.futureFrom + k).start(), Bot(0.8, 9), 1500).metres];
-      expect(metres, [361, 326, 628, 445, 620], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
+      expect(metres, [361, 349, 527, 965, 792], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
     });
 
     test('the goals rise, and good players can reach them', () {

@@ -256,7 +256,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Powers for his falcon, net or dog (`Power.claw`, `Power.call`): only a hero who has one is offered them, at least one in every second
   offer, and the card shows the animal itself. New powers go to the end of the enum, because a duel link stores their number.
 - Two powers that go together (`Combo` in `balance.dart`): both from the first step are enough. The card shows it before he chooses
-  (gold plate with the other power), a banner says it once, and the pause screen keeps the pairs. A pair makes a run 4 to 18% longer.
+  (gold plate with the other power), a banner says it once, and the pause screen keeps the pairs. A pair makes a run 4 to 18% longer, a card for the animal about as much as Weak Spot or Thorn Tips.
   Never in a duel. No card is offered that would do nothing (Quick Hands at the highest speed of the weapon).
 - The three power cards take the finger themselves (`_Cards` in `run_screen.dart`), not through a tap
   recognizer: that one drops a tap whose finger moved 18 points, which a thumb in a hurry does. A

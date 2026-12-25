@@ -19,7 +19,11 @@ List<List<String>> met(Sim s, double skill, {double time = 200}) {
     bot.play(s, 1 / 60);
     final lap = s.lap;
     s.step(1 / 60);
-    if (s.lap > lap) worlds.add([]);
+    if (s.lap > lap) {
+      worlds.add([]);
+      // whoever came in the moment the boss fell still belongs to his world
+      seen.addAll([for (final e in s.foes) e.uid]);
+    }
     seen.addAll([for (final e in s.events) if (e.type == Ev.leave) e.foe!.uid]);
     s.events.clear();
     for (final e in s.foes) {

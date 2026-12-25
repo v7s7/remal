@@ -103,9 +103,9 @@ const allLevels = [
   LevelDef(2, 2, 42, {'jackal': 1, 'wolf': 0.8, 'vulture': 1.5}, fresh: 'vulture', heads: 14, near: 10, crowd: 0.85),
   LevelDef(2, 3, 44, {'jackal': 0.8, 'wolf': 0.8, 'baboon': 1.6}, fresh: 'baboon', heads: 13, near: 15, crowd: 0.85),
   LevelDef(2, 4, 46, {'jackal': 1.2, 'wolf': 1.4, 'vulture': 0.7}, giant: 'big_bear', heads: 20, near: 15, crowd: 1.1),
-  LevelDef(2, 5, 46, {'wolf': 1.6, 'jackal': 1.4, 'brute_s': 0.8}, fresh: 'brute_s', heads: 18, near: 15, crowd: 0.95),
+  LevelDef(2, 5, 46, {'wolf': 1.6, 'jackal': 1.4, 'brute_s': 0.8}, fresh: 'brute_s', heads: 18, near: 15, crowd: 0.9),
   LevelDef(2, 6, 48, {'baboon': 1.3, 'vulture': 1.3, 'wolf': 1}, heads: 14, near: 10),
-  LevelDef(2, 7, 50, {'bear': 0.7, 'jackal': 1, 'baboon': 0.9}, fresh: 'bear', heads: 20, near: 15, crowd: 0.95),
+  LevelDef(2, 7, 50, {'bear': 0.55, 'jackal': 1.1, 'baboon': 0.8}, fresh: 'bear', heads: 16, near: 15, crowd: 0.8),
   LevelDef(2, 8, 54, {'bear': 0.9, 'wolf': 1, 'vulture': 1, 'baboon': 1, 'brute_s': 0.6}, heads: 16, near: 10, crowd: 0.95),
   LevelDef(2, 9, 58, {'bear': 0.8, 'wolf': 1.2, 'jackal': 0.8, 'vulture': 0.8, 'baboon': 0.8}, heads: 25, near: 5, crowd: 0.9),
   // the Empty Quarter by night: what hides under the sand, and riders
@@ -116,7 +116,7 @@ const allLevels = [
   LevelDef(3, 4, 46, {'viper': 1.2, 'dhabb': 1.2, 'owl': 0.7}, giant: 'big_viper', heads: 18, near: 10),
   LevelDef(3, 5, 48, {'raider': 1.6, 'viper': 1, 'jerboa': 0.6}, fresh: 'raider', heads: 20, near: 15, crowd: 1.1),
   LevelDef(3, 6, 50, {'jerboa': 1.2, 'owl': 1.2, 'raider': 1}, heads: 16, near: 10),
-  LevelDef(3, 7, 52, {'rider': 0.7, 'viper': 1, 'dhabb': 0.9}, fresh: 'rider', heads: 20, near: 10, crowd: 0.95),
+  LevelDef(3, 7, 52, {'rider': 0.6, 'viper': 1.05, 'dhabb': 0.9}, fresh: 'rider', heads: 20, near: 10, crowd: 0.85),
   LevelDef(3, 8, 56, {'rider': 0.8, 'dhabb': 1, 'owl': 1, 'jerboa': 1, 'raider': 0.6}, heads: 18, near: 5, crowd: 0.95),
   LevelDef(3, 9, 60, {'rider': 0.6, 'viper': 1, 'dhabb': 0.8, 'owl': 0.8, 'jerboa': 0.8}, heads: 22, near: 5, crowd: 0.9),
   // the rains of Dhofar: packs, stones, a flag, and the longest leaps
@@ -127,7 +127,7 @@ const allLevels = [
   LevelDef(4, 4, 48, {'mongoose': 1.2, 'slinger': 1, 'stork': 0.7}, giant: 'big_bull', heads: 18, near: 10),
   LevelDef(4, 5, 48, {'bearer': 0.9, 'mongoose': 1.4, 'slinger': 0.6}, fresh: 'bearer', heads: 20, near: 10),
   LevelDef(4, 6, 50, {'caracal': 1.2, 'stork': 1.2, 'slinger': 1}, heads: 14, near: 5, crowd: 0.95),
-  LevelDef(4, 7, 52, {'bull': 0.75, 'mongoose': 1, 'bearer': 0.7}, fresh: 'bull', heads: 18, near: 10, crowd: 0.88),
+  LevelDef(4, 7, 52, {'bull': 0.68, 'mongoose': 1, 'bearer': 0.7}, fresh: 'bull', heads: 18, near: 10, crowd: 0.85),
   LevelDef(4, 8, 56, {'bull': 0.6, 'slinger': 0.9, 'stork': 1, 'caracal': 0.8, 'bearer': 0.5, 'mongoose': 0.6}, heads: 16, near: 5, crowd: 0.85),
   LevelDef(4, 9, 60, {'bull': 0.6, 'mongoose': 1.2, 'slinger': 0.8, 'stork': 0.8, 'caracal': 0.7}, heads: 22, near: 5, crowd: 0.9),
   // the black lava fields: everything is armoured, and stones break in two
