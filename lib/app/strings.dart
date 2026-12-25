@@ -57,9 +57,10 @@ class S {
         2 => _t('Sarawat Heights', 'قمم السروات'),
         3 => _t('Empty Quarter Night', 'ليل الربع الخالي'),
         4 => _t('The Rains of Dhofar', 'خريف ظفار'),
-        _ => _t('The Black Harrat', 'الحرّة السوداء'),
+        5 => _t('The Black Harrat', 'الحرّة السوداء'),
+        _ => _t('The Arab Future', 'المستقبل العربي'),
       };
-  String eraNumber(int e) => _t('Era ${const ['I', 'II', 'III', 'IV', 'V', 'VI'][e]}', const ['العصر الأول', 'العصر الثاني', 'العصر الثالث', 'العصر الرابع', 'العصر الخامس', 'العصر السادس'][e]);
+  String eraNumber(int e) => _t('Era ${const ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][e]}', const ['العصر الأول', 'العصر الثاني', 'العصر الثالث', 'العصر الرابع', 'العصر الخامس', 'العصر السادس', 'العصر السابع'][e]);
   String get nextWorld => _t('Next world', 'العالم التالي');
   String get previousWorld => _t('Previous world', 'العالم السابق');
   String get road => _t('Endless Road', 'الطريق بلا نهاية');
@@ -107,6 +108,7 @@ class S {
         _t('Frankincense bow', 'قوس اللبان'),
         _t('Double barrel', 'البندقية المزدوجة'),
         _t('Thunder gun', 'بندقية الرعد'),
+        _t('Light bow', 'قوس الضوء'),
       ][i];
 
   String weaponText(int i) => [
@@ -122,6 +124,7 @@ class S {
         _t('Its resin slows down everyone it hits', 'صمغه يبطئ كل من يصيبه'),
         _t('Two quick shots, one after the other', 'طلقتان سريعتان متتاليتان'),
         _t('Pushes enemies back, and goes through two', 'تدفع الأعداء للوراء، وتخترق عدوّين'),
+        _t('Every fifth arrow is light: very strong, and goes through all', 'كل خامس سهم من ضوء: قوي جدًّا ويخترق الجميع'),
       ][i];
 
   String get newWeapon => _t('NEW WEAPON!', 'سلاح جديد!');
@@ -199,6 +202,14 @@ class S {
         'oryx' => _t('Oryx', 'المها'),
         'smith' => _t('The Smith', 'الحدّاد'),
         'volcano' => _t('Volcano Giant', 'عملاق البركان'),
+        'fennec' => _t('Machine Fennec', 'الفنك الآلي'),
+        'fixer' => _t('Fixer', 'المصلّح'),
+        'lantern' => _t('Flying Lantern', 'الفانوس الطائر'),
+        'gazelle' => _t('Mirage Gazelle', 'غزال السراب'),
+        'sentinel' => _t('Shield Guard', 'حارس الدرع'),
+        'camel' => _t('Machine Camel', 'الجمل الآلي'),
+        'big_hawk' => _t('Giant Machine Falcon', 'الصقر الآلي العملاق'),
+        'lion' => _t('Machine Lion', 'الأسد الآلي'),
         _ => _t('Crow', 'الغراب'),
       };
 
@@ -219,6 +230,14 @@ class S {
         'marine_s' || 'brute_s' || 'big_brute' || 'smith' => _t('A shield! Shoot over it, at the head', 'معه ترس! صوّب فوقه على الرأس'),
         'brute' => _t('Many hits, or a few to the head', 'يحتاج إصابات كثيرة، أو قليلة في الرأس'),
         'jackal' => _t('They come in groups', 'تأتي في جماعات'),
+        'fennec' => _t('Small, quick, and never alone', 'صغير وسريع، ولا يأتي وحده'),
+        'fixer' => _t('He mends the machines. A headshot stops him!', 'يصلّح الآلات، إصابة رأسه توقفه!'),
+        'lantern' => _t('Shoot it before it sets the fennec down', 'أسقطه قبل أن يُنزل الفنك'),
+        'gazelle' => _t('Two are only light. The real one has a shadow', 'اثنان من ضوء، والحقيقي له ظل'),
+        'sentinel' => _t('His shield fills up again. Aim at the head!', 'درعه يمتلئ من جديد، صوّب على رأسه!'),
+        'camel' => _t('Two fennecs jump out of its boxes', 'يقفز من صناديقه فنكان'),
+        'big_hawk' => _t('It dives, then climbs again', 'ينقضّ ثم يرتفع من جديد'),
+        'lion' => _t('Its mane is a shield. Shoot when it opens!', 'لبدته درع، أصبه حين تنفتح!'),
         'wolf' => _t('Very fast', 'سريع جدًا'),
         'golem' || 'chief' => _t('Shoot the boulders out of the air', 'أصب الصخور وهي في الهواء'),
         'captain' => _t('He calls his men again and again', 'ينادي رجاله مرة بعد مرة'),
@@ -287,7 +306,8 @@ class S {
         2 => _t('Mountain Guard', 'حارس الجبل'),
         3 => _t('Night Walker', 'ساري الليل'),
         4 => _t('Incense Trader', 'تاجر اللبان'),
-        _ => _t('Master Smith', 'الحدّاد'),
+        5 => _t('Master Smith', 'الحدّاد'),
+        _ => _t('Inventor', 'المخترع'),
       };
   String gearName(int i) => _t(
       '${setName(gear[i].world)} ${slotName(gear[i].slot).toLowerCase()}',
@@ -316,7 +336,8 @@ class S {
         2 => _t('Iron', 'حديد'),
         3 => _t('Meteorite', 'نيزك'),
         4 => _t('Frankincense', 'لبان'),
-        _ => _t('Obsidian', 'سبج'),
+        5 => _t('Obsidian', 'سبج'),
+        _ => _t('Sun glass', 'زجاج شمسي'),
       };
   String gearWhere(int level) => _t('Win ${eraName(level ~/ 10)}, level ${level % 10 + 1}', 'اكسب ${eraName(level ~/ 10)}، المرحلة ${level % 10 + 1}');
   String step(int n) => _t('Step $n', 'الدرجة $n');
@@ -333,6 +354,7 @@ class S {
   String get bossOnRoad => _t('Defeat it to go on', 'اهزمه لتُكمل الطريق');
   String get shootRock => _t('Shoot the boulder!', 'أصب الصخرة قبل أن تصل!');
   String get callMen => _t('To me, men!', 'إليّ يا رجال!');
+  String get shootLight => _t('Shoot the balls of light!', 'أصب كرات الضوء قبل أن تصل!');
   String get shootStone => _t('Shoot the stone!', 'أصب الحجر قبل أن يصل!');
 
   String get chooseTitle => _t('Choose a power', 'اختر قوة');

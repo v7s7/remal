@@ -508,7 +508,7 @@ void main() {
     });
 
     test('the four new weapons: jumps on, holds back, two balls, pushes away', () {
-      expect([for (final w in weapons.skip(8)) (w.bounce > 0, w.sticky > 0, w.burst > 1, w.push > 5)], [(true, false, false, false), (false, true, false, false), (false, false, true, false), (false, false, false, true)]);
+      expect([for (final w in weapons.skip(8).take(4)) (w.bounce > 0, w.sticky > 0, w.burst > 1, w.push > 5)], [(true, false, false, false), (false, true, false, false), (false, false, true, false), (false, false, false, true)]);
 
       final a = plain(loadout: const Loadout(arm: 8)), a1 = put(a, 'raider', 500), a2 = put(a, 'raider', 620);
       shootAt(a, 500, a.enemyBase(a1) + 25);
@@ -558,6 +558,145 @@ void main() {
       expect(hp - one.hp, closeTo(first(0), 0.01), reason: 'only the first hit');
     });
 
+    test('a fixer mends whoever is hurt most, and a hit in the face stops him', () {
+      final s = plain(era: 6), f = put(s, 'fixer', 640)..act = mendWind + 0.05, a = put(s, 'camel', 850, hp: 60), b = put(s, 'fennec', 560, hp: 90);
+      for (final e in s.foes) {
+        e.hp = e == f ? e.hp : e.hp / 2;
+      }
+      a.hp = 10;
+      s.aim = aimMax;
+      wait(s, 0.1);
+      expect(f.mending, greaterThan(0));
+      expect(s.mends(f), a);
+      final x = f.x, half = b.hp;
+      expect(wait(s, mendWind + 0.1, until: () => f.mending == 0).where((v) => v.type == Ev.mend).single.foe, a);
+      expect(f.x, closeTo(x, 1), reason: 'he stands while he mends');
+      expect(a.hp, closeTo(10 + a.maxHp * mendShare, 1e-6));
+      expect(b.hp, half);
+      // a headshot in time
+      f.act = mendWind + 0.02;
+      wait(s, 0.1);
+      expect(f.mending, greaterThan(0));
+      final (hx, hy) = s.headOf(f);
+      s.shots.add(Shot(hx - 25, hy, 900, 0, 0));
+      wait(s, 0.1);
+      expect(f.mending, 0);
+      expect(wait(s, 1.2).where((v) => v.type == Ev.mend), isEmpty);
+      // nobody is hurt: he walks on and does not stop
+      s.foes.removeWhere((e) => e != f);
+      f.act = mendWind + 0.02;
+      final from = f.x;
+      wait(s, 1);
+      expect(f.x, lessThan(from - 10));
+    });
+
+    test('a lantern sets its fennec down; beaten before, both are gone', () {
+      final s = plain(era: 6), e = put(s, 'lantern', carryTo + 12)..alt = 120;
+      s.aim = aimMax;
+      expect(e.loaded, isTrue);
+      final seen = wait(s, 2, until: () => s.foes.length > 1);
+      expect(seen.where((v) => v.type == Ev.leave), hasLength(1));
+      final small = s.foes.last;
+      expect([e.loaded, small.def.id, small.alt > 30], [false, 'fennec', true]);
+      wait(s, 1.2);
+      expect(small.alt, 0);
+
+      final f = plain(era: 6), one = put(f, 'lantern', 600, hp: 0.1)..alt = 120;
+      // a shot at the small one is a hit too
+      f.shots.add(Shot(one.x - 40, f.hangs(one) + 15, 900, 0, 0));
+      wait(f, 0.3);
+      expect(f.foes, isEmpty);
+    });
+
+    test('two images run with a gazelle: a hit takes one away, they never touch him, and they pay nothing', () {
+      final s = plain(era: 6), e = put(s, 'gazelle', mirageAt + 4);
+      s.aim = aimMax;
+      wait(s, 0.6);
+      final images = [for (final o in s.foes) if (o.fake) o];
+      expect([images.length, images.every((o) => o.of == e.uid)], [2, true]);
+      final gold = s.gold, kills = s.kills, streak = s.streak, landed = s.landed, o = images.first;
+      s.shots.add(Shot(o.x - 40, s.enemyBase(o) + o.def.h * 0.3, 900, 0, 0));
+      expect(wait(s, 0.15).where((v) => v.type == Ev.pop), hasLength(1));
+      expect([s.foes.length, s.gold, s.kills, s.streak, s.landed], [2, gold, kills, streak, landed]);
+      images.last.x = heroX + 60;
+      wait(s, 0.1);
+      expect([s.foes.single, s.phase], [e, Phase.running]);
+      // and with the real one the last image goes
+      final f = plain(era: 6), real = put(f, 'gazelle', mirageAt - 5, hp: 0.1);
+      wait(f, 0.1);
+      expect(f.foes, hasLength(3));
+      f.shots.add(Shot(real.x - 30, f.enemyBase(real) + real.def.h * 0.35, 900, 0, 0));
+      wait(f, 0.2);
+      expect(f.foes, isEmpty);
+    });
+
+    test('a shield of light fills up again when nobody hits him', () {
+      final s = plain(era: 6), e = put(s, 'sentinel', 620)..maxShield = 60;
+      s.aim = aimMax;
+      wait(s, refillAfter - 0.2);
+      expect(e.shield, 0);
+      expect(wait(s, refillTime + 0.4).where((v) => v.type == Ev.refill), hasLength(1));
+      expect(e.shield, e.maxShield);
+      s.shots.add(Shot(e.x - 40, s.enemyBase(e) + e.def.h * 0.5, 900, 0, 0));
+      wait(s, 0.2);
+      expect(e.shield, lessThan(e.maxShield));
+      expect(e.clock, lessThan(0.3), reason: 'every hit starts the wait again');
+    });
+
+    test('behind his mane the lion feels little; open he throws light that falls to one hit', () {
+      final s = plain(era: 6), e = put(s, 'lion', 700, hp: 9000);
+      s.aim = aimMax;
+      final seen = wait(s, maneThrow + 0.1);
+      expect([for (final v in seen) if (v.type == Ev.windUp || v.type == Ev.rock) v.type], [Ev.windUp, Ev.rock, Ev.rock]);
+      expect(s.rocks.every((r) => r.small && r.light), isTrue);
+      s.rocks.removeLast();
+      final r = s.rocks.single;
+      s.shots.add(Shot(r.x - 25, r.y, 900, 0, 0));
+      expect(wait(s, 0.1).where((v) => v.type == Ev.rockBreak).single.id, 'light');
+      double hurt() {
+        final hp = e.hp;
+        s.shots.add(Shot(e.x - 100, s.enemyBase(e) + e.def.h * 0.4, 900, 0, 0));
+        wait(s, 0.2);
+        return hp - e.hp;
+      }
+
+      final open = hurt();
+      expect(wait(s, maneOpen, until: () => e.rolled).where((v) => v.type == Ev.mane).map((v) => v.value), [1]);
+      expect(hurt(), lessThanOrEqualTo(open * rollHurt + 1e-9));
+      expect(wait(s, maneShut + 0.1, until: () => !e.rolled).where((v) => v.type == Ev.mane).map((v) => v.value), [0]);
+    });
+
+    test('every fifth arrow of the light bow goes through all and hits harder, also after a break', () {
+      final s = plain(era: 6, loadout: const Loadout(arm: 12))..aim = 0.3;
+      final light = <bool>[];
+      for (var t = 0.0; t < 14; t += 1 / 60) {
+        s.step(1 / 60);
+        light.addAll([for (final v in s.events) if (v.type == Ev.shot) v.value > 0]);
+        s.events.clear();
+      }
+      expect(light.length, greaterThan(9));
+      expect([for (var i = 0; i < light.length; i++) light[i]], [for (var i = 0; i < light.length; i++) i % 5 == 4]);
+      final again = Sim.fromJson((jsonDecode(jsonEncode(s.toJson())) as Map).cast<String, dynamic>(), s.loadout);
+      expect(again.rayNext, s.rayNext);
+
+      final f = plain(era: 6, loadout: const Loadout(arm: 12)), row = [for (final x in [420.0, 480.0, 540.0, 600.0]) put(f, 'camel', x)];
+      f.aim = aimMax;
+      final hp = row.first.hp;
+      f.shots.add(Shot(330, f.enemyBase(row.first) + 45, 1500, 0, 99, light: true));
+      wait(f, 0.4);
+      expect(row.every((e) => e.hp < hp), isTrue);
+      expect(hp - row.first.hp, greaterThan(f.damage * 2));
+    });
+
+    test('images, light and shields are in a saved run', () {
+      final s = plain(era: 6), e = put(s, 'gazelle', mirageAt - 5), l = put(s, 'sentinel', 700)..clock = 1.5;
+      wait(s, 0.05);
+      final again = Sim.fromJson((jsonDecode(jsonEncode(s.toJson())) as Map).cast<String, dynamic>(), s.loadout);
+      expect([for (final o in again.foes) o.of], [for (final o in s.foes) o.of]);
+      expect(again.foes.where((o) => o.of == e.uid), hasLength(2));
+      expect(again.foes.firstWhere((o) => o.uid == l.uid).clock, l.clock);
+    });
+
     test('everything new is in a saved run', () {
       final s = plain(era: 3), e = put(s, 'dhabb', 600)
         ..clock = 3
@@ -567,10 +706,12 @@ void main() {
       expect([again.clock, again.deep, again.sticky, again.known], [e.clock, e.deep, e.sticky, true]);
     });
 
-    test('the road of a day that has begun does not change, and all six worlds join on 27 December 2026', () {
+    test('the road of a day that has begun does not change: six worlds from 27 December 2026, all seven from 3 January', () {
       expect(Daily.laterFrom, dayNumber(DateTime(2026, 12, 27)));
       expect([for (var d = Daily.laterFrom - 30; d < Daily.laterFrom; d++) Daily(d).era], everyElement(lessThan(3)));
-      expect({for (var d = Daily.laterFrom; d < Daily.laterFrom + Daily.kinds; d++) Daily(d).era}, {0, 1, 2, 3, 4, 5});
+      expect(Daily.futureFrom, dayNumber(DateTime(2027, 1, 3)));
+      expect([for (var d = Daily.laterFrom; d < Daily.futureFrom; d++) Daily(d).era], everyElement(lessThan(6)));
+      expect({for (var d = Daily.futureFrom; d < Daily.futureFrom + Daily.kinds; d++) Daily(d).era}, {0, 1, 2, 3, 4, 5, 6});
     });
   });
 
@@ -623,7 +764,7 @@ void main() {
     });
 
     test('takes nothing from his own progress: no gold on the way, no gold cards', () {
-      for (var day = Daily.laterFrom; day < Daily.laterFrom + Daily.kinds; day++) {
+      for (var day = Daily.futureFrom; day < Daily.futureFrom + Daily.kinds; day++) {
         final s = Daily(day).start(), bot = Bot(0.8, 3);
         for (var t = 0.0; t < 200 && s.phase != Phase.lost; t += 1 / 60) {
           expect(s.offer, isNot(contains(Power.trade)));
@@ -658,7 +799,7 @@ void main() {
     });
 
     test('the goals rise, and good players can reach them', () {
-      for (var day = Daily.laterFrom; day < Daily.laterFrom + Daily.kinds; day++) {
+      for (var day = Daily.futureFrom; day < Daily.futureFrom + Daily.kinds; day++) {
         final g = Daily(day).goals;
         expect(g[0] < g[1] && g[1] < g[2], isTrue);
         final runs = [for (var i = 0; i < 6; i++) runToEnd(Daily(day + i * Daily.kinds).start(), Bot(0.8, i), 1500).metres]..sort();
@@ -716,7 +857,7 @@ void main() {
         j.remove(k);
       }
       final q = Profile.fromJson(j);
-      expect([q.gold, q.era, q.best, q.erasUnlocked, q.arm, q.hero], [77, 1, [1, 0.4, 0, 0, 0, 0], 2, 0, 0]);
+      expect([q.gold, q.era, q.best, q.erasUnlocked, q.arm, q.hero], [77, 1, [1, 0.4, 0, 0, 0, 0, 0], 2, 0, 0]);
       expect([for (var i = 0; i < weapons.length; i++) if (q.ownsArm(i)) i], [0, 1, 2, 4, 5, 6], reason: 'his musket looks stay his');
     });
 

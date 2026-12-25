@@ -5,7 +5,7 @@ import 'sim.dart';
 /// enemies, so only skill decides. The goals and their gold are shown before
 /// he starts, and nothing in it is left to chance.
 class Daily {
-  Daily(this.day) : _d = _days[day % (day < laterFrom ? _firstDays : _days.length)];
+  Daily(this.day) : _d = _days[day % (day < laterFrom ? _firstDays : (day < futureFrom ? _laterDays : _days.length))];
 
   /// See [dayNumber].
   final int day;
@@ -34,6 +34,9 @@ class Daily {
   /// the first eleven took turns, so nobody's road changed in the middle of it.
   static const int laterFrom = 20814, _firstDays = 11;
 
+  /// And the days in the Arab future on 3 January 2027.
+  static const int futureFrom = 20821, _laterDays = 17;
+
   /// The goals come from `dart run tool/balance.dart daily`: most beginners get
   /// one star, half of the middling players two, a quarter of the good ones all.
   static const _days = [
@@ -54,6 +57,8 @@ class Daily {
     (3, 0, 11, 6, 5, 3, [200, 600, 850]),
     (5, 1, 9, 6, 5, 4, [150, 250, 450]),
     (6, 2, 7, 6, 5, 5, [100, 250, 350]),
+    (4, 2, 12, 6, 5, 6, [150, 300, 400]),
+    (1, 0, 9, 6, 5, 6, [100, 200, 250]),
   ];
 }
 

@@ -1,4 +1,4 @@
-# Worlds 4 to 6, new heroes and weapons
+# Worlds 4 to 7, new heroes and weapons
 
 Decided on 25 December 2026: the owner asked for new weapons, heroes, maps and enemies, with ideas
 from other games. The worlds are places of Arabia that the game did not have yet: the desert at
@@ -76,3 +76,55 @@ in the first worlds.
 - In the walking pictures of the Hunter and the Tracker one hand rests on the belt. Their legs are cut from
   the picture with the gun, or they would have three hands.
 - A place chosen on purpose not to use: AlUla and Mada'in Salih, out of respect.
+
+# World 7: The Arab Future (المستقبل العربي)
+
+Decided on 25 December 2026: the owner asked for a world that is "a little future, and Arab".
+
+## The look
+
+What is old and Arab, thought one step further. Nothing in it could stand in just any science fiction game.
+
+- Wind towers (barjeel) cool the city as they always did, houses have mashrabiya windows and domes.
+- A train runs on an old stone aqueduct, and water flows through the sand like a falaj.
+- Dhows fly, a palm has leaves that drink the sun, a fountain is an eight-point star.
+- The machines have gears and joints of bronze, as in Al-Jazari's Book of Ingenious Devices (1206), Sadu
+  cloth on their backs and leather masks. Their light is sky blue, and so are the bands in the sand.
+- The day goes from a gold morning to a violet evening, when small lamps light up over the road.
+
+## The machines
+
+Six kinds, one at a time, then a giant and a boss. Each asks for something else.
+
+| Level | Enemy | What it does | What helps |
+|---|---|---|---|
+| 1 | Machine Fennec | small, quick, never alone | |
+| 2 | Fixer (`mend`) | stands and mends whoever is hurt most, a quarter of its health | a headshot stops him |
+| 3 | Flying Lantern (`carry`) | sets a fennec down in front of him | beaten before, both are gone |
+| 4 | Mirage Gazelle (`mirage`) | two images of light run with it | the real one has a shadow |
+| 5 | Giant Machine Falcon (`swoop`) | dives, then climbs again: the first giant that flies | |
+| 6 | Shield Guard (`refill`) | his shield fills up after 2.6 seconds without a hit | the head |
+| 8 | Machine Camel (`leaves`) | two fennecs jump out of its boxes | |
+| 10 | Machine Lion (`mane`) | shuts its mane like a shield, opens it and throws two balls of light, three when angry | wait until it opens, shoot the balls down |
+
+## What else is new
+
+- The Light bow, for beating the lion: every fifth arrow is one of light, 2.5 times as strong, and goes through all.
+- The Inventor's set (six pieces) and its material, sun glass.
+- No new hero this time.
+- The Daily Challenge gets two kinds of day in this world on 3 January 2027 (`Daily.futureFrom`). Days before keep
+  their road. Duels and the friends' road stay as they were.
+- The Endless Road goes through all seven worlds.
+
+## Numbers (25 December 2026, `tool/balance.dart`)
+
+- The ten levels take a sharp player about 19 tries and a clumsy one about 45: about as many as the Black Harrat.
+- All seventy levels: 125 minutes of pure playing for a sharp player, 234 for a clumsy one.
+- The lion takes 3 tries (sharp) to 6 (clumsy). On hard no level takes a sharp player more than 6.
+
+## Pictures
+
+- The background and the sheet of houses and palms were made with Gemini, the machines, the two men, the lion, the
+  gear and the bow with ChatGPT: `art/raw/future`, `art/raw/foes` (`machines`, `men3`, `lion`), `art/raw/gear/inventor.webp`.
+- The lion is two pictures on one canvas, open and shut. Only the mane differs, so one can turn into the other.
+- Rotors, shield, lamp, beam and balls of light are drawn in code (`lib/game/machines.dart`).

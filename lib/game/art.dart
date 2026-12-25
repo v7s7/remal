@@ -22,10 +22,10 @@ class Art extends ChangeNotifier {
   static const _icons = [
     'bow', 'chest', 'chest_open', 'clothes', 'coin', 'crit', 'eagle', 'gift', 'glove', 'gold', 'heavy', 'journey', 'lock', 'marksman', 'medal', //
     'net', 'pierce', 'quick', 'rate', 'road', 'sandstorm', 'scroll', 'shield', 'spyglass', 'tent', 'thorns', 'trade', 'twin', 'weapon', 'wind',
-    'bag', 'buckler', 'map', 'star', 'stuff0', 'stuff1', 'stuff2', 'stuff3', 'stuff4', 'stuff5', //
+    'bag', 'buckler', 'map', 'star', 'stuff0', 'stuff1', 'stuff2', 'stuff3', 'stuff4', 'stuff5', 'stuff6', //
   ];
 
-  static const _worlds = ['desert', 'coast', 'mountain', 'night', 'dhofar', 'harrat'], _late = ['prop_n_', 'prop_d_', 'prop_h_'];
+  static const _worlds = ['desert', 'coast', 'mountain', 'night', 'dhofar', 'harrat', 'future'], _late = ['prop_n_', 'prop_d_', 'prop_h_', 'prop_f_'];
 
   /// The painting of a world.
   static String painting(int world) => 'bg_${_worlds[world]}';

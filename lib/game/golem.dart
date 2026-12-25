@@ -279,7 +279,7 @@ class Golem extends Creature {
   static const _sand = [(4, 0.04, 0.685, 12.0, 2.6), (4, 0.117, 0.706, 18.0, 3.4), (4, 0.225, 0.558, 13.0, 3.0), (4, 0.303, 0.436, 14.0, 2.2), (2, 0.437, 0.704, 13.0, 2.6), (3, 0.722, 0.404, 16.0, 3.0), (3, 0.884, 0.712, 22.0, 3.6)];
 
   @override
-  void draw(Canvas c, double step, double seed, {double flash = 0, double bend = 1, ColorFilter? tint}) {
+  void draw(Canvas c, double step, double seed, {double flash = 0, double bend = 1, double alpha = 1, ColorFilter? tint}) {
     final pose = GolemPose(def, step, seed, lift: lift, threw: threw, rage: rage, bend: bend);
     final places = [pose.body, pose.legR, pose.legL, pose.armR, pose.armL, pose.body, pose.head];
     for (var i = 0; i < _parts.length; i++) {

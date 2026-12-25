@@ -407,17 +407,20 @@ class _CollectionState extends State<Collection> {
   // ---- weapons ----
 
   /// The bows in the first row, the guns in the second.
-  static final List<int> _armOrder = [for (final w in weapons) if (w.isBow) w.id, for (final w in weapons) if (!w.isBow) w.id];
+  static final List<List<int>> _armRows = [
+    [for (final w in weapons) if (w.isBow) w.id],
+    [for (final w in weapons) if (!w.isBow) w.id],
+  ];
 
   Widget _weapons(App app) {
     final p = app.profile, s = app.s, w = weapons[_arm], mine = loadoutWith(p, arm: _arm);
     final hit = w.damage * w.pellets, strongest = [for (final x in weapons) x.damage * x.pellets].reduce(math.max), quickest = [for (final x in weapons) x.rate].reduce(math.max);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final row in const [0, 6]) ...[
-        if (row > 0) const SizedBox(height: 8),
+      for (final (r, row) in _armRows.indexed) ...[
+        if (r > 0) const SizedBox(height: 8),
         Expanded(
           child: Row(children: [
-            for (final (n, i) in _armOrder.skip(row).take(6).indexed) ...[
+            for (final (n, i) in row.indexed) ...[
               if (n > 0) const SizedBox(width: 6),
               Expanded(
                 child: _Tile(

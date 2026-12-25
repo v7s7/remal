@@ -39,6 +39,7 @@ class _Theme {
     required this.near,
     required this.front,
     this.shade = const Color(0xD93A1A12),
+    this.lines = false,
   });
 
   final String painting, sand;
@@ -52,6 +53,9 @@ class _Theme {
 
   /// [shade] is laid over the plants close to the camera.
   final Color hazeColor, dark, rim, shade;
+
+  /// Thin lines of light in Sadu patterns lie in the sand.
+  final bool lines;
   final List<_Layer> layers;
   final List<String> near, front;
 }
@@ -154,6 +158,24 @@ const _themes = [
     ],
     near: ['prop_h_lava', 'prop_h_bush', 'prop_h_cart', 'prop_h_wall', 'prop_h_bush', 'prop_h_acacia'],
     front: ['prop_h_bush', 'prop_h_bush'],
+  ),
+  _Theme(
+    painting: 'bg_future',
+    sun: Offset(0.323, 0.43),
+    sand: 'sand_future',
+    horizon: 0.655,
+    horizonUp: 116,
+    hazeColor: Color(0xFFF1DDC2),
+    dark: Color(0xFF6E4630),
+    rim: Color(0xFFFFF6DC),
+    shade: Color(0xCC4A3226),
+    lines: true,
+    layers: [
+      _Layer(speed: 7, rise: 32, size: 0.52, haze: 0.50, spacing: 360, wave: 9, props: ['prop_f_tower', 'prop_f_palm', 'prop_f_house', 'prop_f_solar', 'prop_f_palm']),
+      _Layer(speed: 15, rise: 10, size: 0.82, haze: 0.22, spacing: 440, wave: 8, props: ['prop_f_solar', 'prop_f_house', 'prop_f_dhow', 'prop_f_palm', 'prop_f_tower']),
+    ],
+    near: ['prop_f_fountain', 'prop_f_planter', 'prop_f_wall', 'prop_f_palm', 'prop_f_planter', 'prop_f_solar'],
+    front: ['prop_f_planter', 'prop_f_planter'],
   ),
 ];
 
@@ -314,6 +336,7 @@ class Scenery {
         c.drawOval(Rect.fromCenter(center: Offset(x, y), width: 5 + 5 * _hash(i, 7.7), height: 3.4), stone);
       }
     });
+    if (_t.lines) _row(w, scroll, 390, 12.1, (i, x) => _sadu(c, x, (at) => top(at) + 24 + 14 * _hash(i, 2.9), 5 + (3 * _hash(i, 4.1)).floor(), 0.6 + 0.4 * math.sin(scroll * 0.035 + i * 2.1)));
     c.restore();
     c.drawPath(
       path,
@@ -323,6 +346,28 @@ class Scenery {
         ..strokeJoin = StrokeJoin.round
         ..color = const Color(0xFF3A1D0E),
     );
+  }
+
+  /// A band of light in the sand: a line, and a row of Bedouin triangles on it.
+  void _sadu(Canvas c, double x, double Function(double) at, int n, double power) {
+    const wide = 17.0, high = 8.0;
+    final path = Path()..moveTo(x, at(x));
+    for (var k = 0; k < n; k++) {
+      final a = x + k * wide;
+      path
+        ..lineTo(a + wide / 2, at(a + wide / 2) - high)
+        ..lineTo(a + wide, at(a + wide));
+    }
+    path.moveTo(x - 26, at(x - 26) + 5);
+    for (var a = x - 26 + 13; a <= x + n * wide + 26; a += 13) {
+      path.lineTo(a, at(a) + 5);
+    }
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    c.drawPath(path, p..strokeWidth = 6..color = Color.fromRGBO(70, 190, 235, 0.10 + 0.12 * power));
+    c.drawPath(path, p..strokeWidth = 1.7..color = Color.fromRGBO(160, 234, 255, 0.35 + 0.35 * power));
   }
 
   /// A heap of loose sand around the point (0, 0), where somebody digs.

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'balance.dart';
 import 'levels.dart';
 
 /// Where a piece of gear is worn. His weapon has its own place.
@@ -8,7 +9,7 @@ enum Slot { quiver, boots, guard, skin, glass, vest }
 /// The levels of every world that bring a piece, in the order of [Slot].
 const gearLevels = [1, 2, 4, 5, 7, 9];
 
-/// One of 36 pieces: six for each world. Every piece comes from one known
+/// One of 42 pieces: six for each world. Every piece comes from one known
 /// level, never by chance, and he owns each of them once.
 class GearDef {
   const GearDef(this.id);
@@ -26,15 +27,15 @@ class GearDef {
   double power(int step) => step <= 0 ? 0 : _base[slot]! * (slot == Slot.vest ? _calm : _worth)[world] * (step + 2);
 
   /// Every set is better than the one before it, by less each time.
-  static const _worth = [1.0, 1.6, 2.2, 2.7, 3.1, 3.4];
+  static const _worth = [1.0, 1.6, 2.2, 2.7, 3.1, 3.4, 3.65];
 
   /// Nothing makes a boulder harmless, so the vests grow more slowly.
-  static const _calm = [1.0, 1.6, 2.2, 2.32, 2.41, 2.49];
+  static const _calm = [1.0, 1.6, 2.2, 2.32, 2.41, 2.49, 2.55];
 
   static const _base = {Slot.quiver: 0.03, Slot.boots: 0.03, Slot.guard: 0.015, Slot.skin: 0.04, Slot.glass: 0.04, Slot.vest: 0.03};
 }
 
-final gear = [for (var i = 0; i < 6 * Slot.values.length; i++) GearDef(i)];
+final gear = [for (var i = 0; i < eras.length * Slot.values.length; i++) GearDef(i)];
 
 /// The piece a level brings, or null.
 GearDef? gearFrom(int level) {

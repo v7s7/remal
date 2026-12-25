@@ -503,13 +503,13 @@ void main() {
   });
 
   // strong enough to win 19 roads of 20, so that a change of the road is no loss
-  for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 42), (1, 'ar', 46), (1, 'en', 0), (2, 'en', 50), (2, 'ar', 0), (3, 'ar', 0), (4, 'en', 0), (5, 'ar', 0)]) {
+  for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 42), (1, 'ar', 46), (1, 'en', 0), (2, 'en', 50), (2, 'ar', 0), (3, 'ar', 0), (4, 'en', 0), (5, 'ar', 0), (6, 'en', 0)]) {
     testWidgets('a bot plays a whole run: era ${era + 1}, $lang, upgrades $level', (t) async {
       final p = await Player.open(t, ratio: 1, bot: level == 0 ? 0.8 : 1, setup: (p) => p
         ..lang = lang
         ..wins.fillRange(0, era, 1)
         ..era = era
-        ..grant(arm: [0, firstGun, 7, 9, 10, 11][era], hero: [0, falconer, knight, tracker, hunter, tracker][era])
+        ..grant(arm: [0, firstGun, 7, 9, 10, 11, 12][era], hero: [0, falconer, knight, tracker, hunter, tracker, guard][era])
         ..levels[Upgrade.weapon] = level
         ..levels[Upgrade.rate] = math.min(level, maxRateLevel)
         // the last level of the world, with its boss

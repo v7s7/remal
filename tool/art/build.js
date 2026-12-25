@@ -101,9 +101,10 @@ function open(m, w, h, r) {
 }
 
 async function weapons() {
-  for (const [s, base] of [['bow_a', 0], ['bow_b', 2], ['bow_c', 8]]) {
-    const k = await key(RAW + 'wp_' + s + '.png', { warm: 0.93 }), o = objects(k, 2);
-    for (let i = 0; i < 2; i++) {
+  // two bows on a sheet; the bow of light shares its sheet with the glass
+  for (const [s, base, n] of [['wp_bow_a.png', 0, 2], ['wp_bow_b.png', 2, 2], ['wp_bow_c.png', 8, 2], ['future/bow.webp', 12, 1]]) {
+    const k = await key(RAW + s, { warm: 0.93 }), o = objects(k, 2);
+    for (let i = 0; i < n; i++) {
       const t = take(k, [o[i].id]), P = 8, W = t.w + 2 * P, H = t.h + 2 * P, d = Buffer.alloc(W * H * 4);
       for (let y = 0; y < t.h; y++) t.data.copy(d, ((y + P) * W + P) * 4, y * t.w * 4, (y + 1) * t.w * 4);
       // the painted string goes away: the game draws a string that can be pulled
@@ -148,6 +149,7 @@ const FOES = {
   men2: [3, 1, 'edge', ['raider', 82], ['slinger', 104], ['bearer', 126]],
   riders: [2, 1, 0.93, ['rider', 136], ['smith', 112]],
   kings: [2, 1, 'edge', ['king_dhabb', 122], ['king_leopard', 120]],
+  men3: [2, 1, 0.93, ['fixer', 108], ['sentinel', 104]],
 };
 async function enemies() {
   const add = async (im, name, units, margin) => { const s = await save(im, name, units, 90, margin); data.sprites[name] = [+(units * s.w / s.h).toFixed(2), units]; };
@@ -159,6 +161,24 @@ async function enemies() {
   { // the volcano fills the right side of his sheet, an eagle and a stone man stand on the left
     const k = await key(RAW + 'foes/lava.webp', { warm: 0.93 }), [big, ...rest] = k.comps.slice(0, 3); rest.sort((a, b) => a.y0 - b.y0);
     await add(take(k, [big.id], 3), 'en_volcano', 158); await add(take(k, [rest[0].id], 3), 'en_eagle', 62); await add(take(k, [rest[1].id], 3), 'en_basalt', 84);
+  }
+  { // the machines. The painted discs of the rotors go: the game turns them
+    const k = await key(RAW + 'foes/machines.webp', { warm: 0.93 }), at = (c) => (c.y0 + c.y1 > k.H ? 3 : 0) + Math.floor((c.x0 + c.x1) / 2 / k.W * 3), one = (i) => k.comps.find((c) => c.n > 9000 && at(c) === i);
+    const l = one(3), hubs = [0.2, 0.8].map((f) => l.x0 + f * (l.x1 - l.x0));
+    for (let y = l.y0 - 6; y < l.y0 + 70; y++) for (let x = l.x0 - 6; x <= l.x1 + 6; x++) {
+      const far = Math.min(...hubs.map((h) => Math.abs(x - h)));
+      if (Math.abs(x - (l.x0 + l.x1) / 2) > 60 && (far > 36 && (x < hubs[0] || x > hubs[1]) || far > 15 && y < l.y0 + 46)) k.out[(y * k.W + x) * 4 + 3] = 0;
+    }
+    const clean = label(k), of = (i) => take(clean, [clean.comps.find((c) => c.n > 9000 && at(c) === i).id], 3);
+    for (const [i, name, units] of [[0, 'en_fennec', 44], [1, 'en_gazelle', 80], [2, 'en_camel', 108], [3, 'en_lantern', 64], [4, 'en_hawk', 104], [5, 'fx_light', 30]]) await add(of(i), name, units);
+  }
+  { // the lion twice, on the same canvas, so that only his mane changes
+    const k = await key(RAW + 'foes/lion.webp', { warm: 0.93 }), two = objects(k, 2), W = Math.max(...two.map((c) => c.x1 - c.x0)) + 7, H = Math.max(...two.map((c) => c.y1 - c.y0)) + 7;
+    for (const [i, name] of ['en_lion', 'en_lion_shut'].entries()) {
+      const t = take(k, [two[i].id], 3), d = Buffer.alloc(W * H * 4);
+      for (let y = 0; y < t.h; y++) t.data.copy(d, ((y + H - t.h) * W + W - t.w) * 4, y * t.w * 4, (y + 1) * t.w * 4);
+      await add({ data: d, w: W, h: H }, name, 138);
+    }
   }
   const quarter = (k, c) => ((c.y0 + c.y1) / 2 > k.H / 2 ? 2 : 0) + ((c.x0 + c.x1) / 2 > k.W / 2 ? 1 : 0), one = (k, q) => take(k, [k.comps.find((c) => quarter(k, c) === q).id]);
   const help = await key(RAW + 'mountain/companions.webp', { warm: 0.95 });
@@ -178,6 +198,17 @@ async function enemies() {
 }
 
 // ---------- props, icons, weapons, effects ----------
+// the painted sand under a prop took some green from the screen at its edge
+function sandy(k) {
+  const { out: d, W, H } = k, clear = (x, y) => x < 0 || y < 0 || x >= W || y >= H || d[(y * W + x) * 4 + 3] < 40, R = 9;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const p = (y * W + x) * 4, r = d[p], g = d[p + 1], b = d[p + 2];
+    if (d[p + 3] < 8 || r < 140 || g < r * 0.86 || b > g * 0.93) continue;
+    let near = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let n = 1; n <= R && !near; n++) near = clear(x + dx * n, y + dy * n);
+    if (near) { d[p] = Math.min(255, r * 1.04); d[p + 1] = r * 0.87; d[p + 2] = Math.min(b, r * 0.68); }
+  }
+}
+
 const objects = (k, n) => k.comps.slice(0, n).sort((a, b) => a.x0 - b.x0);
 async function pieces() {
   const D = { a: [['tower', 150, 0.86], ['arch', 128, 0.86]], b: [['palm', 150, 1], ['tent', 84, 0.9]], c: [['rock', 62, 0.86], ['bush', 44, 1]], d: [['well', 74, 0.88], ['jars', 52, 0.86]] };
@@ -193,8 +224,10 @@ async function pieces() {
     ['night', 'n', 0.98, [['tower', 150], ['tent', 88], ['ghaf', 128], ['arch', 118], ['meteor', 62], ['shrub', 54], ['saddle', 62], ['rocks', 64]]],
     ['dhofar', 'd', 'edge', [['tower', 140], ['hut', 104], ['luban', 106], ['palm', 152], ['falls', 92], ['fern', 52], ['baskets', 58], ['wall', 48]]],
     ['harrat', 'h', 0.95, [['tower', 152], ['forge', 112], ['acacia', 122], ['columns', 112], ['lava', 64], ['bush', 50], ['cart', 66], ['wall', 46]]],
+    ['future', 'f', 0.95, [['tower', 158], ['house', 122], ['palm', 138], ['solar', 126], ['fountain', 54], ['planter', 62], ['dhow', 118], ['wall', 62]]],
   ]) {
     const m = await key(RAW + world + '/props.webp', { warm });
+    if (world === 'future') sandy(m);
     for (const [q, [name, units]] of list.entries()) {
       const im = take(m, m.comps.filter((c) => c.n > 200 && cell(m, c) === q).map((c) => c.id)), id = `prop_${letter}_${name}`, r = await save(im, id, units, 90, 8); data.sprites[id] = [+(units * r.w / r.h).toFixed(2), units];
     }
@@ -214,13 +247,14 @@ async function pieces() {
   // what he wears, one sheet for every world, and what it is made of
   const cellOf = (k, cols, rows) => (c) => Math.floor((c.y0 + c.y1) / 2 / k.H * rows) * cols + Math.floor((c.x0 + c.x1) / 2 / k.W * cols);
   for (const [sheet, cols, names] of [
-    ...['traveller', 'diver', 'guard', 'night', 'trader', 'smith'].map((n, w) => [n, 3, [0, 1, 2, 3, 4, 5].map((i) => 'gear' + (w * 6 + i))]),
+    ...['traveller', 'diver', 'guard', 'night', 'trader', 'smith', 'inventor'].map((n, w) => [n, 3, [0, 1, 2, 3, 4, 5].map((i) => 'gear' + (w * 6 + i))]),
     ['stuff', 4, ['stuff0', 'stuff1', 'stuff2', 'buckler', 'star', 'map', 'bag', 'book']],
     ['stuff2', 3, ['stuff3', 'stuff4', 'stuff5', null, 'track', 'flag']],
   ]) {
     const k = await key(RAW + `gear/${sheet}.webp`, { warm: 0.95 }), at = cellOf(k, cols, 2);
     for (const [q, name] of names.entries()) if (name) await square(take(k, k.comps.filter((c) => c.n > 60 && at(c) === q).map((c) => c.id)), name);
   }
+  { const k = await key(RAW + 'future/bow.webp', { warm: 0.93 }); await square(take(k, [objects(k, 2)[1].id]), 'stuff6'); }
   { // the hunter's Saluki: running stretched out, running gathered, holding on
     const k = await key(RAW + 'foes/saluki.webp', { warm: 0.95 }), dogs = objects(k, 3).map((c) => take(k, [c.id], 3)), tall = dogs[2].h;
     for (const [i, im] of dogs.entries()) { const units = 40 * im.h / tall, r = await save(im, 'fx_hound' + i, units); data.sprites['fx_hound' + i] = [+(units * r.w / r.h).toFixed(2), +units.toFixed(2)]; }
@@ -281,7 +315,7 @@ async function backgrounds() {
     wide[n] = await sharp({ create: { width: m.width * 2, height: m.height, channels: 3, background: '#000' } }).composite([{ input: await l.png().toBuffer(), left: 0, top: 0 }, { input: await sharp(RAW + `bg_${n}_r.png`).removeAlpha().png().toBuffer(), left: m.width, top: 0 }]).png().toBuffer();
     await sharp(wide[n]).extract({ left: 6, top: 6, width: m.width * 2 - 12, height: m.height - 12 }).resize(1672).webp({ quality: 88, effort: 5 }).toFile(OUT + `bg_${n}.webp`);
   }
-  for (const n of ['mountain', 'night', 'dhofar', 'harrat']) await sharp(RAW + n + '/bg.webp').removeAlpha().webp({ quality: 88, effort: 5 }).toFile(OUT + `bg_${n}.webp`);
+  for (const n of ['mountain', 'night', 'dhofar', 'harrat', 'future']) await sharp(RAW + n + '/bg.webp').removeAlpha().webp({ quality: 88, effort: 5 }).toFile(OUT + `bg_${n}.webp`);
   // the ground, cut from the paintings. Nothing is mirrored, because a mirror
   // makes a pattern: the light is evened out from side to side, and the end is
   // blended into the beginning
@@ -306,6 +340,7 @@ async function backgrounds() {
   await sand(RAW + 'night/bg.webp', { left: 0, top: 880, width: 1536, height: 140 }, 'sand_night', { brightness: 1.05, saturation: 0.85 });
   await sand(RAW + 'dhofar/bg.webp', { left: 0, top: 790, width: 1536, height: 150 }, 'sand_dhofar', { brightness: 1.02, saturation: 0.8 });
   await sand(RAW + 'harrat/bg.webp', { left: 0, top: 800, width: 1536, height: 150 }, 'sand_harrat', { brightness: 1.1, saturation: 0.8 });
+  await sand(wide.home, { left: 640, top: 905, width: 1170, height: 245 }, 'sand_future', { brightness: 1.3, saturation: 0.72, hue: 14 });
   await sand(wide.coast, { left: 10, top: 893, width: 1230, height: 125 }, 'sand_coast', { brightness: 1.06, saturation: 0.8 });
 }
 

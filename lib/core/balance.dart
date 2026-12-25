@@ -42,6 +42,7 @@ class WeaponDef {
     this.sticky = 0,
     this.burst = 1,
     this.push = 1,
+    this.ray = 0,
     this.price = 0,
     this.atLevel = 0,
     this.afterEra = -1,
@@ -71,6 +72,9 @@ class WeaponDef {
   final int burst;
   final double push;
 
+  /// Every so many shots one is an arrow of light, which goes through everybody.
+  final int ray;
+
   /// Gold it costs, or the weapon level that brings it, or the world whose boss
   /// had it.
   final int price, atLevel, afterEra;
@@ -93,6 +97,7 @@ const weapons = [
   WeaponDef(9, WeaponKind.bow, damage: 0.95, rate: 0.95, cap: 3, speed: 1600, sticky: 1.8, price: 5000),
   WeaponDef(10, WeaponKind.gun, damage: 1.05, rate: 0.55, cap: 1.7, speed: 2500, burst: 2, price: 4000),
   WeaponDef(11, WeaponKind.gun, damage: 1.9, rate: 0.5, cap: 1.6, speed: 2200, pierce: 2, push: 14, afterEra: 5),
+  WeaponDef(12, WeaponKind.bow, damage: 0.85, rate: 1, cap: 3.2, speed: 1800, ray: 5, afterEra: 6),
 ];
 
 /// The musket that comes with the second world.
@@ -101,6 +106,9 @@ const double splashRange = 60, pelletSpread = 0.045;
 
 /// A shot that jumps on: how far, and what is left of its strength each time.
 const double bounceRange = 330, bounceLeft = 0.7;
+
+/// How much harder an arrow of light hits than the four before it.
+const double rayPower = 2.5;
 
 /// How fast an enemy with resin on it still goes, and the seconds between the
 /// two shots of the double barrel.
@@ -281,6 +289,19 @@ const eras = [
     shielded: 'smith',
     even: 0.72,
   ),
+  EraDef(
+    id: 6,
+    hpMul: 2.9,
+    length: 80,
+    weak: 'fennec',
+    medium: 'fixer',
+    tank: 'camel',
+    flyer: 'lantern',
+    boss: 'lion',
+    jumper: 'gazelle',
+    shielded: 'sentinel',
+    even: 0.70,
+  ),
 ];
 
 /// Duels are played in the first three worlds, so a link also opens in an app
@@ -337,7 +358,7 @@ const double thornShare = 0.25;
 const double flyerChance = 0.24, tankChance = 0.50, mediumBase = 0.90, mediumGrow = 0.1;
 double mediumChance(double p) => mediumBase + mediumGrow * p;
 
-enum Motion { skitter, bound, trot, stomp, run, walk, fly, hop, slither }
+enum Motion { skitter, bound, trot, stomp, run, walk, fly, hover, hop, slither }
 
 /// What an enemy of the later worlds can do besides walking.
 enum Trick {
@@ -360,6 +381,22 @@ enum Trick {
 
   /// Leaps far ahead after a warning. A headshot in time stops it.
   pounce,
+
+  /// Stands still and mends the machine that is hurt most. A headshot in time
+  /// stops him.
+  mend,
+
+  /// Carries a small one through the air and sets it down in front of him.
+  carry,
+
+  /// Two images of light run with it. The real one has a shadow.
+  mirage,
+
+  /// His shield of light fills up again when nobody hits him for a while.
+  refill,
+
+  /// Closes its mane like a shield, opens it and throws balls of light.
+  mane,
 }
 
 enum Rank { weak, medium, tank, flyer, boss }
@@ -433,6 +470,9 @@ class EnemyDef {
   int get points => id.startsWith('big_')
       ? 100
       : switch (rank) { Rank.weak => 10, Rank.medium => 20, Rank.flyer => 25, Rank.tank => 50, Rank.boss => 100 };
+
+  /// It is a machine: it breaks into bronze and light, not into feathers.
+  bool get machine => const {'fennec', 'lantern', 'gazelle', 'camel', 'big_hawk', 'lion'}.contains(id);
 
   /// Giants throw boulders, and the one of the black fields a stone or two with
   /// each. The captain and the king of the lizards call others instead.
@@ -543,6 +583,23 @@ const Map<String, EnemyDef> enemies = {
       hp: 115, speed: 14, gold: 70, head: (0.36, 0.17), headR: 19, box: (0.08, 0.12, 0.92, 1), pic: 'basalt', scale: 1.55, leaves: ['basalt', 'basalt']),
   'volcano': EnemyDef('volcano', Rank.boss, Motion.stomp,
       hp: 165, speed: 9.5, gold: 160, head: (0.51, 0.255), headR: 13.5, box: (0.14, 0.25, 0.88, 1)),
+  // the Arab future: machines that nobody steers any more
+  'fennec': EnemyDef('fennec', Rank.weak, Motion.bound,
+      hp: 3.8, speed: 46, gold: 3, head: (0.13, 0.49), headR: 9.5, box: (0.06, 0.36, 0.92, 0.97)),
+  'fixer': EnemyDef('fixer', Rank.medium, Motion.walk,
+      hp: 12, speed: 25, gold: 8, head: (0.456, 0.192), headR: 9.5, box: (0.18, 0.17, 0.86, 1), trick: Trick.mend),
+  'lantern': EnemyDef('lantern', Rank.flyer, Motion.hover,
+      hp: 9, speed: 42, gold: 6, head: (0.50, 0.457), headR: 9.5, box: (0.10, 0.12, 0.90, 0.80), sway: 8, trick: Trick.carry),
+  'gazelle': EnemyDef('gazelle', Rank.medium, Motion.hop,
+      hp: 11, speed: 36, gold: 8, head: (0.165, 0.33), headR: 10.5, box: (0.08, 0.42, 0.92, 0.95), leap: 105, trick: Trick.mirage),
+  'sentinel': EnemyDef('sentinel', Rank.medium, Motion.walk,
+      hp: 17, speed: 24, gold: 9, head: (0.496, 0.154), headR: 10, box: (0.08, 0.28, 0.88, 1), shield: 0.7, trick: Trick.refill),
+  'camel': EnemyDef('camel', Rank.tank, Motion.trot,
+      hp: 32, speed: 19, gold: 18, head: (0.10, 0.165), headR: 12.5, box: (0.14, 0.12, 0.97, 1), leaves: ['fennec', 'fennec']),
+  'big_hawk': EnemyDef('big_hawk', Rank.flyer, Motion.fly,
+      hp: 95, speed: 17, gold: 75, head: (0.12, 0.545), headR: 15, box: (0.08, 0.45, 0.78, 0.92), pic: 'hawk', scale: 1.2, sway: 12, trick: Trick.swoop),
+  'lion': EnemyDef('lion', Rank.boss, Motion.trot,
+      hp: 150, speed: 9.5, gold: 180, head: (0.137, 0.342), headR: 14.5, box: (0.06, 0.20, 0.90, 1), trick: Trick.mane),
 };
 
 /// A jump: how long one takes, and how much of it he crouches on the ground.
@@ -575,6 +632,24 @@ const double rollWalk = 2.5, rollBall = 1.9, rollSpeed = 1.75, rollHurt = 0.2, r
 /// Pouncing: the warning, the leap, how high and how much faster, and the pause.
 const double pounceWarn = 0.9, pounceRun = 0.8, pounceLeap = 70, pounceSpeed = 7, pounceEvery = 4.6, pounceNear = 200;
 
+/// Mending: how often, how long he stands with his lamp, how far it shines, and
+/// what it gives back, as a share of the whole health (less for a giant).
+const double mendEvery = 3.4, mendWind = 1.0, mendRange = 330, mendShare = 0.25, mendGiant = 0.05, mendNear = 180;
+
+/// Carrying: where the lantern lets go, and how fast the small one falls.
+const double carryTo = 440, fallSpeed = 250;
+
+/// Mirages: where the two images appear, and how far beside the real one.
+const double mirageAt = 650, mirageGap = 92;
+
+/// A shield of light: seconds without a hit until it fills up, and how long that
+/// takes.
+const double refillAfter = 2.6, refillTime = 0.7;
+
+/// The mane: how long it is open and shut, how much faster the lion walks behind
+/// it, when it throws after opening, and how long the light gathers before.
+const double maneOpen = 3.4, maneShut = 2.3, maneSpeed = 1.3, maneThrow = 1.7, maneWind = 1.1, maneAngry = 1.25, lightR = 15;
+
 /// Strong ones on the endless road, from the second round on: every so many
 /// enemies, with this much more health and gold.
 const int strongEvery = 6;
@@ -582,7 +657,7 @@ const double strongHp = 2.5, strongGold = 3;
 
 /// How much tougher every level is than the one before, in each world. He grows
 /// fast at first and slower later, and so do they.
-const levelGrow = [1.215, 1.10, 1.045, 1.02, 1.015, 1.015];
+const levelGrow = [1.215, 1.10, 1.045, 1.02, 1.015, 1.015, 1.015];
 
 /// After every loss in a row the enemies of a level have this much less
 /// health, but never less than [easeLeast].
@@ -661,7 +736,7 @@ int levelGold(int level, {required bool first}) => ((first ? 20 : 6) * (1 + 0.18
 /// strong one among every [strongEvery], and they come a little closer together.
 /// The health is this many times the normal one in the first and in the last
 /// level of a world: he hardly gets stronger on the way, so it rises slowly.
-const hardHp = [(6.5, 2.0), (2.7, 1.35), (1.6, 1.15), (1.35, 1.15), (1.3, 1.15), (1.3, 1.15)];
+const hardHp = [(6.5, 2.0), (2.7, 1.35), (1.6, 1.15), (1.35, 1.15), (1.3, 1.15), (1.3, 1.15), (1.3, 1.15)];
 const double hardCrowd = 1.1;
 
 /// The first win brings a medal and this, every other win twice what the
