@@ -1,5 +1,5 @@
-// Sounds synthesised in code, for the moments no recording fits yet (bow,
-// musket, wind, the long thuds). The sounds named in real.js come from real
+// Sounds synthesised in code, for the moments no recording fits yet (wind,
+// sand, the long thuds). The sounds named in real.js come from real
 // recordings and are left alone here. Run: node tool/sfx/make.js
 const fs = require('fs'), path = require('path'), R = 32000, OUT = path.join(__dirname, '..', '..', 'assets', 'sfx');
 let seed = 7; const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647) * 2 - 1;

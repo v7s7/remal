@@ -39,11 +39,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`, `pause`, `friends`, `login`, `pages`), then look in `renders/shots`.
+  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `pause`, `friends`, `login`, `pages`), then look in `renders/shots`.
   `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
   `pages` shows every full page; `--dart-define=ONLY=ar` (or `en`, `tab`, `up` for an upright phone) takes one part of it.
-  `door` shows the star door half open and the three power cards.
+  `door` shows the star door half open and the three power cards. `cards` shows the cards for the falcon, the dog and the net, pairs of
+  powers, and what they do.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
   `motion` saves 24 pictures, 1/30 s apart, around a bow shot and a gun shot.
@@ -240,6 +241,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The iPhone's renderer keeps no picture of a layer: it draws everything on the screen again in every
   frame. So the frame of a `Panel` is painted once into a picture (`_PanelPainter` in `kit.dart`), and
   `StarDoor` holds the old screen still as one picture while the next opens over it (`_Still`).
+- Powers for his falcon, net or dog (`Power.claw`, `Power.call`): only a hero who has one is offered them, at least one in every second
+  offer, and the card shows the animal itself. New powers go to the end of the enum, because a duel link stores their number.
+- Two powers that go together (`Combo` in `balance.dart`): both from the first step are enough. The card shows it before he chooses
+  (gold plate with the other power), a banner says it once, and the pause screen keeps the pairs. A pair makes a run 4 to 18% longer.
+  Never in a duel. No card is offered that would do nothing (Quick Hands at the highest speed of the weapon).
 - The three power cards take the finger themselves (`_Cards` in `run_screen.dart`), not through a tap
   recognizer: that one drops a tap whose finger moved 18 points, which a thumb in a hurry does. A
   touch counts when it begins 0.3 s after the cards came and slides less than 48 points.
@@ -266,9 +272,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   before it could touch him. The real one has a shadow.
 - Every world begins its background painting at the start (`Scenery.from`). Further on the painting is mirrored, and
   there were two suns in the sky.
-- 17 sound effects are real CC0 recordings by Kenney, cut and mixed by `tool/sfx/real.js` (needs
-  ffmpeg; the list is in `assets/sfx/CREDITS.md`). The other 13 (bow, musket, wind, the long thuds)
-  are still made by `tool/sfx/make.js`. Loudness is set for a phone speaker: only what is above about
+- The sound effects are real free recordings, cut and mixed by `tool/sfx/real.js` (needs ffmpeg): the packs of Kenney, and a real bow,
+  gun, dog and falcon in `tool/sfx/free`. Every source is in `assets/sfx/CREDITS.md`. Only 7 (wind, sand, the long thuds and the signs
+  of a win or a loss) are still made by `tool/sfx/make.js`. The falcon and the dog are heard at most every 6 seconds. Loudness is set for a phone speaker: only what is above about
   300 Hz counts, and a dull thud gets its bright part lifted.
 - In a browser the pictures load 12 at a time and each is asked for three times: on a weak
   connection requests get lost when hundreds start together. When one still fails, the loading

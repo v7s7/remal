@@ -2,6 +2,7 @@ import '../core/balance.dart';
 import '../core/gear.dart';
 import '../core/lands.dart';
 import '../core/profile.dart';
+import '../core/sim.dart' show Helper;
 import 'online.dart';
 
 /// All text in the game, in English and Arabic.
@@ -366,7 +367,10 @@ class S {
   String levelUp(int l) => _t('Power level $l', 'مستوى القوة $l');
 
   String get myPowers => _t('Your powers', 'قواك في هذه الجولة');
-  String powerName(Power p) => switch (p) {
+  /// [h] is what the hero has with him: a falcon, a net or a dog.
+  String powerName(Power p, [Helper? h]) => switch (p) {
+        Power.claw => switch (h) { Helper.net => _t('Strong Net', 'شبكة متينة'), Helper.hound => _t('Strong Bite', 'عضّة قوية'), _ => _t('Sharp Talons', 'مخالب حادّة') },
+        Power.call => switch (h) { Helper.net => _t('Quick Net', 'شبكة سريعة'), Helper.hound => _t('Quick Saluki', 'سلوقي سريع'), _ => _t('Quick Falcon', 'صقر سريع') },
         Power.twin => _t('Twin Shot', 'الرمية المزدوجة'),
         Power.pierce => _t('Piercing', 'الاختراق'),
         Power.thorns => _t('Thorn Tips', 'رؤوس شائكة'),
@@ -380,10 +384,20 @@ class S {
         Power.wind => _t('Second Wind', 'النَّفَس الثاني'),
       };
 
-  String powerText(Power p) => switch (p) {
+  String powerText(Power p, [Helper? h]) => switch (p) {
+        Power.claw => switch (h) {
+            Helper.net => _t('Your net holds 35% longer', 'شبكتك تمسك العدو مدة أطول بنسبة 35%'),
+            Helper.hound => _t('Your dog bites 60% harder and holds 35% longer', 'عضّة كلبك أقوى بنسبة 60% ويمسك أطول بنسبة 35%'),
+            _ => _t('Your falcon hits 60% harder', 'ضربة صقرك أقوى بنسبة 60%'),
+          },
+        Power.call => switch (h) {
+            Helper.net => _t('Your net flies 28% more often', 'ترمي شبكتك أكثر بنسبة 28%'),
+            Helper.hound => _t('Your dog attacks 28% more often', 'كلبك يهجم أكثر بنسبة 28%'),
+            _ => _t('Your falcon attacks 28% more often', 'صقرك ينقضّ أكثر بنسبة 28%'),
+          },
         Power.twin => _t('One more shot each time, fanned out', 'رمية إضافية كل مرة، تنتشر كالمروحة'),
         Power.pierce => _t('Shots pass through one more enemy', 'تخترق الرمية عدوًّا إضافيًّا'),
-        Power.thorns => _t('Acacia thorns hurt for 3 more seconds', 'شوك السَّمُر يؤلم العدو 3 ثوانٍ إضافية'),
+        Power.thorns => _t('Acacia thorns add 75% damage over 3 seconds', 'شوك السَّمُر يضيف 75% ضررًا خلال 3 ثوانٍ'),
         Power.crit => _t('15% more of your hits are huge', '15% إضافية من إصاباتك ضربات هائلة'),
         Power.marksman => _t('Headshots do +0.5× damage', 'إصابة الرأس أقوى بمقدار 0.5×'),
         Power.quick => _t('Shoot 18% faster', 'رمي أسرع بنسبة 18%'),
@@ -392,6 +406,32 @@ class S {
         Power.trade => _t('+30% gold', '+30% ذهب'),
         Power.eagle => _t('Aim line is 75% longer', 'خط التصويب أطول بنسبة 75%'),
         Power.wind => _t('Survive being overrun once', 'تنجو مرة واحدة إذا وصل إليك العدو'),
+      };
+
+  String comboName(Combo c, [Helper? h]) => switch (c) {
+        Combo.volley => _t('Tight Volley', 'رشقة متقاربة'),
+        Combo.thicket => _t('Spreading Thorns', 'شوك منتشر'),
+        Combo.briar => _t('Thorn Storm', 'عاصفة الشوك'),
+        Combo.steady => _t('Steady Hand', 'اليد الثابتة'),
+        Combo.hammer => _t('Hammer Blow', 'ضربة المطرقة'),
+        Combo.prize => _t("Marksman's Prize", 'جائزة القنّاص'),
+        Combo.pair => switch (h) { Helper.net => _t('Two Nets', 'شبكتان'), Helper.hound => _t('Two Salukis', 'سلوقيّان'), _ => _t('Two Falcons', 'صقران') },
+        Combo.marked => _t('Marked Prey', 'طريدة مكشوفة'),
+      };
+
+  String comboText(Combo c, [Helper? h]) => switch (c) {
+        Combo.volley => _t('Your shots fly close together', 'رمياتك تطير متقاربة'),
+        Combo.thicket => _t('Thorns jump to the next enemy', 'الشوك ينتقل إلى أقرب عدو'),
+        Combo.briar => _t('Thorns slow enemies by 25%', 'الشوك يبطئ العدو بنسبة 25%'),
+        Combo.steady => _t('Every 4th headshot is huge', 'كل رابع إصابة رأس ضربة هائلة'),
+        Combo.hammer => _t('Every 5th shot throws them back', 'كل خامس رمية تقذف العدو بعيدًا'),
+        Combo.prize => _t('+50% gold for headshots', '+50% ذهب من إصابات الرأس'),
+        Combo.pair => switch (h) { Helper.net => _t('Two nets fly at once', 'ترمي شبكتين معًا'), Helper.hound => _t('A second dog runs along', 'يركض معه كلب ثانٍ'), _ => _t('A second falcon comes along', 'يأتي معه صقر ثانٍ') },
+        Combo.marked => switch (h) {
+            Helper.net => _t('+50% damage to whoever it caught', '+50% ضرر على من أمسكته الشبكة'),
+            Helper.hound => _t('+50% damage to whoever he bit', '+50% ضرر على من عضّه كلبك'),
+            _ => _t('+50% damage to whoever it struck', '+50% ضرر على من ضربه صقرك'),
+          },
       };
 
   String streak(int n) => _t('$n× HEADSHOT STREAK!', '${count(n, 'رأس واحد', 'رأسان متتاليان', 'رؤوس متتالية', 'رأسًا متتاليًا', 'رأس متتالٍ')}!');

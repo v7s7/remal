@@ -23,7 +23,7 @@ import 'scenery.dart';
 import 'shapes.dart';
 import 'spring.dart';
 
-enum Shout { boss, streak, best, wind, treasure, mission, head, world, fresh }
+enum Shout { combo, boss, streak, best, wind, treasure, mission, head, world, fresh }
 
 /// Big words over the fight.
 class Banner {
@@ -82,10 +82,13 @@ class _Feel {
 
 /// His falcon, his net or his dog on the way to an enemy.
 class _Flight {
-  _Flight(this.foe, this.helper) : time = switch (helper) { Helper.net => netFlight, Helper.hound => Sim.houndTime(foe.front), _ => falconFlight };
+  _Flight(this.foe, this.helper, [this.lane = 0]) : x = heroX - 30 - 52.0 * lane, time = switch (helper) { Helper.net => netFlight, Helper.hound => Sim.houndTime(foe.front), _ => falconFlight };
 
   final Enemy foe;
   final Helper helper;
+
+  /// 1 for the second one of a pair, so that they do not lie over each other.
+  final int lane;
 
   /// How long it takes to get there, and how long it is seen.
   final double time;
@@ -93,7 +96,7 @@ class _Flight {
   double t = 0;
 
   /// The dog: where it is, and the moment it let go and ran home.
-  double x = heroX - 30;
+  double x;
   double? home;
 
   /// Where it struck.
@@ -210,6 +213,9 @@ class RunGame extends Game {
   final List<_Body> _bodies = [];
   final List<_Stuck> _stuck = [];
   final List<_Flight> _flights = [];
+
+  /// When his falcon or his dog was heard last.
+  double _voiceAt = -9;
   final Map<int, List<(double, double, double)>> _inFoe = {};
 
   bool get light => fx.light;
@@ -468,8 +474,9 @@ class RunGame extends Game {
             app.sfx.play('pump_fwd', volume: 0.6);
           }
         case Ev.shot:
+          if (e.value == 2) fx.ring(e.x, e.y, 6, 210, 0.22, const Color(0xFFFFC94A));
           if (_bow) {
-            if (e.value > 0) {
+            if (e.value == 1) {
               fx.ring(e.x, e.y, 5, 170, 0.2, Machines.pale);
               app.sfx.play('whoosh', volume: 0.5);
             }
@@ -546,8 +553,30 @@ class RunGame extends Game {
           app.buzz(1);
           _shake(1.4);
         case Ev.falcon || Ev.net || Ev.hound:
-          _flights.add(_Flight(e.foe!, switch (e.type) { Ev.net => Helper.net, Ev.hound => Helper.hound, _ => Helper.falcon }));
-          app.sfx.play(e.type == Ev.hound ? 'grit' : 'whoosh', volume: 0.7);
+          final second = _flights.any((f) => f.t == 0);
+          _flights.add(_Flight(e.foe!, switch (e.type) { Ev.net => Helper.net, Ev.hound => Helper.hound, _ => Helper.falcon }, second ? 1 : 0));
+          if (second) break;
+          // the falcon calls as it comes down, the dog barks as it runs, but not every
+          // time when they come often
+          final voice = e.type != Ev.net && _t - _voiceAt > 6;
+          if (voice) {
+            _voiceAt = _t;
+            app.sfx.oneOf(e.type == Ev.hound ? 'dog' : 'falcon', 2, volume: 0.55);
+          } else {
+            app.sfx.play(e.type == Ev.hound ? 'grit' : 'whoosh', volume: 0.6);
+          }
+        case Ev.combo:
+          final all = [for (final o in sim.events) if (o.type == Ev.combo) Combo.values.byName(o.id)];
+          if (e.id != all.first.name) break;
+          final h = sim.loadout.helper;
+          _say(Shout.combo, [for (final c in all) app.s.comboName(c, h)].join(' + '), all.length == 1 ? app.s.comboText(all.first, h) : '');
+          fx.ring(e.x, e.y, 10, 420, 0.5, const Color(0xFFFFC94A));
+          app.sfx.play('combo', volume: 0.7);
+          app.buzz(2);
+        case Ev.thorn:
+          final (tx, ty) = _middle(e.foe!);
+          fx.sparks(e.x, e.y, math.atan2(ty - e.y, tx - e.x), 9, const Color(0xFF8A5A2B), 420, wide: 0.25);
+          fx.ring(tx, ty, 5, 120, 0.22, const Color(0xFFD9B98A));
         case Ev.dig:
           if (e.x > stageW) break;
           fx.dust(e.x, e.y, e.foe!.def.isBoss ? 1.6 : 0.7);
@@ -745,6 +774,7 @@ class RunGame extends Game {
       return;
     }
     fx.hit(e.x, e.y, head: e.head, crit: e.crit);
+    app.sfx.play(e.head ? 'head' : 'hit', volume: e.head ? 0.7 : 0.4);
     final foe = e.foe;
     if (foe != null) _feel.putIfAbsent(foe.uid, _Feel.new).lean.push((e.head || e.crit ? 3.4 : 2.0) * (foe.def.isBoss ? 0.4 : 60 / math.max(60, foe.def.h)));
     if (e.id == 'falcon' || e.id == 'hound') {
@@ -990,10 +1020,11 @@ class RunGame extends Game {
 
   void _drawShot(Canvas c, Shot s) {
     final a = math.atan2(s.vy, s.vx), k = _bow ? 1.0 : (sim.arm.pellets > 1 ? 0.6 : 1.0);
-    final len = _bow ? 104.0 : 130.0 * k, half = _bow ? 2.6 : 3.1 * k;
+    final len = _bow ? 104.0 : 130.0 * k, half = (_bow ? 2.6 : 3.1 * k) * (s.hammer ? 2 : 1);
     c.save();
     c.translate(sx(s.x), sy(s.y));
     c.rotate(-a);
+    if (s.hammer) c.scale(1.45);
     // a tail that gets thinner, never longer than the way flown
     final (mx, my) = sim.muzzle(sim.aim);
     final flown = math.min(len, math.sqrt((s.x - mx) * (s.x - mx) + (s.y - my) * (s.y - my)));
@@ -1010,7 +1041,7 @@ class RunGame extends Game {
         tail,
         Paint()
           ..blendMode = _bow ? BlendMode.srcOver : BlendMode.plus
-          ..shader = Gradient.linear(Offset(-flown, 0), Offset(from, 0), [const Color(0x00FFFFFF), _bow ? const Color(0xB3FFF6DC) : const Color(0xE6FFC05A)]),
+          ..shader = Gradient.linear(Offset(-flown, 0), Offset(from, 0), [const Color(0x00FFFFFF), s.hammer ? const Color(0xE6FFC94A) : _bow ? const Color(0xB3FFF6DC) : const Color(0xE6FFC05A)]),
       );
     }
     if (_bow) {
@@ -1097,11 +1128,25 @@ class RunGame extends Game {
       final (lx, ly) = sim.lightAt(e);
       _machines.gather(c, sx(lx), sy(ly), e.gathering, _t);
     }
+    if (e.marked > 0 && !ended) _target(c, sx(ex), sy(base) - d.h - (d.isBoss ? 26 : (e.hp < e.maxHp ? 24 : 15)), math.min(1, e.marked * 3));
     if (sim.loadout.hero == tracker && !sim.duel && !e.known && !e.fake && e.x < stageW - 10 && !ended) {
       // the tracker has read its tracks: the next hit is the strong one
       _footprint(c, sx(ex), sy(base) - d.h - (d.isBoss ? 24 : 13) + 1.5 * math.sin(_t * 4 + e.seed * 6));
     }
     if (!d.isBoss && !e.fake && e.hp < e.maxHp) _bar(c, sx(ex), sy(base) - d.h - (d.id == 'ibex' ? 6 : 9), math.max(30, d.w * 0.5), e.hp / e.maxHp, _feel[e.uid]?.bar ?? 0);
+  }
+
+  /// Over somebody his falcon, net or dog has marked: his shots hurt it more.
+  void _target(Canvas c, double x, double y, double alpha) {
+    final at = Offset(x, y), r = 7.5 + 0.8 * math.sin(_t * 7);
+    Paint ring(Color color, double w) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..color = color.withValues(alpha: alpha);
+    c.drawCircle(at, r, ring(_ink, 5));
+    c.drawCircle(at, r, ring(const Color(0xFFFFC94A), 2.4));
+    c.drawCircle(at, 3.4, Paint()..color = _ink.withValues(alpha: alpha));
+    c.drawCircle(at, 2.2, Paint()..color = const Color(0xFFE5432B).withValues(alpha: alpha));
   }
 
   /// A golden footprint: sole and heel.
@@ -1183,12 +1228,14 @@ class RunGame extends Game {
   }
 
   void _drawFlight(Canvas c, _Flight f) {
+    // stronger with every step of its power, and he sees it
+    final grown = 1 + 0.1 * sim.power(Power.claw);
     if (f.helper == Helper.hound) {
       final holds = f.at != null && f.home == null, g = sim.groundAt(f.x), stride = (f.t * 5.2) % 1;
       _shadow(c, f.x, 46, 0.24);
       c.save();
       c.translate(sx(f.x) + (holds ? 1.6 * math.sin(_t * 34) : 0), sy(g) + 2);
-      if (f.home != null) c.scale(-1, 1);
+      c.scale(f.home != null ? -grown : grown, grown);
       final (dw, dh) = spriteSize[holds ? 'fx_hound2' : (stride < 0.5 ? 'fx_hound0' : 'fx_hound1')]!;
       // stretched in the air, gathered on the ground
       final up = holds ? 0.0 : (stride < 0.5 ? 7 * math.sin(math.pi * stride * 2) : 0.0);
@@ -1202,7 +1249,7 @@ class RunGame extends Game {
       c.save();
       c.translate(sx(fromX + (tx - fromX) * k), sy(fromY + (ty - fromY) * k + 34 * math.sin(math.pi * k)));
       c.rotate(-0.5 + 1.2 * k);
-      _middleOf(c, 'fx_net', 0.35 + 0.65 * k);
+      _middleOf(c, 'fx_net', (0.35 + 0.65 * k) * grown);
       c.restore();
       return;
     }
@@ -1212,7 +1259,7 @@ class RunGame extends Game {
     if (hit == null) {
       // down from the sky behind the hero, claws first
       final (tx, ty) = _middle(f.foe);
-      final k = f.t / falconFlight, fromX = -_ox - 40, fromY = 330.0;
+      final k = f.t / falconFlight, fromX = -_ox - 40 - 70 * f.lane, fromY = 330.0 + 46 * f.lane;
       x = fromX + (tx - fromX) * k;
       y = fromY + (ty + 8 - fromY) * math.sin(k * math.pi / 2);
       tilt = 0.55 * (1 - k);
@@ -1227,7 +1274,7 @@ class RunGame extends Game {
     c.save();
     c.translate(sx(x), sy(y));
     c.rotate(tilt);
-    _middleOf(c, pic, 1.05);
+    _middleOf(c, pic, 1.05 * grown);
     c.restore();
   }
 

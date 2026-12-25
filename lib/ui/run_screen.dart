@@ -428,6 +428,7 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
       Shout.treasure => (56.0, const [Color(0xFFFFF7C2), Color(0xFFF29A1F)]),
       Shout.mission => (30.0, const [Color(0xFFE6FFC2), Color(0xFF7DBB38)]),
       Shout.head => (32.0, null),
+      Shout.combo => (b.under.isEmpty ? 30.0 : 46.0, const [Color(0xFFFFF7C2), Color(0xFFF29A1F)]),
       Shout.fresh => (50.0, const [Color(0xFFFFF4DC), Color(0xFFF29A1F)]),
     };
     return AnimatedBuilder(
@@ -447,7 +448,57 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
 
 // ---- power cards ----
 
-String powerPic(Power p) => 'ic_${p.name}';
+String powerPic(Power p, [Helper? h]) => p.helps ? switch (h) { Helper.net => 'ic_net', Helper.hound => 'fx_hound1', _ => 'fx_falcon0' } : 'ic_${p.name}';
+
+/// The picture of a power. Those for his falcon, net or dog show the animal itself,
+/// with a sign of what gets better: an arrow up for strength, two for speed.
+class PowerPic extends StatelessWidget {
+  const PowerPic(this.power, this.helper, this.size, {super.key});
+
+  final Power power;
+  final Helper? helper;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: size,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(child: Pic(powerPic(power, helper), width: size, height: size)),
+          if (power.helps) Positioned(right: -size * 0.04, bottom: 0, child: CustomPaint(size: Size.square(size * 0.4), painter: _Better(fast: power == Power.call))),
+        ]),
+      );
+}
+
+class _Better extends CustomPainter {
+  const _Better({required this.fast});
+
+  final bool fast;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final at = s.center(Offset.zero), r = s.width / 2;
+    c.drawCircle(at, r, Paint()..color = Look.ink);
+    c.drawCircle(at, r * 0.84, Paint()..color = fast ? const Color(0xFF1E8C86) : const Color(0xFFC5341F));
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.26
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = Look.cream;
+    Offset p(double x, double y) => at + Offset(x, y) * r;
+    if (fast) {
+      for (final x in [-0.38, 0.12]) {
+        c.drawPath(Path()..addPolygon([p(x, -0.38), p(x + 0.34, 0), p(x, 0.38)], false), line);
+      }
+    } else {
+      c.drawLine(p(0, 0.46), p(0, -0.42), line);
+      c.drawPath(Path()..addPolygon([p(-0.36, -0.08), p(0, -0.46), p(0.36, -0.08)], false), line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Better old) => old.fast != fast;
+}
 
 class _Cards extends StatefulWidget {
   const _Cards({super.key, required this.game});
@@ -475,6 +526,8 @@ class _CardsState extends State<_Cards> {
   /// Kept, because the cards are still fading out when the choice is gone.
   late final List<(Power, int)> _offer = [for (final p in widget.game.sim.offer) (p, widget.game.sim.power(p))];
   late final int _level = widget.game.sim.level;
+  late final Map<Power, List<Combo>> _combos = {for (final p in widget.game.sim.offer) p: widget.game.sim.brings(p)};
+  late final bool _anyCombo = _combos.values.any((c) => c.isNotEmpty);
   late final Timer _wake = Timer(const Duration(milliseconds: 300), () => setState(() => _awake = true));
   Timer? _go;
 
@@ -525,8 +578,8 @@ class _CardsState extends State<_Cards> {
       Positioned.fill(
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           PopIn(child: InkWords(_level == 1 ? s.chooseTitle : s.levelUp(_level), size: 38, gradient: const [Color(0xFFFFF7C2), Color(0xFFF5B93A)])),
-          if (_level > 1) InkWords(s.chooseTitle, size: 20),
-          SizedBox(height: h * 0.035),
+          if (_level > 1 && !_anyCombo) InkWords(s.chooseTitle, size: 20),
+          SizedBox(height: h * (_anyCombo ? 0.015 : 0.035)),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (final (i, (p, has)) in _offer.indexed)
               Padding(
@@ -551,7 +604,11 @@ class _CardsState extends State<_Cards> {
                           onPointerDown: (e) => _down(p, e),
                           onPointerUp: _up,
                           onPointerCancel: (e) => _up(e, meant: false),
-                          child: _Card(power: p, has: has),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            _Card(power: p, has: has, helper: widget.game.sim.loadout.helper, combo: _combos[p]!.isNotEmpty, height: _anyCombo ? 238 : 254),
+                            // the same height for all, so the three cards stay in one line
+                            if (_anyCombo) SizedBox(height: 70, child: _combos[p]!.isEmpty ? null : _ComboPlate(power: p, combos: _combos[p]!, helper: widget.game.sim.loadout.helper)),
+                          ]),
                         ),
                       ),
                     ),
@@ -565,32 +622,112 @@ class _CardsState extends State<_Cards> {
   }
 }
 
+/// Under a card: this power goes together with one he already has, and what the two
+/// do then. With two such pairs only their names; the pause screen says the rest.
+class _ComboPlate extends StatelessWidget {
+  const _ComboPlate({required this.power, required this.combos, required this.helper});
+
+  final Power power;
+  final List<Combo> combos;
+  final Helper? helper;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context).s, one = combos.length == 1;
+    return Transform.translate(
+      offset: const Offset(0, -7),
+      child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+        _plate(s, one),
+        const Positioned(top: -12, child: CustomPaint(size: Size(24, 24), painter: _Plus())),
+      ]),
+    );
+  }
+
+  Widget _plate(S s, bool one) => Container(
+        width: 188,
+        height: 70,
+        padding: const EdgeInsets.fromLTRB(6, 8, 8, 2),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE28A), Color(0xFFFFB92E)]),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: Look.ink, width: 2.4),
+        ),
+        child: one
+            ? Row(children: [
+                PowerPic(combos.first.other(power), helper, 34),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    FittedBox(fit: BoxFit.scaleDown, child: Words(s.comboName(combos.first, helper), size: 16.5, big: true)),
+                    // two lines, and smaller before anything is cut off
+                    Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: SizedBox(width: 128, child: Words(s.comboText(combos.first, helper), size: 12.5, weight: 600, lines: 2, color: Look.brown)))),
+                  ]),
+                ),
+              ])
+            : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                for (final c in combos.take(3))
+                  Expanded(
+                    child: Row(children: [
+                      PowerPic(c.other(power), helper, 20),
+                      const SizedBox(width: 6),
+                      Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(s.comboName(c, helper), size: 16, big: true))),
+                    ]),
+                  ),
+              ]),
+      );
+}
+
+/// This card and the power below it.
+class _Plus extends CustomPainter {
+  const _Plus();
+
+  @override
+  void paint(Canvas c, Size s) {
+    final at = s.center(Offset.zero), line = Paint()
+      ..strokeWidth = 3.4
+      ..strokeCap = StrokeCap.round
+      ..color = Look.cream;
+    c.drawCircle(at, 12, Paint()..color = Look.ink);
+    c.drawCircle(at, 9.8, Paint()..color = const Color(0xFFC5341F));
+    c.drawLine(at - const Offset(5, 0), at + const Offset(5, 0), line);
+    c.drawLine(at - const Offset(0, 5), at + const Offset(0, 5), line);
+  }
+
+  @override
+  bool shouldRepaint(_Plus old) => false;
+}
+
 class _Card extends StatelessWidget {
-  const _Card({required this.power, required this.has});
+  const _Card({required this.power, required this.has, required this.height, this.helper, this.combo = false});
 
   final Power power;
   final int has;
+  final double height;
+  final Helper? helper;
+
+  /// It goes together with a power he has: its star is gold.
+  final bool combo;
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context).s;
     return Panel(
       width: 194,
-      height: 254,
+      height: height,
       radius: 18,
       pad: const EdgeInsets.fromLTRB(17, 16, 17, 16),
       child: Column(children: [
         SizedBox(
           height: 96,
           child: Stack(alignment: Alignment.center, children: [
-            CustomPaint(size: const Size(96, 96), painter: const _CardStar()),
-            Pic(powerPic(power), width: 80, height: 80),
+            CustomPaint(size: const Size(96, 96), painter: _CardStar(combo ? 2 : (power.helps ? 1 : 0))),
+            PowerPic(power, helper, 80),
           ]),
         ),
         const SizedBox(height: 4),
-        FittedBox(fit: BoxFit.scaleDown, child: Words(s.powerName(power), size: 25, big: true)),
+        FittedBox(fit: BoxFit.scaleDown, child: Words(s.powerName(power, helper), size: 25, big: true)),
         const SizedBox(height: 2),
-        Expanded(child: Center(child: Words(s.powerText(power), size: 16, align: TextAlign.center, lines: 3, color: Look.brown))),
+        Expanded(child: Center(child: Words(s.powerText(power, helper), size: 16, align: TextAlign.center, lines: 3, color: Look.brown))),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (var i = 0; i < power.max; i++)
             CustomPaint(size: const Size(23, 22), painter: _Pip(i < has ? 2 : (i == has ? 1 : 0))),
@@ -601,23 +738,26 @@ class _Card extends StatelessWidget {
 }
 
 class _CardStar extends CustomPainter {
-  const _CardStar();
+  const _CardStar(this.kind);
+
+  /// 0 a power for himself, 1 one for his animal, 2 one that completes a pair.
+  final int kind;
 
   @override
   void paint(Canvas c, Size s) {
     final at = s.center(Offset.zero);
-    c.drawPath(star8(at, 50), Paint()..color = const Color(0x33C98A2E));
+    c.drawPath(star8(at, 50), Paint()..color = const [Color(0x33C98A2E), Color(0x442BA39A), Color(0xB3FFC94A)][kind]);
     c.drawPath(
       star8(at, 50),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = const Color(0x99A5601E),
+        ..strokeWidth = kind == 2 ? 2.4 : 1.6
+        ..color = const [Color(0x99A5601E), Color(0x99167670), Color(0xFFA5601E)][kind],
     );
   }
 
   @override
-  bool shouldRepaint(_CardStar old) => false;
+  bool shouldRepaint(_CardStar old) => old.kind != kind;
 }
 
 /// One level of a power: 0 empty, 1 what this card adds, 2 already held.
@@ -651,7 +791,14 @@ class _Chosen extends StatefulWidget {
 }
 
 class _ChosenState extends State<_Chosen> {
-  late Power _shown = widget.sim.powers.keys.last;
+  late Power? _shown = widget.sim.powers.keys.last;
+  Combo? _pair;
+  void _show(Power? p, Combo? c) => setState(() {
+        _shown = p;
+        _pair = c;
+      });
+
+  Helper? get _helper => widget.sim.loadout.helper;
 
   Widget _tile(Power p, S s) => Semantics(
         button: true,
@@ -660,18 +807,18 @@ class _ChosenState extends State<_Chosen> {
           behavior: HitTestBehavior.opaque,
           onTap: () {
             AppScope.of(context).tap();
-            setState(() => _shown = p);
+            _show(p, null);
           },
           child: Container(
             height: 39,
             padding: const EdgeInsets.symmetric(horizontal: 5),
             decoration: BoxDecoration(color: p == _shown ? const Color(0xFFFFE092) : const Color(0x33C98A2E), borderRadius: BorderRadius.circular(9), border: Border.all(color: p == _shown ? Look.ink : const Color(0x00000000), width: 1.8)),
             child: Row(children: [
-              Pic(powerPic(p), width: 29, height: 29),
+              PowerPic(p, _helper, 29),
               const SizedBox(width: 6),
               Expanded(
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  FittedBox(fit: BoxFit.scaleDown, child: Words(s.powerName(p), size: 14, weight: 700)),
+                  FittedBox(fit: BoxFit.scaleDown, child: Words(s.powerName(p, _helper), size: 14, weight: 700)),
                   Row(children: [for (var i = 0; i < p.max; i++) CustomPaint(size: const Size(13, 12), painter: _Pip(i < widget.sim.power(p) ? 2 : 0))]),
                 ]),
               ),
@@ -680,9 +827,28 @@ class _ChosenState extends State<_Chosen> {
         ),
       );
 
+  Widget _couple(Combo c, S s) => Semantics(
+        button: true,
+        selected: c == _pair,
+        label: s.comboName(c, _helper),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            AppScope.of(context).tap();
+            _show(null, c);
+          },
+          child: Container(
+            height: 33,
+            padding: const EdgeInsets.symmetric(horizontal: 7),
+            decoration: BoxDecoration(color: c == _pair ? const Color(0xFFFFC94A) : const Color(0x88FFC94A), borderRadius: BorderRadius.circular(9), border: Border.all(color: c == _pair ? Look.ink : const Color(0x99A5601E), width: 1.8)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [PowerPic(c.a, _helper, 24), const SizedBox(width: 4), PowerPic(c.b, _helper, 24)]),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context).s, all = widget.sim.powers.keys.toList();
+    final s = AppScope.of(context).s, all = widget.sim.powers.keys.toList(), pairs = [for (final c in Combo.values) if (widget.sim.has(c)) c];
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Words(s.myPowers, size: 18, big: true, color: Look.brown),
       const SizedBox(height: 5),
@@ -691,8 +857,10 @@ class _ChosenState extends State<_Chosen> {
           padding: const EdgeInsets.only(bottom: 4),
           child: Row(children: [Expanded(child: _tile(all[i], s)), const SizedBox(width: 5), Expanded(child: i + 1 < all.length ? _tile(all[i + 1], s) : const SizedBox())]),
         ),
+      // two that go together, as two pictures on gold; a tap says what they do
+      if (pairs.isNotEmpty) Wrap(spacing: 5, runSpacing: 4, alignment: WrapAlignment.center, children: [for (final c in pairs) _couple(c, s)]),
       const SizedBox(height: 2),
-      SizedBox(height: 36, child: Center(child: Words(s.powerText(_shown), size: 13.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2))),
+      SizedBox(height: 36, child: Center(child: Words(_pair == null ? s.powerText(_shown!, _helper) : '${s.comboName(_pair!, _helper)}: ${s.comboText(_pair!, _helper)}', size: 13.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2))),
     ]);
   }
 }
@@ -717,7 +885,7 @@ class _PausePanel extends StatelessWidget {
           title: s.paused,
           pad: const EdgeInsets.fromLTRB(28, 40, 28, 26),
           child: Row(children: [
-            if (sim.powers.isNotEmpty) ...[SizedBox(width: 268, child: _Chosen(sim)), const SizedBox(width: 26)],
+            if (sim.powers.isNotEmpty) ...[SizedBox(width: 268, child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 316), child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: 268, child: _Chosen(sim))))), const SizedBox(width: 26)],
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 // the stars of this level, as far as they are decided

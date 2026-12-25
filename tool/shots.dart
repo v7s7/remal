@@ -1,5 +1,5 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel, pause, friends, login, pages)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, door, cards, duel, pause, friends, login, pages)
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -1295,6 +1295,60 @@ void main() {
 
   // the star door half open over a screen held still, and the three cards:
   // as they come, under a finger, and picked
+  // the power cards of a hero with an animal, a pair of powers, and what they do
+  if (_set == 'cards') {
+    for (final (lang, hero) in [('ar', falconer), ('en', hunter), ('ar', nokhatha)]) {
+      testWidgets('cards $lang $hero', (t) async {
+        final p = await Player.open(t, setup: (p) {
+          rich(p);
+          p
+            ..lang = lang
+            ..hero = hero;
+        });
+        final name = 'cards_${lang}_$hero';
+        p.app.newRun(seed: 5);
+        final sim = p.app.sim!, s = p.app.s;
+        sim.offer = [Power.claw, Power.twin, Power.call];
+        await p.run(1);
+        await p.shot('${name}_1');
+        await t.tapAt(t.getCenter(find.text(s.powerName(Power.claw, sim.loadout.helper))));
+        await p.run(4.5);
+        for (final (i, (offer, own)) in [
+          ([Power.call, Power.pierce, Power.crit], const {Power.twin: 1, Power.thorns: 1, Power.trade: 1}),
+          ([Power.marksman, Power.sandstorm, Power.heavy], const {Power.quick: 2, Power.crit: 1}),
+        ].indexed) {
+          sim.powers.addAll(own);
+          sim
+            ..level = i + 2
+            ..offer = offer
+            ..phase = Phase.choosing;
+          await p.run(1);
+          await p.shot('${name}_${i + 2}');
+          await t.tapAt(t.getCenter(find.text(s.powerName(offer.first, sim.loadout.helper))));
+          await p.run(0.9);
+          await p.shot('${name}_${i + 2}_after');
+          await p.run(3);
+        }
+        // the pair at work: both on their way, then the marks
+        sim.foes.clear();
+        for (final (i, id) in ['hyena', 'scorpion', 'hyena'].indexed) {
+          sim.foes.add(Enemy(enemies[id]!, heroX + 330 + 110 * i, 0, 900, 900, 700 + i, 0.2 * i));
+        }
+        sim
+          ..aim = aimMax
+          ..helpIn = 0;
+        await p.run(0.26);
+        await p.shot('${name}_pair');
+        await p.run(0.8);
+        await p.shot('${name}_marked');
+        await t.tap(find.bySemanticsLabel(s.paused).first);
+        await p.run(0.6);
+        await p.shot('${name}_pause');
+        await p.close();
+      });
+    }
+  }
+
   if (_set == 'door') {
     testWidgets('door and cards', (t) async {
       final p = await Player.open(t, setup: (p) {

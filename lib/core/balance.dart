@@ -697,11 +697,53 @@ enum Power {
   heavy(2),
   trade(3),
   eagle(3),
-  wind(2);
+  wind(2),
+
+  /// Two for his falcon, his net or his dog, only for a hero who has one. New powers
+  /// go to the end: a duel writes them down by number.
+  claw(3),
+  call(3);
 
   const Power(this.max);
   final int max;
+
+  /// It makes his helper stronger, not himself.
+  bool get helps => this == claw || this == call;
 }
+
+/// Two powers that do something more when he has both, from the first step of each.
+/// The card says so before he chooses. Not in a duel: there the rules stay as they are.
+enum Combo {
+  volley(Power.twin, Power.pierce),
+  thicket(Power.twin, Power.thorns),
+  briar(Power.thorns, Power.sandstorm),
+  steady(Power.crit, Power.marksman),
+  hammer(Power.quick, Power.heavy),
+  prize(Power.trade, Power.marksman),
+  pair(Power.claw, Power.call),
+  marked(Power.claw, Power.marksman);
+
+  const Combo(this.a, this.b);
+  final Power a, b;
+
+  bool has(Power p) => a == p || b == p;
+  Power other(Power p) => a == p ? b : a;
+}
+
+/// One step of claw: his helper hits this much harder, and a net or a dog holds on
+/// longer. One step of call: he comes back in this share of the time.
+const double clawHit = 0.6, clawHold = 0.35, callShare = 0.78;
+
+/// How far the extra shots of Twin Shot fan out, and close together (volley).
+const double twinFan = 0.085, volleyFan = 0.045;
+
+/// The other combos: how far thorns jump to the next one (thicket), what they take
+/// from his pace (briar), which headshot is a huge one (steady), which shot throws
+/// back and how much more (hammer), gold for a headshot (prize), and how much more
+/// his shots hurt somebody his helper has touched, and for how long (marked).
+const double thicketRange = 280, briarSlow = 0.25, hammerPush = 4, prizeGold = 0.5, markedMore = 0.5, markedTime = 3;
+const int steadyEvery = 4, hammerEvery = 5;
+const double critHit = 2.2;
 
 const double firstLevelXp = 6;
 double nextLevelXp(double last) => last * 1.6 + 5;
