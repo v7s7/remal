@@ -368,6 +368,9 @@ class Profile {
   bool buyHero(int i) => !ownsHero(i) && _pay(heroes[i].price) && _boughtHeroes.add(i);
   bool buyOutfit(int hero, int outfit) => ownsHero(hero) && !ownsOutfit(hero, outfit) && _pay(outfitPrices[outfit]) && _boughtOutfits.add(hero * 10 + outfit);
 
+  /// The strongest weapon he owns, by [weaponPower].
+  int get bestArm => [for (final w in weapons) if (ownsArm(w.id)) w.id].reduce((a, b) => weaponPower(b) > weaponPower(a) ? b : a);
+
   void useArm(int i) {
     if (ownsArm(i)) arm = i;
   }

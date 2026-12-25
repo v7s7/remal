@@ -46,6 +46,8 @@ class WeaponDef {
     this.price = 0,
     this.atLevel = 0,
     this.afterEra = -1,
+    required this.power,
+    this.raw = 1,
   });
 
   final int id;
@@ -79,25 +81,42 @@ class WeaponDef {
   /// had it.
   final int price, atLevel, afterEra;
 
+  /// The number the player sees: every weapon is stronger than the one before it
+  /// on this ladder. It is a promise about enemies: with 80 he beats enemies with
+  /// twice the health that he beats with 40, as often as before.
+  final int power;
+
+  /// How strong the numbers above make it without any help, 1 is the first bow.
+  /// The bots measure it (`dart run tool/balance.dart power`): the health at which
+  /// they win half of the levels. Measure again after a change of those numbers.
+  final double raw;
+
+  /// What its damage is multiplied by, so that it keeps the promise of [power].
+  /// Where everybody gets the same weapon it does not count, see [Loadout.lent].
+  double get might => power / (weapons.first.power * raw);
+
   bool get isBow => kind == WeaponKind.bow;
 }
+
+/// How strong a weapon is, as the number on the screens: 40 for the first bow.
+int weaponPower(int id) => weapons[id].power;
 
 // The first caps (1.5 and 0.9) were reached at fire-rate level 3, which made
 // levels 4-12 and Quick Hands worthless. These caps keep every level useful.
 const weapons = [
-  WeaponDef(0, WeaponKind.bow, damage: 1, rate: 1, cap: 3.2, speed: 1500),
-  WeaponDef(1, WeaponKind.bow, damage: 0.70, rate: 1.5, cap: 4.4, speed: 1650, atLevel: 5),
-  WeaponDef(2, WeaponKind.bow, damage: 0.95, rate: 1, cap: 3.2, speed: 1600, head: 0.6, atLevel: 10),
-  WeaponDef(3, WeaponKind.bow, damage: 1.6, rate: 0.6, cap: 2, speed: 1900, pierce: 1, atLevel: 15),
-  WeaponDef(4, WeaponKind.gun, damage: 5 / 3, rate: 0.6, cap: 1.9, speed: 2400),
-  WeaponDef(5, WeaponKind.gun, damage: 3, rate: 0.36, cap: 1.2, speed: 3000, pierce: 1, price: 600),
-  WeaponDef(6, WeaponKind.gun, damage: 0.68, rate: 0.6, cap: 1.9, speed: 2300, pellets: 3, price: 1200),
-  WeaponDef(7, WeaponKind.gun, damage: 1.5, rate: 0.6, cap: 1.9, speed: 2400, splash: 0.5, price: 3000),
-  WeaponDef(8, WeaponKind.bow, damage: 0.80, rate: 1, cap: 3.2, speed: 1700, bounce: 2, afterEra: 3),
-  WeaponDef(9, WeaponKind.bow, damage: 0.95, rate: 0.95, cap: 3, speed: 1600, sticky: 1.8, price: 5000),
-  WeaponDef(10, WeaponKind.gun, damage: 1.05, rate: 0.55, cap: 1.7, speed: 2500, burst: 2, price: 4000),
-  WeaponDef(11, WeaponKind.gun, damage: 1.9, rate: 0.5, cap: 1.6, speed: 2200, pierce: 2, push: 14, afterEra: 5),
-  WeaponDef(12, WeaponKind.bow, damage: 0.85, rate: 1, cap: 3.2, speed: 1800, ray: 5, afterEra: 6),
+  WeaponDef(0, WeaponKind.bow, damage: 1, rate: 1, cap: 3.2, speed: 1500, power: 40),
+  WeaponDef(1, WeaponKind.bow, damage: 0.70, rate: 1.5, cap: 4.4, speed: 1650, atLevel: 5, power: 44, raw: 1.1),
+  WeaponDef(2, WeaponKind.bow, damage: 0.95, rate: 1, cap: 3.2, speed: 1600, head: 0.6, atLevel: 10, power: 60, raw: 1.1),
+  WeaponDef(3, WeaponKind.bow, damage: 1.6, rate: 0.6, cap: 2, speed: 1900, pierce: 1, atLevel: 15, power: 72, raw: 1.21),
+  WeaponDef(4, WeaponKind.gun, damage: 5 / 3, rate: 0.6, cap: 1.9, speed: 2400, power: 48, raw: 0.92),
+  WeaponDef(5, WeaponKind.gun, damage: 3, rate: 0.36, cap: 1.2, speed: 3000, pierce: 1, price: 600, power: 56, raw: 1.26),
+  WeaponDef(6, WeaponKind.gun, damage: 0.68, rate: 0.6, cap: 1.9, speed: 2300, pellets: 3, price: 1200, power: 66, raw: 1.16),
+  WeaponDef(7, WeaponKind.gun, damage: 1.5, rate: 0.6, cap: 1.9, speed: 2400, splash: 0.5, price: 3000, power: 80, raw: 0.98),
+  WeaponDef(8, WeaponKind.bow, damage: 0.80, rate: 1, cap: 3.2, speed: 1700, bounce: 2, afterEra: 3, power: 86, raw: 1.4),
+  WeaponDef(9, WeaponKind.bow, damage: 0.95, rate: 0.95, cap: 3, speed: 1600, sticky: 1.8, price: 5000, power: 102, raw: 1.04),
+  WeaponDef(10, WeaponKind.gun, damage: 1.05, rate: 0.55, cap: 1.7, speed: 2500, burst: 2, price: 4000, power: 94, raw: 1.19),
+  WeaponDef(11, WeaponKind.gun, damage: 1.9, rate: 0.5, cap: 1.6, speed: 2200, pierce: 2, push: 14, afterEra: 5, power: 112, raw: 1.71),
+  WeaponDef(12, WeaponKind.bow, damage: 0.85, rate: 1, cap: 3.2, speed: 1800, ray: 5, afterEra: 6, power: 124, raw: 1.43),
 ];
 
 /// The musket that comes with the second world.
@@ -313,12 +332,14 @@ const int duelWorlds = 3;
 /// Later laps skip the quiet beginning. Every new world is harder than the one
 /// before it, also when he comes back to a world he knows: more health, faster
 /// feet, less time between enemies, and bosses who act more often.
-const double lapStart = 0.3, lapHp = 1.5;
+const double lapStart = 0.3, lapHp = 1.5, lapHpOwn = 1.7;
 double lapSpeed(int lap) => math.min(1.45, 1 + 0.04 * lap);
 double lapGap(int lap) => math.max(0.6, exact.power(0.95, lap));
 
 /// Health of the enemies on the road, as a share of what stands in [enemies].
-double roadHp(EraDef first, EraDef now, int lap) => first.hpMul / first.even * now.even * exact.power(lapHp, lap);
+/// In the Daily Challenge the weapon is [lent] and stays the same. On his own road
+/// he comes with a stronger one each time ([weaponPower]), so there it rises faster.
+double roadHp(EraDef first, EraDef now, int lap, {required bool lent}) => first.hpMul / first.even * now.even * exact.power(lent ? lapHp : lapHpOwn, lap);
 
 /// A round of the road: from the second one on jumpers and men with shields join
 /// in, and every sixth enemy is a strong one.
@@ -778,7 +799,7 @@ int levelGold(int level, {required bool first}) => ((first ? 20 : 6) * (1 + 0.18
 /// strong one among every [strongEvery], and they come a little closer together.
 /// The health is this many times the normal one in the first and in the last
 /// level of a world: he hardly gets stronger on the way, so it rises slowly.
-const hardHp = [(6.5, 2.0), (2.7, 1.35), (1.6, 1.15), (1.35, 1.15), (1.3, 1.15), (1.3, 1.15), (1.3, 1.15)];
+const hardHp = [(9.0, 2.6), (3.6, 1.55), (1.8, 1.2), (1.45, 1.1), (1.3, 1.17), (1.5, 1.3), (1.4, 1.2)];
 const double hardCrowd = 1.1;
 
 /// The first win brings a medal and this, every other win twice what the
@@ -790,6 +811,3 @@ int medalGold(int level) => levelGold(level, first: true) * 3;
 const int chestEvery = 10, streakForTreasure = 10;
 const double chestGold = 15, treasureGold = 40;
 int lossBonus(double progress) => (2 + 10 * progress).round();
-
-/// Stand-in until the new weapon numbers are merged.
-int weaponPower(int id) => const [40, 44, 60, 72, 48, 56, 66, 80, 86, 102, 94, 112, 124][id];

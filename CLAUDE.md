@@ -52,7 +52,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `strip.js` does the same for numbered pictures, `contact.js` for `assets/images`. They need
   `npm install` in `tool/art` first.
 - Balance: `dart run tool/balance.dart whole` plays the whole game with four players, from clumsy
-  to sharp, and prints the tries for every level. Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
+  to sharp, and prints the tries for every level (`whole free`: players who never buy a gun). `power` shows how
+  strong every weapon really is. Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
   `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
@@ -98,9 +99,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   it with `tool/balance.dart hard`: a sharp player needs at most about 6 tries for a level.
 - The enemy book pays fixed gold for beating enough of each enemy.
 - Bosses get angry at half health and throw or call sooner.
-- Then the Endless Road, where enemies get ×1.42 health in every new world.
+- Then the Endless Road, where enemies get about ×1.6 health in every new world (×1.42 in the Daily Challenge, where
+  the weapon stays the same).
 - Seven heroes with three outfits each, and thirteen weapons. Heroes and outfits cost gold or are
   earned, and they are never drawn by chance.
+- Every weapon is stronger than the one before it on a fixed ladder, so a dearer gun is worth its gold. Weapon and shown
+  power: 0:40, 1:44, 4:48, 5:56, 2:60, 6:66, 3:72, 7:80, 8:86, 10:94, 9:102, 11:112, 12:124. The number is a promise:
+  with 80 he beats enemies with twice the health that he beats with 40.
 - Daily Challenge: everybody gets the same hero, weapon and road that day. Three goals in metres
   with fixed gold, paid once a day. No gold on the way and no treasure, so progress gives no
   advantage. The table is in `daily.dart`; goals come from `tool/balance.dart daily`.
@@ -187,8 +192,15 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
 - The owner finished the old game quickly and asked for a harder one. Now the bots need about 45
-  minutes of pure playing (sharp) to 80 (clumsy) for the first 30 levels, and 125 to 234 for all 70. A boss takes a clumsy player
-  about 4, 8 and 11 tries. Run `tool/balance.dart whole` after every change to the numbers.
+  minutes of pure playing (sharp) to 80 (clumsy) for the first 30 levels, and 146 to 253 for all 70. The first three bosses take a
+  clumsy player about 4, 6 and 7 tries. Who never buys a gun gets through too, but needs 177 to 308 minutes. Run
+  `tool/balance.dart whole` after every change to the numbers.
+- The ladder of the weapons is in `weapons` in `balance.dart`: `power` is the shown number (`weaponPower(id)`), `raw` how strong
+  the weapon is without help, measured by `tool/balance.dart power raw`, and `might` follows from both and multiplies
+  the damage in `Loadout.damage`. After a change of a weapon's numbers measure `raw` again.
+- The ladder does not count where everybody gets the same weapon: in duels and the friends' road (`Loadout.fair`) and in the
+  Daily Challenge (`Loadout.lent`). So old links, the trainers and the daily goals stay good. The enemies climb with
+  the weapons only in levels (`_ladder` in `levels.dart`) and on his own Endless Road (`lapHpOwn`).
 - **No music**, by the owner's decision. Short sound effects only.
 - Movement has no jumps: hands, aim and feet blend between pictures, and
   `test/motion_test.dart` checks it at the highest fire rate for every hero and weapon. Bows
