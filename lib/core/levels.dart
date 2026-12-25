@@ -51,13 +51,29 @@ const double freshUntil = 0.32;
 const _saw = [0.85, 0.96, 1.02, 0.95, 1.06, 0.94, 1.0, 1.04, 1.08, 1.05];
 double levelTough(int i) {
   final w = i ~/ levelsPerWorld, n = i % levelsPerWorld;
-  var t = eras[w].even * _saw[n] * math.pow(levelGrow[w], n);
+  var t = _armed(i) * eras[w].even * _saw[n] * math.pow(levelGrow[w], n);
   for (var k = 0; k < w; k++) {
     t *= math.pow(levelGrow[k], levelsPerWorld);
   }
   return t;
 }
 
+/// His weapons climb the ladder of [weaponPower], and the enemies climb with them:
+/// how many times their health at some levels (counted from 0), evenly in between.
+/// The first ones stay as they are, for a beginner with one of the first bows.
+/// `tool/balance.dart whole` shows who has which weapon where.
+const _ladder = [(0, 1.0), (6, 1.0), (9, 1.3), (14, 1.35), (19, 1.65), (24, 1.9), (59, 2.0), (62, 2.2), (69, 2.3)];
+double _armed(int i) {
+  var k = 1;
+  while (_ladder[k].$1 < i) {
+    k++;
+  }
+  final ((a, from), (b, to)) = (_ladder[k - 1], _ladder[k]);
+  return from * math.pow(to / from, (i - a) / (b - a));
+}
+
+// The big ones of level 8 in worlds 3 to 6 are fewer than in the first worlds: most
+// players come there with the resin bow, which is slow with them.
 const allLevels = [
   // the desert: first the ground, then the air, then the jumpers
   LevelDef(0, 0, 26, {'scorpion': 1}, fresh: 'scorpion', heads: 8, near: 20, crowd: 0.8),
@@ -89,7 +105,7 @@ const allLevels = [
   LevelDef(2, 4, 46, {'jackal': 1.2, 'wolf': 1.4, 'vulture': 0.7}, giant: 'big_bear', heads: 20, near: 15, crowd: 1.1),
   LevelDef(2, 5, 46, {'wolf': 1.6, 'jackal': 1.4, 'brute_s': 0.8}, fresh: 'brute_s', heads: 18, near: 15, crowd: 0.95),
   LevelDef(2, 6, 48, {'baboon': 1.3, 'vulture': 1.3, 'wolf': 1}, heads: 14, near: 10),
-  LevelDef(2, 7, 50, {'bear': 1.1, 'jackal': 1, 'baboon': 0.9}, fresh: 'bear', heads: 20, near: 15),
+  LevelDef(2, 7, 50, {'bear': 0.7, 'jackal': 1, 'baboon': 0.9}, fresh: 'bear', heads: 20, near: 15, crowd: 0.95),
   LevelDef(2, 8, 54, {'bear': 0.9, 'wolf': 1, 'vulture': 1, 'baboon': 1, 'brute_s': 0.6}, heads: 16, near: 10, crowd: 0.95),
   LevelDef(2, 9, 58, {'bear': 0.8, 'wolf': 1.2, 'jackal': 0.8, 'vulture': 0.8, 'baboon': 0.8}, heads: 25, near: 5, crowd: 0.9),
   // the Empty Quarter by night: what hides under the sand, and riders
@@ -100,7 +116,7 @@ const allLevels = [
   LevelDef(3, 4, 46, {'viper': 1.2, 'dhabb': 1.2, 'owl': 0.7}, giant: 'big_viper', heads: 18, near: 10),
   LevelDef(3, 5, 48, {'raider': 1.6, 'viper': 1, 'jerboa': 0.6}, fresh: 'raider', heads: 20, near: 15, crowd: 1.1),
   LevelDef(3, 6, 50, {'jerboa': 1.2, 'owl': 1.2, 'raider': 1}, heads: 16, near: 10),
-  LevelDef(3, 7, 52, {'rider': 1.1, 'viper': 1, 'dhabb': 0.9}, fresh: 'rider', heads: 20, near: 10),
+  LevelDef(3, 7, 52, {'rider': 0.7, 'viper': 1, 'dhabb': 0.9}, fresh: 'rider', heads: 20, near: 10, crowd: 0.95),
   LevelDef(3, 8, 56, {'rider': 0.8, 'dhabb': 1, 'owl': 1, 'jerboa': 1, 'raider': 0.6}, heads: 18, near: 5, crowd: 0.95),
   LevelDef(3, 9, 60, {'rider': 0.6, 'viper': 1, 'dhabb': 0.8, 'owl': 0.8, 'jerboa': 0.8}, heads: 22, near: 5, crowd: 0.9),
   // the rains of Dhofar: packs, stones, a flag, and the longest leaps
@@ -111,7 +127,7 @@ const allLevels = [
   LevelDef(4, 4, 48, {'mongoose': 1.2, 'slinger': 1, 'stork': 0.7}, giant: 'big_bull', heads: 18, near: 10),
   LevelDef(4, 5, 48, {'bearer': 0.9, 'mongoose': 1.4, 'slinger': 0.6}, fresh: 'bearer', heads: 20, near: 10),
   LevelDef(4, 6, 50, {'caracal': 1.2, 'stork': 1.2, 'slinger': 1}, heads: 14, near: 5, crowd: 0.95),
-  LevelDef(4, 7, 52, {'bull': 1.1, 'mongoose': 1, 'bearer': 0.7}, fresh: 'bull', heads: 18, near: 10, crowd: 0.88),
+  LevelDef(4, 7, 52, {'bull': 0.75, 'mongoose': 1, 'bearer': 0.7}, fresh: 'bull', heads: 18, near: 10, crowd: 0.88),
   LevelDef(4, 8, 56, {'bull': 0.6, 'slinger': 0.9, 'stork': 1, 'caracal': 0.8, 'bearer': 0.5, 'mongoose': 0.6}, heads: 16, near: 5, crowd: 0.85),
   LevelDef(4, 9, 60, {'bull': 0.6, 'mongoose': 1.2, 'slinger': 0.8, 'stork': 0.8, 'caracal': 0.7}, heads: 22, near: 5, crowd: 0.9),
   // the black lava fields: everything is armoured, and stones break in two
@@ -122,7 +138,7 @@ const allLevels = [
   LevelDef(5, 4, 48, {'beetle': 1.2, 'porcupine': 1, 'eagle': 0.7}, giant: 'big_basalt', heads: 18, near: 10),
   LevelDef(5, 5, 50, {'smith': 0.9, 'beetle': 1.4, 'porcupine': 0.8}, fresh: 'smith', heads: 18, near: 10, crowd: 0.85),
   LevelDef(5, 6, 52, {'basalt': 1, 'eagle': 1.2, 'porcupine': 1}, heads: 18, near: 5, crowd: 0.9),
-  LevelDef(5, 7, 54, {'oryx': 1.1, 'beetle': 1, 'basalt': 0.7}, fresh: 'oryx', heads: 18, near: 10, crowd: 0.84),
+  LevelDef(5, 7, 54, {'oryx': 0.85, 'beetle': 1, 'basalt': 0.7}, fresh: 'oryx', heads: 18, near: 10, crowd: 0.84),
   LevelDef(5, 8, 58, {'oryx': 0.8, 'smith': 0.6, 'eagle': 1, 'porcupine': 1, 'basalt': 0.8, 'beetle': 0.6}, heads: 18, near: 5, crowd: 0.82),
   LevelDef(5, 9, 60, {'oryx': 0.3, 'smith': 0.3, 'beetle': 1.4, 'porcupine': 0.6, 'eagle': 0.8, 'basalt': 0.6}, heads: 20, near: 5, crowd: 0.62),
   // the Arab future: machines that carry, mend, deceive and shield each other

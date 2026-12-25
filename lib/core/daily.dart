@@ -24,7 +24,7 @@ class Daily {
 
   int stars(int metres) => goals.where((g) => metres >= g).length;
 
-  Loadout loadout({required int best, required bool aimLine}) => Loadout(weapon: _d.$4, rate: _d.$5, bestRoad: best, aimLine: aimLine, arm: arm, hero: hero, outfit: outfit);
+  Loadout loadout({required int best, required bool aimLine}) => Loadout(weapon: _d.$4, rate: _d.$5, bestRoad: best, aimLine: aimLine, arm: arm, hero: hero, outfit: outfit, lent: true);
 
   Sim start({int best = 0, bool aimLine = true}) => Sim(era: eras[era], loadout: loadout(best: best, aimLine: aimLine), seed: seed, endless: true, daily: day);
 

@@ -268,7 +268,7 @@ class _Soon {
 
 /// Everything one run needs to know about the player's permanent progress.
 class Loadout {
-  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.marks = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn(), this.fair = false});
+  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.marks = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn(), this.fair = false, this.lent = false});
 
   /// Upgrade levels.
   final int weapon, rate, income;
@@ -291,22 +291,31 @@ class Loadout {
   final bool fair;
   bool _is(int h) => !fair && hero == h;
 
+  /// The weapon is not his own: in the Daily Challenge everybody gets the same one.
+  /// There, and in a duel, its power on the ladder does not count, so goals, old
+  /// links and the trainers stay as they are.
+  final bool lent;
+  bool get _ladder => !fair && !lent;
+
   /// The animal or the net of his hero.
   Helper? get helper => fair ? null : switch (hero) { falconer => Helper.falcon, nokhatha => Helper.net, hunter => Helper.hound, _ => null };
 
   Loadout wearing({required int arm, required int hero, required int outfit}) =>
-      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn, fair: fair);
+      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn, fair: fair, lent: lent);
 
   /// The same hero with other upgrade levels or other gear, for "what would
   /// this change" on the screens.
   Loadout having({int? weapon, int? rate, int? income, Worn? worn}) => Loadout(
-      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn, fair: fair);
+      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn, fair: fair, lent: lent);
 
   // The numbers of a run. The screens show the same ones, so what the player
   // reads is what he gets.
 
   /// Damage of one hit, before a headshot.
-  double get damage => weapons[arm].damage * weaponMul(weapon) * (1 + worn.damage);
+  double get damage => weapons[arm].damage * (_ladder ? weapons[arm].might : 1) * weaponMul(weapon) * (1 + worn.damage);
+
+  /// What his falcon or his dog does in one hit. They get stronger with his weapon.
+  double helpDamage(double hit) => hit * weaponMul(weapon) * (_ladder ? weaponPower(arm) / weaponPower(0) : 1);
 
   /// Shots a second. [quick] is the level of Quick Hands in the run.
   double fireRate([int quick = 0]) => math.min(weapons[arm].cap, weapons[arm].rate * rateMul(rate) * (1 + worn.rate) * (1 + 0.18 * quick)) * (_is(guard) ? guardRate : 1);
@@ -650,7 +659,7 @@ class Sim {
   void _add(EnemyDef def, double x, {bool called = false}) {
     final rng = called ? hitRng : this.rng;
     final strong = (hard || endless && round > 1) && !def.isBoss && ++_came % strongEvery == 0;
-    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? duelHp(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap) : era.hpMul))) * (strong ? strongHp : 1);
+    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? duelHp(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent) : era.hpMul))) * (strong ? strongHp : 1);
     final e = Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, _uid++, rng.next())
       ..shield = def.shield * hp
       ..maxShield = def.shield * hp
@@ -1112,7 +1121,7 @@ class Sim {
           e.net = e.def.isBoss ? netHoldBoss : netHold;
           continue;
         }
-        final dog = h.helper == Helper.hound, hurt = (dog ? houndHit : falconHit) * weaponMul(loadout.weapon);
+        final dog = h.helper == Helper.hound, hurt = loadout.helpDamage(dog ? houndHit : falconHit);
         e.flash = hitFlash;
         if (dog) {
           e.net = e.def.isBoss ? houndHoldBoss : houndHold;
