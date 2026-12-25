@@ -90,7 +90,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Three stars for a level: win, enough enemies beaten with a headshot, nobody came too close. Check
   the goals with `tool/balance.dart stars`: weak and very strong players must both reach them. 10, 20 and 30 stars of a
   world bring gold and material.
-- After every loss the enemies of that level get 6% weaker (at most 42%) until he wins it, and he is
+- After every loss the enemies of that level get 6% weaker (at most 60%, so nobody is stuck for ever) until he wins it, and he is
   told.
 - Gear: 42 pieces in seven sets (Traveller, Pearl Diver, Mountain Guard, Night Walker, Incense Trader, Master Smith, Inventor). Each comes from one known
   level, never by chance. Gold and the material of its world improve it, ten steps.
@@ -191,9 +191,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   playing.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
-- The owner finished the old game quickly and asked for a harder one. Now the bots need about 48
-  minutes of pure playing (sharp) to 89 (clumsy) for the first 30 levels, and 146 to 253 for all 70. The first three bosses take a
-  clumsy player about 4, 6 and 7 tries. Who never buys a gun gets through too, but needs 177 to 312 minutes. Run
+- The owner finished the old game quickly and asked for a harder one. Now the bots need about 43
+  minutes of pure playing (sharp) to 76 (clumsy) for the first 30 levels, and 129 to 232 for all 70. The first three bosses take a
+  clumsy player about 4, 6 and 6 tries. Who never buys a gun gets through too, but needs 152 to 256 minutes. Run
   `tool/balance.dart whole` after every change to the numbers.
 - The ladder of the weapons is in `weapons` in `balance.dart`: `power` is the shown number (`weaponPower(id)`), `raw` how strong
   the weapon is without help, measured by `tool/balance.dart power raw`, and `might` follows from both and multiplies

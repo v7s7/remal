@@ -682,7 +682,7 @@ const levelGrow = [1.215, 1.10, 1.045, 1.02, 1.015, 1.015, 1.015];
 
 /// After every loss in a row the enemies of a level have this much less
 /// health, but never less than [easeLeast].
-const double easeStep = 0.06, easeLeast = 0.58;
+const double easeStep = 0.06, easeLeast = 0.4;
 
 // ---- duels ----
 
