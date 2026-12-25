@@ -158,7 +158,7 @@ class HomeScreenState extends State<HomeScreen> {
     final left = math.max(18.0, safe.left + 6), right = math.max(18.0, safe.right + 6), foot = _Bar.height + safe.bottom * 0.6;
     final logo = (size.height * 0.2).clamp(80.0, 130.0), tall = math.min(size.height - foot - safe.top - logo - 34, 330.0);
     // a page covers everything, a sheet only lies on what is there
-    final shown = _pageOf(app, _open.lastWhere((k) => k.page, orElse: () => SheetKind.missions)), sheet = _open.isEmpty || _open.last.page ? null : _open.last, covered = shown != null || _who != null;
+    final shown = _open.reversed.where((k) => k.page).map((k) => _pageOf(app, k)).nonNulls.firstOrNull, sheet = _open.isEmpty || _open.last.page ? null : _open.last, covered = shown != null || _who != null;
     final invited = app.invite != null || app.oldInvite || app.groupInvite != null, idle = !invited && _open.isEmpty && _reveal == null && _who == null && !_map;
     // expand: what opens on top must never decide how big the screen is
     return PopScope(

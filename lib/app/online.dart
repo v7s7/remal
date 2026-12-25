@@ -270,8 +270,14 @@ class Online extends ChangeNotifier {
     _waiting--;
     // he may have chosen his country in the meantime
     if (!takesPart) {
-      trouble = why;
-      if (j != null) world = j['world'] == null ? null : World(j['world'] as Map<String, dynamic>);
+      // a server without these lists does not know the question: no trouble,
+      // the page then shows his friends
+      trouble = why == Trouble.offline ? why : null;
+      try {
+        if (j != null) world = j['world'] == null ? null : World(j['world'] as Map<String, dynamic>);
+      } catch (e) {
+        debugPrint('Could not read the lists of the world: $e');
+      }
     }
     notifyListeners();
   }
@@ -284,11 +290,13 @@ class Online extends ChangeNotifier {
   }
 
   /// A name that hurts somebody: this phone shows it no more, and the server
-  /// hears about it. True when that has arrived.
+  /// hears about it. True when that has arrived: who takes no part himself only
+  /// hides it here.
   Future<bool> report(Ranked who) async {
     profile.hide(who.id);
     store.saveProfile(profile);
     notifyListeners();
+    if (_l.id.isEmpty) return false;
     return (await ask('/v1/report', {'who': who.id, 'why': 'name'})).$1 != null;
   }
 

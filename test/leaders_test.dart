@@ -1,5 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:rimal2/app/online.dart';
 import 'package:rimal2/app/share.dart';
 import 'package:rimal2/core/lands.dart';
 import 'package:rimal2/core/profile.dart';
@@ -140,6 +143,30 @@ void main() {
     t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.settings);
     await p.run(0.5);
     expect(find.text('My country'), findsNothing);
+    await p.close();
+  });
+
+  testWidgets('a server that does not know the question: no trouble, only his friends', (t) async {
+    final p = await Player.open(t, online: (app) => Online(profile: app.profile, store: app.store, today: () => app.today, address: 'http://old', client: MockClient((_) async => http.Response('{"error":"key"}', 401))), setup: (p) => p.lang = 'en');
+    await t.tap(find.text('Leaders').last);
+    await p.run(0.6);
+    expect((p.app.online!.trouble, p.app.online!.world, find.text('Countries').evaluate().length), (null, null, 0));
+    await p.close();
+  });
+
+  testWidgets('who only looks can hide a name, and the server hears nothing', (t) async {
+    final lists = world(), p = await Player.open(t, online: lists.call, setup: (p) => p.lang = 'en');
+    await t.tap(find.text('Leaders').last);
+    await p.run(0.6);
+    await t.tap(find.text('Player5').last);
+    await p.run(0.5);
+    await t.tap(find.text('Report').last);
+    await p.run(0.3);
+    await t.tap(find.text(p.app.s.reportSure).last);
+    await p.run(0.5);
+    expect(find.text('Hidden on this phone'), findsOneWidget);
+    expect(find.text('Player5'), findsNothing);
+    expect(lists.asked.map((a) => a.$1), isNot(contains('/v1/report')));
     await p.close();
   });
 

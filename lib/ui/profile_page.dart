@@ -279,7 +279,10 @@ class OtherPage extends StatefulWidget {
 }
 
 class _OtherPageState extends State<OtherPage> {
-  bool _sure = false, _told = false, _asked = false;
+  bool _sure = false, _asked = false;
+
+  /// Whether the server heard it, once he has reported.
+  bool? _told;
 
   Future<void> _report() async {
     if (!_sure) return setState(() => _sure = true);
@@ -303,8 +306,8 @@ class _OtherPageState extends State<OtherPage> {
       onBack: widget.onBack,
       end: friend
           ? null
-          : _told
-              ? Words(s.reported, size: 16, weight: 700, color: Look.cream)
+          : _told != null
+              ? Words(_told! ? s.reported : s.hiddenHere, size: 16, weight: 700, color: Look.cream)
               : Semantics(
                   button: true,
                   child: GestureDetector(

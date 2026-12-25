@@ -638,6 +638,7 @@ class S {
   String get report => _t('Report', 'إبلاغ');
   String get reportSure => _t('Is the name bad? Tap again', 'الاسم سيئ؟ اضغط مرة ثانية');
   String get reported => _t('Hidden here. We will look at it', 'أخفينا الاسم عندك، وسنراجعه');
+  String get hiddenHere => _t('Hidden on this phone', 'أخفينا الاسم في هاتفك');
   String get landMessage => ar ? 'رمال 2 | العب معي واجمع النجوم لدولتنا 🏹' : 'Rimal 2 | Play with me and collect stars for our country 🏹';
   String levelsWon(int n) => _t(n == 1 ? '1 level won' : '$n levels won', n == 0 ? 'لم تفز بمرحلة بعد' : 'فزت بـ${count(n, 'مرحلة واحدة', 'مرحلتين', 'مراحل', 'مرحلة', 'مرحلة')}');
 
