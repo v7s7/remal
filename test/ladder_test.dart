@@ -13,7 +13,7 @@ void main() {
   int day(int y, int m, int d) => dayNumber(DateTime(y, m, d));
 
   test('the server has the same rules', () {
-    final js = File('server/worker.js').readAsStringSync();
+    final js = File('server/lists.js').readAsStringSync();
     int number(String name) => int.parse(RegExp('$name = (\\d+)').firstMatch(js)!.group(1)!);
     expect(number('RULES'), duelRules);
     expect(number('TRIES'), ladderTries);

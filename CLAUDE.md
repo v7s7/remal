@@ -52,7 +52,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `0`, `1`, `2` for a whole world in one run.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
-- The friends' lists: `node --test server/worker.test.js`; how to play against the server on this computer is in
+- The friends' lists: `node --test server/lists.test.js`; how to play against the server on this computer is in
   `server/README.md`. Use `--dart-define=API=…` only for that, until the owner says yes to going online.
 - Rebuild art: `cd tool/art`, `npm install`, `npm run build`. App icons: `node icons.js`.
 - Browser build with the test hook: `flutter build web --dart-define=HOOK=true`, then
@@ -109,7 +109,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Days in a row: two rest days protect the row, every seventh gift brings one back. Never for sale.
 - Friends' lists (hidden until there is a server, `apiAddress` in `lib/app/online.dart`): the week counts points on
   the road of the day (duel rules, 3 counted tries, best 5 days of 7), the month the furthest metres on the Endless
-  Road. They bring medals, never gold. `ladder.dart` and `server/worker.js` hold the same numbers.
+  Road. They bring medals, never gold. `ladder.dart` and `server/lists.js` hold the same numbers.
 - The server is not online. The plan for it, and for many players, is in `docs/online.md`.
 
 ## Look
