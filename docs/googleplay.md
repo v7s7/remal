@@ -33,3 +33,6 @@ On a computer set to Arabic, Java writes `classes٢.dex` with an Arabic digit an
 - Data safety: the friends' lists are optional. Only a player who makes or joins a group sends his chosen
   nickname, his character and his scores to our own server. It goes over https, is given to nobody, and "Delete my
   data from the lists" in the game removes it. No email, contacts, location, advertising ID or tracking.
+- When the login is switched on (`online.md`), add: a user ID (a SHA-256 of the number Google or Apple gives this game) and the saved
+  progress, both only for a player who signs in. Google then also wants the address of a page where he can ask for deletion.
+- Permissions: only the internet. `AndroidManifest.xml` takes out the two for fingerprints that Google's login library brings along.
