@@ -117,7 +117,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Friends' lists (hidden in a build without the address of the server, `apiAddress` in `lib/app/online.dart`): the week counts points on
   the road of the day (duel rules, 3 counted tries, best 5 days of 7), the month the furthest metres on the Endless
   Road. They bring medals, never gold. `ladder.dart` and `server/lists.js` hold the same numbers.
-- Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. It is built but not switched on:
+- Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. It is on since build 10:
   the button is there only with `APPLE_LOGIN`, `GOOGLE_WEB` and `GOOGLE_IOS` in the build command, never on the web page. How
   it works and what is missing: `docs/online.md`. Anything new in `Profile.toJson` that belongs to one phone or is secret goes into
   `_ofPhone` in `cloud.dart`.

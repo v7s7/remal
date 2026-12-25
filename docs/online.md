@@ -92,22 +92,23 @@ a new phone starts from zero, and loses his groups and medals.
 - Code: `lib/app/cloud.dart` (saving), `lib/app/sign_in.dart` (the windows of Apple and Google), `lib/ui/keep_page.dart`,
   `server/login.js`. Tests: `test/login_test.dart`, `server/login.test.js`. Pictures: `SET=login`.
 
-To switch it on, all with the owner's yes:
+How it was switched on, on 25 December 2026:
 
 1. Apple, done: "Sign in with Apple" for the app, the profile `Rimal2 AppStore Login`, `ios/Runner/Runner.entitlements`, and a key
    for telling Apple about a deleted account. The key is outside the repo and a secret of the server. Apple does not say
    whether it is right before a real player deletes a real account: try that once.
-2. Google, done but for the public: the free Google Cloud project `rimal-2` has a client id for the server (web), one for the
+2. Google, done: the free Google Cloud project `rimal-2` has a client id for the server (web), one for the
    iPhone (reversed in `ios/Runner/Info.plist`, `CFBundleURLTypes`) and four for Android: our upload key and the three keys
-   Google Play signs with (normal, quantum-safe, and the first one). A new signing key needs a new id. The project is
-   "in testing": **only Gmail addresses on its list can sign in**, at most 100. "Publish app" opens it for everybody, and
-   Google wants the address of the game's page and of its privacy page for that. No review is needed: the game asks for nothing
-   but who he is.
+   Google Play signs with (normal, quantum-safe, and the first one). A new signing key needs a new id. The login is open for
+   everybody ("In production"), without a review: the game asks for nothing but who he is. **Open:** Google's window does not
+   show the name "Rimal 2" yet. For that, "Verify branding" wants proof that the domain of the page is ours (Search Console) and a
+   link to the privacy page on the first page.
 3. The server, done: the new tables, `APPLE_IDS`, `GOOGLE_IDS`, the secrets of Apple's key (`server/README.md`).
 4. The build commands get the switches below. Without them the button is not there. The ids are not secrets.
-5. The page with the privacy rules and the way to delete is written (`web/privacy.html`, both languages). `tool/site.js publish`
-   puts it at https://v7s7.github.io/remal/privacy.html. Then come "Publish app" at Google and the answers about data in both
-   stores. When the server stores something new, that page changes too.
+5. The page with the privacy rules and the way to delete is online: https://v7s7.github.io/remal/privacy.html (`web/privacy.html`,
+   put there by `tool/site.js publish`). When the server stores something new, that page changes too. **Open:** the answers
+   about data in both stores.
+6. **Open:** a login with a real account on a real phone, and the deletion of one.
 
 ```
 iPhone:   --dart-define=APPLE_LOGIN=true
