@@ -25,6 +25,7 @@ daily challenge. It works offline and has no ads and no purchases.
 - هل يتبع التصويب إصبعك جيدًا؟
 - اخرج في وسط المرحلة ثم ارجع. هل تكمل من مكانك؟
 - هل تسمع الأصوات؟ وهل يسخن الهاتف؟
+- جديد: اضغط على صورتك في الشاشة الرئيسية، ثم «احفظ تقدمك»، وادخل بحساب Apple أو Google. هل ينجح الدخول؟
 - إذا رأيت خطأ، خذ لقطة شاشة وأرسلها من TestFlight.
 
 **English**
@@ -34,6 +35,8 @@ daily challenge. It works offline and has no ads and no purchases.
 - Does the aim follow your finger well?
 - Leave in the middle of a level and come back. Does it go on where you were?
 - Do you hear the sounds? Does the phone get hot?
+- New: tap your picture on the home screen, then "Save my progress", and sign in with Apple or Google.
+  Does it work?
 - If something looks wrong, take a screenshot and send it from TestFlight.
 
 ## Beta App Review
@@ -43,8 +46,8 @@ daily challenge. It works offline and has no ads and no purchases.
   the phone. The friends' lists are optional: only when a player makes or joins a group does the game
   send his chosen nickname, his character and his scores to our own small server. Signing in with Apple or
   Google is optional too (tap the picture on the home screen, then "Save my progress"): it only keeps a copy of his progress,
-  and we store no email and no real name. "Delete my account and data" on the same page removes everything. No
-  contacts, location or tracking. Level 1 starts with the Play button.
+  and we store no email and no real name. "Delete my account and data" on the same page removes all of it from our
+  server. No contacts, location or tracking. Level 1 starts with the Play button.
 - Encryption: none (`ITSAppUsesNonExemptEncryption` is false).
 
 ## Sending a new build (Mac only)
@@ -65,3 +68,5 @@ The app is in App Store Connect as «رمال 2» (`com.rimal.rimal2`), since 25
    owner's key has no right to it. The profile ends on 1 March 2027, together with the certificate.
 5. `xcrun altool --upload-app` with the key in the owner's shell. Keys and the team ID stay out of the repo.
 6. The first build of every new version waits for Apple's beta review before the public link gives it out.
+   Only one build of a version can be in that review. A newer one is refused until the first is done or expired. The review
+   notes and the description belong to the app, not to a build: change them in the moment the new build is sent.
