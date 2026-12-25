@@ -149,7 +149,7 @@ class _RowsState extends State<Rows> {
           child: ListView.builder(
             controller: _scroll,
             // room for the marks on the corners of the pictures
-            padding: const EdgeInsets.fromLTRB(5, 6, 5, 4),
+            padding: const EdgeInsets.fromLTRB(5, 6, 5, 10),
             itemExtent: tall,
             itemCount: widget.count,
             itemBuilder: (context, i) => Padding(padding: const EdgeInsets.only(bottom: _gap), child: widget.row(i)),

@@ -126,6 +126,9 @@ async function cutHero(RAW, hero) {
     top.forEach((c, i) => { out['low' + (i + 1)] = { im: take(k, [c.id], 4), unit: C }; });
     ['hit', 'fall', 'down'].forEach((f, i) => { out[f] = { im: take(k, [low[i].id], 3), unit: C }; });
   }
+  // in their walking pictures these two rest a hand on the belt, and he would have
+  // three of them: their legs come from the picture with the gun
+  if (['hunter', 'tracker'].includes(hero)) out.low1 = { im: out.musket1.im, unit: AB };
   const parts = Object.entries(out);
   for (const [p, f] of parts) {
     if (['hit', 'fall', 'down'].includes(p)) continue;

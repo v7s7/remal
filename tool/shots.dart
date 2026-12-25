@@ -1,5 +1,7 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel, pause, friends)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel, pause, friends)
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/art_data.g.dart';
@@ -65,6 +67,32 @@ void main() {
     }
   }
 
+  // the endless road goes on through all six worlds, and then into the first again
+  if (_set == 'later') {
+    testWidgets('road through all worlds', (t) async {
+      final p = await Player.open(t, bot: 1, setup: (p) => p
+        ..wins.fillRange(0, eras.length, 1)
+        ..grant(arm: 11, hero: hunter)
+        ..endless = true
+        ..dev = true
+        ..levels[Upgrade.weapon] = 60
+        ..levels[Upgrade.rate] = 12);
+      p.app.newRun(seed: 9);
+      await p.run(0.3);
+      final sim = p.app.sim!;
+      for (var lap = 1; lap <= eras.length; lap++) {
+        final there = await p.run(300, until: () => sim.lap >= lap);
+        // ignore: avoid_print
+        print('lap $lap reached: $there, ${sim.metres} m, ${sim.phase}');
+        for (final (i, s) in [0.3, 0.7, 2.4].indexed) {
+          await p.run(s);
+          await p.shot('cross${lap}_$i');
+        }
+      }
+      await p.close();
+    });
+  }
+
   // the enemies of the later worlds, one at a time, and the new weapons and heroes
   if (_set == 'tricks') {
     for (final (name, id, x, arm, hero, every) in [
@@ -121,6 +149,82 @@ void main() {
     p.giftDay = dayNumber(DateTime(2026, 12, 23));
     p.giftStreak = 3;
     p.missions = [Mission(MissionKind.kills, 1, 14), Mission(MissionKind.streak, 0, 3), Mission(MissionKind.bosses, 0)];
+  }
+
+  // every screen of a player in the later worlds
+  if (_set == 'worlds') {
+    for (final (name, lang, size) in const [('ar', 'ar', Size(844, 390)), ('en', 'en', Size(844, 390)), ('up', 'ar', Size(390, 844)), ('small', 'en', Size(667, 375))]) {
+      testWidgets('later worlds $name', (t) async {
+        final p = await Player.open(t, size: size, setup: (p) {
+          rich(p);
+          p
+            ..lang = lang
+            ..gold = 21400
+            ..best = [1, 1, 1, 1, 1, 0.4]
+            ..reach(55, step: 4)
+            ..grant(arm: 9, hero: hunter, outfit: 1)
+            ..grant(arm: 8, hero: tracker);
+          for (final (i, id) in enemies.keys.indexed) {
+            p.felled[id] = i * 7 % 60 + 1;
+          }
+        }), s = p.app.s;
+        Future<void> tap(Finder f) async {
+          await t.tap(f.last);
+          await p.run(0.5);
+        }
+
+        // a row further down in the bag
+        Future<void> row(String label) async {
+          final list = find.descendant(of: find.byType(Rows), matching: find.byType(Scrollable)), at = t.state<ScrollableState>(list).position;
+          for (var y = 0.0; y <= at.maxScrollExtent + 50; y += 50) {
+            final it = find.descendant(of: list, matching: find.bySemanticsLabel(label));
+            if (it.evaluate().isNotEmpty && t.getRect(list).contains(t.getCenter(it.last))) return tap(it);
+            at.jumpTo(math.min(y, at.maxScrollExtent));
+            await t.pump();
+          }
+        }
+
+        await p.shot('w_home5_$name');
+        for (final i in [4, 3]) {
+          await tap(find.bySemanticsLabel(s.previousWorld));
+          await p.shot('w_home${i}_$name');
+        }
+        for (var i = 0; i < 3; i++) {
+          await tap(find.bySemanticsLabel(s.nextWorld));
+        }
+        await p.shot('w_road_$name');
+        await tap(find.bySemanticsLabel(s.previousWorld));
+        await tap(find.text(s.map));
+        await p.shot('w_map5_$name');
+        for (final i in [4, 3]) {
+          await tap(find.bySemanticsLabel(s.previousWorld));
+          await p.shot('w_map${i}_$name');
+        }
+        await tap(find.bySemanticsLabel(s.close));
+        await tap(find.text(s.collection));
+        await p.shot('w_gear_$name');
+        await row(s.gearName(20));
+        await p.shot('w_gear3_$name');
+        await row(s.gearName(33));
+        await p.shot('w_gear5_$name');
+        await tap(find.text(s.enemiesHere));
+        for (final id in ['owl', 'slinger', 'basalt', 'volcano']) {
+          await row(s.enemyName(id));
+          await p.shot('w_book_${id}_$name');
+        }
+        await tap(find.text(s.heroesTab));
+        for (final i in [hunter, tracker]) {
+          await tap(find.bySemanticsLabel(s.heroName(i)));
+          await p.shot('w_hero${i}_$name');
+        }
+        await tap(find.text(s.weaponsTab));
+        for (var i = 8; i < 12; i++) {
+          await tap(find.bySemanticsLabel(s.weaponName(i)));
+          await p.shot('w_arm${i}_$name');
+        }
+        await p.close();
+      });
+    }
   }
 
   // levels, the map, his gear, and the enemies that jump, charge and hide
@@ -577,7 +681,7 @@ void main() {
   if (_set == 'heroes') {
     testWidgets('every hero in every pose', (t) async {
       late Art art;
-      final p = await Player.open(t, ratio: 2);
+      final p = await Player.open(t, ratio: 2.6);
       art = (t.widget(find.byType(ArtScope)) as ArtScope).art;
       for (var page = 0; page < 3; page++) {
         await t.pumpWidget(RepaintBoundary(key: Player.key, child: ColoredBox(color: const Color(0xFFD9BE94), child: CustomPaint(size: Size.infinite, painter: _Poses(art, page)))));
@@ -1099,12 +1203,12 @@ class _Poses extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     const bow = [0.0, 0.08, 0.15, 0.30, 0.36, 0.46, 0.58, 0.70, 1.0], gun = [0.0, 0.07, 0.18, 0.30, 0.48, 0.9];
-    const k = 0.58;
+    const k = 0.46;
     for (var h = 0; h < heroes.length; h++) {
       for (var i = 0; i < bow.length + gun.length + 1; i++) {
-        final isBow = i < bow.length, m = HeroPainter(art, hero: h, outfit: page, arm: isBow ? (h + page) % 4 : 4 + (h + page) % 4, small: true);
+        final isBow = i < bow.length, m = HeroPainter(art, hero: h, outfit: page, arm: (isBow ? const [0, 1, 2, 3, 8, 9] : const [4, 5, 6, 7, 10, 11])[(h + page) % 6], small: true);
         c.save();
-        c.translate(24 + i * 53.5, 70 + h * 76.0);
+        c.translate(24 + i * 53.5, 51 + h * 55.0);
         c.scale(k);
         c.translate(0, -waistY + 26);
         if (i == bow.length + gun.length) {

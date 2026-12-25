@@ -101,7 +101,7 @@ const _ink = Color(0xFF3A1D0E);
 /// Draws one run and passes what happens in it to sound, vibration and progress.
 class RunGame extends Game {
   RunGame({required this.app, required this.art, required this.sim, required this.onEnd})
-      : scenery = Scenery(art, sim.era.id),
+      : scenery = Scenery(art, sim.era.id, from: _began(sim)),
         fx = Effects(art, sim.groundAt),
         hero = HeroPainter(art, hero: sim.loadout.hero, outfit: sim.loadout.outfit, arm: sim.loadout.arm, small: true),
         _bot = app.newBot() {
@@ -674,6 +674,8 @@ class RunGame extends Game {
   }
 
   /// The old world fades into the new one, as soon as its pictures are there.
+  static double _began(Sim sim) => sim.scroll - sim.time * walkSpeed;
+
   void _enter(int era) {
     final pics = Art.world(era);
     if (!art.hasAll(pics)) {
@@ -682,7 +684,7 @@ class RunGame extends Game {
     }
     _left = scenery;
     _leftAt = _progress;
-    scenery = Scenery(art, era);
+    scenery = Scenery(art, era, from: _began(sim));
     _fade = 0;
     _nextWorld();
   }

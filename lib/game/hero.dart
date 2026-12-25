@@ -148,7 +148,7 @@ class HeroPainter {
       });
 
   /// Middles of his two feet in the picture of his legs (tool/art/feet.js).
-  static const _feet = [(-15.4, 13.1), (-12.9, 15.6), (-16.1, 11.9), (-19.1, 18.9), (-15.9, 12.1), (-22.6, 9.7), (-17.6, 14.5)];
+  static const _feet = [(-15.4, 13.1), (-12.9, 15.6), (-16.1, 11.9), (-19.1, 18.9), (-15.9, 12.1), (-14.3, 15.3), (-15.2, 16.6)];
 
   /// Length of one step in game units. The foot on the ground moves exactly with
   /// the ground, so it never slides.

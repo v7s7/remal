@@ -62,7 +62,7 @@ async function hero(name) {
   };
   for (const id of ['low1']) {
     const f = cut[id], im = f.im, k = RAW_UNIT / f.unit, m = bodyMask(im, f.cx, f.cy, k), d = Buffer.from(im.data);
-    for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) { const i = y * im.w + x, far = Math.abs(x - f.cx) / k; if (!m[i] || y < f.cy - 12 * k || (y < f.cy - 5 * k && far > 84) || (y < f.cy + 30 * k && far > 81)) d.fill(0, i * 4, i * 4 + 4); }
+    for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) { const i = y * im.w + x, far = Math.abs(x - f.cx) / k; if (!m[i] || y < f.cy - 12 * k || (y < f.cy - 5 * k && far > 84) || (y < f.cy + 30 * k && far > 81) || (name === 'tracker' && y < f.cy + 42 * k && far > 92)) d.fill(0, i * 4, i * 4 + 4); }
     put({ ...im, data: d }, f, id);
   }
   for (const id of ['draw1', 'draw2', 'draw3', 'draw4', 'musket1', 'musket2', 'musket3']) {

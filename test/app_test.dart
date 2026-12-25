@@ -481,6 +481,27 @@ void main() {
     await p.close();
   });
 
+  testWidgets('the endless road goes through all six worlds and into the first again', (t) async {
+    final p = await Player.open(t, ratio: 1, bot: 1, setup: (p) => p
+      ..wins.fillRange(0, eras.length, 1)
+      ..grant(arm: 11, hero: hunter)
+      ..endless = true
+      ..dev = true
+      ..levels[Upgrade.weapon] = 60
+      ..levels[Upgrade.rate] = maxRateLevel);
+    p.app.newRun(seed: 9);
+    await p.run(0.3);
+    final sim = p.app.sim!;
+    for (var lap = 1; lap <= eras.length; lap++) {
+      expect(await p.run(300, until: () => sim.lap >= lap), isTrue, reason: 'world $lap');
+      expect(sim.era.id, lap % eras.length);
+      // the next world has to be there soon, although its pictures come during the run
+      await p.run(2.5);
+      expect(p.game.scenery.air.world, sim.era.id);
+    }
+    await p.close();
+  });
+
   // strong enough to win 19 roads of 20, so that a change of the road is no loss
   for (final (era, lang, level) in [(0, 'ar', 0), (0, 'en', 42), (1, 'ar', 46), (1, 'en', 0), (2, 'en', 50), (2, 'ar', 0), (3, 'ar', 0), (4, 'en', 0), (5, 'ar', 0)]) {
     testWidgets('a bot plays a whole run: era ${era + 1}, $lang, upgrades $level', (t) async {

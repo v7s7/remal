@@ -159,11 +159,16 @@ const _themes = [
 
 /// The painted world behind and under the fight.
 class Scenery {
-  Scenery(this.art, int era)
+  Scenery(this.art, int era, {this.from = 0})
       : _t = _themes[era],
         air = Air(era);
 
   final Art art;
+
+  /// How far the road had come when this world began. Every world starts at the
+  /// beginning of its painting: further on the painting is mirrored, and there
+  /// were two suns in the sky.
+  final double from;
   final Air air;
   final _Theme _t;
   final Paint _p = Paint()..filterQuality = FilterQuality.medium;
@@ -229,7 +234,7 @@ class Scenery {
     // the painting, sliding very slowly
     final img = art[_t.painting], horizonY = baseY - _t.horizonUp;
     final scale = math.max(w * 1.2 / img.width, horizonY / (_t.horizon * img.height));
-    final shift = scroll / walkSpeed * 1.6;
+    final shift = (scroll - from) / walkSpeed * 1.6;
     _fill(c, Path()..addRect(Rect.fromLTWH(0, 0, w, baseY + 30)), _t.painting, scale, shift - w * 0.1, horizonY - _t.horizon * img.height * scale, along: TileMode.mirror);
     // the painting repeats as in a mirror, and so does the sun in it
     final wide = img.width * scale, left = shift - w * 0.1;
