@@ -112,7 +112,7 @@ class _Side extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = SizedBox(
-      width: 74,
+      width: 64,
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
         FittedBox(fit: BoxFit.scaleDown, child: InkWords(name, size: 14.5, width: 3.2)),
         Transform.scale(
@@ -604,7 +604,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                         if (run != null) ...[
                           Column(children: [
                             const Pic('ic_crit', width: 46, height: 46),
-                            if (d.lead != 0) Words(s.points(d.lead.abs()), size: 14, weight: 700, color: Look.brown),
+                            if (d.lead > 0) Words('+${s.points(d.lead)}', size: 14, weight: 700, color: Look.brown),
                           ]),
                           Expanded(child: _Player(Avatar.of(run, size: 68), rivalName(app, run), (d.theirs * k).round(), run.played, best: d.lead <= 0)),
                         ],
@@ -659,12 +659,13 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
           ? null
           : Stack(children: [
               Shade(onTap: () => setState(() => _naming = false)),
-              // high up: the keyboard covers the lower half
+              // away from the keyboard
               Positioned(
                 top: Stage.of(context).safe.top + 16,
-                left: 0,
-                right: 0,
+                left: Stage.of(context).upright ? Stage.of(context).safe.left + 16 : 0,
+                right: Stage.of(context).upright ? null : 0,
                 child: Center(
+                  widthFactor: Stage.of(context).upright ? 1 : null,
                   child: Panel(
                     width: 470,
                     pad: const EdgeInsets.fromLTRB(24, 16, 24, 16),

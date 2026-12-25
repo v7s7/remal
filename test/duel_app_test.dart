@@ -221,6 +221,50 @@ void main() {
     await app.close();
   });
 
+  testWidgets('nothing overflows at any size, and the keyboard leaves the name free', (t) async {
+    for (final size in const [Size(568, 320), Size(844, 390), Size(1024, 768), Size(390, 844), Size(320, 568)]) {
+      for (final lang in ['ar', 'en']) {
+        final p = await Player.open(t, size: size, ratio: 1, setup: (p) => p
+          ..lang = lang
+          ..trainer = lang == 'ar' ? 4 : 9
+          ..giftStreak = 6
+          ..giftDay = 20800
+          ..gold = 1234567);
+        final home = t.state<HomeScreenState>(find.byType(HomeScreen)), upright = size.height > size.width;
+        for (final kind in [SheetKind.duel, SheetKind.gift, SheetKind.profile]) {
+          home.show(kind);
+          await p.run(0.7);
+          expect(t.takeException(), isNull, reason: '$size $lang $kind');
+          if (kind == SheetKind.profile) {
+            // a keyboard takes a bit less than the lower half of an upright phone:
+            // the place where his twelve letters stand must be above it
+            final field = t.getRect(find.byType(NameField));
+            expect((Offset.zero & size).contains(field.center), true);
+            if (upright) expect(lang == 'ar' ? field.bottom : field.top + field.height * 0.6, lessThan(size.height * 0.55), reason: '$size $lang');
+          }
+          home.back();
+          await p.run(0.4);
+        }
+        p.app.openInvite(friend(0.2, 77, name: 'WWWWWWWWWWWW').code);
+        await p.run(0.8);
+        expect(t.takeException(), isNull, reason: '$size $lang invitation');
+        p.app.playDuel(friend: p.app.invite);
+        await p.run(0.6);
+        // straight to the end
+        p.app.sim!
+          ..choose(p.app.sim!.offer.first)
+          ..time = duelTime - 0.5;
+        await p.run(4, until: () => p.game.ended);
+        await p.run(5);
+        expect(find.byType(DuelResult), findsOneWidget, reason: '$size $lang');
+        expect(t.takeException(), isNull, reason: '$size $lang result');
+        p.app.closeResults();
+        await p.run(1);
+        await p.close();
+      }
+    }
+  });
+
   testWidgets('his name: twelve letters, and it is kept', (t) async {
     final p = await Player.open(t, setup: (p) => p.lang = 'ar');
     t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.profile);

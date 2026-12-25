@@ -25,9 +25,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 30 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `bot.dart` (test players). No Flutter imports. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 30 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
 | `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet). |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results, `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `numbers.dart` the numbers of upgrades and gear. |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), sheets, cards, pause, results, `duel` (all of a duel, and the profile), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `numbers.dart` the numbers of upgrades and gear. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
@@ -35,9 +35,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 ## Commands
 
-- Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app.
+- Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
+  runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`), then look in `renders/shots`.
+  (or `levels`, `run`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `duel`), then look in `renders/shots`.
   `door` shows the star door half open and the three power cards.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
@@ -46,8 +47,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `strip.js` does the same for numbered pictures, `contact.js` for `assets/images`. They need
   `npm install` in `tool/art` first.
 - Balance: `dart run tool/balance.dart whole` plays the whole game with four players, from clumsy
-  to sharp, and prints the tries for every level. Also `road`, `daily`, `weapons`, `heroes`, and
+  to sharp, and prints the tries for every level. Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
   `0`, `1`, `2` for a whole world in one run.
+- After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
+  ten trainers again) and store the new numbers in `test/duel_test.dart`.
 - Rebuild art: `cd tool/art`, `npm install`, `npm run build`. App icons: `node icons.js`.
 - Browser build with the test hook: `flutter build web --dart-define=HOOK=true`, then
   `node tool/serve.js 8321`. The address options are listed in `lib/app/hook.dart`. Never
@@ -93,7 +96,15 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The week of the Daily Challenge begins on Sunday. Its stars add up to three prizes at 5, 10 and 15
   stars (`weekGoals` and `weekPrize` in `daily.dart`): gold and material of his newest world, paid at
   once. A beginner with a star a day gets the first, a good player all three.
-- There is no server. An online ranking would need the owner's store accounts.
+- Duel (1 against 1): 90 seconds, the same road, weapon and strength for both, most points win. He
+  plays, and his run goes to a friend inside a link (`#d=…`), which opens in the browser at once; in the app
+  he pastes it. No server and no account. Friends bring no gold, so nobody has a reason to lose to
+  himself. Ten trainers for those who play alone: computer players, and the game says so.
+- Profile: name (12 letters), his hero's head in a frame, duels won. Frames are earned, never by
+  chance: trainer 5, trainer 10, seven gifts in a row. The three cloth frames are the owner's own pictures
+  (`art/raw/frames`).
+- Days in a row: two rest days protect the row, every seventh gift brings one back. Never for sale.
+- There is no server. The plan for one, and for many players, is in `docs/online.md`.
 
 ## Look
 
@@ -152,6 +163,16 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Movement has no jumps: hands, aim and feet blend between pictures, and
   `test/motion_test.dart` checks it at the highest fire rate for every hero and weapon. Bows
   faster than 3.3 shots a second skip the reach to the quiver.
+- Friends are called «ربعي» or «أصدقائي», never «رفاجي» (the owner's word).
+- A run has three separate rows of random numbers (`Sim.rng`, `cardRng`, `hitRng`): the road, the power
+  cards and the hits. What a player hits never changes who comes next, so everybody meets the same
+  enemies in the Daily Challenge and in a duel. Whoever a boss calls uses `hitRng`.
+- The rules use only `exact.dart` for sine, cosine, angles and powers. Those of `dart:math` differ a little
+  between phones and browsers, and a duel would come out differently.
+- A duel goes in steps of exactly `duelStep`, without slow motion. A run is the aim of every shot and the
+  powers he chose; the points are counted by playing it again, never read from the link.
+- On an upright phone the keyboard covers the right half of the stage (`Stage.upright`): put text fields on
+  the left there.
 - Every number a screen shows about strength comes from `Loadout` (`damage`, `fireRate`, `headMul`,
   `goldMul`) through `lib/ui/numbers.dart`, the same code the run uses. Never write a second formula
   for a screen. Damage is shown ten times as large, so a new player starts at 10.

@@ -30,7 +30,7 @@ abstract final class Look {
 
 /// Size of the screen in game units, and how much of it a notch covers.
 class Stage extends InheritedWidget {
-  const Stage({super.key, required this.size, required this.safe, this.scale = 1, required super.child});
+  const Stage({super.key, required this.size, required this.safe, this.scale = 1, this.upright = false, required super.child});
 
   final Size size;
   final EdgeInsets safe;
@@ -38,10 +38,14 @@ class Stage extends InheritedWidget {
   /// Screen points in one unit of the stage.
   final double scale;
 
+  /// The phone stands upright and the stage lies sideways on it. The keyboard
+  /// then covers the right half of the stage, not the lower one.
+  final bool upright;
+
   static Stage of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<Stage>()!;
 
   @override
-  bool updateShouldNotify(Stage old) => old.size != size || old.safe != safe || old.scale != scale;
+  bool updateShouldNotify(Stage old) => old.size != size || old.safe != safe || old.scale != scale || old.upright != upright;
 }
 
 /// Fits the 880 x 440 stage to any screen without black bars: wider or taller
@@ -67,7 +71,7 @@ class StageFit extends StatelessWidget {
             fit: BoxFit.fill,
             child: SizedBox.fromSize(
               size: size,
-              child: Stage(size: size, safe: p / scale, scale: scale, child: child),
+              child: Stage(size: size, safe: p / scale, scale: scale, upright: upright, child: child),
             ),
           ),
         );
