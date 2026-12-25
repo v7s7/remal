@@ -129,12 +129,9 @@ class _Side extends StatelessWidget {
 
 // ---- the menu ----
 
-/// Duels: send a road to friends, or play against the next trainer.
+/// Two ways to duel: against a friend, or against the next trainer.
 class DuelMenu extends StatefulWidget {
-  const DuelMenu({super.key, this.low = false});
-
-  /// Under the tabs of the friends' lists there is less room.
-  final bool low;
+  const DuelMenu({super.key});
 
   @override
   State<DuelMenu> createState() => _DuelMenuState();
@@ -142,24 +139,6 @@ class DuelMenu extends StatefulWidget {
 
 class _DuelMenuState extends State<DuelMenu> {
   bool _noLink = false;
-  int? _points;
-  Timer? _count;
-
-  @override
-  void initState() {
-    super.initState();
-    // his run is played once to know its points: after the sheet has come in
-    _count = Timer(const Duration(milliseconds: 340), () {
-      final app = AppScope.of(context), step = math.min(app.profile.trainer + 1, trainers);
-      setState(() => _points = trainerRun(step, name: app.s.trainerName(step)).points);
-    });
-  }
-
-  @override
-  void dispose() {
-    _count?.cancel();
-    super.dispose();
-  }
 
   Future<void> _paste(App app) async {
     String? text;
@@ -178,73 +157,62 @@ class _DuelMenuState extends State<DuelMenu> {
     ArtScope.of(context).need(Art.fight(t.hero, t.outfit));
     return Column(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
-        height: widget.low ? 262 : 286,
+        height: 236,
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
-            child: ParchmentBox(
-              title: s.friends,
-              child: Column(children: [
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: widget.low ? 42 : 56),
-                  const Padding(padding: EdgeInsets.symmetric(horizontal: 22), child: Pic('ic_medal', width: 36, height: 36)),
-                  Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 1) % heroes.length, outfit: 0, size: widget.low ? 42 : 56)),
-                ]),
-                SizedBox(height: widget.low ? 12 : 20),
-                Expanded(child: Center(child: Words(s.friendsHow, size: 14, weight: 500, align: TextAlign.center, lines: 3))),
-                const SizedBox(height: 8),
-                Chunky(height: 54, width: double.infinity, pulse: true, onTap: app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playAndSend, size: 25))),
-                const SizedBox(height: 8),
-                Chunky(height: 42, width: double.infinity, colors: Look.teal, onTap: () => _paste(app), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(_noLink ? s.noLink : s.pasteLink, size: 17))),
+            child: _Choice(
+              picture: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 54),
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: Pic('ic_crit', width: 34, height: 34)),
+                Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 1) % heroes.length, outfit: 0, size: 54)),
               ]),
+              title: s.withFriend,
+              about: Words(s.duelRule, size: 14.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
+              button: Chunky(height: 54, width: double.infinity, pulse: true, onTap: app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playAndSend, size: 25))),
             ),
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: ParchmentBox(
-              title: s.trainers,
-              child: Column(children: [
-                Row(children: [
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Avatar.of(t, size: 60)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Words(t.name, size: 23, big: true),
-                      Words(done ? s.trainersDone : s.trainerOf(step, trainers), size: 13, weight: 600, color: Look.brown, lines: 2),
-                    ]),
-                  ),
-                ]),
-                const SizedBox(height: 8),
-                _Steps(p.trainer),
-                Expanded(
-                  child: Center(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Words(_points == null ? '' : s.toBeat(_points!), size: 18, big: true),
-                      const SizedBox(height: 2),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          WeaponPic(duelArm(t.seed), 40),
-                          if (!done) ...[
-                            const SizedBox(width: 12),
-                            GoldText(trainerGold(step), size: 18, plus: true),
-                            if (prize != null) ...[const SizedBox(width: 12), Pic('fr_${frameNames[prize]}', width: 32, height: 32)],
-                          ],
-                        ]),
-                      ),
-                    ]),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Chunky(height: 54, width: double.infinity, colors: Look.amber, onTap: () => app.playDuel(step: step), child: InkWords(s.play, size: 25)),
+            child: _Choice(
+              picture: Avatar.of(t, size: 54),
+              title: s.against(t.name),
+              about: Column(mainAxisSize: MainAxisSize.min, children: [
+                Words(done ? s.trainersDone : s.trainerOf(step, trainers), size: 14, weight: 600, color: Look.brown),
+                if (!done)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    GoldText(trainerGold(step), size: 18, plus: true),
+                    if (prize != null) ...[const SizedBox(width: 10), Pic('fr_${frameNames[prize]}', width: 26, height: 26)],
+                  ]),
               ]),
+              button: Chunky(height: 54, width: double.infinity, colors: Look.amber, onTap: () => app.playDuel(step: step), child: InkWords(s.play, size: 25)),
             ),
           ),
         ]),
       ),
-      const SizedBox(height: 9),
-      Words(s.duelRule, size: 13.5, weight: 600, color: Look.brown, align: TextAlign.center),
+      const SizedBox(height: 12),
+      Chunky(height: 40, width: 300, colors: Look.teal, onTap: () => _paste(app), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(_noLink ? s.noLink : s.pasteLink, size: 17))),
     ]);
   }
+}
+
+/// Somebody to play against: who, one thing to know, one button.
+class _Choice extends StatelessWidget {
+  const _Choice({required this.picture, required this.title, required this.about, required this.button});
+
+  final Widget picture, about, button;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(13, 8, 13, 12),
+        decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(14)),
+        child: Column(children: [
+          SizedBox(height: 88, child: Center(child: picture)),
+          FittedBox(fit: BoxFit.scaleDown, child: Words(title, size: 23, big: true)),
+          Expanded(child: Center(child: about)),
+          button,
+        ]),
+      );
 }
 
 /// A bow stands upright, a gun lies across.
@@ -274,25 +242,6 @@ class ParchmentBox extends StatelessWidget {
           Expanded(child: child),
         ]),
       );
-}
-
-/// Ten small bars: the trainers he has beaten.
-class _Steps extends StatelessWidget {
-  const _Steps(this.won);
-
-  final int won;
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        for (var i = 0; i < trainers; i++)
-          Expanded(
-            child: Container(
-              height: 9,
-              margin: const EdgeInsets.symmetric(horizontal: 1.5),
-              decoration: BoxDecoration(color: i < won ? const Color(0xFFF2A32B) : const Color(0xFFD9BE8F), borderRadius: BorderRadius.circular(3), border: Border.all(color: Look.ink, width: 1.5)),
-            ),
-          ),
-      ]);
 }
 
 // ---- a link came in ----
@@ -340,18 +289,11 @@ class _DuelInviteState extends State<DuelInvite> {
                 ])
               : Column(mainAxisSize: MainAxisSize.min, children: [
                   FittedBox(fit: BoxFit.scaleDown, child: Words(s.inviteFrom(r.name), size: 31, big: true)),
-                  const SizedBox(height: 22),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Avatar.of(r, size: 80),
-                    const SizedBox(width: 46),
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SizedBox(height: 40, child: _points == null ? null : PopIn(child: InkWords(s.toBeat(_points!), size: 28, color: Look.gold))),
-                      const SizedBox(height: 4),
-                      Row(children: [WeaponPic(duelArm(r.seed), 48), const SizedBox(width: 10), Words(s.weaponName(duelArm(r.seed)), size: 16, weight: 600, color: Look.brown)]),
-                    ]),
-                  ]),
-                  const SizedBox(height: 36),
-                  Words(s.duelRule, size: 14.5, weight: 500, align: TextAlign.center),
+                  const SizedBox(height: 24),
+                  Avatar.of(r, size: 84),
+                  const SizedBox(height: 30),
+                  SizedBox(height: 42, child: _points == null ? null : PopIn(child: InkWords(s.toBeat(_points!), size: 30, color: Look.gold))),
+                  Words(s.duelRule, size: 15, weight: 600, color: Look.brown, align: TextAlign.center),
                   const SizedBox(height: 14),
                   Row(children: [
                     Expanded(flex: 5, child: Chunky(height: 58, pulse: true, onTap: () => app.playDuel(friend: r), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.accept, size: 28)))),
@@ -457,91 +399,6 @@ class _LineFieldState extends State<LineField> {
       );
 }
 
-// ---- his profile ----
-
-class ProfileCard extends StatelessWidget {
-  const ProfileCard({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s, p = app.profile;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      const SizedBox(height: 8),
-      Row(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(32, 18, 32, 18), child: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 84)),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const NameField(),
-            const SizedBox(height: 3),
-            Words(s.nameHint, size: 13, weight: 600, color: Look.brown),
-            const SizedBox(height: 9),
-            Row(children: [
-              for (final (name, value) in [(s.duelsWon, '${p.duelsWon}'), (s.trainers, '${p.trainer}/$trainers'), (s.daysInRow, '${p.giftMissed(app.today) ? 0 : p.giftStreak}')])
-                Expanded(
-                  child: Column(children: [
-                    FittedBox(fit: BoxFit.scaleDown, child: Words(name, size: 13, weight: 600, color: Look.brown)),
-                    InkWords(value, size: 24),
-                  ]),
-                ),
-            ]),
-          ]),
-        ),
-      ]),
-      const SizedBox(height: 6),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        for (var f = 0; f < frameNames.length; f++) ...[if (f > 0) const SizedBox(width: 9), Expanded(child: _FrameChoice(f))],
-      ]),
-    ]);
-  }
-}
-
-class _FrameChoice extends StatelessWidget {
-  const _FrameChoice(this.frame);
-
-  final int frame;
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s, p = app.profile, own = p.frames.contains(frame), on = p.frame == frame;
-    return Semantics(
-      button: own,
-      selected: on,
-      label: s.frameName(frame),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: !own || on
-            ? null
-            : () {
-                p.frame = frame;
-                app
-                  ..tap()
-                  ..changed();
-              },
-        child: Container(
-          height: 122,
-          padding: const EdgeInsets.fromLTRB(4, 6, 4, 5),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: on ? const [Color(0xFFFFE68F), Color(0xFFF6B540)] : const [Color(0xFFFFF9E8), Color(0xFFF3DDB0)]),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Look.ink, width: on ? 3 : 2),
-          ),
-          child: Column(children: [
-            Expanded(child: Center(child: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: frame, size: 38, dim: !own))),
-            FittedBox(fit: BoxFit.scaleDown, child: Words(s.frameName(frame), size: 14, weight: 700)),
-            SizedBox(
-              height: 20,
-              child: own
-                  ? (on ? const SignIcon(Sign.check, size: 18, color: Color(0xFF6FA82F)) : null)
-                  : FittedBox(fit: BoxFit.scaleDown, child: Row(children: [const SignIcon(Sign.lock, size: 13, color: Look.brown), const SizedBox(width: 4), Words(s.frameHow(frame), size: 13, weight: 600, color: Look.brown)])),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
 // ---- the result ----
 
 /// Both players side by side, how close it was, and the link for his friends.
@@ -614,13 +471,13 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                     builder: (context, _) {
                       final k = Curves.easeOut.transform(_count.value);
                       return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Expanded(child: _Player(Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 68), myName(app), (d.mine * k).round(), r.sim, best: d.lead >= 0)),
+                        Expanded(child: _Player(Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 68), myName(app), (d.mine * k).round(), best: d.lead >= 0)),
                         if (run != null) ...[
                           Column(children: [
                             const Pic('ic_crit', width: 46, height: 46),
                             if (d.lead > 0) Words('+${s.points(d.lead)}', size: 14, weight: 700, color: Look.brown),
                           ]),
-                          Expanded(child: _Player(Avatar.of(run, size: 68), rivalName(app, run), (d.theirs * k).round(), run.played, best: d.lead <= 0)),
+                          Expanded(child: _Player(Avatar.of(run, size: 68), rivalName(app, run), (d.theirs * k).round(), best: d.lead <= 0)),
                         ],
                       ]);
                     },
@@ -700,24 +557,19 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
   }
 }
 
-/// One player on the result: his picture, name, points and what he hit.
+/// One player on the result: his picture, name and points.
 class _Player extends StatelessWidget {
-  const _Player(this.picture, this.name, this.points, this.sim, {required this.best});
+  const _Player(this.picture, this.name, this.points, {required this.best});
 
   final Widget picture;
   final String name;
   final int points;
-  final Sim sim;
   final bool best;
 
   @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context).s;
-    return Column(children: [
+  Widget build(BuildContext context) => Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(0, 14, 0, 27), child: picture),
       FittedBox(fit: BoxFit.scaleDown, child: Words(name, size: 20, big: true)),
       InkWords('$points', size: 42, color: best ? Look.gold : Look.cream),
-      FittedBox(fit: BoxFit.scaleDown, child: Words('${s.kills}: ${sim.kills}   ${s.byHead}: ${sim.headKills}', size: 13.5, weight: 600, color: Look.brown)),
     ]);
-  }
 }

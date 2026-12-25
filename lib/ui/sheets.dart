@@ -14,6 +14,7 @@ import 'duel.dart';
 import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
+import 'profile_card.dart';
 
 enum SheetKind { missions, gift, settings, daily, duel, profile, friends }
 
@@ -27,7 +28,7 @@ class SideSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stage = Stage.of(context), s = AppScope.of(context).s, right = kind == SheetKind.settings || kind == SheetKind.profile && !stage.upright;
-    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.profile => 580.0, SheetKind.friends => 740.0, _ => 420.0 };
+    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.profile => 620.0, SheetKind.friends => 660.0, _ => 420.0 };
     return Stack(children: [
       Shade(onTap: onClose),
       Positioned(

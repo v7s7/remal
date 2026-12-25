@@ -139,7 +139,7 @@ class HomeScreenState extends State<HomeScreen> {
         child: Row(children: [
           Expanded(child: _DailyButton(onTap: () => setState(() => _sheet = SheetKind.daily))),
           const SizedBox(width: 9),
-          Expanded(child: _SideButton(pic: 'ic_medal', text: app.s.duel, height: 50, badge: (app.online?.groups.isNotEmpty ?? false) && p.ladder.triesLeft(app.today) == ladderTries, onTap: () => setState(() => _sheet = app.online == null ? SheetKind.duel : SheetKind.friends))),
+          Expanded(child: _SideButton(pic: 'ic_medal', text: app.online == null ? app.s.duel : app.s.friends, height: 50, badge: (app.online?.groups.isNotEmpty ?? false) && p.ladder.triesLeft(app.today) == ladderTries, onTap: () => setState(() => _sheet = app.online == null ? SheetKind.duel : SheetKind.friends))),
         ]),
       ),
       Positioned(left: left + (312 - logo * Logo.shape) / 2, top: safe.top + 5, child: Logo(height: logo)),
@@ -328,11 +328,13 @@ class _DailyButton extends StatelessWidget {
         colors: Look.teal,
         pad: const EdgeInsets.symmetric(horizontal: 9),
         onTap: onTap,
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(app.s.daily, size: 20))),
-          const SizedBox(width: 6),
-          for (var i = 0; i < 3; i++) StarMark(i < got, size: 19),
-        ]),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            InkWords(app.s.daily, size: 19),
+            Transform.translate(offset: const Offset(0, -3), child: Row(children: [for (var i = 0; i < 3; i++) StarMark(i < got, size: 16)])),
+          ]),
+        ),
       ),
       // a new road every day: the sign stays until he has walked today's
       if (app.profile.dailyDay != app.today) const Positioned(top: -12, right: -9, child: _Bang()),

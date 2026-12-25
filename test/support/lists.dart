@@ -19,8 +19,8 @@ class FakeLists {
 
   Online call(App app) => Online(profile: app.profile, store: app.store, today: () => app.today, address: 'http://lists', client: MockClient(_answer));
 
-  static Map<String, dynamic> friend(String id, String name, {int hero = 0, int outfit = 0, int frame = 0, int today = 0, int week = 0, int metres = 0, List<int> medals = const [0, 0, 0], List<int> last = const [0, 0]}) =>
-      {'id': id, 'name': name, 'hero': hero, 'outfit': outfit, 'frame': frame, 'week': week, 'played': 1, 'today': today, 'metres': metres, 'medals': medals, 'last': last};
+  static Map<String, dynamic> friend(String id, String name, {int hero = 0, int outfit = 0, int frame = 0, int today = 0, int week = 0, int metres = 0, List<int> medals = const [0, 0, 0], List<int> last = const [0, 0], int road = 0, int stars = 0, int wins = 0}) =>
+      {'id': id, 'name': name, 'hero': hero, 'outfit': outfit, 'frame': frame, 'week': week, 'played': 1, 'today': today, 'metres': metres, 'medals': medals, 'last': last, 'road': road, 'stars': stars, 'wins': wins};
 
   void group(String code, String name, List<Map<String, dynamic>> friends) => groups[code] = {'code': code, 'name': name, 'owner': friends.isEmpty ? 'me' : friends.first['id'], 'members': [...friends]};
 

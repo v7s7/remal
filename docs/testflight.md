@@ -48,7 +48,7 @@ daily challenge. It works offline and has no ads and no purchases.
 The app is in App Store Connect as «رمال 2» (`com.rimal.rimal2`), since 25 December 2026.
 
 1. Raise the build number in `pubspec.yaml` (`8.0.0+8` was the first one). Apple takes each number once.
-2. `flutter build ipa --release --no-codesign`
+2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev`
 3. `xcodebuild -exportArchive` with an options file outside the repo: method `app-store-connect`, manual
    signing, certificate `Apple Distribution`, profile `Rimal2 AppStore`. Automatic signing fails: the
    owner's key has no right to it. The profile ends on 1 March 2027, together with the certificate.

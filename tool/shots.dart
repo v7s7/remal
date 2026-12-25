@@ -644,6 +644,8 @@ void main() {
           p.grant(hero: 1, outfit: 0);
           p.reach(12);
           p.wins[0] = 1;
+          p.road = 1240;
+          p.duelsWon = 4;
         });
         final home = t.state<HomeScreenState>(find.byType(HomeScreen));
         Future<void> look(String name) async {
@@ -659,7 +661,7 @@ void main() {
         home.back();
         await p.run(0.4);
         fake.group('ABCD23', ar ? 'ربع الجمعة' : 'Friday Friends', [
-          FakeLists.friend('a', ar ? 'عبود' : 'Abood', hero: 2, frame: 2, today: 1510, week: 5230, metres: 1240, medals: [2, 1, 0], last: [1, 2]),
+          FakeLists.friend('a', ar ? 'عبود' : 'Abood', hero: 2, frame: 2, today: 1510, week: 5230, metres: 1240, medals: [2, 1, 0], last: [1, 2], road: 2310, stars: 58, wins: 7),
           FakeLists.friend('b', ar ? 'سعود' : 'Saud', hero: 3, outfit: 1, today: theirs.points, week: 3100, metres: 830, medals: [0, 1, 3], last: [2, 1]),
           FakeLists.friend('c', ar ? 'بو يوسف' : 'Bu Yousif', hero: 4, frame: 3, week: 2790, metres: 610),
           FakeLists.friend('d', '', hero: 0, outfit: 2, today: 300, week: 900, metres: 200),
@@ -680,12 +682,19 @@ void main() {
         await p.app.online!.sync(now: true);
         await p.app.online!.fetchAhead();
         await look('week');
+        await t.tap(find.text(ar ? 'عبود' : 'Abood').last);
+        await look('friend');
+        await t.tap(find.text(p.app.s.back).last);
+        await p.run(0.3);
         await t.tap(find.text(p.app.s.month).last);
         await look('month');
         await t.tap(find.bySemanticsLabel(p.app.s.settings).last);
         await look('manage');
         await t.tap(find.text(p.app.s.duelTitle).last);
         await look('duel');
+        home.show(SheetKind.profile);
+        await look('profile');
+        home.back();
         p.app.playDay(counted: true);
         await p.run(20, until: () => p.app.sim!.time > 12 && p.app.sim!.phase == Phase.running);
         await look('run');

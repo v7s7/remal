@@ -104,6 +104,23 @@ test('medals: given once, a day after the week, and they stay', async () => {
   assert.deepEqual([row(l, 'a').medals, row(l, 'a').last], [[1, 0, 0], [0, 0]]);
 });
 
+test('a profile: furthest metres, stars, duels won, and the medals of all his groups', async () => {
+  const w = new World(), a = w.person('a'), b = w.person('b'), c = w.person('c'), first = await w.group(a, b);
+  await w.play(a, 900);
+  await w.play(b, 500);
+  w.day = 20815;
+  await w.group(c, a);
+  await w.post(a, '/v1/sync', { me: { name: 'a', hero: 1, outfit: 2, frame: 3, road: 1240, stars: 36, wins: -4 } });
+  let l = await w.post(c, '/v1/sync');
+  assert.deepEqual([row(l, 'a').road, row(l, 'a').stars, row(l, 'a').wins], [1240, 36, 0]);
+  assert.deepEqual([row(l, 'a').medals, row(l, 'a').last], [[1, 0, 0], [0, 0]], 'won in the other group');
+  // the group is gone, the medal stays his
+  await w.post(b, `/v1/groups/${first}/leave`);
+  await w.post(a, `/v1/groups/${first}/leave`);
+  l = await w.post(c, '/v1/sync');
+  assert.deepEqual(row(l, 'a').medals, [1, 0, 0]);
+});
+
 test('no medal without somebody behind you; equal points share a place', () => {
   const m = (...s) => medalists(s.map((score, i) => ({ player: i, score }))).map((p) => `${p.player}:${p.place}`);
   assert.deepEqual(m(500), []);

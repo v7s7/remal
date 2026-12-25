@@ -377,14 +377,15 @@ class S {
 
   String get duel => _t('Duel a friend', 'تحدي ربعي');
   String get duelTitle => _t('1 against 1', '1 ضد 1');
-  String get duelRule => _t('A minute and a half. The same road, the same weapon and the same strength for both. Most points win.', 'دقيقة ونصف. الطريق نفسه والسلاح نفسه والقوة نفسها للاثنين، والأكثر نقاطًا يفوز.');
+  String get duelRule => _t('90 seconds. Most points win.', 'دقيقة ونصف، والأكثر نقاطًا يفوز.');
   String get friends => _t('My friends', 'ربعي');
-  String get friendsHow => _t('Play a road and send it. They play against you right from the link.', 'العب طريقًا وأرسله لربعك. يلعبون ضدك من الرابط مباشرة، بلا تحميل.');
+  String get withFriend => _t('Against a friend', 'ضد ربعك');
+  String against(String name) => _t('Against $name', 'ضد $name');
   String get playAndSend => _t('Play and send', 'العب وأرسل');
-  String get pasteLink => _t('Got a link? Paste it', 'وصلك تحدٍّ؟ الصق الرابط');
+  String get pasteLink => _t('Got a link? Paste it', 'وصلك رابط؟ الصقه هنا');
   String get noLink => _t('Copy the link first, then tap here', 'انسخ الرابط أولًا، ثم اضغط هنا');
   String get trainers => _t('Trainers', 'المدربون');
-  String trainerOf(int n, int all) => _t('Trainer $n of $all, a computer player', 'المدرب $n من $all، لاعب كمبيوتر');
+  String trainerOf(int n, int all) => _t('Computer player $n of $all', 'لاعب كمبيوتر، $n من $all');
   static const _trainerNames = [('Salem', 'سالم'), ('Rashid', 'راشد'), ('Jassim', 'جاسم'), ('Khalfan', 'خلفان'), ('Mubarak', 'مبارك'), ('Ghanim', 'غانم'), ('Saif', 'سيف'), ('Nasser', 'ناصر'), ('Hamad', 'حمد'), ('Bu Fahad', 'بو فهد')];
   String trainerName(int n) => ar ? _trainerNames[n - 1].$2 : _trainerNames[n - 1].$1;
   String get trainersDone => _t('You beat every trainer', 'غلبت كل المدربين');
@@ -418,7 +419,8 @@ class S {
   String frameName(int f) => _t(const ['No frame', 'Royal shemagh', 'Rose silk', 'Arabic shal'][f], const ['بلا إطار', 'الشماغ الملكي', 'الحرير الوردي', 'الشال العربي'][f]);
   String frameHow(int f) => switch (f) { 1 => _t('Beat trainer 5', 'اغلب المدرب 5'), 2 => _t('7 gifts in a row', '7 هدايا متتالية'), 3 => _t('Beat trainer 10', 'اغلب المدرب 10'), _ => '' };
   String get duelsWon => _t('Duels won', 'تحديات فزت بها');
-  String get daysInRow => _t('Days in a row', 'أيام متتالية');
+  String get medals => _t('Medals', 'الميداليات');
+  String get challenge => _t('Challenge', 'تحدي');
   String get done => _t('Done', 'تم');
 
   // ---- the friends' lists ----
@@ -426,21 +428,18 @@ class S {
   String get week => _t('Week', 'الأسبوع');
   String get month => _t('Month', 'الشهر');
   String get dayRoad => _t('Road of the day', 'طريق اليوم');
-  String get dayHow => _t('90 seconds. The same road and weapon for all your friends.', 'دقيقة ونصف. الطريق نفسه والسلاح نفسه لكل ربعك.');
-  String get weekRule => _t('Your best 5 days of the 7 add up', 'تُجمع أفضل 5 أيام من 7');
-  String get monthRule => _t('The farthest you get this month, with your own weapon and upgrades', 'أبعد مسافة لك هذا الشهر، بسلاحك وترقياتك');
-  String get thisMonth => _t('This month', 'هذا الشهر');
+  String get weekRule => _t('Every day a new road, the same for all of you', 'كل يوم طريق جديد، نفسه لكل ربعك');
+  String get monthRule => _t('The farthest on the Endless Road wins', 'الأبعد في الطريق بلا نهاية هو الأول');
   String tryOf(int n, int all) => _t('Try $n of $all', 'المحاولة $n من $all');
   String get practice => _t('Practice', 'تدريب');
   String get noTries => _t('No tries left. A new road tomorrow', 'انتهت محاولات اليوم. غدًا طريق جديد');
   String tryCounts(int n, int all) => _t('Try $n of $all counts. Leaving or restarting ends it, without points', 'المحاولة $n من $all محسوبة. الخروج أو الإعادة ينهيها بلا نقاط');
   String todayBest(int n) => _t('Today: $n', 'اليوم: $n');
   String get myBest => _t('Your best', 'أفضل رقم لك');
-  String walksWith(String name) => _t('Walks beside you: $name', 'يمشي معك: $name');
   String pass(String score, String name) => _t('$score to pass $name', 'باقي $score وتسبق $name');
   String passed(String name) => _t('You passed $name!', 'سبقت $name!');
   String get onTop => _t('You are first. Keep your place!', 'أنت الأول، حافظ على مكانك!');
-  String endsIn(int days) => days == 1 ? _t('Last day!', 'آخر يوم!') : _t('A new list in $days days', 'قائمة جديدة بعد ${count(days, 'يوم', 'يومين', 'أيام', 'يومًا', 'يوم')}');
+  String endsIn(int days) => days == 1 ? _t('Last day!', 'آخر يوم!') : _t('Ends in $days days', 'تنتهي القائمة بعد ${count(days, 'يوم', 'يومين', 'أيام', 'يومًا', 'يوم')}');
   String lastBest(String name, {required bool month}) => month ? _t('First last month: $name', 'الأول في الشهر الماضي: $name') : _t('First last week: $name', 'الأول في الأسبوع الماضي: $name');
   String get newBestToday => _t('YOUR BEST TODAY!', 'أفضل محاولة اليوم!');
   String get roadDone => _t('ROAD WALKED', 'أكملت الطريق');
@@ -449,7 +448,7 @@ class S {
   // «مجلس», «شلة»), it changes here and nowhere else.
   String get newGroup => _t('New group', 'مجموعة جديدة');
   String get groupName => _t('Name of the group', 'اسم المجموعة');
-  String get groupHow => _t('Make a group and send its link. The first three get a medal every week and every month.', 'افتح مجموعة وأرسل رابطها. للثلاثة الأوائل ميدالية كل أسبوع وكل شهر.');
+  String get groupHow => _t('Make a group and send its link. The first ones win medals.', 'افتح مجموعة وأرسل رابطها. الأوائل يأخذون ميداليات.');
   String get compete => _t('Compete with friends', 'نافس ربعك');
   String get invite => _t('Invite', 'ادعُ ربعك');
   String get aloneHere => _t('Nobody else is here yet. Send the link to your friends.', 'لا أحد معك بعد. أرسل الرابط لربعك.');

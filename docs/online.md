@@ -80,12 +80,14 @@ or month. Many lists make every list weak, so there are two, and medals.
 | Starts again | Sunday | first day of the month |
 | Prize | medal | frame of the month |
 
-**Built and tested on this Mac, not online:** the friends' lists of the week and the month, groups with a
-link (`#g=CODE`), medals, and the server in `server/`. Players see nothing of it until the game is built with the
-address of a server. Country, world and the frame of the month come later.
+**Online for the page for testers since 25 December 2026** (free plan, an account that only the game uses): the friends'
+lists of the week and the month, groups with a link (`#g=CODE`), medals, and the server in `server/`. A game built
+without the address of the server shows nothing of it. Country, world and the frame of the month come later.
 
-- The week is for skill, the month for those who play a lot. Both are behind the button «تحدي ربعي»
+- The week is for skill, the month for those who play a lot. Both are behind the button «ربعي»
   with three tabs: week, month, 1 against 1.
+- Like the lists of Brawl Stars, Angry Birds and Board Kings: place, picture, name, one number, "invite" after the last
+  friend. A tap opens the profile: furthest metres, medals of all his groups, stars, duels won.
 - A counted try begins when he taps Play. Leaving or restarting uses it and brings no points, and the pause
   screen says so. Practice on the same road is free and counts nothing.
 - The friend whose points of today are the next to beat walks beside him; when nobody is ahead, he himself in

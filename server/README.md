@@ -20,7 +20,14 @@ Plain JavaScript, nothing to install. The rules are in `docs/online.md`.
 
 Then open `http://localhost:8321/?lang=ar&fresh=1&tutorial=0#g=CODE`.
 
-## Going online (only after the owner says yes)
+## Online
+
+It runs at `https://rimal-lists.rimal2.workers.dev` since 25 December 2026. The database is in Marseille and the server
+beside it (`[placement]`); one answer takes about a third of a second from Bahrain. After a change of `lists.js`:
+the tests, `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`, `npx wrangler whoami`, `npx wrangler deploy`. A new column
+or table comes first, with `npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE …"`.
+
+## From nothing (how it was made)
 
 The game has a Cloudflare account of its own: the free daily limits belong to a whole account, and the owner's
 other projects must not stop when many people play.
