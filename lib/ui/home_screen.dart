@@ -169,7 +169,10 @@ class HomeScreenState extends State<HomeScreen> {
                 app.tap();
                 setState(() => _sheet = SheetKind.profile);
               },
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 40)),
+              child: Stack(clipBehavior: Clip.none, children: [
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 40)),
+                if (app.cloud?.calls ?? false) const Positioned(top: -9, right: 1, child: ExcludeSemantics(child: _Bang())),
+              ]),
             ),
           ),
           Pill(pad: const EdgeInsets.fromLTRB(8, 4, 14, 4), child: CountingGold(app.profile.gold, size: 24)),

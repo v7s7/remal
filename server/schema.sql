@@ -58,3 +58,30 @@ CREATE TABLE IF NOT EXISTS medals (
   PRIMARY KEY (grp, kind, term, player)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS medals_player ON medals (player);
+
+-- Who signed in with Apple ('a') or Google ('g'). Only a SHA-256 of the number
+-- they give this game for him: no email and no name.
+CREATE TABLE IF NOT EXISTS logins (
+  kind TEXT NOT NULL,
+  who TEXT NOT NULL,
+  player TEXT NOT NULL,
+  PRIMARY KEY (kind, who)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS logins_player ON logins (player);
+
+-- The other phones of a player who signed in: each has its own secret.
+CREATE TABLE IF NOT EXISTS phones (
+  player TEXT NOT NULL,
+  key TEXT NOT NULL,
+  made INTEGER NOT NULL,
+  PRIMARY KEY (player, key)
+) WITHOUT ROWID;
+
+-- His progress. rev grows by one with every save, so that two phones never
+-- write over each other unseen.
+CREATE TABLE IF NOT EXISTS saves (
+  player TEXT PRIMARY KEY,
+  rev INTEGER NOT NULL,
+  day INTEGER NOT NULL,
+  save TEXT NOT NULL
+) WITHOUT ROWID;

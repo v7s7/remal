@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rimal2/app/app.dart';
+import 'package:rimal2/app/cloud.dart';
 import 'package:rimal2/app/online.dart';
+import 'package:rimal2/app/sign_in.dart';
 import 'package:rimal2/core/ladder.dart';
 
 /// Stands in for the server in the tests of the app: the same questions and the
@@ -15,6 +17,19 @@ class FakeLists {
   final Map<String, String> runs = {};
   final List<(String path, Map<String, dynamic> body)> asked = [];
   bool down = false;
+
+  /// The accounts: Apple's or Google's word for him, and what is saved.
+  final Map<String, ({String player, int rev, String? save})> logins = {};
+
+  /// Who signs in next; null: he closes the window.
+  String? person = 'aziz';
+  final List<Way> signed = [];
+
+  Cloud keep(App app) => Cloud(online: app.online!, restart: app.goOnWith, free: () => app.sim == null, ways: Way.values, signer: (way) async {
+        signed.add(way);
+        return person == null ? null : Pass(person!, nonce: 'n', code: way == Way.apple ? 'c' : null);
+      });
+
   String? refuse;
 
   Online call(App app) => Online(profile: app.profile, store: app.store, today: () => app.today, address: 'http://lists', client: MockClient(_answer));
@@ -30,6 +45,18 @@ class FakeLists {
     final body = q.body.isEmpty ? <String, dynamic>{} : jsonDecode(q.body) as Map<String, dynamic>, path = q.url.path, parts = path.split('/');
     asked.add((path, body));
     if (refuse case final r?) return say({'error': r}, 409);
+    if (path == '/v1/login') {
+      final id = q.headers['Authorization']!.split(' ')[1].split('.').first, l = logins.putIfAbsent('${body['kind']}:${body['token']}', () => (player: id, rev: 0, save: null));
+      return say({'player': l.player, 'rev': l.rev, 'save': ?l.save});
+    }
+    if (path == '/v1/save') {
+      final id = q.headers['Authorization']!.split(' ')[1].split('.').first, at = logins.entries.where((e) => e.value.player == id).firstOrNull;
+      if (at == null) return say({'error': 'login'}, 403);
+      final l = at.value, rev = body['rev'] as int? ?? int.parse(q.url.queryParameters['rev']!);
+      if (rev != l.rev) return say({'rev': l.rev, 'save': l.save, if (q.method == 'POST') 'other': true});
+      if (q.method == 'POST') logins[at.key] = (player: id, rev: rev + 1, save: body['save'] as String);
+      return say({'rev': logins[at.key]!.rev});
+    }
     if (q.method == 'GET') {
       if (path == '/v1/run') return runs[q.url.queryParameters['player']] == null ? say({'error': 'run'}, 404) : say({'run': runs[q.url.queryParameters['player']], 'points': 1});
       final g = groups[parts[3]];
@@ -38,6 +65,7 @@ class FakeLists {
     final me = q.headers['Authorization']!.split(' ')[1].split('.').first, who = body['me'] as Map<String, dynamic>, day = body['day'] as int;
     List members(String code) => groups[code]!['members'] as List;
     if (path == '/v1/delete') {
+      logins.removeWhere((_, l) => l.player == me);
       for (final g in groups.keys) {
         members(g).removeWhere((m) => m['id'] == me);
       }

@@ -18,7 +18,8 @@ const apiAddress = String.fromEnvironment('API');
 enum Board { week, month }
 
 /// Why the last question to the server brought nothing.
-enum Trouble { offline, old, full, tooMany, gone, server }
+/// [out]: his login is not known (any more).
+enum Trouble { offline, old, full, tooMany, gone, out, server }
 
 /// One friend in a group, as the server knows him.
 class Friend {
@@ -144,10 +145,12 @@ class Online extends ChangeNotifier {
     store.saveProfile(profile);
   }
 
+  Map<String, dynamic> get _me => {'name': profile.name, 'hero': profile.hero, 'outfit': profile.outfits[profile.hero], 'frame': profile.frame, 'road': profile.road, 'stars': profile.starCount, 'wins': profile.duelsWon};
+
   Map<String, dynamic> _news() => {
         'rules': duelRules,
         'day': today(),
-        'me': {'name': profile.name, 'hero': profile.hero, 'outfit': profile.outfits[profile.hero], 'frame': profile.frame, 'road': profile.road, 'stars': profile.starCount, 'wins': profile.duelsWon},
+        'me': _me,
         'days': [for (final MapEntry(key: day, value: d) in _l.days.entries) if (!d.sent) {'day': day, 'points': d.points, 'run': d.run}],
         if (!_l.monthSent) 'month': {'month': _l.month, 'metres': _l.metres},
       };
@@ -210,13 +213,27 @@ class Online extends ChangeNotifier {
     return j != null;
   }
 
+  /// A question about his login or his saved progress (`cloud.dart`).
+  Future<(Map<String, dynamic>?, Trouble?)> ask(String path, [Map<String, dynamic>? more]) {
+    _name();
+    return _ask(path, more == null ? null : {'rules': duelRules, 'day': today(), 'me': _me, ...more});
+  }
+
+  /// He signed in: from now on this phone speaks for that player.
+  void become(String player) {
+    if (_l.id == player) return;
+    _l.id = player;
+    store.saveProfile(profile);
+    sync(now: true);
+  }
+
   Future<(Map<String, dynamic>?, Trouble?)> _ask(String path, [Map<String, dynamic>? body]) async {
     try {
       final uri = Uri.parse('$address$path'), headers = {if (_l.id.isNotEmpty) 'Authorization': 'Bearer ${_l.id}.${_l.key}'};
       final r = await (body == null ? _http.get(uri, headers: headers) : _http.post(uri, headers: {...headers, 'Content-Type': 'application/json'}, body: jsonEncode(body))).timeout(const Duration(seconds: 12));
       final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
       if (r.statusCode == 200) return (j, null);
-      return (null, switch (j['error']) { 'old' => Trouble.old, 'full' => Trouble.full, 'groups' => Trouble.tooMany, 'group' => Trouble.gone, _ => Trouble.server });
+      return (null, switch (j['error']) { 'old' => Trouble.old, 'full' => Trouble.full, 'groups' => Trouble.tooMany, 'group' => Trouble.gone, 'login' => Trouble.out, _ => Trouble.server });
     } on FormatException {
       return (null, Trouble.server);
     } catch (_) {
@@ -243,9 +260,17 @@ class Online extends ChangeNotifier {
 
   /// Takes everything about him off the server. The next time he joins a group
   /// he is somebody new.
-  Future<bool> forget() async {
+  Future<bool> forget({String? apple}) async {
     if (_l.id.isEmpty) return true;
-    if (!await _send('/v1/delete', {})) return false;
+    if (!await _send('/v1/delete', {'apple': ?apple})) return false;
+    part();
+    return true;
+  }
+
+  /// This phone is nobody again.
+  void part() {
+    groups = [];
+    store.saveLists(null);
     _l.id = _l.key = _l.group = '';
     // a new start sends what he has again
     for (final d in _l.days.values) {
@@ -253,7 +278,7 @@ class Online extends ChangeNotifier {
     }
     _l.monthSent = _l.metres == 0;
     store.saveProfile(profile);
-    return true;
+    notifyListeners();
   }
 
   Future<(GroupCard?, Trouble?)> peek(String code) async {

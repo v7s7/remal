@@ -13,9 +13,11 @@ import '../core/ladder.dart';
 import '../core/levels.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
+import 'cloud.dart';
 import 'online.dart';
 import 'sfx.dart';
 import 'share.dart';
+import 'sign_in.dart';
 import 'store.dart';
 import 'strings.dart';
 
@@ -83,13 +85,19 @@ class Duel {
 
 /// The one object that knows the player's progress and which screen is open.
 class App extends ChangeNotifier {
-  App({required this.store, required this.profile, required this.sfx, DateTime Function()? clock, this.botSkill, this.share = sharePicture, Online Function(App)? online}) : _clock = clock ?? DateTime.now {
+  App({required this.store, required this.profile, required this.sfx, DateTime Function()? clock, this.botSkill, this.share = sharePicture, this.renew, Online Function(App)? online, Cloud Function(App)? cloud}) : _clock = clock ?? DateTime.now {
     this.online = online != null ? online(this) : (apiAddress.isEmpty ? null : Online(profile: profile, store: store, today: () => today));
     this.online?.addListener(notifyListeners);
     sfx.enabled = profile.sound;
     saved = store.loadRun(profile);
     _newDay();
     this.online?.sync();
+    if (this.online case final o?) {
+      final c = cloud != null ? cloud(this) : (waysHere.isEmpty ? null : Cloud(online: o, restart: goOnWith, free: () => sim == null));
+      this.cloud = c?..addListener(notifyListeners);
+    } else {
+      this.cloud = null;
+    }
   }
 
   final Store store;
@@ -105,6 +113,27 @@ class App extends ChangeNotifier {
 
   /// The friends' lists, or null while there is no server for them.
   late final Online? online;
+
+  /// His login and his saved progress, or null where nobody can sign in.
+  late final Cloud? cloud;
+
+  /// The same game with other progress.
+  final App Function(Profile)? renew;
+
+  /// Takes the place of this one, see [goOnWith].
+  App? next;
+
+  /// His progress came from another phone. The run on this one belongs to the
+  /// old progress.
+  void goOnWith(Profile p) {
+    cloud?.dispose();
+    store
+      ..owner = p
+      ..saveProfile(p)
+      ..clearRun();
+    next = renew?.call(p);
+    notifyListeners();
+  }
 
   /// A group that he is asked to join, from a link.
   String? groupInvite;
@@ -152,6 +181,7 @@ class App extends ChangeNotifier {
     if (sim != null) return;
     _newDay();
     online?.sync();
+    cloud?.look();
     notifyListeners();
   }
 
