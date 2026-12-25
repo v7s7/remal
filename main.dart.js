@@ -73798,7 +73798,7 @@ a6=A.a([new A.aN(B.FC,new A.eU(b,a6.cy[b],a6.k2,58,!1,a3),a3),A.mU(a2.gAI(),new 
 if(!p){b=a8.c
 b.toString
 b=""+s.Gm(b)
-a6.push(A.a9(a7.k("Today: "+b,"\u0627\u0644\u064a\u0648\u0645: "+b),a3,!1,B.z,a3,15,600))}if(!n){if(a8.gef()>0)s=a7.k("You passed "+m+"!","\u0633\u0628\u0642\u062a "+m+"!")
+a6.push(A.a9(a7.k("Today: "+b,"\u0627\u0644\u064a\u0648\u0645: "+b),a3,!1,B.z,a3,15,600))}if(!n){if(a8.gef()>0)s=a7.k("You beat "+m+" today!","\u0633\u0628\u0642\u062a "+m+" \u0627\u0644\u064a\u0648\u0645!")
 else{s=a7.hZ(1-a8.gef())
 s=a7.k(s+" to pass "+m,"\u0628\u0627\u0642\u064a "+s+" \u0648\u062a\u0633\u0628\u0642 "+m)}a6.push(A.a9(s,a3,!1,a8.gef()>0?B.ms:B.aL,a3,16,700))}a6=A.a([A.aG(A.ae(a6,B.j,B.i,B.m),1)],f)
 if(!j){a8=A.a([A.at(B.l,A.a9(k.b+"  \xb7  "+a7.k("Week","\u0627\u0644\u0623\u0633\u0628\u0648\u0639"),a3,!0,B.z,a3,17,500),B.q),B.bX],f)
