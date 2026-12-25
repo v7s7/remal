@@ -37,7 +37,8 @@ licence texts are in `tool/sfx/kenney`.
 | `upgrade_weapon` | impactMetal_heavy, drawKnife3 |
 | `upgrade_rate` | knifeSlice, knifeSlice2 |
 
-The bow, the gun and the animals come from free recordings, downloaded on 26
+The bow, the gun and the animals come from free recordings (the bow with a little wood and
+air from Kenney's packs), downloaded on 26
 December 2026 with the owner's yes. Copies are in `tool/sfx/free`:
 
 | Sound | Recording | Licence |

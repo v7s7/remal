@@ -29,10 +29,10 @@ const recipes = {
   mission: [-27, 0, ['bookFlip2', 0, 1], ['bookClose', 0.36, 0.25]],
   pump_back: [-27, 0, ['metalClick', 0, 1, 0.07, 0.24]],
   pump_fwd: [-27, 0, ['metalLatch', 0, 1]],
-  // the string of a real bow, then the air behind the arrow
-  bow_release1: [-24, 0.4, ['archery', 0, 1, 0.124, 0.36], ['archery', 0, 0.7, 0.674, 0.9], ['knifeSlice2', 0.012, 0.4, 0.2, 0.42]],
-  bow_release2: [-24, 0.4, ['archery', 0, 1, 0.674, 0.9], ['knifeSlice2', 0.014, 0.4, 0.2, 0.42, 0.9]],
-  bow_release3: [-24, 0.4, ['archery', 0, 0.9, 0.124, 0.36, 0.86], ['archery', 0, 0.7, 0.674, 0.9, 0.93], ['knifeSlice2', 0.012, 0.38, 0.2, 0.42, 1.1]],
+  // the string of a real bow, the thump of its wood, then the air behind the arrow
+  bow_release1: [-22, 0.4, ['archery', 0, 1, 0.124, 0.36], ['impactPlank_medium_001', 0.002, 0.45, 0, 0.16, 0.76], ['knifeSlice2', 0.014, 0.32, 0.2, 0.42, 0.95]],
+  bow_release2: [-22, 0.4, ['archery', 0, 1, 0.674, 0.9], ['impactPlank_medium_001', 0.002, 0.45, 0, 0.16, 0.72], ['knifeSlice2', 0.014, 0.34, 0.2, 0.42, 0.9]],
+  bow_release3: [-22, 0.4, ['archery', 0, 1, 0.674, 0.9, 0.92], ['impactPlank_medium_001', 0.002, 0.45, 0, 0.16, 0.68], ['knifeSlice2', 0.014, 0.32, 0.2, 0.42, 0.86]],
   // leather and wood under tension
   bow_draw: [-32, 1, ['handleSmallLeather', 0, 1, 0.12, 0.29, 0.55]],
   // a real shot in the open, with its echo from the plain
