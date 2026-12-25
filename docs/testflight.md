@@ -68,3 +68,5 @@ The app is in App Store Connect as «رمال 2» (`com.rimal.rimal2`), since 25
    owner's key has no right to it. The profile ends on 1 March 2027, together with the certificate.
 5. `xcrun altool --upload-app` with the key in the owner's shell. Keys and the team ID stay out of the repo.
 6. The first build of every new version waits for Apple's beta review before the public link gives it out.
+   Only one build of a version can be in that review. A newer one is refused until the first is done or expired. The review
+   notes and the description belong to the app, not to a build: change them in the moment the new build is sent.
