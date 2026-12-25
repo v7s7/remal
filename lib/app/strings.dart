@@ -1,6 +1,7 @@
 import '../core/balance.dart';
 import '../core/gear.dart';
 import '../core/profile.dart';
+import 'online.dart';
 
 /// All text in the game, in English and Arabic.
 class S {
@@ -275,6 +276,7 @@ class S {
   String get chooseTitle => _t('Choose a power', 'اختر قوة');
   String levelUp(int l) => _t('Power level $l', 'مستوى القوة $l');
 
+  String get myPowers => _t('Your powers', 'قواك في هذه الجولة');
   String powerName(Power p) => switch (p) {
         Power.twin => _t('Twin Shot', 'الرمية المزدوجة'),
         Power.pierce => _t('Piercing', 'الاختراق'),
@@ -418,6 +420,59 @@ class S {
   String get duelsWon => _t('Duels won', 'تحديات فزت بها');
   String get daysInRow => _t('Days in a row', 'أيام متتالية');
   String get done => _t('Done', 'تم');
+
+  // ---- the friends' lists ----
+
+  String get week => _t('Week', 'الأسبوع');
+  String get month => _t('Month', 'الشهر');
+  String get dayRoad => _t('Road of the day', 'طريق اليوم');
+  String get dayHow => _t('90 seconds. The same road and weapon for all your friends.', 'دقيقة ونصف. الطريق نفسه والسلاح نفسه لكل ربعك.');
+  String get weekRule => _t('Your best 5 days of the 7 add up', 'تُجمع أفضل 5 أيام من 7');
+  String get monthRule => _t('The farthest you get this month, with your own weapon and upgrades', 'أبعد مسافة لك هذا الشهر، بسلاحك وترقياتك');
+  String get thisMonth => _t('This month', 'هذا الشهر');
+  String tryOf(int n, int all) => _t('Try $n of $all', 'المحاولة $n من $all');
+  String get practice => _t('Practice', 'تدريب');
+  String get noTries => _t('No tries left. A new road tomorrow', 'انتهت محاولات اليوم. غدًا طريق جديد');
+  String tryCounts(int n, int all) => _t('Try $n of $all counts. Leaving or restarting ends it, without points', 'المحاولة $n من $all محسوبة. الخروج أو الإعادة ينهيها بلا نقاط');
+  String todayBest(int n) => _t('Today: $n', 'اليوم: $n');
+  String get myBest => _t('Your best', 'أفضل رقم لك');
+  String walksWith(String name) => _t('Walks beside you: $name', 'يمشي معك: $name');
+  String pass(String score, String name) => _t('$score to pass $name', 'باقي $score وتسبق $name');
+  String passed(String name) => _t('You passed $name!', 'سبقت $name!');
+  String get onTop => _t('You are first. Keep your place!', 'أنت الأول، حافظ على مكانك!');
+  String endsIn(int days) => days == 1 ? _t('Last day!', 'آخر يوم!') : _t('A new list in $days days', 'قائمة جديدة بعد ${count(days, 'يوم', 'يومين', 'أيام', 'يومًا', 'يوم')}');
+  String lastBest(String name, {required bool month}) => month ? _t('First last month: $name', 'الأول في الشهر الماضي: $name') : _t('First last week: $name', 'الأول في الأسبوع الماضي: $name');
+  String get newBestToday => _t('YOUR BEST TODAY!', 'أفضل محاولة اليوم!');
+  String get roadDone => _t('ROAD WALKED', 'أكملت الطريق');
+
+  // One word for a list of friends. When the owner picks another («ديوانية»,
+  // «مجلس», «شلة»), it changes here and nowhere else.
+  String get newGroup => _t('New group', 'مجموعة جديدة');
+  String get groupName => _t('Name of the group', 'اسم المجموعة');
+  String get groupHow => _t('Make a group and send its link. The first three get a medal every week and every month.', 'افتح مجموعة وأرسل رابطها. للثلاثة الأوائل ميدالية كل أسبوع وكل شهر.');
+  String get compete => _t('Compete with friends', 'نافس ربعك');
+  String get invite => _t('Invite', 'ادعُ ربعك');
+  String get aloneHere => _t('Nobody else is here yet. Send the link to your friends.', 'لا أحد معك بعد. أرسل الرابط لربعك.');
+  String get leaveGroup => _t('Leave this group', 'اخرج من المجموعة');
+  String get forgetMe => _t('Delete my data from the lists', 'احذف بياناتي من القوائم');
+  String get sure => _t('Sure? Tap again', 'متأكد؟ اضغط مرة ثانية');
+  String takeOut(String name) => _t('Take $name out', 'أخرج $name');
+  String get create => _t('Create', 'أنشئ');
+  String get goOn => _t('Next', 'التالي');
+  String get back => _t('Back', 'رجوع');
+  String get offline => _t('No connection. Check your internet.', 'لا يوجد اتصال. تأكد من الإنترنت.');
+  String get join => _t('Join', 'انضم');
+  String joinTo(String owner) => owner.isEmpty ? _t('You are invited to a group', 'وصلتك دعوة إلى مجموعة') : _t('$owner invites you to a group', '$owner يدعوك إلى مجموعة');
+  String inIt(int n) => _t(n == 1 ? '1 player' : '$n players', count(n, 'لاعب واحد', 'لاعبان', 'لاعبين', 'لاعبًا', 'لاعب'));
+  String groupMessage(String name) => ar ? 'رمال 2 | ادخل «$name» ونتنافس 🏹\nكل يوم طريق جديد، ونشوف من الأول هالأسبوع:' : 'Rimal 2 | Join "$name" and compete with us 🏹\nA new road every day. Who is first this week?';
+  String trouble(Trouble t) => switch (t) {
+        Trouble.offline => _t('No connection. This is the last list', 'لا يوجد اتصال. هذه آخر قائمة'),
+        Trouble.old => _t('Update the game to compete', 'حدّث اللعبة حتى تنافس'),
+        Trouble.full => _t('This group is full', 'هذه المجموعة مكتملة'),
+        Trouble.tooMany => _t('You are in 5 groups already', 'أنت في 5 مجموعات، وهذا هو الحد'),
+        Trouble.gone => _t('This group does not exist any more', 'هذه المجموعة لم تعد موجودة'),
+        Trouble.server => _t('It did not work. Try again later', 'لم ينجح ذلك. حاول لاحقًا'),
+      };
 
   // ---- the gift ----
 

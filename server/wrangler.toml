@@ -1,0 +1,10 @@
+# Cloudflare Worker with a D1 database. Not online yet: see README.md.
+name = "rimal-lists"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rimal-lists"
+# `wrangler d1 create rimal-lists` prints it
+database_id = "PUT-THE-ID-HERE"

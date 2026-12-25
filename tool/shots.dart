@@ -1,5 +1,5 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, duel, pause, friends)
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/art_data.g.dart';
@@ -9,6 +9,7 @@ import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/duel.dart';
 import 'package:rimal2/core/gear.dart';
 import 'package:rimal2/core/levels.dart';
+import 'package:rimal2/core/ladder.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
@@ -19,6 +20,7 @@ import 'package:rimal2/ui/kit.dart';
 import 'package:rimal2/ui/sheets.dart';
 
 import '../test/support/harness.dart';
+import '../test/support/lists.dart';
 
 const _set = String.fromEnvironment('SET', defaultValue: 'run');
 
@@ -605,6 +607,104 @@ void main() {
   }
 
   // the first minutes of a new player, and the numbers of upgrades, weapons and gear
+  if (_set == 'pause') {
+    for (final lang in ['ar', 'en']) {
+      testWidgets('pause $lang', (t) async {
+        final p = await Player.open(t, setup: (p) => p.lang = lang);
+        await t.tap(find.text(p.app.s.play).last);
+        await p.run(1.2);
+        final sim = p.app.sim!;
+        sim.choose(sim.offer.first);
+        await p.run(0.5);
+        for (final n in [1, 5, Power.values.length]) {
+          for (final (i, w) in Power.values.take(n).indexed) {
+            sim.powers[w] = 1 + i % w.max;
+          }
+          await t.tap(find.bySemanticsLabel(p.app.s.paused).first);
+          await p.run(0.6);
+          await p.shot('pause_${n}_$lang');
+          await t.tap(find.text(p.app.s.resume).last);
+          await p.run(0.4);
+        }
+        await p.close();
+      });
+    }
+  }
+
+  if (_set == 'friends') {
+    for (final (lang, size, safe) in [('ar', const Size(844, 390), const EdgeInsets.fromLTRB(47, 0, 47, 21)), ('en', const Size(667, 375), EdgeInsets.zero), ('ar', const Size(390, 844), EdgeInsets.zero), ('en', const Size(1180, 820), EdgeInsets.zero)]) {
+      final tag = '${lang}_${size.width.round()}';
+      testWidgets('friends $tag', (t) async {
+        final fake = FakeLists(), seed = daySeed(20811), theirs = playDuel(0.9, seed), ar = lang == 'ar';
+        fake.runs['b'] = DuelRun(seed: seed, name: 'x', hero: 3, outfit: 1, picks: theirs.picks, aims: theirs.aims).code;
+        final p = await Player.open(t, bot: 0.8, size: size, safe: safe, online: fake.call, setup: (p) {
+          p.lang = lang;
+          p.earnFrame(1);
+          p.frame = 1;
+          p.grant(hero: 1, outfit: 0);
+          p.reach(12);
+          p.wins[0] = 1;
+        });
+        final home = t.state<HomeScreenState>(find.byType(HomeScreen));
+        Future<void> look(String name) async {
+          await p.run(0.7);
+          await p.shot('friends_${name}_$tag');
+        }
+
+        home.show(SheetKind.friends);
+        await look('empty');
+        await t.tap(find.text(p.app.s.newGroup).last);
+        await look('name');
+        p.app.profile.name = ar ? 'عزيز' : 'Aziz';
+        home.back();
+        await p.run(0.4);
+        fake.group('ABCD23', ar ? 'ربع الجمعة' : 'Friday Friends', [
+          FakeLists.friend('a', ar ? 'عبود' : 'Abood', hero: 2, frame: 2, today: 1510, week: 5230, metres: 1240, medals: [2, 1, 0], last: [1, 2]),
+          FakeLists.friend('b', ar ? 'سعود' : 'Saud', hero: 3, outfit: 1, today: theirs.points, week: 3100, metres: 830, medals: [0, 1, 3], last: [2, 1]),
+          FakeLists.friend('c', ar ? 'بو يوسف' : 'Bu Yousif', hero: 4, frame: 3, week: 2790, metres: 610),
+          FakeLists.friend('d', '', hero: 0, outfit: 2, today: 300, week: 900, metres: 200),
+          FakeLists.friend('e', ar ? 'خالد' : 'Khalid', hero: 1, outfit: 1, week: 0),
+        ]);
+        p.app.openInvite(groupLink('ABCD23'));
+        await look('invite');
+        await t.tap(find.text(p.app.s.join).last);
+        await p.run(1);
+        await look('new');
+        p.app.profile.ladder
+          ..record(20811, 620, 'A' * 40)
+          ..walked(20811, 700);
+        for (var d = 20807; d < 20811; d++) {
+          p.app.profile.ladder.record(d, 500, 'A' * 40);
+        }
+        fake.group('ZZZZ22', ar ? 'العائلة' : 'Family', [FakeLists.friend(p.app.online!.me, 'x')]);
+        await p.app.online!.sync(now: true);
+        await p.app.online!.fetchAhead();
+        await look('week');
+        await t.tap(find.text(p.app.s.month).last);
+        await look('month');
+        await t.tap(find.bySemanticsLabel(p.app.s.settings).last);
+        await look('manage');
+        await t.tap(find.text(p.app.s.duelTitle).last);
+        await look('duel');
+        p.app.playDay(counted: true);
+        await p.run(20, until: () => p.app.sim!.time > 12 && p.app.sim!.phase == Phase.running);
+        await look('run');
+        await t.tap(find.bySemanticsLabel(p.app.s.paused).first);
+        await look('pause');
+        await t.tap(find.text(p.app.s.resume).last);
+        await p.run(150, until: () => p.game.ended);
+        await p.run(5);
+        await look('result');
+        p.app.playDay();
+        await p.run(2);
+        await p.run(150, until: () => p.game.ended);
+        await p.run(5);
+        await look('practice');
+        await p.close();
+      });
+    }
+  }
+
   if (_set == 'duel') {
     for (final lang in ['ar', 'en']) {
       testWidgets('duel $lang', (t) async {
@@ -800,7 +900,7 @@ void main() {
         // one star short of the first prize of the week
         p
           ..lang = 'ar'
-          ..weekId = Profile.weekOf(dayNumber(DateTime(2026, 12, 24)))
+          ..weekId = weekOf(dayNumber(DateTime(2026, 12, 24)))
           ..weekStars = 4;
       });
       await t.tap(find.text(p.app.s.daily).last);

@@ -80,11 +80,24 @@ or month. Many lists make every list weak, so there are two, and medals.
 | Starts again | Sunday | first day of the month |
 | Prize | medal | frame of the month |
 
-- The week is for skill, the month for those who play a lot. The road of the day belongs on the screen of
-  the Daily Challenge, not on a new button.
+**Built and tested on this Mac, not online:** the friends' lists of the week and the month, groups with a
+link (`#g=CODE`), medals, and the server in `server/`. Players see nothing of it until the game is built with the
+address of a server. Country, world and the frame of the month come later.
+
+- The week is for skill, the month for those who play a lot. Both are behind the button «تحدي ربعي»
+  with three tabs: week, month, 1 against 1.
+- A counted try begins when he taps Play. Leaving or restarting uses it and brings no points, and the pause
+  screen says so. Practice on the same road is free and counts nothing.
+- The friend whose points of today are the next to beat walks beside him; when nobody is ahead, he himself in
+  his best try.
+- Medals of friends: the first three, but only places with somebody behind them. Alone there is none, and two
+  players have one.
+- Days go by the phone; the server takes a day until a day after its week ended, and gives the medals then.
+- Nobody signs up. The game makes a number and a secret for itself when he joins his first group. The server
+  knows his chosen name, his look and his points, and he can delete all of it in the game.
 - Views of both: ربعي first, my country, the world. Always the two above and the two below him, with what is
   missing to pass the next one. World: the first ten and his own place.
-- Medals: best 5% gold, next 15% silver, next 30% bronze; the first three while fewer than 20 play. Lists
+- Medals in the lists of country and world: best 5% gold, next 15% silver, next 30% bronze; the first three while fewer than 20 play. Lists
   start again, medals stay in the profile.
 - Countries: average of their best 20 players, from 20 players on. He chooses his country. Names, no flags.
 - Headshots in a row and duels won are records in the profile, not lists. Duels won would be easy to fake

@@ -6,6 +6,7 @@ import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/book.dart';
 import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/daily.dart';
+import 'package:rimal2/core/ladder.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 
@@ -127,9 +128,9 @@ void main() {
     test('weeks begin on Sunday', () {
       expect(dayNumber(DateTime(2025, 12, 21)), sunday);
       expect(DateTime(2025, 12, 21).weekday, DateTime.sunday);
-      expect(Profile.weekOf(sunday), Profile.weekOf(sunday + 6));
-      expect(Profile.weekOf(sunday - 1), Profile.weekOf(sunday) - 1);
-      expect(Profile.weekOf(sunday + 7), Profile.weekOf(sunday) + 1);
+      expect(weekOf(sunday), weekOf(sunday + 6));
+      expect(weekOf(sunday - 1), weekOf(sunday) - 1);
+      expect(weekOf(sunday + 7), weekOf(sunday) + 1);
     });
 
     test('stars add up and a prize is paid when its goal is reached', () {

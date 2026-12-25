@@ -5,11 +5,13 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
 import '../core/balance.dart';
+import '../core/ladder.dart';
 import '../core/levels.dart';
 import '../core/sim.dart';
 import '../game/air.dart';
 import 'collection.dart';
 import 'duel.dart';
+import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
 import 'numbers.dart';
@@ -49,7 +51,7 @@ class HomeScreenState extends State<HomeScreen> {
   /// Closes what is open. Returns false when nothing was.
   bool back() {
     final app = AppScope.of(context);
-    if (app.invite != null || app.oldInvite) {
+    if (app.invite != null || app.oldInvite || app.groupInvite != null) {
       app.closeInvite();
       return true;
     }
@@ -109,7 +111,7 @@ class HomeScreenState extends State<HomeScreen> {
     // the logo takes the room that the panel and the buttons below it leave
     final logo = (size.height - safe.vertical - 14 - 54 - 10 - 240 - 9).clamp(76.0, 165.0);
     return PopScope(
-      canPop: app.invite == null && !app.oldInvite && _sheet == null && _reveal == null && !_collection && !_map,
+      canPop: app.invite == null && !app.oldInvite && app.groupInvite == null && _sheet == null && _reveal == null && !_collection && !_map,
       child: Stack(fit: StackFit.expand, children: [
       const Positioned.fill(child: Pic('bg_home', fit: BoxFit.cover, align: _EveningPainter.align)),
       const Positioned.fill(child: _Evening()),
@@ -137,7 +139,7 @@ class HomeScreenState extends State<HomeScreen> {
         child: Row(children: [
           Expanded(child: _DailyButton(onTap: () => setState(() => _sheet = SheetKind.daily))),
           const SizedBox(width: 9),
-          Expanded(child: _SideButton(pic: 'ic_medal', text: app.s.duel, height: 50, onTap: () => setState(() => _sheet = SheetKind.duel))),
+          Expanded(child: _SideButton(pic: 'ic_medal', text: app.s.duel, height: 50, badge: (app.online?.groups.isNotEmpty ?? false) && p.ladder.triesLeft(app.today) == ladderTries, onTap: () => setState(() => _sheet = app.online == null ? SheetKind.duel : SheetKind.friends))),
         ]),
       ),
       Positioned(left: left + (312 - logo * Logo.shape) / 2, top: safe.top + 5, child: Logo(height: logo)),
@@ -187,6 +189,7 @@ class HomeScreenState extends State<HomeScreen> {
       Positioned(right: right, bottom: safe.bottom + 14, width: 236, child: _PlayColumn(page: page, open: open, onMap: _openMap)),
       Shown(_sheet == null ? null : SideSheet(kind: _sheet!, onClose: () => setState(() => _sheet = null))),
       Shown(app.invite == null && !app.oldInvite ? null : const DuelInvite()),
+      Shown(app.groupInvite == null ? null : GroupInvite(onJoined: () => setState(() => _sheet = SheetKind.friends))),
       Shown(!_collection ? null : Collection(page: widget.page, onLevel: _openMap, onClose: () => setState(() => _collection = false))),
       Shown(!_map ? null : LevelMap(level: _level, onClose: () => setState(() => _map = false))),
       Shown(_reveal == null

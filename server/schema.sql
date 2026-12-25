@@ -1,0 +1,56 @@
+-- The friends' lists. Nothing here says who somebody is: a name he chose
+-- himself, the look of his hero, and his points.
+CREATE TABLE IF NOT EXISTS players (
+  id TEXT PRIMARY KEY,
+  key TEXT NOT NULL,            -- SHA-256 of the secret that stays on his phone
+  name TEXT NOT NULL DEFAULT '',
+  hero INTEGER NOT NULL DEFAULT 0,
+  outfit INTEGER NOT NULL DEFAULT 0,
+  frame INTEGER NOT NULL DEFAULT 0,
+  made INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS groups (
+  code TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  owner TEXT NOT NULL,
+  week INTEGER NOT NULL,        -- the last week and month whose medals are given
+  month INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS members (
+  grp TEXT NOT NULL,
+  player TEXT NOT NULL,
+  joined INTEGER NOT NULL,
+  PRIMARY KEY (grp, player)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS members_player ON members (player);
+
+-- His best counted try on the road of a day, with the run itself.
+CREATE TABLE IF NOT EXISTS days (
+  player TEXT NOT NULL,
+  day INTEGER NOT NULL,
+  points INTEGER NOT NULL,
+  sent INTEGER NOT NULL DEFAULT 1,
+  run TEXT NOT NULL,
+  PRIMARY KEY (player, day)
+) WITHOUT ROWID;
+
+-- His furthest metres on the Endless Road in a month.
+CREATE TABLE IF NOT EXISTS months (
+  player TEXT NOT NULL,
+  month INTEGER NOT NULL,
+  metres INTEGER NOT NULL,
+  PRIMARY KEY (player, month)
+) WITHOUT ROWID;
+
+-- Medals stay when the lists start again.
+CREATE TABLE IF NOT EXISTS medals (
+  grp TEXT NOT NULL,
+  kind TEXT NOT NULL,           -- 'w' for a week, 'm' for a month
+  term INTEGER NOT NULL,
+  player TEXT NOT NULL,
+  place INTEGER NOT NULL,
+  score INTEGER NOT NULL,
+  PRIMARY KEY (grp, kind, term, player)
+) WITHOUT ROWID;
