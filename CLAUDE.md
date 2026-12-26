@@ -54,6 +54,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   enemy step by step into `renders/walk`. After a new painting of an enemy: put the numbers of his legs into `legsOf` in `rig.dart` (`bones` and
   `parts` show them on the picture), then run `SET=measure`, which writes `lib/game/legs.g.dart`.
   `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog`, `CLOSE=true`; `dog` with `TRAIN=0` to `5`) films the real run into `renders/film` (needs ffmpeg).
+- Pictures for the stores: `flutter test tool/store.dart` (`ONLY=iphone|ipad|play`, `LANG=ar|en`), then `renders/store`. Texts, answers and
+  the list of what is open before the release: `docs/stores.md`.
 - Several pictures on one sheet: `node tool/sheets/shotsheet.js name 3 660 home_ar home_en …`.
   `strip.js` does the same for numbered pictures, `contact.js` for `assets/images`. They need
   `npm install` in `tool/art` first.
@@ -326,7 +328,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   connection requests get lost when hundreds start together. When one still fails, the loading
   screen says so and offers "Try again". The bar never stands still for ever.
 - `web/index.html` draws the loading screen (logo and bar) before the game has started, in the
-  same place as `_Loading` in `lib/main.dart`. Change both together.
+  same place as `_Loading` in `lib/main.dart`. The first screen of the iPhone (`LaunchScreen.storyboard`) shows the same logo there too.
+  Change all three together.
 - The win picture replaces the archer in one frame, at the lowest point of a small knee bend,
   as he leaves the ground. A blend showed him with two bows.
 - The dots of the road on the level map leave out the place of the stars under a level.

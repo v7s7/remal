@@ -30,7 +30,7 @@ On a computer set to Arabic, Java writes `classes٢.dex` with an Arabic digit an
 ## Texts
 
 - Name: رمال 2 (Arabic), Rimal 2 (English). A game, free, no ads, no purchases.
-- Description: the beta description in `testflight.md`.
+- Texts, pictures and the wide banner: `stores.md`.
 - Data safety: the lists are optional. Only a player who makes or joins a group, or chooses a country for the lists of
   countries and world, sends his chosen nickname, his character and picture, his scores and stars, and the country he chose
   himself to our own server. Name, picture, stars and country are then seen by other players. It goes over https, is given to
