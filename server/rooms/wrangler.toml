@@ -8,6 +8,12 @@ compatibility_date = "2026-12-01"
 # where new rooms are made (Durable Objects, "location hint"): the players are in the Gulf
 HINT = "me"
 
+# lines opened from one address in a minute (../limits.js). Two friends need two, and a few more when a connection is bad
+[[ratelimits]]
+name = "DOOR"
+namespace_id = "2101"
+simple = { limit = 60, period = 60 }
+
 [[durable_objects.bindings]]
 name = "ROOMS"
 class_name = "TeamRoom"

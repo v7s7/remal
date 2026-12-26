@@ -8,7 +8,7 @@ export const isOn = (env) => env.WORLD === 'on';
 
 /** So many players make a country count, and so many of its best make its number. */
 export const TEAM = 20;
-const TOP = 10, BEST = 3, LAND_DAYS = 30, REPORTS = 3, MINUTE = 60000, DAY = 86400000;
+const TOP = 10, BEST = 3, LAND_DAYS = 30, REPORTS = 3, REPORTS_A_DAY = 5, STEADY_DAYS = 3, STEADY_STARS = 10, MINUTE = 60000, DAY = 86400000;
 
 // ---- how many stars can be true ----
 
@@ -248,13 +248,19 @@ export function draw(lands, week, met) {
 
 // ---- names that somebody reported, and players who leave ----
 
-/** One report for each player and reporter. Three about the same name hide it until the owner has looked. */
+/** Who may take part in hiding a name. To make a player costs nothing, so he has to be here for a few days, and to have
+ *  played. His own phone hides the name at once in any case. */
+const steady = (r, today) => today - r.made >= STEADY_DAYS && r.stars >= STEADY_STARS;
+
+/** One report for each player and reporter. Three about the same name hide it until the owner has looked (names.js). */
 export async function report(db, me, body, today) {
   if (!me.row) refuse(403, 'player');
   if (body.why !== 'name') refuse(400, 'why');
   const p = await db.prepare('SELECT id, name, land, hide FROM players WHERE id = ?').bind(String(body.who ?? '')).first();
   if (!p || p.id === me.id) refuse(404, 'who');
-  if (p.name && p.hide < WAITS) {
+  // some a day and no more: three people together must not empty a whole list
+  const more = async () => (await db.prepare('SELECT COUNT(*) AS n FROM reports WHERE reporter = ? AND day = ? AND who <> ?').bind(me.id, today, p.id).first()).n < REPORTS_A_DAY;
+  if (p.name && p.hide < WAITS && steady(me.row, today) && await more()) {
     await db.prepare(`INSERT INTO reports (who, reporter, name, day) VALUES (?, ?, ?, ?)
       ON CONFLICT (who, reporter) DO UPDATE SET name = excluded.name, day = excluded.day WHERE name <> excluded.name`).bind(p.id, me.id, p.name, today).run();
     const n = await db.prepare('SELECT COUNT(*) AS n FROM reports WHERE who = ? AND name = ?').bind(p.id, p.name).first();

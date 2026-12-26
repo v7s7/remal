@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { handle, weekOf } from './lists.js';
 import { A_DAY, LEVELS, average, draw, mostStars } from './world.js';
 import { LANDS } from './lands.js';
+import { decide, list } from './names.js';
 import { rude } from './words.js';
 import { openD1 } from './d1.js';
 
@@ -415,11 +416,10 @@ test('three reports hide a name until the owner has looked', async () => {
   w.later();
   assert.equal(await seen(people[0]), '');
 
-  const command = (i) => [...readme.slice(readme.indexOf('### Reported names')).matchAll(/^ +npx wrangler .*--command "(.*)"$/gm)][i][1].replaceAll('ID', bad.id);
-  const list = await w.all(command(0));
-  assert.deepEqual([list.length, list[0].id, list[0].name_now, list[0].reported, list[0].reports], [1, bad.id, 'اسم آخر', 'اسم 0', 3]);
+  const waits = await w.all(list);
+  assert.deepEqual([waits.length, waits[0].id, waits[0].name_now, waits[0].reported, waits[0].reports], [1, bad.id, 'اسم آخر', 'اسم 0', 3]);
   // the owner takes it away: this name is gone, another one is seen again
-  for (const q of command(1).split(';')) await w.raw.prepare(q).run();
+  for (const q of decide('away', bad.id).split(';')) await w.raw.prepare(q).run();
   await w.sync(bad);
   w.later();
   assert.equal(await seen(people[0]), '');
@@ -430,7 +430,7 @@ test('three reports hide a name until the owner has looked', async () => {
   // or he keeps it: then no report hides it any more
   for (const p of people.slice(0, 3)) await w.report(p, bad);
   assert.equal(await seen(people[0]), '');
-  for (const q of command(2).split(';')) await w.raw.prepare(q).run();
+  for (const q of decide('fine', bad.id).split(';')) await w.raw.prepare(q).run();
   for (const p of people) await w.report(p, bad);
   w.later();
   assert.deepEqual([await seen(people[0]), await n()], ['بدر', 0]);
@@ -513,7 +513,8 @@ test('signing in takes country, stars and reports along', async () => {
   await w.sync(b);
   b.stars = 75;
   await w.sync(b);
-  await w.report(b, others[0]);
+  // too new for a report that counts: this one is from a time when that was no question
+  await w.raw.prepare('INSERT INTO reports (who, reporter, name, day) VALUES (?, ?, ?, ?)').bind(others[0].id, b.id, others[0].name, w.day).run();
   for (const p of others) await w.report(p, b);
   await login(b, '7');
   assert.equal(b.id, a.id);

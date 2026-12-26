@@ -186,8 +186,15 @@ void main() {
     await t(p, find.text(p.app.s.signOut));
     expect((p.app.cloud!.on, find.text(p.app.s.offline).evaluate().isNotEmpty), (true, true));
     lists.down = false;
+    // nor while the server is busy: he hears when it works again
+    lists.refuse = 'busy';
+    await t(p, find.text(p.app.s.signOut));
+    expect((p.app.cloud!.on, find.text('Many players right now. Try again in a minute').evaluate().isNotEmpty), (true, true));
+    lists.refuse = null;
+    expect(lists.phones.values.single, hasLength(1));
     await t(p, find.text(p.app.s.signOut));
     expect((p.app.cloud!.on, p.app.profile.gold, p.app.profile.ladder.id), (false, 75, ''));
+    expect(lists.phones.values.single, isEmpty, reason: 'nobody gets in with the secret of this phone any more');
     expect((jsonDecode(lists.logins['a:aziz']!.save!) as Map)['gold'], 75);
     await t(p, find.text(p.app.s.signWith(true)));
     expect(p.app.cloud!.on, isTrue);
@@ -198,6 +205,44 @@ void main() {
     expect(lists.asked.last.$2['apple'], 'c', reason: 'Apple hears it too');
     expect((p.app.cloud!.on, p.app.profile.gold), (false, 75));
     expect(find.byType(LoginButton), findsNWidgets(2));
+    await p.close();
+  });
+
+  testWidgets('a lost phone: he signs it out from another one, and it goes on without a login', (w) async {
+    final lists = FakeLists(), p = await Player.open(w, online: lists.call, cloud: lists.keep, setup: (p) => p
+      ..lang = 'en'
+      ..gold = 70);
+    await page(p);
+    await t(p, find.text(p.app.s.signWith(true)));
+    final his = lists.phones.values.single, mine = p.app.profile.ladder.key;
+    his.add('lost');
+    await t(p, find.text(p.app.s.othersOut));
+    expect(lists.phones.values.single, {mine, 'lost'}, reason: 'asks once more');
+    await t(p, find.text(p.app.s.sure));
+    expect(lists.phones.values.single, {mine});
+    expect(p.app.cloud!.on, isTrue);
+    expect(find.text('Done'), findsWidgets);
+    // now it is this one that was signed out
+    lists.phones.values.single.clear();
+    p.app.profile.gold = 80;
+    await p.app.cloud!.look();
+    expect((p.app.cloud!.on, p.app.cloud!.trouble, p.app.profile.gold, p.app.profile.ladder.id), (false, null, 80, ''));
+    expect((jsonDecode(lists.logins['a:aziz']!.save!) as Map)['gold'], 70, reason: 'and it saves nothing there any more');
+    // and when he presses "sign out" just then, he is not made a new player for it
+    await p.app.cloud!.signIn(Way.apple);
+    lists.phones.values.single.clear();
+    p.app.profile.gold = 90;
+    await p.app.cloud!.signOut();
+    expect((p.app.cloud!.on, p.app.profile.ladder.id), (false, ''));
+    await p.close();
+  });
+
+  testWidgets('signing out works with a server from before too', (w) async {
+    final lists = FakeLists()..before = true, p = await Player.open(w, online: lists.call, cloud: lists.keep, setup: (p) => p.lang = 'en');
+    await p.app.cloud!.signIn(Way.google);
+    expect(p.app.cloud!.on, isTrue);
+    await p.app.cloud!.signOut();
+    expect((p.app.cloud!.on, p.app.cloud!.trouble, p.app.profile.ladder.id), (false, null, ''));
     await p.close();
   });
 

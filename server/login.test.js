@@ -11,7 +11,7 @@ const jwk = { ...await crypto.subtle.exportKey('jwk', pair.publicKey), kid: 'k1'
 const env = { APPLE_IDS: 'com.rimal.rimal2', GOOGLE_IDS: 'web.apps,ios.apps', keys: async () => ({ keys: [jwk] }) };
 /** A letter as Apple or Google would sign it. */
 async function letter(kind, sub, more = {}, head = {}) {
-  const say = { iss: kind === 'a' ? 'https://appleid.apple.com' : 'https://accounts.google.com', aud: kind === 'a' ? 'com.rimal.rimal2' : 'web.apps', sub, exp: now / 1000 + 600, ...(kind === 'a' ? { nonce: await sha256(nonce) } : {}), ...more };
+  const say = { iss: kind === 'a' ? 'https://appleid.apple.com' : 'https://accounts.google.com', aud: kind === 'a' ? 'com.rimal.rimal2' : 'web.apps', sub, exp: now / 1000 + 600, nonce: await sha256(nonce), ...more };
   const body = `${b64({ alg: 'RS256', kid: 'k1', ...head })}.${b64(say)}`;
   return `${body}.${Buffer.from(await crypto.subtle.sign(rsa, pair.privateKey, Buffer.from(body))).toString('base64url')}`;
 }

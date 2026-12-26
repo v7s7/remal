@@ -48,6 +48,12 @@ class FakeLists {
   /// The accounts: Apple's or Google's word for him, and what is saved.
   final Map<String, ({String player, int rev, String? save})> logins = {};
 
+  /// The secrets of his phones that are signed in.
+  final Map<String, Set<String>> phones = {};
+
+  /// A server from before `/v1/logout`.
+  bool before = false;
+
   /// Who signs in next; null: he closes the window.
   String? person = 'aziz';
   final List<Way> signed = [];
@@ -75,8 +81,17 @@ class FakeLists {
     final body = q.body.isEmpty ? <String, dynamic>{} : jsonDecode(q.body) as Map<String, dynamic>, path = q.url.path, parts = path.split('/');
     asked.add((path, body));
     if (refuse case final r?) return say({'error': r}, 409);
+    final [who0, secret, ...] = [...?q.headers['Authorization']?.split(' ')[1].split('.'), '', ''];
+    if (phones[who0] case final his? when path != '/v1/login' && !his.contains(secret)) return say({'error': 'login'}, 401);
+    if (path == '/v1/logout') {
+      if (before) return say({'error': 'path'}, 404);
+      if (!logins.values.any((l) => l.player == who0)) return say({'error': 'login'}, 403);
+      body['others'] == true ? phones[who0] = {secret} : phones[who0]?.remove(secret);
+      return say({'out': true});
+    }
     if (path == '/v1/login') {
-      final id = q.headers['Authorization']!.split(' ')[1].split('.').first, l = logins.putIfAbsent('${body['kind']}:${body['token']}', () => (player: id, rev: 0, save: null));
+      final id = who0, l = logins.putIfAbsent('${body['kind']}:${body['token']}', () => (player: id, rev: 0, save: null));
+      (phones[l.player] ??= {}).add(secret);
       return say({'player': l.player, 'rev': l.rev, 'save': ?l.save});
     }
     if (path == '/v1/save') {

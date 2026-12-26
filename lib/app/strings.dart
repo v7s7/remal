@@ -766,6 +766,7 @@ class S {
         Trouble.full => _t('This group is full', 'هذه المجموعة مكتملة'),
         Trouble.tooMany => _t('You are in 5 groups already', 'أنت في 5 مجموعات، وهذا هو الحد'),
         Trouble.gone => _t('This group does not exist any more', 'هذه المجموعة لم تعد موجودة'),
+        Trouble.busy => _t('Many players right now. Try again in a minute', 'اللاعبون كثيرون الآن. حاول بعد دقيقة'),
         Trouble.out || Trouble.server => _t('It did not work. Try again later', 'لم ينجح ذلك. حاول لاحقًا'),
       };
 
@@ -778,6 +779,7 @@ class S {
   String keptWith(bool apple) => _t('Your progress is saved with your ${apple ? 'Apple' : 'Google'} account.', 'تقدمك محفوظ مع حسابك في ${apple ? 'Apple' : 'Google'}.');
   String get moment => _t('One moment…', 'لحظة…');
   String get signOut => _t('Sign out', 'تسجيل الخروج');
+  String get othersOut => _t('Sign out my other phones', 'تسجيل الخروج من هواتفي الأخرى');
   String get deleteAccount => _t('Delete my account and data', 'احذف حسابي وبياناتي');
   String get whichOne => _t('Which progress do you want?', 'أي تقدم تكمل به؟');
   String get hereSaved => _t('On this phone', 'على هذا الهاتف');
