@@ -39,7 +39,7 @@ export async function handle(request, db, now, env = {}) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   const today = Math.floor((now + ZONE) / DAY), url = new URL(request.url), net = netOf(request.headers.get('cf-connecting-ip'));
   try {
-    if (!await may(env.DOOR, net)) busy();
+    if (!may(env.DOOR, net)) busy();
     // the lists of strangers, for who has no country yet: the same for everybody, so a phone may keep them for a minute
     if (url.pathname === '/v1/world' && request.method === 'GET') {
       return answer({ day: today, world: isOn(env) ? await look(db, url.searchParams.get('land'), today, now) : null }, 200, { 'Cache-Control': 'public, max-age=60' });
@@ -59,7 +59,7 @@ async function route(request, url, db, today, env, now, net) {
   if (group && !group[2] && !post) return peek(db, group[1], on);
 
   const me = await player(request, db, env);
-  if (!me.row && !await may(env.NEW, net)) busy();
+  if (!me.row && !may(env.NEW, net)) busy();
   if (path === '/v1/run' && !post) return run(db, me, url.searchParams);
   if (path === '/v1/save' && !post) return saved(db, me, whole(+url.searchParams.get('rev'), 0, 1e9));
   if (!post) refuse(404, 'path');
@@ -122,7 +122,7 @@ async function player(request, db, env) {
   if (!m) refuse(401, 'key');
   const key = await sha256(m[2]);
   // the secret counts too, so that nobody can use up the turns of somebody else
-  if (!await may(env.PACE, `${m[1]}.${key}`)) busy();
+  if (!may(env.PACE, `${m[1]}.${key}`)) busy();
   const row = await db.prepare('SELECT * FROM players WHERE id = ?').bind(m[1]).first();
   // his secret was taken away (logout): the game hears "login" and goes on as a phone that is signed out
   if (row && row.key !== key && !await db.prepare('SELECT 1 AS yes FROM phones WHERE player = ? AND key = ?').bind(m[1], key).first()) refuse(401, 'login');

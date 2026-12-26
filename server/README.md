@@ -13,7 +13,7 @@ Plain JavaScript, nothing to install. The rules are in `docs/online.md`.
 | `d1.js`, `dev.js` | The same server on this computer, with the SQLite of Node (24 or newer). |
 | `crowd.js` | 401 made-up players in 13 countries for the server on this computer, never for a real one. |
 | `../tool/many.dart` | About 180 made-up phones with the real code of the app: twelve days on a bad connection, every list compared each evening (`flutter test tool/many.dart`). |
-| `limits.js` | How often a phone and an address may ask. The numbers are in `wrangler.toml`. |
+| `limits.js` | How often a phone and an address may ask. |
 | `names.js` | Shows the names that are hidden, and keeps them or takes them away. |
 | `backup.mjs` | The weekly copy of the live database on the Mac. |
 | `lists.test.js`, `login.test.js`, `world.test.js`, `safety.test.js` | Its tests. |
@@ -199,7 +199,7 @@ Every answer that brings the groups brings `world` too, because the app reads th
 ## Limits
 
 - In a minute: 40 questions from a phone, 300 from an address, 20 new players from an address (`limits.js`). More hear 429 `busy`
-  with `Retry-After: 60`. Cloudflare counts roughly and in each of its places for itself. `node server/dev.js 8787 limits` counts too.
+  with `Retry-After: 60`. Every running copy of the server counts for itself, in its memory. `node server/dev.js 8787 limits` counts too.
 - A secret that is not known (any more) gets 401 `login`: the game then signs itself out.
 - 30 people in a group, 5 groups a player, 3 better runs a day. A save has at most 12,000 letters.
 - Free plan: 100,000 requests and 5 million rows read a day, 10 ms for one request. Then it answers with
