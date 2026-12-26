@@ -198,7 +198,7 @@ void main() {
   });
 
   test('Quick Hands is not offered when his weapon is already at its highest speed', () {
-    const l = Loadout(rate: maxRateLevel);
+    const l = Loadout(rate: handLevel);
     var without = 0;
     for (var seed = 1; seed < 40; seed++) {
       final s = road(loadout: l, seed: seed);

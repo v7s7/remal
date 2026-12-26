@@ -28,12 +28,16 @@ const trimmed = (hue, sat) => (h, s, l) => {
 // the mountain guard's scarf has the colours of his coat: it is found by its shape,
 // measured from the tip on his chest
 const WRAP = [[0.5, 1], [4.4, -4.6], [5.4, -10], [5.7, -20], [2, -25.5], [-4, -27], [-11, -24.5], [-15, -18], [-12.6, -12.6], [-13.4, -9.5], [-12, -7], [-9.5, -6], [-5, -2.6]];
+// when he cheers he turns his head: a line of its own
+const WRAP_WIN = [[-0.4, 0.3], [2.6, -3.9], [2.9, -6], [2.3, -7.2], [2.2, -10.4], [2.3, -15.6], [2.9, -17.6], [2.4, -20.2], [0, -23], [-2.8, -24.4], [-6.4, -24.9], [-10.4, -24.1], [-13.6, -22], [-15.4, -18.4], [-15.8, -15.2], [-15, -11.8], [-13, -9.8], [-12, -9.6], [-12.7, -8.6], [-13.1, -7.7], [-12.1, -7.1], [-9.1, -5.1], [-6, -2.8], [-2.6, -0.6]];
 const WRAP_TIP = { draw1: [3, -22], draw2: [4.6, -22], draw3: [3, -22], draw4: [4, -22], musket1: [4.5, -17.5], musket2: [5, -17.5], musket3: [2.6, -17.5], win: [0, -18.4] };
 const inside = (x, y, p) => { let on = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) on = !on; return on; };
+// where the captain falls, the far side of his vest is nearly grey: parts of the picture
+const FLAP = { hit: [[[0.591, 0.447], [0.638, 0.415], [0.8, 0.525], [0.795, 0.572], [0.722, 0.576]], [[0.42, 0.2], [0.5, 0.18], [0.59, 0.32], [0.56, 0.335], [0.49, 0.27]]], fall: [[[0.505, 0.48], [0.575, 0.48], [0.575, 0.61], [0.505, 0.61]]], down: [[[0.55, 0.45], [0.67, 0.45], [0.67, 0.9], [0.55, 0.9]]] };
 const CLOTH = {
   falconer: { vest: (h, s, l) => h > 86 && h < 182 && s > 0.18 && l < 0.34 },
-  nokhatha: { vest: (h, s, l) => near(h, 214, 22) && s > 0.2 && l < 0.33, check: (h, s, l) => near(h, 212, 24) && s > 0.2 && l >= 0.33 },
-  guard: { turban: (h, s, l, X, Y, at) => (!X && !Y ? near(h, 320, 55) && s > 0.12 : l > 0.13 && s > 0.08 && at.wrap && inside(X - at.wrap[0], Y - at.wrap[1], WRAP) && !(Y - at.wrap[1] > -10 && h > 33 && h < 60 && s < 0.6) && !at.hands?.some((b) => X > b[0] && X < b[2] && Y > b[1] && Y < b[3])),
+  nokhatha: { vest: (h, s, l, X, Y, at, x, y) => (near(h, 214, 22) && s > 0.2 && l < 0.33) || (near(h, 214, 34) && s > 0.09 && l > 0.08 && l < 0.33 && FLAP[at?.pose]?.some((p) => inside(x, y, p))), check: (h, s, l) => near(h, 212, 24) && s > 0.2 && l >= 0.33 },
+  guard: { turban: (h, s, l, X, Y, at) => (!X && !Y ? near(h, 320, 55) && s > 0.12 : l > 0.13 && s > 0.08 && at.wrap && at.pose === 'win' ? inside(X - at.wrap[0], Y - at.wrap[1], WRAP_WIN) : l > 0.13 && s > 0.08 && at.wrap && inside(X - at.wrap[0], Y - at.wrap[1], WRAP) && !(Y - at.wrap[1] > -10 && h > 33 && h < 60 && s < 0.6) && !at.hands?.some((b) => X > b[0] && X < b[2] && Y > b[1] && Y < b[3])),
     coat: (h, s, l, X, Y) => Y < 41 && (near(h, 22, 16) ? s > 0.16 && l > 0.07 && l < (h > 16 && h < 27 && s < 0.6 ? 0.43 : 0.33) : near(h, 44, 7) && s > 0.2 && l > 0.05 && l < 0.21) },
   knight: { robe: (h, s, l) => near(h, 2, 10) && s > 0.4 && l > 0.1, metal: (h, s, l) => s < 0.2 && l > 0.24 && l < 0.9 },
   hunter: { vest: (h, s, l) => h > 134 && h < 196 && s > 0.2 && l > 0.05 && l < 0.4 },
@@ -66,11 +70,18 @@ const FALLS = {
   fall: { belt: (x, y) => (x > 0.735 && y > 0.3) || strip(0.338, 0.678, 0.448, 0.581, 0.851, 0.014)(x, y), head: (x, y) => x > 0.1 && x < 0.4 && y < 0.385 && !(x < 0.17 && y > 0.35), sash: within(0.36, 0.5, 0.58, 0.82) },
   down: { belt: (x, y) => x > 0.845 || strip(0.538, 0.2, 0.52, 0.72, 0.312, 0.015)(x, y), head: (x, y) => x < 0.3 && y < 0.64 - Math.max(0, x - 0.18) * 3, sash: within(0.46, 0.15, 0.59, 0.78) },
 };
-// [name, what surely belongs to it, the smallest piece that counts, what of it gets the new colour]
+// the band on his ghutra keeps its colour. It is as dark as a line of ink, but much thicker
+const onHead = (at, X, Y, x, y) => (at.unit ? Y < -33 && Math.abs(X) < 14 : FALLS[at.pose].head(x, y)), agal = (light, is = () => true) => ['agal', (h, s, l, X, Y, at, x, y) => l < light && onHead(at, X, Y, x, y) && is(h, s, l), 1, false, 0.55];
+// [name, what surely belongs to it, the smallest piece that counts, what of it gets the new colour,
+// how far around it all has to be the same]
 const AREAS = {
   archer: [
     ['eyes', (h, s, l) => near(h, 0, 12) && s > 0.6 && l < 0.2 && l > 0.05],
+    agal(0.4),
     ['feathers', (h, s, l, X, Y, at, x, y) => h > 25 && l > 0.28 && (ARROWS[at.pose] ? ((b) => x > b[0] && y > b[1] && x < b[2] && y < b[3])(ARROWS[at.pose]) : X < -9.5 && Y < -30.5 && Y > -46), 0.3],
+    // when he is hit: two fingers in front of the robe, and the corner of the vest between strap and belt
+    ['fingers', (h, s, l, X, Y, at, x, y) => at.pose === 'hit' && x > 0.405 && x < 0.464 && y > 0.3 && y < 0.352 && h > 13 && h < 30 && s > 0.42 && l > 0.38, 0.3, false],
+    ['vest', (h, s, l, X, Y, at, x, y) => at.pose === 'hit' && x > 0.488 && x < 0.535 && y > 0.3 && y < 0.356 && h > 7 && h < 26 && s > 0.54 && l > 0.17, 0.2],
     ['robe', (h, s, l, X, Y, at) => Y < 41 && h < 62 && ((h > 29.5 && l > 0.72) || (h > 26 && s < 0.68 && l > 0.62) || (h > 26 && s < 0.5 && l > 0.42)), 3],
     ['skin', (h, s, l, X, Y, at) => h > 14 && h < 29.5 && s > 0.68 && l > 0.52 && l < 0.82 && (!at.unit || box(at, X, Y, 1) || Y > 38), 3],
     // the walking pictures are painted a little paler
@@ -98,7 +109,9 @@ const AREAS = {
   // his vest has a colour of its own, and its trim stays as it is
   falconer: [
     // a palm in shade is as red: where he falls only large pieces count, and never his front hand
-    ['check', (h, s, l, X, Y, at) => X < 14 && !cheer(at, X, Y) && (((h > 330 || h < 22) && s > 0.35 && l > 0.32) || (l > 0.9 && h < 32)), (at) => (at.unit ? 1 : 12)],
+    agal(0.3, (h, s) => s < 0.35 || (h > 24 && h < 330)),
+    // (with a gun held low the shade of his fist is no cloth either)
+    ['check', (h, s, l, X, Y, at) => X < 14 && !cheer(at, X, Y) && !(at.pose === 'musket3' && box(at, X, Y, 1)) && (((h > 330 || h < 22) && s > 0.35 && l > 0.32) || (l > 0.9 && h < 32)), (at) => (at.unit ? 1 : 12)],
     ['skin', (h, s, l, X, Y, at) => h > 20 && h < 38 && s > 0.62 && l > 0.45 && l < 0.86 && (!at.unit || box(at, X, Y, 1) || cheer(at, X, Y)), 3],
     ['robe', (h, s, l) => h > 36 && h < 50 && s > 0.4 && l > 0.5],
     ['leather', (h, s, l) => h > 24 && h < 50 && s < 0.66 && l > 0.12 && l < 0.45],
@@ -120,6 +133,12 @@ function areas(im, hero, at) {
   }
   const around = (i) => [i % w ? i - 1 : -1, i % w < w - 1 ? i + 1 : -1, i - w, i + w].filter((k) => k >= 0 && k < N);
   const least = (a) => (typeof a === 'function' ? a(at) : a ?? 0.8);
+  names.forEach(([, , , , far], n) => { if (!far) return; const r = Math.max(2, Math.round(far / unit)), sum = new Int32Array((w + 1) * (h + 1));
+    for (let y = 0; y < h; y++) for (let x = 0, line = 0; x < w; x++) sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + (line += lab[y * w + x] === n + 1);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (lab[y * w + x] !== n + 1) continue;
+      const a = Math.max(0, x - r), b = Math.min(w, x + r + 1), c = Math.max(0, y - r), e = Math.min(h, y + r + 1);
+      if (sum[e * (w + 1) + b] - sum[c * (w + 1) + b] - sum[e * (w + 1) + a] + sum[c * (w + 1) + a] < (b - a) * (e - c) * 0.94) lab[y * w + x] = 0;
+    } });
   // the soft edge of a line is none of them, and a few pixels alone prove nothing
   const all0 = Uint8Array.from(lab); for (let i = 0; i < N; i++) if (lab[i]) { const x = i % w; let n = 0; for (let y = -2; y <= 2; y++) for (let k = Math.max(-2, -x); k <= Math.min(2, w - 1 - x); k++) if (all0[i + y * w + k] === lab[i]) n++; if (n < 14) lab[i] = 0; }
   const seen = new Uint8Array(N);
@@ -155,7 +174,7 @@ function dress(im, hero, outfit, at) {
     const [name, , , which] = lab?.[i] ? AREAS[hero][lab[i] - 1] : [], own = look[name];
     if (own || which === false) { got[i] = 9; if (own && which !== false && l > 0.1 && (!which || which(h, s, l))) [d[p], d[p + 1], d[p + 2]] = rgb(...own(h, s, l)); continue; }
     if (h > 12 && h < 29.5 && s > 0.4 && at?.hands?.some((b) => X > b[0] && X < b[2] && Y > b[1] && Y < b[3])) { got[i] = 9; continue; } // skin
-    for (let n = 0; n < parts.length; n++) if (parts[n][0](h, s, l, X, Y, at)) { paint(i, n + 1); break; }
+    for (let n = 0; n < parts.length; n++) if (parts[n][0](h, s, l, X, Y, at, (i % im.w) / im.w, i / im.w / im.h)) { paint(i, n + 1); break; }
   }
   // single pixels that were missed would sparkle: they follow their neighbours
   for (let pass = 0; pass < 3; pass++) { const was = Uint8Array.from(got); for (let i = im.w + 1; i < got.length - im.w - 1; i++) {

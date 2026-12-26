@@ -478,7 +478,7 @@ class Profile {
 
   // ---- upgrades ----
 
-  bool maxed(Upgrade u) => u == Upgrade.rate && level(u) >= maxRateLevel;
+  bool maxed(Upgrade u) => level(u) >= maxLevel;
   int cost(Upgrade u) => upgradeCost(level(u));
   bool canBuy(Upgrade u) => !maxed(u) && gold >= cost(u);
 
@@ -820,7 +820,7 @@ class Profile {
     p._rng.state = j['rng'] as int;
     p.gold = j['gold'] as int;
     for (final u in Upgrade.values) {
-      p.levels[u] = (j['levels'] as Map)[u.name] as int? ?? 0;
+      p.levels[u] = ((j['levels'] as Map)[u.name] as int? ?? 0).clamp(0, maxLevel);
     }
     List<T> fill<T>(List<dynamic> l, T zero) => [for (var i = 0; i < eras.length; i++) i < l.length ? l[i] as T : zero];
     p.best = [for (final v in fill<num>(j['best'] as List, 0)) v.toDouble()];

@@ -24,6 +24,8 @@ import 'package:rimal2/core/sim.dart';
 /// dart run tool/balance.dart stars    can the goals of every level be reached, weak or strong?
 /// dart run tool/balance.dart whole    the whole game: how many tries every level takes
 ///                                     (whole free: for players who never buy a gun)
+/// dart run tool/balance.dart endless  the three upgrades up to level 999: what a run on the endless road pays, what a
+///                                     level costs, and the hours of play to come there
 Future<void> main(List<String> args) async {
   final what = args.isEmpty ? 'all' : args.first;
   if (what == 'duel') {
@@ -66,6 +68,10 @@ Future<void> main(List<String> args) async {
       final lines = await Future.wait([for (var n = 0; n < levelsPerWorld; n++) Isolate.run(() => _stars(allLevels[w * levelsPerWorld + n]))]);
       lines.forEach(print);
     }
+    return;
+  }
+  if (what == 'endless') {
+    await _endless();
     return;
   }
   if (what == 'whole') {
@@ -116,7 +122,7 @@ double _health(int arm, int world, bool raw) {
     var h = 0.0, seen = 0.0;
     for (var i = 0; i < runs; i++) {
       final l = allLevels[world * levelsPerWorld + i % levelsPerWorld], level = 4 + (l.index * 0.52).round();
-      final load = Loadout(weapon: level, rate: math.min(maxRateLevel, level), arm: arm, worn: (Profile()..reach(l.index, step: 2)).worn, lent: raw);
+      final load = Loadout(weapon: level, rate: math.min(handLevel, level), arm: arm, worn: (Profile()..reach(l.index, step: 2)).worn, lent: raw);
       final s = runToEnd(Sim.level(l, loadout: load, seed: i * 17 + 3, ease: math.exp(h)), Bot(skill, i * 31 + 5), 1500);
       h += (s.phase == Phase.won ? 1 : -1) * (i < settle ? 0.2 : 0.07);
       if (i >= settle) seen += h;
@@ -124,6 +130,34 @@ double _health(int arm, int world, bool raw) {
     sum += seen / (runs - settle) / 2;
   }
   return sum;
+}
+
+/// Players after the last level, with all three upgrades equally high. Between two
+/// lines the hours are added up with the middle of both.
+Future<void> _endless() async {
+  print('level | metres | seconds | gold of a run | price | runs, minutes for one level | hours so far (three upgrades)');
+  const at = [22, 30, 50, 75, 100, 150, 200, 300, 400, 600, 800, 999];
+  final rows = await Future.wait([for (final n in at) Isolate.run(() => _roadPay(n))]);
+  var hours = 0.0;
+  for (final (i, (metres, seconds, gold)) in rows.indexed) {
+    double minutes(int k) => upgradeCost(at[k]) / rows[k].$3 * rows[k].$2 / 60;
+    if (i > 0) hours += 3 * (at[i] - at[i - 1]) * (minutes(i) + minutes(i - 1)) / 2 / 60;
+    print('${'${at[i]}'.padLeft(5)} | ${metres.round()} | ${seconds.round()} | ${gold.round()} | ${upgradeCost(at[i])} | ${(upgradeCost(at[i]) / gold).toStringAsFixed(1)}, ${minutes(i).toStringAsFixed(1)} | ${hours.toStringAsFixed(0)}');
+  }
+}
+
+(double, double, double) _roadPay(int level) {
+  final p = Profile()..reach(allLevels.length, step: 8);
+  var metres = 0.0, seconds = 0.0, gold = 0.0;
+  const runs = 24;
+  for (var i = 0; i < runs; i++) {
+    final s = runToEnd(Sim(era: eras[0], loadout: Loadout(weapon: level, rate: level, income: level, arm: [9, 11, 12][i % 3], marks: roadMarks.length, worn: p.worn), seed: i * 17 + 3, endless: true), Bot([0.3, 0.7][i % 2], i * 31 + 5), 6000);
+    metres += s.metres / runs;
+    // the clock of a run begins again in every world, the way does not
+    seconds += s.scroll / walkSpeed / runs;
+    gold += s.gold / runs;
+  }
+  return (metres, seconds, gold);
 }
 
 /// New players who spend their gold and material after every run: how many

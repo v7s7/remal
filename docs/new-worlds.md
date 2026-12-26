@@ -99,7 +99,7 @@ Six kinds, one at a time, then a giant and a boss. Each asks for something else.
 | Level | Enemy | What it does | What helps |
 |---|---|---|---|
 | 1 | Machine Fennec | small, quick, never alone | |
-| 2 | Fixer (`mend`) | stands and mends whoever is hurt most, a quarter of its health | a headshot stops him |
+| 2 | Fixer (`mend`) | stands and mends whoever is hurt most, a quarter of its health; after eight times his lamp is empty | a headshot stops him |
 | 3 | Flying Lantern (`carry`) | sets a fennec down in front of him | beaten before, both are gone |
 | 4 | Mirage Gazelle (`mirage`) | two images of light run with it | the real one has a shadow |
 | 5 | Giant Machine Falcon (`swoop`) | dives, then climbs again: the first giant that flies | |

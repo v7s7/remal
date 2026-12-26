@@ -38,11 +38,14 @@ String statName(S s, Stat stat) => switch (stat) {
       Stat.calm => s.calmStat,
     };
 
+/// Thousands with commas, and a million and more in few signs.
+String _whole(double v) => v < 1000000 ? thousands(v.round()) : brief(v.round());
+
 String statText(S s, Stat stat, double v) => switch (stat) {
-      Stat.damage => '${v.round()}',
+      Stat.damage => _whole(v),
       Stat.speed => v.toStringAsFixed(1),
       Stat.head => '×${v.toStringAsFixed(1)}',
-      Stat.gold || Stat.xp => '+${(v * 100).round()}%',
+      Stat.gold || Stat.xp => '+${_whole(v * 100)}%',
       Stat.calm => '−${(v * 100).round()}%',
     };
 
@@ -153,7 +156,7 @@ double _most(Profile p, Stat stat) => [for (final w in weapons) loadoutWith(p, a
 /// "−0.3", or null when it is the same.
 (String, bool better)? _apart(Stat stat, double now, double then) {
   final digits = stat == Stat.speed ? 1 : 0, by = double.parse(then.toStringAsFixed(digits)) - double.parse(now.toStringAsFixed(digits));
-  return by.abs() < 0.05 ? null : ('${by > 0 ? '+' : '−'}${by.abs().toStringAsFixed(digits)}', by > 0);
+  return by.abs() < 0.05 ? null : ('${by > 0 ? '+' : '−'}${digits > 0 ? by.abs().toStringAsFixed(digits) : _whole(by.abs())}', by > 0);
 }
 
 /// What a weapon does, in the two numbers that count: damage and speed, each as a
@@ -214,7 +217,7 @@ class _BigLine extends StatelessWidget {
                       child: stat == Stat.speed
                           ? Words(s.everySecond, size: 13.5, weight: 600, color: Look.brown)
                           : shots > 1
-                              ? Text('$shots × ${(then / shots).round()}', textDirection: TextDirection.ltr, style: rubik(15, weight: 700, color: Look.brown))
+                              ? Text('$shots × ${_whole(then / shots)}', textDirection: TextDirection.ltr, style: rubik(15, weight: 700, color: Look.brown))
                               : const SizedBox(),
                     ),
                   ),

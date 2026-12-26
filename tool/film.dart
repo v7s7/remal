@@ -2,7 +2,7 @@
 //   flutter test tool/film.dart --dart-define=ERA=0 [--dart-define=SEC=8] [--dart-define=SET=cast|boss|play|lose|dog|throw] [--dart-define=CLOSE=true]
 // cast: everybody of a world walks in and is beaten, one after the other. boss:
 // the boss walks and falls. play: a computer player walks the road. lose: he is
-// beaten himself. dog: only the hunter's dog works (TRAIN=0 to 5).
+// beaten himself. RATE=999: the level of his fire rate. dog: only the hunter's dog works (TRAIN=0 to 5).
 // throw: whoever throws stones in this world throws two, and falls.
 // The film goes to renders/film (needs ffmpeg).
 import 'dart:io';
@@ -27,7 +27,7 @@ void main() {
       p.grant(arm: [1, 4, 6, 8, 10, 11, 12][_era], hero: _set == 'dog' && _hero < 0 ? hunter : (_hero < 0 ? [0, 2, 4, 5, 6, 5, 0][_era] : _hero));
       p.trained.fillRange(0, heroes.length, _train);
       p.levels[Upgrade.weapon] = 13 + 4 * _era;
-      p.levels[Upgrade.rate] = 12;
+      p.levels[Upgrade.rate] = const int.fromEnvironment('RATE', defaultValue: handLevel);
       p.reach(_era * levelsPerWorld + 9, step: 4);
     });
     p.app.newRun(seed: 21);

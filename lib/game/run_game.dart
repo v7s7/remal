@@ -537,22 +537,24 @@ class RunGame extends Game {
             app.sfx.play('pump_fwd', volume: 0.6);
           }
         case Ev.shot:
+          // one that follows by a high fire rate is quieter, and his arm hardly feels it
+          final soft = e.value == 3 ? 0.35 : 1.0;
           if (e.value == 2) fx.ring(e.x, e.y, 6, 210, 0.22, const Color(0xFFFFC94A));
           if (_bow) {
             if (e.value == 1) {
               fx.ring(e.x, e.y, 5, 170, 0.2, Machines.pale);
               app.sfx.play('whoosh', volume: 0.5);
             }
-            app.sfx.oneOf('bow_release', 3, volume: 0.75);
+            app.sfx.oneOf('bow_release', 3, volume: 0.75 * math.sqrt(soft));
             fx.release(e.x, e.y, e.angle);
-            _recoil.push(26);
-            _camera.push(14);
+            _recoil.push(26 * soft);
+            _camera.push(14 * soft);
           } else {
-            app.sfx.oneOf('musket_shot', 2, volume: 0.8);
+            app.sfx.oneOf('musket_shot', 2, volume: 0.8 * math.sqrt(soft));
             fx.muzzle(e.x, e.y, e.angle);
             _flashSeed = (_flashSeed + 0.618) % 1;
             _wisps = 0.5;
-            final heavy = sim.arm.damage > 1.4 || sim.arm.pellets > 1 ? 1.25 : 1.0;
+            final heavy = (sim.arm.damage > 1.4 || sim.arm.pellets > 1 ? 1.25 : 1.0) * soft;
             _recoil.push(190 * heavy);
             _rise.push(4.6 * heavy);
             _camera.push(90 * heavy);
