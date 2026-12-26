@@ -414,11 +414,50 @@ void main() {
     await p.close();
   });
 
+  testWidgets('who holds an upgrade buys on, until he lets go, a new bow comes or his gold ends', (t) async {
+    final p = await Player.open(t, setup: (p) => p
+      ..lang = 'en'
+      ..gold = 100000
+      ..levels[Upgrade.weapon] = 7);
+    final q = p.app.profile;
+    var hand = await t.startGesture(t.getCenter(buyButton('Income')));
+    await p.run(0.3);
+    expect(q.level(Upgrade.income), 0, reason: 'a tap counts when he lets go');
+    await p.run(1.5);
+    await hand.up();
+    await p.run(0.1);
+    final n = q.level(Upgrade.income);
+    expect(n, greaterThan(5));
+    await p.run(1);
+    expect(q.level(Upgrade.income), n, reason: 'he let go');
+    // the new bow at level 10 is shown, and nothing more is bought behind it
+    hand = await t.startGesture(t.getCenter(buyButton('Weapon')));
+    await p.run(3);
+    expect(q.level(Upgrade.weapon), 10);
+    await hand.up();
+    await p.run(0.3);
+    expect(await t.binding.handlePopRoute(), isTrue);
+    await p.run(0.5);
+    q.gold = 40;
+    p.app.changed();
+    await p.run(0.2);
+    hand = await t.startGesture(t.getCenter(buyButton('Fire rate')));
+    await p.run(3);
+    await hand.up();
+    await p.run(0.2);
+    expect((q.level(Upgrade.rate), q.gold), (3, 40 - 5 - 8 - 12));
+    await p.close();
+  });
+
+  testWidgets('a large number in few signs is never more than there is', (t) async {
+    expect([for (final n in [0, 99999, 100000, 473999, 999999, 1000000, 7499999, 76960000, 123456789, 1999999999]) brief(n)], ['0', '99,999', '100K', '473K', '999K', '1.00M', '7.49M', '76.9M', '123M', '1.99B']);
+  });
+
   testWidgets('the three quick upgrades: one tap buys, too dear does nothing, the last level has no button', (t) async {
     final p = await Player.open(t, setup: (p) => p
       ..lang = 'en'
       ..gold = 12
-      ..levels[Upgrade.rate] = maxRateLevel);
+      ..levels[Upgrade.rate] = maxLevel);
     final q = p.app.profile;
     expect(find.text('MAX'), findsWidgets);
     await t.tap(buyButton('Income'));
@@ -617,7 +656,7 @@ void main() {
       ..endless = true
       ..dev = true
       ..levels[Upgrade.weapon] = 60
-      ..levels[Upgrade.rate] = maxRateLevel);
+      ..levels[Upgrade.rate] = handLevel);
     p.app.newRun(seed: 9);
     await p.run(0.3);
     final sim = p.app.sim!;
@@ -640,7 +679,7 @@ void main() {
         ..era = era
         ..grant(arm: [0, firstGun, 7, 9, 10, 11, 12][era], hero: [0, falconer, knight, tracker, hunter, tracker, guard][era])
         ..levels[Upgrade.weapon] = level
-        ..levels[Upgrade.rate] = math.min(level, maxRateLevel)
+        ..levels[Upgrade.rate] = math.min(level, handLevel)
         // the last level of the world, with its boss
         ..reach(era * levelsPerWorld + 9, step: level == 0 ? 1 : 6));
       final gold = p.app.profile.gold;
@@ -674,12 +713,21 @@ void main() {
         });
         // the logo, his picture, the three buttons, the quick upgrades, the way into the game and the bar stay clear of
         // each other, also with a run he left halfway
-        for (final halfway in [false, true]) {
+        for (final (halfway, top) in const [(false, false), (true, false), (true, true)]) {
           if (halfway) {
             p.app
               ..saved = Sim.level(allLevels[7], loadout: p.app.profile.loadout(0), seed: 3)
               ..changed();
             await p.run(0.3);
+          }
+          if (top) {
+            p.app.profile
+              ..gold = 98765432
+              ..levels[Upgrade.weapon] = maxLevel - 1
+              ..levels[Upgrade.rate] = 640
+              ..levels[Upgrade.income] = maxLevel - 1;
+            p.app.changed();
+            await p.run(0.8);
           }
           final s = p.app.s;
           final places = [

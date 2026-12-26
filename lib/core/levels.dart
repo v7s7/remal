@@ -62,7 +62,7 @@ double levelTough(int i) {
 /// how many times their health at some levels (counted from 0), evenly in between.
 /// The first ones stay as they are, for a beginner with one of the first bows.
 /// `tool/balance.dart whole` shows who has which weapon where.
-const _ladder = [(0, 1.0), (6, 1.0), (9, 1.3), (14, 1.35), (19, 1.65), (24, 1.9), (59, 2.0), (62, 2.2), (69, 2.3)];
+const _ladder = [(0, 1.0), (6, 1.0), (9, 1.3), (14, 1.35), (19, 1.65), (24, 1.9), (34, 2.05), (59, 2.2), (62, 2.4), (69, 2.5)];
 double _armed(int i) {
   var k = 1;
   while (_ladder[k].$1 < i) {

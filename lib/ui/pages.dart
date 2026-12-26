@@ -319,12 +319,15 @@ class Stronger extends StatelessWidget {
 
 /// Buys something. Grey when his gold does not reach.
 class PriceButton extends StatelessWidget {
-  const PriceButton(this.price, {super.key, required this.onTap, this.text, this.height = 46, this.size = 21, this.label});
+  const PriceButton(this.price, {super.key, required this.onTap, this.text, this.height = 46, this.size = 21, this.label, this.hold = false});
 
   final int price;
   final VoidCallback onTap;
   final String? text, label;
   final double height, size;
+
+  /// He buys on as long as his finger stays on it.
+  final bool hold;
 
   @override
   Widget build(BuildContext context) {
@@ -334,9 +337,10 @@ class PriceButton extends StatelessWidget {
       width: double.infinity,
       colors: Look.green,
       quiet: true,
+      hold: hold,
       label: label,
       onTap: can ? onTap : null,
-      child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [if (text != null) ...[InkWords(text!, size: size), const SizedBox(width: 11)], GoldText(price, size: size)])),
+      child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [if (text != null) ...[InkWords(text!, size: size), const SizedBox(width: 11)], GoldText(price, size: size, short: true)])),
     );
   }
 }

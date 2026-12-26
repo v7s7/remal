@@ -715,7 +715,10 @@ const double rollWalk = 2.5, rollBall = 1.9, rollSpeed = 1.75, rollHurt = 0.2, r
 const double pounceWarn = 0.9, pounceRun = 0.8, pounceLeap = 70, pounceSpeed = 7, pounceEvery = 4.6, pounceNear = 200;
 
 /// Mending: how often, how long he stands with his lamp, how far it shines, and
-/// what it gives back, as a share of the whole health (less for a giant).
+/// what it gives back, as a share of the whole health (less for a giant). After
+/// [mendMost] times his lamp is empty: a few of them mended each other for ever
+/// when a weapon that throws back kept them away.
+const int mendMost = 8;
 const double mendEvery = 3.4, mendWind = 1.0, mendRange = 330, mendShare = 0.25, mendGiant = 0.05, mendNear = 180;
 
 /// Carrying: where the lantern lets go, and how fast the small one falls.
@@ -837,10 +840,37 @@ const double bossXp = 12;
 
 enum Upgrade { weapon, rate, income }
 
-const int maxRateLevel = 12;
-int upgradeCost(int level) => (5 * exact.power(1.55, level)).round();
+/// The three upgrades on Home go on to this level.
+const int maxLevel = 999;
+
+/// Up to [steepLevel] every level costs 55% more than the one before it, which
+/// goes with the 70 levels of the game. After that the price follows what the
+/// Endless Road pays: at every strength a good run buys two or three levels, and all
+/// three at the end are about 390 hours of play. It has three digits that count, so
+/// "1.23M" is all of it.
+/// `dart run tool/balance.dart endless` plays it.
+const int steepLevel = 22;
+const double priceBend = 1.2;
+int upgradeCost(int level) {
+  if (level <= steepLevel) return (5 * exact.power(1.55, level)).round();
+  final price = 5 * exact.power(1.55, steepLevel) * math.pow(level / steepLevel, priceBend);
+  var unit = 1;
+  while (price / unit >= 1000) {
+    unit *= 10;
+  }
+  return (price / unit).round() * unit;
+}
+
 double weaponMul(int level) => 1 + 0.35 * level;
-double rateMul(int level) => 1 + 1.6 * (1 - exact.power(0.84, level));
+
+/// Up to [handLevel] his hand gets faster. After that every level adds
+/// [swiftStep] in more shots, which fly right behind the first one: at most
+/// [swiftShots] for one pull of the trigger, and what is more than that makes each of
+/// them stronger. So shots a second times damage is always what he really does.
+const int handLevel = 12, swiftShots = 3;
+const double swiftStep = 0.01;
+double rateMul(int level) => 1 + 1.6 * (1 - exact.power(0.84, math.min(level, handLevel)));
+double swiftMul(int level) => 1 + swiftStep * math.max(0, level - handLevel);
 double incomeMul(int level) => 1 + 0.3 * level;
 
 // ---- rewards ----

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -475,7 +476,7 @@ class _ButtonPainter extends CustomPainter {
 
 /// A chunky button that sinks when pressed.
 class Chunky extends StatefulWidget {
-  const Chunky({super.key, required this.child, required this.onTap, this.colors = Look.red, this.width, this.height = 48, this.radius = 14, this.label, this.pulse = false, this.pad = const EdgeInsets.symmetric(horizontal: 12), this.quiet = false});
+  const Chunky({super.key, required this.child, required this.onTap, this.colors = Look.red, this.width, this.height = 48, this.radius = 14, this.label, this.pulse = false, this.pad = const EdgeInsets.symmetric(horizontal: 12), this.quiet = false, this.hold = false});
 
   final Widget child;
   final VoidCallback? onTap;
@@ -493,6 +494,9 @@ class Chunky extends StatefulWidget {
   /// Makes no tap sound (it has its own).
   final bool quiet;
 
+  /// Goes on, faster and faster, as long as the finger stays on it.
+  final bool hold;
+
   @override
   State<Chunky> createState() => _ChunkyState();
 }
@@ -501,10 +505,32 @@ class _ChunkyState extends State<Chunky> with SingleTickerProviderStateMixin {
   late final AnimationController _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
   bool _down = false;
 
+  /// The next time it goes by itself, and how often it did under this finger.
+  Timer? _next;
+  int _times = 0;
+
   @override
   void initState() {
     super.initState();
     if (widget.pulse) _glow.repeat(reverse: true);
+  }
+
+  void _press() {
+    _set(true);
+    _times = 0;
+    if (widget.hold) _next = Timer(const Duration(milliseconds: 420), _again);
+  }
+
+  void _again() {
+    if (!mounted || !_down || widget.onTap == null) return;
+    _times++;
+    widget.onTap!();
+    _next = Timer(Duration(milliseconds: math.max(70, 190 - 12 * _times)), _again);
+  }
+
+  void _leave() {
+    _next?.cancel();
+    _set(false);
   }
 
   @override
@@ -516,6 +542,7 @@ class _ChunkyState extends State<Chunky> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _next?.cancel();
     _glow.dispose();
     super.dispose();
   }
@@ -532,11 +559,13 @@ class _ChunkyState extends State<Chunky> with SingleTickerProviderStateMixin {
       label: widget.label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: on ? (_) => _set(true) : null,
-        onTapCancel: on ? () => _set(false) : null,
-        onTapUp: on ? (_) => _set(false) : null,
+        onTapDown: on ? (_) => _press() : null,
+        onTapCancel: on || widget.hold ? _leave : null,
+        onTapUp: on || widget.hold ? (_) => _leave() : null,
         onTap: on
             ? () {
+                // the finger that held it only lets go now
+                if (_times > 0) return;
                 final app = AppScope.of(context);
                 if (!widget.quiet) app.tap();
                 app.buzz(0);
@@ -682,12 +711,15 @@ class _SignPainter extends CustomPainter {
 
 /// A coin and a number.
 class GoldText extends StatelessWidget {
-  const GoldText(this.amount, {super.key, this.size = 20, this.color = Look.cream, this.plus = false});
+  const GoldText(this.amount, {super.key, this.size = 20, this.color = Look.cream, this.plus = false, this.short = false});
 
   final int amount;
   final double size;
   final Color color;
   final bool plus;
+
+  /// A price on a small button. From ten million on every amount is short.
+  final bool short;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -696,7 +728,7 @@ class GoldText extends StatelessWidget {
         children: [
           Pic('ic_coin', width: size * 1.05, height: size * 1.05),
           SizedBox(width: size * 0.22),
-          InkWords('${plus ? '+' : ''}${thousands(amount)}', size: size, color: color),
+          InkWords('${plus ? '+' : ''}${short || amount >= 10000000 ? brief(amount) : thousands(amount)}', size: size, color: color),
         ],
       );
 }
@@ -743,6 +775,15 @@ class CountingGold extends StatelessWidget {
         curve: Curves.easeOutCubic,
         builder: (context, v, _) => GoldText(v, size: size),
       );
+}
+
+/// A large number in few signs, with three digits that count: "473K", "7.52M". It
+/// is always rounded down, so it never promises more than there is.
+String brief(int n) {
+  if (n < 100000) return thousands(n);
+  final (unit, sign) = n >= 1000000000 ? (1000000000, 'B') : (n >= 1000000 ? (1000000, 'M') : (1000, 'K'));
+  final digits = n >= unit * 100 ? 0 : (n >= unit * 10 ? 1 : 2), scale = const [1, 10, 100][digits];
+  return '${(n ~/ (unit ~/ scale) / scale).toStringAsFixed(digits)}$sign';
 }
 
 String thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');

@@ -163,7 +163,8 @@ class Enemy {
     return t > 0 && t < 1 ? t : 0;
   }
 
-  /// 0-1 while he stands and mends another machine.
+  /// How often he has mended another machine, and 0-1 while he stands and does it.
+  int mended = 0;
   double get mending => def.trick == Trick.mend && act < mendWind ? 1 - act / mendWind : 0;
 
   /// It still carries a small one.
@@ -211,6 +212,7 @@ class Enemy {
         if (hound) 'hd': true,
         if (marked > 0) 'mk': marked,
         if (known) 'k': true,
+        if (mended > 0) 'md': mended,
         if (strong) 'big': true,
         if (angry) 'an': true,
         if (fake) 'of': of,
@@ -230,6 +232,7 @@ class Enemy {
     ..hound = j['hd'] as bool? ?? false
     ..marked = _d(j['mk'] ?? 0)
     ..known = j['k'] as bool? ?? false
+    ..mended = j['md'] as int? ?? 0
     ..strong = j['big'] as bool? ?? false
     ..angry = j['an'] as bool? ?? false
     ..of = j['of'] as int? ?? 0;
@@ -238,7 +241,7 @@ class Enemy {
 double _d(Object? v) => (v as num).toDouble();
 
 class Shot {
-  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false, this.bounce = 0, this.light = false, this.hammer = false}) : power = light ? rayPower : 1;
+  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false, this.bounce = 0, this.light = false, this.hammer = false, double strength = 1}) : power = (light ? rayPower : 1) * strength;
 
   double x, y, vx, vy;
   int pierce;
@@ -425,8 +428,17 @@ class Loadout {
   /// Seconds from one visit of his falcon or net to the next, and how long his dog rests.
   double get helpEvery => switch (helper) { Helper.net => netEvery - (knows(Lesson.ready) ? netSooner : 0), Helper.hound => houndEvery - (knows(Lesson.rest) ? restLess : 0), _ => falconEvery - (knows(Lesson.sooner) ? falconSooner : 0) };
 
-  /// Shots a second. [quick] is the level of Quick Hands in the run.
-  double fireRate([int quick = 0]) => math.min(weapons[arm].cap, weapons[arm].rate * rateMul(rate) * (1 + worn.rate) * (1 + 0.18 * quick)) * (_is(guard) ? guardRate : 1);
+  /// Shots a second, with those that follow the first one. [quick] is the level of Quick Hands in the run.
+  double fireRate([int quick = 0]) => handRate(quick) * swift;
+
+  /// How many shots he gets for one pull of the trigger, on average: from the fire-rate
+  /// levels after [handLevel], and from what his levels and his gear give above the highest
+  /// speed of the weapon. So no level is ever paid for nothing. Not where everybody gets the same.
+  double get swift => _ladder ? swiftMul(rate) * math.max(1, _hand / weapons[arm].cap) : 1;
+
+  /// How often his hand shoots in a second.
+  double handRate([int quick = 0]) => math.min(weapons[arm].cap, _hand * (1 + 0.18 * quick)) * (_is(guard) ? guardRate : 1);
+  double get _hand => weapons[arm].rate * rateMul(rate) * (1 + worn.rate);
 
   /// What a headshot multiplies the damage by. [marksman] is the level of that power.
   double headMul([int marksman = 0]) => 2 + 0.5 * marksman + weapons[arm].head + worn.head + (_is(knight) ? knightHead : 0);
@@ -558,7 +570,7 @@ class Sim {
 
   /// Whether one more step of Quick Hands still makes him faster. Every weapon has a
   /// highest speed, and a card without any use is no choice.
-  bool get _quicker => loadout.fireRate(power(Power.quick) + 1) > loadout.fireRate(power(Power.quick)) * 1.05;
+  bool get _quicker => loadout.handRate(power(Power.quick) + 1) > loadout.handRate(power(Power.quick)) * 1.05;
 
   /// The combos that this power would bring now.
   List<Combo> brings(Power p) => [for (final c in Combo.values) if (c.has(p) && !duel && power(p) == 0 && power(c.other(p)) > 0) c];
@@ -572,7 +584,7 @@ class Sim {
   int get metres => scroll ~/ unitsPerMetre;
   WeaponDef get arm => weapons[loadout.arm];
   double get damage => loadout.damage;
-  double get fireRate => loadout.fireRate(power(Power.quick));
+  double get fireRate => loadout.handRate(power(Power.quick));
   double get goldMul => loadout.goldMul(power(Power.trade));
   double get streakMul => math.min(2, 1 + 0.1 * streak);
   Enemy? get boss {
@@ -749,8 +761,8 @@ class Sim {
     }
     if (_again > 0 && (_againIn -= dt) <= 0) {
       _again--;
-      _againIn += burstGap;
-      _fire(more: true);
+      _againIn += _gap;
+      _fire(more: true, extra: ++_sent >= arm.burst);
     }
     reload += fireRate * dt;
     bool passed(double t) => before < t && reload >= t;
@@ -776,18 +788,26 @@ class Sim {
   /// Shots and headshots, for the combos that count them.
   int _blows = 0, _heads = 0;
 
-  /// Shots of the double barrel that still follow the first one.
-  int _again = 0;
-  double _againIn = 0;
+  /// Shots that still follow the first one: the double barrel's, then those of a
+  /// high fire rate ([Loadout.swift]). [_owed] is the part of one that waits for the next pull.
+  int _again = 0, _sent = 0;
+  double _againIn = 0, _gap = burstGap, _owed = 0;
 
   /// How many arrows or bullets fly when he shoots once, and with so many [more] steps of Twin Shot.
   int volley([int more = 0]) => (1 + power(Power.twin) + more) * arm.pellets * arm.burst;
 
-  void _fire({bool more = false}) {
-    sinceShot = 0;
-    if (!more && arm.burst > 1) {
-      _again = arm.burst - 1;
-      _againIn = burstGap;
+  void _fire({bool more = false, bool extra = false}) {
+    // his hand is only busy with the shots of the weapon itself
+    if (!extra) sinceShot = 0;
+    final swift = loadout.swift, sent = math.min(swift, swiftShots.toDouble());
+    if (!more) {
+      _owed += sent - 1;
+      final extras = (_owed + 1e-9).floor();
+      _owed -= extras;
+      _again = arm.burst * (1 + extras) - 1;
+      _sent = 0;
+      // all of them are out before the next pull
+      _againIn = _gap = extras == 0 ? burstGap : math.min(burstGap, 0.8 / fireRate / (_again + 1));
     }
     if (duel) {
       final t = tape, n = aims.length, step = t == null || t.isEmpty ? aimStep(aim) : t[math.min(n, t.length - 1)];
@@ -804,10 +824,10 @@ class Sim {
       final mid = aim + (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * fan;
       for (var k = 0; k < w.pellets; k++) {
         final a = mid + (k == 0 ? 0 : (k.isOdd ? 1 : -1) * ((k + 1) ~/ 2) * pelletSpread);
-        shots.add(Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + power(Power.pierce), side: k > 0, bounce: w.bounce, light: light, hammer: blow));
+        shots.add(Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + power(Power.pierce), side: k > 0, bounce: w.bounce, light: light, hammer: blow, strength: swift / sent));
       }
     }
-    events.add(SimEvent(Ev.shot, x: x, y: y, angle: aim, value: light ? 1 : (blow ? 2 : 0)));
+    events.add(SimEvent(Ev.shot, x: x, y: y, angle: aim, value: light ? 1 : (blow ? 2 : (extra ? 3 : 0))));
   }
 
   // ---- enemies ----
@@ -1154,11 +1174,13 @@ class Sim {
           e.act = mendEvery;
           final to = mends(e);
           if (to == null) return 0;
+          e.mended++;
           to.hp = math.min(to.maxHp, to.hp + to.maxHp * (to.def.scale > 1 ? mendGiant : mendShare));
           events.add(SimEvent(Ev.mend, x: to.x, y: enemyBase(to) + to.def.h * 0.6, id: e.def.id, foe: to));
           return 0;
         }
-        // he only stops when somebody needs him
+        // he only stops when somebody needs him, and while his lamp has light
+        if (e.mended >= mendMost) return 1;
         e.act = math.max(mendWind, e.act - dt);
         if (e.act > mendWind || e.front < heroX + mendNear || mends(e) == null) return 1;
         e.act = mendWind - dt;

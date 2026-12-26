@@ -193,7 +193,7 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                   ] else ...[
                     Pic(switch (goal) { Upgrade.weapon => 'ic_weapon', Upgrade.rate => 'ic_rate', Upgrade.income => 'ic_gold' }, width: 28, height: 28),
                     const SizedBox(width: 9),
-                    Flexible(child: Words(missing == 0 ? s.canAfford(goal, level) : s.moreGold(missing, goal, level), size: 16, weight: 600)),
+                    Flexible(child: Words(missing == 0 ? s.canAfford(goal, level) : s.moreGold(brief(missing), goal, level), size: 16, weight: 600)),
                   ],
                 ]),
               ),

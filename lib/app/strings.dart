@@ -547,7 +547,7 @@ class S {
   String metresShort(int m) => _t('Only ${metres(m)} short of your best!', 'كنت على بُعد ${metres(m)} فقط من أفضل نتيجة!');
   String bossLeft(String id, int p) => _t('The ${enemyName(id)} had only $p% health left!', 'لم يبقَ لدى ${enemyName(id)} سوى $p% من صحته!');
   String canAfford(Upgrade u, int l) => _t('You can afford ${upgradeName(u)} Lv $l now!', 'يمكنك الآن شراء ${upgradeName(u)} مستوى $l!');
-  String moreGold(int n, Upgrade u, int l) => _t('Only $n more gold for ${upgradeName(u)} Lv $l', 'ينقصك $n من الذهب لشراء ${upgradeName(u)} مستوى $l');
+  String moreGold(String n, Upgrade u, int l) => _t('Only $n more gold for ${upgradeName(u)} Lv $l', 'ينقصك $n من الذهب لشراء ${upgradeName(u)} مستوى $l');
   String get missionDone => _t('Mission complete!', 'اكتملت المهمة!');
 
   String mission(MissionKind k, int n) => switch (k) {

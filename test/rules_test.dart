@@ -72,12 +72,12 @@ void main() {
     test('every fire-rate level and Quick Hands still helps at the top', () {
       for (final era in [0, 1, 2]) {
         var last = 0.0;
-        for (var l = 0; l <= maxRateLevel; l++) {
+        for (var l = 0; l <= handLevel; l++) {
           final r = plain(era: era, loadout: Loadout(rate: l)).fireRate;
           expect(r, greaterThan(last));
           last = r;
         }
-        final s = plain(era: era, loadout: const Loadout(rate: maxRateLevel));
+        final s = plain(era: era, loadout: const Loadout(rate: handLevel));
         s.powers[Power.quick] = 1;
         expect(s.fireRate, greaterThan(last));
       }
@@ -786,6 +786,23 @@ void main() {
       expect(f.x, lessThan(from - 10));
     });
 
+    test('fixers cannot mend each other for ever', () {
+      final s = plain(era: 6), a = put(s, 'fixer', 640, hp: 1e6), b = put(s, 'fixer', 700, hp: 1e6);
+      s.aim = aimMax;
+      var times = 0;
+      for (var i = 0; i < 60 * 120; i++) {
+        // a weapon that throws back keeps them where they are, and always a little hurt
+        a.x = 640;
+        b.x = 700;
+        a.hp = b.hp = 5e5;
+        s.events.clear();
+        s.step(1 / 60);
+        times += s.events.where((e) => e.type == Ev.mend).length;
+      }
+      expect((times, a.mended, b.mended), (2 * mendMost, mendMost, mendMost));
+      expect(Enemy.fromJson(a.toJson()).mended, mendMost);
+    });
+
     test('a lantern sets its fennec down; beaten before, both are gone', () {
       final s = plain(era: 6), e = put(s, 'lantern', carryTo + 12)..alt = 120;
       s.aim = aimMax;
@@ -1016,10 +1033,68 @@ void main() {
       expect([for (var i = 0; i < 4; i++) upgradeCost(i)], [5, 8, 12, 19]);
       final looks = [for (var i = 0; i < 16; i++) p.buy(Upgrade.weapon)];
       expect({for (var i = 0; i < 16; i++) if (looks[i] != null) i + 1: looks[i]}, {5: 1, 10: 2, 15: 3});
-      for (var i = 0; i < 20; i++) {
-        p.buy(Upgrade.rate);
+    });
+
+    test('the three upgrades go on to level 999, for prices that rise and stay within reach', () {
+      final prices = [for (var i = 0; i < maxLevel; i++) upgradeCost(i)];
+      for (var i = 1; i < maxLevel; i++) {
+        // (around a million two in a row can be the same, with three digits that count)
+        expect(prices[i], i <= 100 ? greaterThan(prices[i - 1]) : greaterThanOrEqualTo(prices[i - 1]), reason: 'level $i');
+        // steep as it always was at first, gentle later
+        expect(prices[i] / prices[i - 1], lessThan(i <= steepLevel ? 1.61 : 1.07), reason: 'level $i');
       }
-      expect(p.level(Upgrade.rate), 12);
+      expect([prices[steepLevel], prices[100], prices.last], [76960, 474000, 7490000], reason: 'After a change play it: tool/balance.dart endless.');
+      final p = Profile()..gold = 1 << 50;
+      for (final u in Upgrade.values) {
+        for (var i = 0; i < maxLevel; i++) {
+          expect(p.canBuy(u), isTrue);
+          p.buy(u);
+        }
+        expect([p.level(u), p.maxed(u), p.canBuy(u)], [maxLevel, true, false]);
+      }
+      final again = Profile.fromJson((jsonDecode(jsonEncode(p.toJson())) as Map).cast<String, dynamic>());
+      expect([for (final u in Upgrade.values) again.level(u)], [maxLevel, maxLevel, maxLevel]);
+    });
+
+    test('no level of the fire rate is paid for nothing, with every weapon and all gear', () {
+      for (final step in [0, 3, 8]) {
+        final p = Profile();
+        if (step > 0) p.reach(allLevels.length, step: step);
+        final worn = p.worn;
+        for (final w in weapons) {
+          var last = 0.0;
+          for (var l = 0; l <= maxLevel; l++) {
+            final r = Loadout(rate: l, arm: w.id, worn: worn).fireRate();
+            expect(r, greaterThan(last * 1.0005), reason: 'weapon ${w.id}, gear $step, level $l');
+            last = r;
+          }
+        }
+      }
+    });
+
+    test('shots a second times damage is what really flies, at every fire rate', () {
+      for (final w in weapons.where((w) => w.ray == 0)) {
+        for (final level in [0, 12, 40, 150, 400, maxLevel]) {
+          final l = Loadout(rate: level, arm: w.id), s = plain(loadout: l);
+          final seen = <Shot>{};
+          var most = 0;
+          for (var i = 0; i < 120 * 60; i++) {
+            s.foes.clear();
+            s.step(1 / 120);
+            seen.addAll(s.shots);
+            most = math.max(most, s.shots.length);
+          }
+          final sum = seen.fold(0.0, (a, b) => a + b.power) / s.volley();
+          expect(sum / 60, closeTo(l.fireRate(), l.fireRate() * 0.04 + 0.05), reason: 'weapon ${w.id}, level $level');
+          expect(most, lessThan(60), reason: 'slow phones draw all of them');
+        }
+      }
+    });
+
+    test('the high fire rate counts for him alone, not where everybody gets the same', () {
+      expect(const Loadout(rate: 100).swift, closeTo(1 + 88 * swiftStep, 1e-9));
+      expect(const Loadout(rate: 100, fair: true).swift, 1);
+      expect(const Loadout(rate: 100, lent: true).swift, 1);
     });
 
     test('buying: the price is paid once, and nothing can be used before it is his', () {

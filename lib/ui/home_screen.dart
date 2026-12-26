@@ -109,7 +109,8 @@ class HomeScreenState extends State<HomeScreen> {
 
   void _buy(App app, Upgrade u) {
     final p = app.profile;
-    if (!p.canBuy(u)) return;
+    // he may still hold the button when a new weapon is shown
+    if (_reveal != null || !p.canBuy(u)) return;
     final weapon = p.buy(u);
     app.sfx.play(switch (u) { Upgrade.weapon => 'upgrade_weapon', Upgrade.rate => 'upgrade_rate', Upgrade.income => 'upgrade_income' });
     app.buzz(weapon == null ? 1 : 3);
@@ -463,7 +464,7 @@ class _Upgrades extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 6),
-          SizedBox(width: 84, child: max ? Center(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.max, size: 19, color: Look.gold))) : PriceButton(p.cost(u), height: 45, size: 19, label: s.upgradeName(u), onTap: () => onBuy(u))),
+          SizedBox(width: 84, child: max ? Center(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.max, size: 19, color: Look.gold))) : PriceButton(p.cost(u), height: 45, size: 19, label: s.upgradeName(u), hold: true, onTap: () => onBuy(u))),
         ]),
       );
     }

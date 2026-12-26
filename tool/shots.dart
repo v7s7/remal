@@ -309,6 +309,13 @@ void main() {
             ..grant(hero: 1, outfit: 1)
             ..grant(arm: 5)
             ..grant(arm: 3);
+          // with --dart-define=TOP=true near the last level of the three upgrades
+          if (!const bool.fromEnvironment('TOP')) return;
+          p
+            ..gold = 98765432
+            ..levels[Upgrade.weapon] = maxLevel - 1
+            ..levels[Upgrade.rate] = 640
+            ..levels[Upgrade.income] = maxLevel - 1;
         });
         final home = t.state<HomeScreenState>(find.byType(HomeScreen)), s = p.app.s;
         Future<void> look(String what) async {
@@ -1265,8 +1272,8 @@ void main() {
     }
   }
 
-  // Home with the three quick upgrades: a new player who cannot pay yet, and one with large numbers, everything at the
-  // top and a run he left halfway
+  // Home with the three quick upgrades: a new player who cannot pay yet, one with large numbers and a run he left
+  // halfway, and one near the last level of all three
   if (_set == 'quick') {
     for (final (name, size, safe) in const [
       ('tiny', Size(568, 320), EdgeInsets.zero), ('small', Size(667, 375), EdgeInsets.zero), ('notch', Size(932, 430), EdgeInsets.fromLTRB(59, 0, 59, 21)), //
@@ -1274,19 +1281,20 @@ void main() {
     ]) {
       for (final lang in ['ar', 'en']) {
         testWidgets('quick $name $lang', (t) async {
-          for (final far in [false, true]) {
+          for (final (i, name0) in ['new', 'far', 'top'].indexed) {
+            final far = i > 0;
             final p = await Player.open(t, size: size, safe: safe, setup: (p) {
               p.lang = lang;
               if (!far) return;
               p
                 ..reach(37, step: 3)
-                ..gold = 1234567
+                ..gold = i == 2 ? 98765432 : 1234567
                 ..name = lang == 'ar' ? 'عبدالرحمن ١٢' : 'Abdulrahman1'
                 ..land = 'bh'
-                ..levels[Upgrade.weapon] = 22
-                ..levels[Upgrade.rate] = maxRateLevel
-                ..levels[Upgrade.income] = 14
-                ..grant(arm: 9, face: 15);
+                ..levels[Upgrade.weapon] = i == 2 ? 998 : 22
+                ..levels[Upgrade.rate] = i == 2 ? 640 : 19
+                ..levels[Upgrade.income] = i == 2 ? maxLevel : 14
+                ..grant(arm: i == 2 ? 11 : 9, face: 15);
             });
             if (far) {
               p.app
@@ -1294,7 +1302,7 @@ void main() {
                 ..changed();
               await p.run(0.3);
             }
-            await p.shot('quick_${name}_${far ? 'far' : 'new'}_$lang');
+            await p.shot('quick_${name}_${name0}_$lang');
             await p.close();
           }
         });

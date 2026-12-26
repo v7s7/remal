@@ -197,7 +197,7 @@ class _DevTools extends StatelessWidget {
                 colors: Look.amber,
                 onTap: () {
                   p.levels[Upgrade.weapon] = 15;
-                  p.levels[Upgrade.rate] = maxRateLevel;
+                  p.levels[Upgrade.rate] = handLevel;
                   p.levels[Upgrade.income] = 10;
                   final arm = p.arm, hero = p.hero, outfit = p.outfits[hero];
                   for (var i = 0; i < weapons.length; i++) {
