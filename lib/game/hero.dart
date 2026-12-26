@@ -112,23 +112,23 @@ class HeroPainter {
     c.restore();
   }
 
-  /// Weapon raised over his head.
-  void win(Canvas c) {
+  /// He holds his weapon up in his fist, across his arm and high over his head. It lies behind him, so his fingers close
+  /// around it, and neither his arm nor his face is ever covered.
+  void win(Canvas c, {double tilt = 0}) {
     c.save();
     c.translate(0, -waistY);
-    _part(c, 'win');
     final h = heroHands['${_id}_win']!;
     c.save();
     c.translate(h[0], h[1]);
     if (arm.isBow) {
-      c.rotate(0.30);
+      c.rotate(-1.72 + tilt);
       _bow(c, 0, 0);
     } else {
-      c.rotate(-1.15);
+      c.rotate(-0.42 + tilt);
       _gun(c, grip: 0.40);
     }
     c.restore();
-    _hand(c, 'win', 'win', front: true);
+    _part(c, 'win');
     c.restore();
   }
 

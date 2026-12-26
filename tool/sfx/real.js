@@ -40,7 +40,11 @@ const recipes = {
   musket_shot2: [-20, 0.8, ['shotgun', 0, 1, 0, 1.05, 0.9], ['impactPlank_medium_001', 0.004, 0.2]],
   // an arrow or a ball that finds somebody, and one that finds the head
   hit: [-29, 1.5, ['impactSoft_heavy_003', 0, 1, 0, 0.24, 1.5], ['impactWood_light_001', 0.004, 0.35, 0, 0.08]],
-  head: [-24, 1, ['impactWood_light_003', 0, 1, 0, 0.12, 1.25], ['impactSoft_heavy_003', 0.004, 0.8, 0, 0.22, 1.4], ['impactMetal_medium_000', 0.006, 0.16, 0, 0.16, 1.4]],
+// each one heavier than the one before: a crack, a crack that splinters, and one with iron and a stone in it. The same
+  // height every time, only more of it, so that a row of them never sounds like a tune
+  head1: [-21, 1.2, ['impactWood_light_003', 0, 1.1, 0, 0.12, 1.2], ['impactSoft_heavy_003', 0.003, 0.9, 0, 0.24, 1.25], ['impactPlank_medium_001', 0.002, 0.5, 0, 0.12, 1.15], ['impactMetal_medium_000', 0.005, 0.14, 0, 0.12, 1.4]],
+  head2: [-20, 1.2, ['impactWood_light_003', 0, 1.1, 0, 0.12, 1.2], ['impactSoft_heavy_003', 0.003, 1, 0, 0.26, 1.1], ['impactPlank_medium_001', 0.002, 0.9, 0, 0.2, 1.1], ['impactMining_000', 0.004, 0.45, 0, 0.12, 1.2], ['impactWood_light_000', 0.06, 0.3, 0, 0.1, 1.2]],
+  head3: [-19, 1.2, ['impactWood_light_003', 0, 1.1, 0, 0.12, 1.2], ['impactSoft_heavy_003', 0.003, 1.2, 0, 0.3, 0.95], ['impactPlank_medium_001', 0.002, 1, 0, 0.24, 1], ['impactMining_000', 0.004, 0.7, 0, 0.16, 1.1], ['impactMetal_heavy_001', 0.006, 0.3, 0, 0.16, 1], ['impactMining_003', 0.07, 0.35, 0, 0.18, 1.1]],
   // a peregrine: a short call and the long one, then four quick ones
   falcon1: [-22, 0, ['falcon', 0, 1, 8.98, 10.06, 1, 900]],
   falcon2: [-22, 0, ['falcon', 0, 1, 7.4, 8.42, 1, 900]],

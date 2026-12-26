@@ -522,6 +522,9 @@ class S {
       };
 
   String streak(int n) => _t('$n× HEADSHOT STREAK!', '${count(n, 'رأس واحد', 'رأسان متتاليان', 'رؤوس متتالية', 'رأسًا متتاليًا', 'رأس متتالٍ')}!');
+
+  /// Over the head he hit: what it was, then praise that grows with every one in a row.
+  String headWord(int row) => switch (row) { < 2 => _t('Headshot!', 'رأس!'), 2 => _t('Nice!', 'كفو!'), 3 => _t('Great!', 'عاش!'), 4 => _t('Amazing!', 'خطير!'), < 10 => _t('Unstoppable!', 'ما يخطي!'), _ => _t('Legend!', 'أسطوري!') };
   String get newBest => _t('NEW BEST!', 'رقم قياسي جديد!');
   String get treasure => _t('SKILL TREASURE!', 'كنز المهارة!');
   String get chestRule => _t('Every 10th enemy drops a chest. 10 headshots in a row bring a golden one.', 'كل عاشر عدو يترك صندوقًا، و10 إصابات رأس متتالية تأتي بصندوق ذهبي.');

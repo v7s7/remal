@@ -267,6 +267,11 @@ class RunGame extends Game {
 
   /// The camera and his body give way to every shot.
   final Spring _camera = Spring(320, 24), _recoil = Spring(620, 30), _rise = Spring(420, 27);
+
+  /// The picture jumps a little toward a head he hit, and is back at once.
+  final Spring _punch = Spring(700, 34);
+  Offset _punchAt = Offset.zero;
+  double _knockAt = -9;
   double _zoom = 1, _zoomTo = 1, _slow = 0, _wisps = 0, _flashSeed = 0;
   Offset _zoomAt = Offset.zero;
 
@@ -296,9 +301,9 @@ class RunGame extends Game {
   final Set<double> _down = {};
   double coinPulse = 0;
 
-  /// 1 at a new headshot in a row, falling to 0: the counter jumps.
-  double streakPulse = 0;
-  int _streakSeen = 0;
+  /// 1 at a new headshot in a row, falling to 0: the counter jumps. The same for enemies beaten with one.
+  double streakPulse = 0, headPulse = 0;
+  int _streakSeen = 0, _headsSeen = 0;
   final List<_Body> _bodies = [];
   final List<_Stuck> _stuck = [];
   final List<_Flight> _flights = [];
@@ -432,6 +437,7 @@ class RunGame extends Game {
     }
     _tremble = math.max(0, _tremble - dt * 1.7);
     _camera.move(dt);
+    _punch.move(dt);
     _recoil.move(dt);
     _rise.move(dt);
     _zoom += (_zoomTo - _zoom) * (1 - math.exp(-5 * dt));
@@ -439,6 +445,9 @@ class RunGame extends Game {
     if (sim.streak > _streakSeen) streakPulse = 1;
     _streakSeen = sim.streak;
     streakPulse = math.max(0, streakPulse - dt * 5);
+    if (sim.headKills > _headsSeen) headPulse = 1;
+    _headsSeen = sim.headKills;
+    headPulse = math.max(0, headPulse - dt * 4);
     final walking = sim.phase == Phase.running && !held && !lesson && sim.stun <= 0 && (sim.loadout.fair || sim.pace > 0.5);
     _walk = (_walk + (walking ? dt : -dt) * 6).clamp(0.0, 1.0);
     _phase = sim.slid / (2 * HeroPainter.stride);
@@ -454,7 +463,7 @@ class RunGame extends Game {
     // no time went by: Flame asks for this while the screen is being built, and there nothing may change
     if (dt > 0) _refreshHud();
     // paused and everything at rest: nothing to draw until he goes on
-    if (held && _walk == 0 && _tremble == 0 && coinPulse == 0 && streakPulse == 0 && (_zoom - _zoomTo).abs() < 1e-3 && [_camera, _recoil, _rise].every((s) => s.at == 0 && s.speed == 0)) pauseEngine();
+    if (held && _walk == 0 && _tremble == 0 && coinPulse == 0 && streakPulse == 0 && headPulse == 0 && (_zoom - _zoomTo).abs() < 1e-3 && [_camera, _punch, _recoil, _rise].every((s) => s.at == 0 && s.speed == 0)) pauseEngine();
   }
 
   /// Both runs of a duel go on in steps that are always the same, so they come
@@ -634,7 +643,7 @@ class RunGame extends Game {
   void _refreshHud() {
     final b = sim.boss;
     final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
-        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), Object.hash(lesson, held, _teamHash, sim.duel ? Object.hash(sim.points, rival?.sim.points, sim.time.floor(), (minePulse * 5).ceil(), (theirsPulse * 5).ceil()) : 0), (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), sim.marks);
+        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), Object.hash(lesson, held, _teamHash, sim.duel ? Object.hash(sim.points, rival?.sim.points, sim.time.floor(), (minePulse * 5).ceil(), (theirsPulse * 5).ceil()) : 0), (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), Object.hash(sim.marks, (headPulse * 5).ceil()));
     if (now != _hash) {
       _hash = now;
       tick.value++;
@@ -717,16 +726,16 @@ class RunGame extends Game {
           _fall(e);
           if (sim.duel) {
             fx.word('+${brief(e.value.round())}', e.x, e.y + enemies[e.id]!.h * 0.8, size: e.head ? 30 : 24, color: e.head ? const Color(0xFFFFC94A) : const Color(0xFFFFF4DC));
-            if (e.head) app.sfx.play('pick', volume: 0.35);
-          } else if (e.value > 0) {
-            fx.word('+${brief(e.value.round())}', e.x, e.y + enemies[e.id]!.h * 0.8);
+            } else if (e.value > 0) {
+            // over the head stands the word for the headshot already
+            final d = enemies[e.id]!;
+            fx.word('+${brief(e.value.round())}', e.x + (e.head ? math.max(34, d.w * 0.5) : 0), e.y + d.h * (e.head ? 0.45 : 0.8));
             fx.coins(e.x, e.y + enemies[e.id]!.h * 0.4, 1 + e.value ~/ 3);
             app.sfx.play('coin', volume: 0.5);
           }
           if (his) break;
-          app.buzz(e.head ? 2 : 1);
+          if (!e.head) app.buzz(1);
           _mission(MissionKind.kills, 1);
-          if (e.head && team != null) app.sfx.play('pick', volume: 0.35);
         case Ev.stomp:
           // his steps are heard when a foot comes down in the picture
           if (e.id == 'step') break;
@@ -1041,22 +1050,43 @@ class RunGame extends Game {
       fx.stones(e.x, e.y, 5);
       return;
     }
-    fx.hit(e.x, e.y, head: e.head, crit: e.crit);
-    app.sfx.play(e.head ? 'head' : 'hit', volume: e.head ? 0.7 : 0.4);
     final foe = e.foe;
-    if (foe != null) _feel.putIfAbsent(foe.uid, _Feel.new).lean.push((e.head || e.crit ? 3.4 : 2.0) * (foe.def.isBoss ? 0.4 : 60 / math.max(60, foe.def.h)));
+    if (e.head && foe != null) {
+      _headshot(e, foe, his: his);
+    } else {
+      fx.hit(e.x, e.y, crit: e.crit);
+      app.sfx.play('hit', volume: 0.4);
+    }
+    if (foe != null) _feel.putIfAbsent(foe.uid, _Feel.new).lean.push((e.head ? 5.2 : (e.crit ? 3.4 : 2.0)) * (foe.def.isBoss ? 0.4 : 60 / math.max(60, foe.def.h)));
     if (e.id == 'falcon' || e.id == 'hound') {
       app.buzz(1);
       return;
     }
-    if (e.crit) fx.word('${e.value.toStringAsFixed(e.value < 10 ? 1 : 0)}!', e.x, e.y + 16, size: 21, color: const Color(0xFFFF8A3D));
-    if (e.head && !his) app.buzz(0);
+    // damage is shown ten times as large, here as on every page
+    if (e.crit && !e.head) fx.word('${brief((e.value * 10).round())}!', e.x, e.y + 16, size: 21, color: const Color(0xFFFF8A3D));
     // a shot that jumps on or a shell of quills keeps no arrow
     if (sim.arm.bounce == 0) _stickIn(e);
     if (sim.arm.sticky > 0) fx.specks(e.x, e.y, 5, const Color(0xFFF0A93A), 90);
     if (his) return;
     if (e.head) _mission(MissionKind.headshots, 1);
     if (sim.streak > 0) _mission(MissionKind.streak, sim.streak);
+  }
+
+  /// The best thing he can do has to feel like it: a star on the head, a word and the number over it, a crack that
+  /// gets heavier with every one in a row, and a knock in his hand. That of a friend is seen and heard, no more.
+  void _headshot(SimEvent e, Enemy foe, {required bool his}) {
+    final by = sim.fighters[e.who], row = math.max(1, by.streak), kill = foe.dead;
+    fx.headshot(e.x, e.y, by.aim, r: foe.def.headR, row: row, kill: kill);
+    app.sfx.play(row >= 5 ? 'head3' : (row >= 2 ? 'head2' : 'head1'), volume: his ? 0.3 : 0.85);
+    if (his) return;
+    fx.headTag(foe.uid, app.s.headWord(row), e.value, e.x, math.max(e.y + foe.def.headR, sim.enemyBase(foe) + foe.def.h) + 40, row);
+    _punch.push(kill ? 1.5 : 0.7);
+    _punchAt = Offset(sx(e.x), sy(e.y));
+    if (kill) _shake(1.5);
+    // not a rattle when many shots land at once
+    if (_t - _knockAt < 0.09 && !kill) return;
+    _knockAt = _t;
+    app.buzz(kill ? 3 : 2);
   }
 
   void _stickIn(SimEvent e) {
@@ -1220,6 +1250,11 @@ class RunGame extends Game {
       c.scale(_zoom);
       c.translate(-_zoomAt.dx, -_zoomAt.dy);
     }
+    if (!calm && _punch.at > 0.0005) {
+      c.translate(_punchAt.dx, _punchAt.dy);
+      c.scale(1 + _punch.at);
+      c.translate(-_punchAt.dx, -_punchAt.dy);
+    }
     c.save();
     // a little larger than the view, so shaking never shows an edge
     final edge = 1 + 2.4 * math.max(dx.abs() / w, dy.abs() / h);
@@ -1280,7 +1315,7 @@ class RunGame extends Game {
       _drawFlight(c, f);
     }
     // the counter keeps its place while the camera moves
-    fx.render(c, sx, sy, _zoomAt + (counter - Offset(dx, dy) - _zoomAt) / _zoom);
+    fx.render(c, sx, sy, _zoomAt + (counter - Offset(dx, dy) - _zoomAt) / _zoom, w);
     if (!light) (_left != null && _fade < 0.5 ? _left! : scenery).inFront(c, w, h, sim.slid, alpha: _left == null ? 1 : (2 * _fade - 1).abs());
     if (_left != null && _fade < 0.5) {
       _left!.air.near(c, w, h, baseY, _t, 1 - 2 * _fade, light: light);
@@ -1826,7 +1861,8 @@ class RunGame extends Game {
     // a little pressed together when he lands
     final land = math.max(_dip, jumps ? 0.05 * math.pow(1 - jump / 16, 4) * smooth((_endT - _cheer) / 0.1) * smooth((_cheered - _endT) / 0.1) : 0.0);
     c.scale(1 + land, 1 - land);
-    hero.win(c);
+    // up in the air he swings it a little higher
+    hero.win(c, tilt: -0.012 * jump);
     c.restore();
   }
 
