@@ -855,3 +855,14 @@ String inRow(int n) => _t('Days in a row: $n', 'أيام متتالية: $n');
   String get devGold => _t('+5000 gold', '+5000 ذهب');
   String get devMax => _t('Max upgrades', 'أقصى التطويرات');
 }
+
+/// A large number in few signs, with three digits that count: "473K", "7.52M". It
+/// is always rounded down, so it never promises more than there is.
+String brief(int n) {
+  if (n < 100000) return thousands(n);
+  final (unit, sign) = n >= 1000000000000 ? (1000000000000, 'T') : (n >= 1000000000 ? (1000000000, 'B') : (n >= 1000000 ? (1000000, 'M') : (1000, 'K')));
+  final digits = n >= unit * 100 ? 0 : (n >= unit * 10 ? 1 : 2), scale = const [1, 10, 100][digits];
+  return '${(n ~/ (unit ~/ scale) / scale).toStringAsFixed(digits)}$sign';
+}
+
+String thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');

@@ -5,10 +5,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
+import '../app/strings.dart';
 import '../core/balance.dart';
 import '../game/art.dart';
 import '../game/shapes.dart';
 
+export '../app/strings.dart' show brief, thousands;
 export '../game/shapes.dart';
 
 /// Colours used everywhere. Written down in CLAUDE.md too.
@@ -776,17 +778,6 @@ class CountingGold extends StatelessWidget {
         builder: (context, v, _) => GoldText(v, size: size),
       );
 }
-
-/// A large number in few signs, with three digits that count: "473K", "7.52M". It
-/// is always rounded down, so it never promises more than there is.
-String brief(int n) {
-  if (n < 100000) return thousands(n);
-  final (unit, sign) = n >= 1000000000 ? (1000000000, 'B') : (n >= 1000000 ? (1000000, 'M') : (1000, 'K'));
-  final digits = n >= unit * 100 ? 0 : (n >= unit * 10 ? 1 : 2), scale = const [1, 10, 100][digits];
-  return '${(n ~/ (unit ~/ scale) / scale).toStringAsFixed(digits)}$sign';
-}
-
-String thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
 
 /// Dark rounded pill behind numbers.
 class Pill extends StatelessWidget {

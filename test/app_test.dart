@@ -450,16 +450,25 @@ void main() {
   });
 
   testWidgets('a large number in few signs is never more than there is', (t) async {
-    expect([for (final n in [0, 99999, 100000, 473999, 999999, 1000000, 7499999, 76960000, 123456789, 1999999999]) brief(n)], ['0', '99,999', '100K', '473K', '999K', '1.00M', '7.49M', '76.9M', '123M', '1.99B']);
+    expect([for (final n in [0, 99999, 100000, 473999, 999999, 1000000, 7499999, 76960000, 123456789, 1999999999, 7654321098765, 9223372036854775]) brief(n)], ['0', '99,999', '100K', '473K', '999K', '1.00M', '7.49M', '76.9M', '123M', '1.99B', '7.65T', '9223T']);
   });
 
-  testWidgets('the three quick upgrades: one tap buys, too dear does nothing, the last level has no button', (t) async {
+  testWidgets('the three quick upgrades: one tap buys, too dear does nothing, and there is no last level', (t) async {
     final p = await Player.open(t, setup: (p) => p
       ..lang = 'en'
       ..gold = 12
-      ..levels[Upgrade.rate] = maxLevel);
+      ..levels[Upgrade.rate] = 123456);
     final q = p.app.profile;
-    expect(find.text('MAX'), findsWidgets);
+    expect(find.text('MAX'), findsNothing);
+    expect(buyButton('Fire rate'), findsOneWidget);
+    expect(find.text(brief(upgradeCost(123456))), findsWidgets);
+    // the step is too small for the short number, so he sees it beside it
+    q.levels[Upgrade.weapon] = 5000;
+    p.app.changed();
+    await p.run(0.4);
+    final more = (q.loadout(0).having(rate: 123457).stat(Stat.damage) - q.loadout(0).stat(Stat.damage)).round();
+    expect(find.text('+${thousands(more)}'), findsOneWidget);
+    q.levels[Upgrade.weapon] = 0;
     await t.tap(buyButton('Income'));
     await p.run(0.3);
     expect((q.level(Upgrade.income), q.gold), (1, 12 - 5));
@@ -578,7 +587,7 @@ void main() {
     }), d = p.app.dailyToday;
     await t.tap(find.text('Daily challenge').last);
     await p.run(0.6);
-    expect(find.text('+${dailyReward(3, 1)}'), findsWidgets, reason: 'he sees what every star brings');
+    expect(find.text('+${dailyReward(3, 1, 0)}'), findsWidgets, reason: 'he sees what every star brings');
     await t.tap(find.text('PLAY').last);
     await p.run(1);
     final sim = p.app.sim!;
@@ -599,7 +608,7 @@ void main() {
     again.foes.add(Enemy(enemies['hyena']!, heroX + 30, 0, 9, 9, 900, 0.1));
     await p.run(6, until: () => find.text('Share').evaluate().isNotEmpty);
     await p.run(1.5);
-    expect([p.app.profile.gold, p.app.profile.starsOn(d.day)], [dailyReward(1, 1), 1]);
+    expect([p.app.profile.gold, p.app.profile.starsOn(d.day)], [dailyReward(1, 1, 0), 1]);
     // he sees the picture first, then it goes out with the words and the link
     await t.tap(find.text('Share').last);
     await p.run(0.8);
@@ -722,10 +731,10 @@ void main() {
           }
           if (top) {
             p.app.profile
-              ..gold = 98765432
-              ..levels[Upgrade.weapon] = maxLevel - 1
-              ..levels[Upgrade.rate] = 640
-              ..levels[Upgrade.income] = maxLevel - 1;
+              ..gold = 987654321098
+              ..levels[Upgrade.weapon] = 123456
+              ..levels[Upgrade.rate] = 98765
+              ..levels[Upgrade.income] = 123456;
             p.app.changed();
             await p.run(0.8);
           }
@@ -905,7 +914,7 @@ void main() {
     back();
     await p.run(0.3);
     expect(app.saved, isNull);
-    expect(profile.gold, gold + dailyReward(1, 1));
+    expect(profile.gold, gold + dailyReward(1, 1, 0));
     expect(store.loadProfile()!.gold, profile.gold);
     expect(find.textContaining('Continue: '), findsNothing);
     expect(profile.giftReady(app.today), isTrue);

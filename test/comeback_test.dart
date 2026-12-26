@@ -93,6 +93,16 @@ void main() {
       expect((first.gold - all.gold).round(), roadMarks.take(reached).fold<int>(0, (a, m) => a + m.$2));
     });
 
+    test('they never end, and each further one pays as much as a level', () {
+      expect([roadMark(13, 0), roadMark(14, 0), roadMark(15, 0), roadMark(21, 350000)], [roadMarks.last, (2250, 1300), (2500, 1500), (4000, 350000)]);
+      final s = Sim(era: eras[0], loadout: const Loadout(weapon: 100, rate: 100, income: 100, marks: 14), seed: 3, endless: true);
+      s.choose(s.offer.first);
+      s.scroll = 2251 * unitsPerMetre;
+      s.step(1 / 60);
+      expect((s.marks, s.gold), (15, upgradeCost(100)));
+      expect(Profile.fromJson((Profile()..marksTaken = 40).toJson()).marksTaken, 40);
+    });
+
     test('the daily challenge has none', () {
       final s = runToEnd(Daily(20447).start(), Bot(0.6, 9), 900);
       expect(s.metres, greaterThan(roadMarks.first.$1));
@@ -139,7 +149,7 @@ void main() {
       expect((p.weekStarsOn(sunday), p.weekTakenOn(sunday), p.weekWon), (2, 0, (0, 0)));
       final gold = p.gold, stuff = p.stuff[0];
       final stars = p.payDaily(played(sunday + 1, 3));
-      final prize = weekPrize(0, p.erasUnlocked);
+      final prize = weekPrize(0, p.erasUnlocked, p.worth);
       expect((p.weekStars, p.weekTaken, p.weekWon), (5, 1, prize));
       expect(p.gold, gold + stars + prize.$1);
       expect(p.stuff[0], stuff + prize.$2);

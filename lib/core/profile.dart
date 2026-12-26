@@ -45,7 +45,8 @@ class Mission {
     return tier < l.length ? l[tier] : l.last + (tier - l.length + 1) * (l.last - l[l.length - 2]);
   }
 
-  int get reward => (kind == MissionKind.bosses ? 40 : 15) + 12 * tier + (kind == MissionKind.levels ? 10 : 0);
+  /// [worth] is what a level costs him ([levelWorth]).
+  int reward(int worth) => grownGold((kind == MissionKind.bosses ? 40 : 15) + 12 * tier + (kind == MissionKind.levels ? 10 : 0), 0.2, worth);
   bool get complete => done >= target;
 
   /// Counted across runs, or the best of a single run.
@@ -110,7 +111,7 @@ class Profile {
   /// Longest way on the endless road, in metres.
   int road = 0;
 
-  /// How many of the [roadMarks] have paid him.
+  /// How many marks of the endless road ([roadMark]) have paid him.
   int marksTaken = 0;
 
   int giftStreak = 0, giftDay = 0;
@@ -478,9 +479,11 @@ class Profile {
 
   // ---- upgrades ----
 
-  bool maxed(Upgrade u) => level(u) >= maxLevel;
   int cost(Upgrade u) => upgradeCost(level(u));
-  bool canBuy(Upgrade u) => !maxed(u) && gold >= cost(u);
+  bool canBuy(Upgrade u) => gold >= cost(u);
+
+  /// What the prizes of the day are measured by.
+  int get worth => levelWorth(level(Upgrade.weapon), level(Upgrade.rate), level(Upgrade.income));
 
   /// Returns the weapon that came with this level, if there is one.
   int? buy(Upgrade u) {
@@ -515,7 +518,7 @@ class Profile {
       if (!m.complete) continue;
       m.done = m.target;
       finished.add(m);
-      gold += m.reward;
+      gold += m.reward(worth);
       missions[i] = _after(m);
     }
     return finished;
@@ -551,12 +554,12 @@ class Profile {
       rest = math.min(maxRest, rest + 1);
       earnFrame(silkFrame);
     }
-    final amount = giftAmount(giftStreak, erasUnlocked);
+    final amount = giftAmount(giftStreak, erasUnlocked, worth);
     gold += amount;
     return amount;
   }
 
-  int giftTomorrow(int today) => giftAmount(giftNext(today) + 1, erasUnlocked);
+  int giftTomorrow(int today) => giftAmount(giftNext(today) + 1, erasUnlocked, worth);
 
   /// A phone clock that was once ahead must not lock the gift and the daily
   /// until that day comes: such a day counts as today, already claimed.
@@ -606,7 +609,7 @@ class Profile {
     weekStars += stars;
     var g = 0, m = 0;
     while (weekTaken < weekGoals.length && weekStars >= weekGoals[weekTaken]) {
-      final (more, material) = weekPrize(weekTaken++, erasUnlocked);
+      final (more, material) = weekPrize(weekTaken++, erasUnlocked, worth);
       g += more;
       m += material;
     }
@@ -631,7 +634,7 @@ class Profile {
       dailyStars++;
       allStars++;
       won++;
-      paid += dailyReward(dailyStars, erasUnlocked);
+      paid += dailyReward(dailyStars, erasUnlocked, worth);
     }
     if (won > 0) _payWeek(d.day, won);
     gold += paid;
@@ -676,7 +679,7 @@ class Profile {
         chooseLevel(nextLevel);
       }
     }
-    final bonus = s.phase == Phase.won ? (l == null ? winBonus(i) : (prize.medal ? medalGold(l.index) : levelGold(l.index, first: prize.first) * (s.hard ? 2 : 1))) : lossBonus(s.progress);
+    final bonus = s.phase == Phase.won ? (l == null ? winBonus(i) : (prize.medal ? medalGold(l.index, worth) : levelGold(l.index, first: prize.first) * (s.hard ? 2 : 1))) : lossBonus(s.progress);
     gold += s.gold.round() + bonus;
     return bonus;
   }
@@ -820,7 +823,7 @@ class Profile {
     p._rng.state = j['rng'] as int;
     p.gold = j['gold'] as int;
     for (final u in Upgrade.values) {
-      p.levels[u] = ((j['levels'] as Map)[u.name] as int? ?? 0).clamp(0, maxLevel);
+      p.levels[u] = ((j['levels'] as Map)[u.name] as int? ?? 0).clamp(0, brokenLevel);
     }
     List<T> fill<T>(List<dynamic> l, T zero) => [for (var i = 0; i < eras.length; i++) i < l.length ? l[i] as T : zero];
     p.best = [for (final v in fill<num>(j['best'] as List, 0)) v.toDouble()];
@@ -881,7 +884,7 @@ class Profile {
         ..longestStreak = streak;
     }
     p.road = j['road'] as int;
-    p.marksTaken = (j['marks'] as int? ?? 0).clamp(0, roadMarks.length);
+    p.marksTaken = math.max(0, j['marks'] as int? ?? 0);
     p.endless = p.roadOpen && (j['endless'] as bool? ?? false);
     p._boughtArms.addAll((j['arms'] as List).cast<int>());
     p._boughtHeroes.addAll((j['heroes'] as List).cast<int>());

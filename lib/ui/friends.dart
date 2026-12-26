@@ -631,7 +631,7 @@ class _DayResultState extends State<DayResult> with SingleTickerProviderStateMix
                         const SizedBox(width: 8),
                         Flexible(child: Words(s.mission(m.kind, m.target), size: 15.5, weight: 600, lines: 1)),
                         const SizedBox(width: 10),
-                        GoldText(m.reward, size: 17, plus: true),
+                        GoldText(m.reward(AppScope.of(context).profile.worth), size: 17, plus: true),
                       ]),
                     ),
                   if (left == 0) Padding(padding: const EdgeInsets.only(top: 8), child: Words(s.noTries, size: 15, weight: 600, color: Look.brown)),

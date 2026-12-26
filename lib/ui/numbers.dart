@@ -97,7 +97,12 @@ class Change extends StatelessWidget {
       b = next.stat(stat).toStringAsFixed(2);
     }
     Widget number(String t, Color c) => Text(t, textDirection: TextDirection.ltr, style: lalezar(size, color: c));
-    if (a == b) return number(a, Look.ink);
+    if (a == b) {
+      // from a million on a step is too small for the three digits of the number: then it stands beside it
+      final more = next == null || stat != Stat.damage && stat != Stat.gold ? 0 : ((next.stat(stat) - now.stat(stat)) * (stat == Stat.gold ? 100 : 1)).round();
+      if (more <= 0) return number(a, Look.ink);
+      return Row(mainAxisSize: MainAxisSize.min, children: [number(a, Look.ink), const SizedBox(width: 7), number('+${_whole(more.toDouble())}${stat == Stat.gold ? '%' : ''}', Look.green[2])]);
+    }
     final better = next!.stat(stat) > now.stat(stat);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       number(a, Look.ink),

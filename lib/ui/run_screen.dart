@@ -181,7 +181,7 @@ class _Hud extends StatelessWidget {
     final waits = level == null ? sim.era.boss : (level.boss ?? level.giant);
     final top = safe.top + 10;
     final day = game.duel?.day == null ? null : game.duel;
-    final mark = sim.endless && sim.daily == null && sim.marks < roadMarks.length ? roadMarks[sim.marks] : null;
+    final mark = sim.endless && sim.daily == null ? sim.loadout.mark(sim.marks) : null;
     return Stack(children: [
       Positioned(
         left: safe.left + 14,

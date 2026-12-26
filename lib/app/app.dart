@@ -477,11 +477,10 @@ class App extends ChangeNotifier {
   /// The upgrade to talk about on the results screen: what can be bought now,
   /// or else what is closest.
   (Upgrade, int missing) get nextGoal {
-    final open = [for (final u in Upgrade.values) if (!profile.maxed(u)) u];
-    for (final u in open) {
+    for (final u in Upgrade.values) {
       if (profile.canBuy(u)) return (u, 0);
     }
-    final u = open.reduce((a, b) => profile.cost(a) <= profile.cost(b) ? a : b);
+    final u = Upgrade.values.reduce((a, b) => profile.cost(a) <= profile.cost(b) ? a : b);
     return (u, math.max(0, profile.cost(u) - profile.gold));
   }
 
