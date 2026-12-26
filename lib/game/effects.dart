@@ -62,15 +62,14 @@ class _Burst {
   static const life = 0.24;
 }
 
-/// What stands over a head that was hit: a word, and how much it hurt. Whoever is hit there again within a moment
-/// has one number that grows, not five that lie over each other.
+/// What stands over a head that was hit: how much it hurt, and no word (the owner's wish). Whoever is hit there again
+/// within a moment has one number that grows, not five that lie over each other.
 class _Tag {
   _Tag(this.uid, this.x, this.y);
 
   final int uid;
   double x, y, sum = 0, t = 0, pop = 0;
   int row = 1;
-  String word = '';
   static const life = 0.95, joins = 0.6;
 }
 
@@ -142,14 +141,13 @@ class Effects {
     }
   }
 
-  /// The word and the number over the head of [uid].
-  void headTag(int uid, String word, double hurt, double x, double y, int row) {
+  /// The number over the head of [uid].
+  void headTag(int uid, double hurt, double x, double y, int row) {
     var g = _tags.where((g) => g.uid == uid && g.t < _Tag.joins).firstOrNull;
     if (g == null) _tags.add(g = _Tag(uid, x, y));
     g
       ..x = x
       ..y = math.max(g.y, y)
-      ..word = word
       ..row = row
       ..sum += hurt
       ..t = 0
@@ -457,8 +455,8 @@ class Effects {
   static Color heat(int row) => switch (row) { < 2 => const Color(0xFFFFE27A), < 3 => const Color(0xFFFFCB3D), < 5 => const Color(0xFFFFA62E), < 10 => const Color(0xFFFF8330), _ => const Color(0xFFFF5F38) };
 
   void _tag(Canvas c, _Tag g, Offset at, double wide) {
-    final size = 25.0 + math.min(g.row - 1, 9) * 1.1, number = _painter(brief((g.sum * 10).round()), size.roundToDouble(), heat(g.row)), word = _painter(g.word, (size * 0.72).roundToDouble(), const Color(0xFFFFF4DC));
-    final fade = ((_Tag.life - g.t) / 0.22).clamp(0.0, 1.0), pop = 1 + 0.55 * g.pop * g.pop, w = math.max(number.$2.width, word.$2.width), h = number.$2.height * 0.74 + word.$2.height * 0.74;
+    final size = 25.0 + math.min(g.row - 1, 9) * 1.1, number = _painter(brief((g.sum * 10).round()), size.roundToDouble(), heat(g.row));
+    final fade = ((_Tag.life - g.t) / 0.22).clamp(0.0, 1.0), pop = 1 + 0.55 * g.pop * g.pop, w = number.$2.width, h = number.$2.height;
     // never over the edge of the screen
     final x = at.dx.clamp(w * 0.6 + 6, wide - w * 0.6 - 6);
     c.save();
@@ -467,14 +465,9 @@ class Effects {
     // a little askew, like stamped on
     c.rotate(-0.06 * g.pop - 0.035);
     if (fade < 1) c.saveLayer(Rect.fromCenter(center: Offset.zero, width: w + size, height: h + size), Paint()..color = Color.fromRGBO(0, 0, 0, fade));
-    void at0((TextPainter, TextPainter) t, double y) {
-      final to = Offset(-t.$2.width / 2, y - t.$2.height / 2);
-      t.$1.paint(c, to);
-      t.$2.paint(c, to);
-    }
-
-    at0(word, -size * 0.82);
-    at0(number, 0);
+    final to = Offset(-w / 2, -h / 2);
+    number.$1.paint(c, to);
+    number.$2.paint(c, to);
     if (fade < 1) c.restore();
     c.restore();
   }

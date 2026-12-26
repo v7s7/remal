@@ -1045,11 +1045,6 @@ void main() {
     await p.close();
   });
 
-  testWidgets('a headshot streak is counted in good Arabic', (t) async {
-    String said(int n) => const S(true).streak(n).replaceAll('\u200E', '');
-    expect([said(5), said(10), said(15), said(20)], ['5 رؤوس متتالية!', '10 رؤوس متتالية!', '15 رأسًا متتاليًا!', '20 رأسًا متتاليًا!']);
-  });
-
   testWidgets('the picture is drawn with the right letters', (t) async {
     // Arabic letters must join: one word is narrower than its separate letters
     final p = await Player.open(t);

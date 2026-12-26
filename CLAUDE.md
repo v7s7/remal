@@ -262,7 +262,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - His own steps follow the speed of the ground (`HeroPainter.strideAt`, `Steps`), heel first, with a cloud of dust behind each foot and prints in the sand,
   in the colour of each world. The dust is drawn behind him (`Bit.under`), so his feet stay to be seen.
 - A headshot: white flash, a star of rays, sparks along the way of the shot, a short jolt, its own sound that gets heavier with every one in a row, and the
-  word with the damage, one for each enemy. No blood, no melody.
+  damage as a number, one for each enemy. No words over it and no banner for a row of them (the owner's wish, 27 December 2026). No blood, no melody.
 - When he wins, the weapon is held over his head and lies behind his fist (`HeroPainter.win`).
 - The pages of «مع بعض» are the evening desert itself: he stands there, beside him the dark shape of the friend who is missing.
 - Nobody is flipped over when he is beaten (the owner's wish): `fall.dart` has a fall for each kind (animals sink on their legs, camels kneel, men
