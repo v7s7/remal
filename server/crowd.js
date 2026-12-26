@@ -24,7 +24,7 @@ let seed = 7;
 const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 const players = lands.flatMap(([land, count, skill]) => Array.from({ length: count }, () => {
   const old = Math.round(210 * skill * (0.25 + 0.75 * random()));
-  return { land, old, more: random() < 0.3 ? 0 : Math.round(60 * skill * random()), name: names[Math.floor(random() * names.length)], hero: Math.floor(random() * 7), outfit: Math.floor(random() * 3), frame: Math.floor(random() * 4), road: Math.round(300 + 2500 * skill * random()), wins: Math.floor(30 * random()) };
+  return { land, old, more: random() < 0.3 ? 0 : Math.round(60 * skill * random()), name: names[Math.floor(random() * names.length)], hero: Math.floor(random() * 7), outfit: Math.floor(random() * 3), frame: Math.floor(random() * 4), face: Math.floor(random() * 17), road: Math.round(300 + 2500 * skill * random()), wins: Math.floor(30 * random()) };
 }));
 
 async function ask(path, at, body, id) {
@@ -38,8 +38,8 @@ if (!(await ask('/v1/world', now - 10 * DAY)).world) {
 }
 for (const [at, stars] of [[now - 10 * DAY, (p) => p.old], [(sunday - 1) * DAY + 9 * 3600000, (p) => p.old], [now, (p) => p.old + p.more]]) {
   for (const [i, p] of players.entries()) {
-    const { land, name, hero, outfit, frame, road, wins } = p;
-    await ask('/v1/sync', at, { rules: 1, day: Math.floor((at + 3 * 3600000) / DAY), me: { land, name, hero, outfit, frame, road, wins, stars: stars(p) } }, `crowdtest${String(i).padStart(3, '0')}`);
+    const { land, name, hero, outfit, frame, face, road, wins } = p;
+    await ask('/v1/sync', at, { rules: 1, day: Math.floor((at + 3 * 3600000) / DAY), me: { land, name, hero, outfit, frame, face, road, wins, stars: stars(p) } }, `crowdtest${String(i).padStart(3, '0')}`);
   }
 }
 // lists hold for ten minutes: asked a little later, everything is counted again

@@ -106,10 +106,10 @@ async function player(request, db) {
 
 /** Writes down his name and look, and what he played since the last time. [me.row] is then his row as it is now. */
 async function keep(db, me, body, today, on) {
-  const who = body.me ?? {}, name = clean(who.name, 12), hero = whole(who.hero, 0, 15) ?? 0, outfit = whole(who.outfit, 0, 15) ?? 0, frame = whole(who.frame, 0, 63) ?? 0;
+  const who = body.me ?? {}, name = clean(who.name, 12), hero = whole(who.hero, 0, 15) ?? 0, outfit = whole(who.outfit, 0, 15) ?? 0, frame = whole(who.frame, 0, 63) ?? 0, face = whole(who.face, 0, 255) ?? 0;
   // what his profile shows to his friends: furthest metres ever, stars, duels won
   const road = whole(who.road, 0, 100000) ?? 0, stars = whole(who.stars, 0, on ? 1e6 : 1000) ?? 0, wins = whole(who.wins, 0, 100000) ?? 0;
-  const now = { name, hero, outfit, frame, road, stars, wins, ...(on ? standing(me.row, name, stars, who.land, today) : {}) }, r = me.row, work = [];
+  const now = { name, hero, outfit, frame, face, road, stars, wins, ...(on ? standing(me.row, name, stars, who.land, today) : {}) }, r = me.row, work = [];
   const cols = Object.keys(now).filter((k) => r?.[k] !== now[k]), values = cols.map((k) => now[k]);
   if (!r) work.push(db.prepare(`INSERT INTO players (id, key, made, ${cols.join(', ')}) VALUES (?, ?, ?${', ?'.repeat(cols.length)})`).bind(me.id, me.key, today, ...values));
   else if (cols.length) work.push(db.prepare(`UPDATE players SET ${cols.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...values, me.id));
@@ -309,7 +309,7 @@ async function lists(db, me, body, today, on) {
   for (const g of groups) {
     await close(db, g, today);
     const [people, medals] = await db.batch([
-      db.prepare(`SELECT p.id, p.name, p.hero, p.outfit, p.frame, p.road, p.stars, p.wins${on ? ', p.hide' : ''},
+      db.prepare(`SELECT p.id, p.name, p.hero, p.outfit, p.frame, p.face, p.road, p.stars, p.wins${on ? ', p.hide' : ''},
           (SELECT GROUP_CONCAT(d.day || ':' || d.points) FROM days d WHERE d.player = p.id AND d.day BETWEEN ? AND ?) AS days,
           (SELECT s.metres FROM months s WHERE s.player = p.id AND s.month = ?) AS metres
         FROM members m JOIN players p ON p.id = m.player WHERE m.grp = ?`).bind(week * 7 - 4, week * 7 + 2, month, g.code),
@@ -324,7 +324,7 @@ async function lists(db, me, body, today, on) {
       members: people.results.map((p) => {
         const days = Object.fromEntries((p.days ?? '').split(',').filter(Boolean).map((x) => x.split(':').map(Number))), mine = medals.results.filter((m) => m.player === p.id);
         return {
-          id: p.id, name: p.id !== me.id && hidden(p.hide) ? '' : p.name, hero: p.hero, outfit: p.outfit, frame: p.frame, road: p.road, stars: p.stars, wins: p.wins,
+          id: p.id, name: p.id !== me.id && hidden(p.hide) ? '' : p.name, hero: p.hero, outfit: p.outfit, frame: p.frame, face: p.face, road: p.road, stars: p.stars, wins: p.wins,
           week: weekScore(Object.values(days)), played: Object.keys(days).length, today: days[day] ?? 0, metres: p.metres ?? 0,
           medals: [1, 2, 3].map((place) => mine.find((m) => m.place === place)?.n ?? 0),
           // his place in the week and the month before this one, 0 for none

@@ -14,7 +14,7 @@ class World {
     const r = await handle(new Request(`http://x${path}`, { method: body ? 'POST' : 'GET', headers: who ? { authorization: who.auth } : {}, body: body ? JSON.stringify(body) : undefined }), this.db, at);
     return { status: r.status, ...(await r.json()) };
   }
-  post(who, path, more = {}, at) { return this.ask(who, path, { rules: 1, day: this.day, me: { name: who.name, hero: 1, outfit: 2, frame: 3 }, ...more }, at); }
+  post(who, path, more = {}, at) { return this.ask(who, path, { rules: 1, day: this.day, me: { name: who.name, hero: 1, outfit: 2, frame: 3, face: 4 }, ...more }, at); }
   play(who, points, day = this.day) { return this.post(who, '/v1/sync', { days: [{ day, points, run }] }); }
   async group(...people) {
     const code = (await this.post(people[0], '/v1/groups', { name: 'ربع الجمعة' })).groups[0].code;
@@ -41,7 +41,7 @@ test('a group: make it, look at it, join it, see each other', async () => {
   await w.play(a, 900);
   const l = await w.post(b, `/v1/groups/${code}/join`);
   assert.deepEqual([row(l, 'عزيز').today, row(l, 'عزيز').week, row(l, 'عبود').week], [900, 900, 0]);
-  assert.deepEqual([row(l, 'عزيز').hero, row(l, 'عزيز').outfit, row(l, 'عزيز').frame], [1, 2, 3]);
+  assert.deepEqual([row(l, 'عزيز').hero, row(l, 'عزيز').outfit, row(l, 'عزيز').frame, row(l, 'عزيز').face], [1, 2, 3, 4]);
   // joining twice changes nothing
   assert.equal((await w.post(b, `/v1/groups/${code}/join`)).groups[0].members.length, 2);
   assert.equal((await w.ask(null, '/v1/groups/ZZZZZZ')).status, 404);

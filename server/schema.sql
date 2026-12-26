@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS players (
   hero INTEGER NOT NULL DEFAULT 0,
   outfit INTEGER NOT NULL DEFAULT 0,
   frame INTEGER NOT NULL DEFAULT 0,
+  face INTEGER NOT NULL DEFAULT 0,   -- the picture in the frame, 0 for the head of his hero
   road INTEGER NOT NULL DEFAULT 0,   -- his furthest metres ever, his stars, his duels won
   stars INTEGER NOT NULL DEFAULT 0,
   wins INTEGER NOT NULL DEFAULT 0,

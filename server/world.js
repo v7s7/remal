@@ -72,7 +72,7 @@ const READS = 2e6;
 const EMPTY = { count: 0, steps: [], top: [], lands: [], match: null };
 
 const people = `SELECT id, land, MIN(stars, top) AS s, CASE WHEN week = ?1 THEN MAX(0, MIN(stars, top) - base) ELSE 0 END AS fresh,
-  CASE WHEN hide IN (${OPEN}, ${KEPT}) THEN name ELSE '' END AS name, hero, outfit, frame, road, wins FROM players WHERE land <> ''`;
+  CASE WHEN hide IN (${OPEN}, ${KEPT}) THEN name ELSE '' END AS name, hero, outfit, frame, face, road, wins FROM players WHERE land <> ''`;
 /** How many players have how many stars (or new stars of this week), with the name of one of them. */
 const stepsOf = (stars, only) => `SELECT land, SUM(n) AS count, json_group_array(json_array(s, n, name)) AS steps
   FROM (SELECT land, ${stars} AS s, COUNT(*) AS n, MAX(name) AS name FROM (${people}) WHERE ${only} GROUP BY 1, 2) GROUP BY land`;
@@ -125,8 +125,8 @@ async function count(db, today) {
 
   const takes = Object.fromEntries([...lands].map(([land, l]) => [land, [starsOn(TOP, l.steps), Math.max(1, starsOn(BEST, fresh.get(land) ?? []))]]));
   const first = await db.prepare(firstOf).bind(week, JSON.stringify(takes), starsOn(TOP, all.steps)).all(), medals = await medalsOf(db, first.results.map((r) => r.id));
-  for (const { l, w, g, s, fresh: more, id, name, hero, outfit, frame, road, wins, land } of first.results) {
-    const row = (stars) => ({ id, name, hero, outfit, frame, stars, road, wins, land, medals: medals.get(id) });
+  for (const { l, w, g, s, fresh: more, id, name, hero, outfit, frame, face, road, wins, land } of first.results) {
+    const row = (stars) => ({ id, name, hero, outfit, frame, face, stars, road, wins, land, medals: medals.get(id) });
     // somebody may have come from a new country a moment ago
     if (!lands.has(land)) continue;
     if (l <= TOP) lands.get(land).top.push(row(s));
@@ -211,7 +211,7 @@ export async function world(db, land, him, today, now) {
 }
 
 /** His row of the lists, from his row in the database. */
-export const rowOf = ({ id, name, hero, outfit, frame, stars, top, road, wins, land }) => (land ? { id, name, hero, outfit, frame, stars: Math.min(stars, top), road, wins, land } : null);
+export const rowOf = ({ id, name, hero, outfit, frame, face, stars, top, road, wins, land }) => (land ? { id, name, hero, outfit, frame, face, stars: Math.min(stars, top), road, wins, land } : null);
 
 /** What anybody may look at who has no country yet: nothing about him is asked or kept. */
 export const look = (db, land, today, now) => world(db, LANDS.has(land) ? land : '', null, today, now);
