@@ -36,12 +36,12 @@ beside it (`[placement]`); one answer takes about a third of a second from Bahra
 the tests, `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`, `npx wrangler whoami`, `npx wrangler deploy`. A new column
 or table comes first, with `npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE …"`.
 
-### Before the next deploy: the picture in the frame
+### The picture in the frame (online since 26 December 2026)
 
 `face` is the picture a player chose for his profile (its number in `lib/core/faces.dart`, 0 for the head of his hero). The
-server that is online does not know it: it ignores what a phone sends, and the game then shows the head of the hero. The new
-code needs the column, so it comes **before** the deploy. It is safe while the old code runs, and a second time it only says
-"duplicate column name":
+live database has the column and the live server knows it. A phone with an older build sends no picture: it counts as 0. In
+the first seconds after a deploy some answers can still come from the old server. The command that made the column, for
+the order of the next one (the column first, then the deploy):
 
        npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE players ADD COLUMN face INTEGER NOT NULL DEFAULT 0"
 
