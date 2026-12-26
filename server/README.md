@@ -44,10 +44,16 @@ or table comes first, with `npx wrangler d1 execute rimal-lists --remote --comma
 
 `face` is the picture a player chose for his profile (its number in `lib/core/faces.dart`, 0 for the head of his hero). The
 live database has the column and the live server knows it. A phone with an older build sends no picture: it counts as 0. In
-the first seconds after a deploy some answers can still come from the old server. The command that made the column, for
+the first two or three minutes after a deploy answers can still come from the old server: wait before a test. The command that made the column, for
 the order of the next one (the column first, then the deploy):
 
        npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE players ADD COLUMN face INTEGER NOT NULL DEFAULT 0"
+
+### Safe against small programs (online since 26 December 2026)
+
+The limits, the reports that count, the sign-out and the weekly sweep are on the live server. The table `doors` of `schema.sql`
+was made before the deploy. Tried with players of our own, who are deleted again: 41 new players in a row from one address, of
+whom 20 got in that minute; a phone that was refused after about 400 questions; three invented players whose reports hid nobody.
 
 ## The rooms (`server/rooms`, not online yet)
 

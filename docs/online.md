@@ -130,6 +130,8 @@ The address players see is a Google Group of the game. Its mail goes to the owne
 
 ### Before many players come
 
+The first five are online since 26 December 2026.
+
 - **Limits** (`server/limits.js`): in a minute 20 new players from an address, 40 questions from a phone, 300 from an address. Many
   phones of a mobile network share an address, so its two numbers are far above what they need. Who comes too often hears "Many
   players right now. Try again in a minute" and loses nothing. New players are counted exactly, in the database, without their
