@@ -1,5 +1,6 @@
 // What Cloudflare starts: every room is one Durable Object, which sleeps while nobody talks.
 import { DurableObject } from 'cloudflare:workers';
+import { may, netOf } from '../limits.js';
 import { CODE, HOURS, Room } from './room.js';
 
 /// A socket of Cloudflare as room.js knows it. The seat hangs on the socket itself, so it is still there after a sleep.
@@ -74,10 +75,12 @@ export class TeamRoom extends DurableObject {
 }
 
 export default {
-  fetch(request, env) {
+  async fetch(request, env) {
     const code = new URL(request.url).pathname.match(/^\/v1\/room\/(\w+)$/)?.[1];
     if (!code || !CODE.test(code)) return new Response('Rimal 2', { status: code ? 404 : 200 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('websocket', { status: 426 });
+    // every room costs something: nobody opens them by the hundred
+    if (!await may(env.DOOR, netOf(request.headers.get('cf-connecting-ip')))) return new Response('busy', { status: 429 });
     // the room is made close to the players: whoever is first asks for it
     return env.ROOMS.get(env.ROOMS.idFromName(code), { locationHint: env.HINT || 'me' }).fetch(request);
   },

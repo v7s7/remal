@@ -78,7 +78,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Many phones at once: `flutter test tool/many.dart` (`SEED=2`) starts the server on this computer and lets about 180 made-up players with the real
   code of the app play twelve days on a bad connection. Every evening it compares all lists with a count of its own. Run it after every change of
   `online.dart`, `ladder.dart` or `server/`.
-- The server: `node --test server/lists.test.js server/login.test.js server/world.test.js server/rooms/room.test.js`; how to play against the server on this computer is in
+- The server: `node --test "server/**/*.test.js"`; how to play against the server on this computer is in
   `server/README.md`. `tool/site.js` builds the page for testers with the real server
   (`https://rimal-lists.rimal2.workers.dev`); an app for phones needs
   `--dart-define=API=https://rimal-lists.rimal2.workers.dev` in its build command, or it has no lists. Never test with
@@ -169,6 +169,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Friends' lists (hidden in a build without the address of the server, `apiAddress` in `lib/app/online.dart`): the week counts points on
   the road of the day (duel rules, 3 counted tries, best 5 days of 7), the month the furthest metres on the Endless
   Road. They bring medals, never gold. `ladder.dart` and `server/lists.js` hold the same numbers.
+- The server is safe against small programs (`docs/online.md`, "Before many players come"): limits for a phone and an address, reports only from
+  who has really played, secrets that end with signing out. Hidden names: `node server/names.js`. The weekly copy of the live database
+  (`server/backup.mjs`) lies in `~/Rimal2-Backups` on the Mac and never goes into the repo.
 - Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. A small window asks once, after the
   first boss, and "Later" ends it. It is on since build 10:
   the button is there only with `APPLE_LOGIN`, `GOOGLE_WEB` and `GOOGLE_IOS` in the build command, never on the web page. How

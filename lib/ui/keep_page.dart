@@ -212,6 +212,12 @@ class _AccountPageState extends State<AccountPage> {
             ListLine(s.lastSaved, end: Words(c.savedAt == null ? s.moment : s.ago(DateTime.now().difference(c.savedAt!)), size: 16, weight: 600, color: Look.brown)),
             const Seam(),
             ListLine(s.signOut, onTap: c.busy ? null : c.signOut),
+            const Seam(),
+            ListLine(
+              _sure == 'others' ? s.sure : s.othersOut,
+              onTap: c.busy || c.alone ? null : () => _twice('others', c.outOthers),
+              end: c.alone ? Words(s.done, size: 16, weight: 600, color: Look.brown) : null,
+            ),
           ]),
         ),
       ),

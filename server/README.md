@@ -13,11 +13,14 @@ Plain JavaScript, nothing to install. The rules are in `docs/online.md`.
 | `d1.js`, `dev.js` | The same server on this computer, with the SQLite of Node (24 or newer). |
 | `crowd.js` | 401 made-up players in 13 countries for the server on this computer, never for a real one. |
 | `../tool/many.dart` | About 180 made-up phones with the real code of the app: twelve days on a bad connection, every list compared each evening (`flutter test tool/many.dart`). |
-| `lists.test.js`, `login.test.js`, `world.test.js` | Its tests. |
+| `limits.js` | How often a phone and an address may ask. The numbers are in `wrangler.toml`. |
+| `names.js` | Shows the names that are hidden, and keeps them or takes them away. |
+| `backup.mjs` | The weekly copy of the live database on the Mac. |
+| `lists.test.js`, `login.test.js`, `world.test.js`, `safety.test.js` | Its tests. |
 
 ## On this computer
 
-    node --test server/lists.test.js server/login.test.js server/world.test.js
+    node --test "server/**/*.test.js"
     node server/dev.js 8787
     dart run tool/friends.dart            four computer friends, prints #g=CODE
     flutter build web --dart-define=HOOK=true --dart-define=API=http://localhost:8787
@@ -113,24 +116,36 @@ runs, and nothing that players have is changed:
 ### Reported names
 
 Three different players have to report the same name. Then everybody else sees "Player" until the owner has looked, also
-when the name is changed meanwhile. In this folder, with `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`:
+when the name is changed meanwhile. A player costs nothing to make, so a report counts only from somebody who has been
+here for three days and has ten stars, and five a day from each. The phone of the reporter hides the name in any case, and
+nobody is told whether he counted.
 
-- Who waits (only reads):
+    node server/names.js              who is hidden, who reported him, since when they play and with how many stars
+    node server/names.js fine ID      the name is fine: it is seen again, and no report hides it any more until he changes it
+    node server/names.js away ID      the name is bad: he still sees it, others do not. Another name is judged anew
 
-      npx wrangler d1 execute rimal-lists --remote --command "SELECT p.id, p.name AS name_now, r.name AS reported, COUNT(*) AS reports, MAX(r.day) AS day FROM players p JOIN reports r ON r.who = p.id WHERE p.hide = 2 GROUP BY p.id, r.name ORDER BY day DESC"
+Look at the reporters before a name goes: three who came on the same day are perhaps one. The lists show the decision
+with their next count, usually within ten minutes. The weekly copy (below) opens a window when somebody waits.
 
-- The name is bad, take it away (he still sees it, others do not; another name is judged anew). The reports stay: should he
-  go back to the old name, one more report hides it.
+## The weekly copy
 
-      npx wrangler d1 execute rimal-lists --remote --command "UPDATE players SET hide = 3 WHERE id = 'ID'"
+It holds the names and the progress of players, so it lies in `~/Rimal2-Backups` on the Mac, a folder only the owner's user can
+open, and never in the repo. Eight copies stay.
 
-- The name is fine, keep it (reports and the word filter cannot hide it again until he changes it). The id goes in twice:
+    node server/backup.mjs install                          runs every day at 13:00 and makes a copy once a week
+    node server/backup.mjs now                              a copy at once
+    node server/backup.mjs check                            is the newest one good, and what is in it?
+    node server/backup.mjs restore FILE build/back.db       a database out of a copy
+    node server/dev.js 8787 build/back.db on                and the real server with it, on this computer
 
-      npx wrangler d1 execute rimal-lists --remote --command "UPDATE players SET hide = 4 WHERE id = 'ID'; DELETE FROM reports WHERE who = 'ID'"
+Every copy is loaded into a database before it counts. When one does not work, or names wait for the owner, a window opens on
+the Mac and stays. Without internet it tries again the next day, and says so after nine days. The daily run uses its own copy of
+`backup.mjs` in `~/Library/Application Support/Rimal2-Backup` (with a `log.txt`): after a change here, `install` again. While
+Cloudflare writes a copy, players wait for a moment.
 
-The lists show it with their next count, usually within ten minutes.
-
-The server cannot tell whether three reporters are three people: a player costs nothing to make. So look before a name goes.
+When the live database is really lost: first `npx wrangler d1 time-travel info rimal-lists` (any minute of the last 7 days).
+Older than that: `gunzip` a copy and `npx wrangler d1 execute NEW --remote --file copy.sql` into a new, empty database, then its id into
+`wrangler.toml`. Both only with the owner's yes.
 
 ## From nothing (how it was made)
 
@@ -166,6 +181,7 @@ keeps only the SHA-256 of the key.
 | `POST /v1/login` | `kind` (`a` Apple, `g` Google), `token`, `nonce`: who he is, and his save. A phone that signs in with a known login keeps its own secret (table `phones`) |
 | `GET /v1/save?rev=N` | only the number when the phone is up to date, otherwise the save too |
 | `POST /v1/save` | `rev` (the last one this phone saw) and `save`. When another phone was faster nothing is written: `other: true` and the newer save come back |
+| `POST /v1/logout` | the secret of this phone opens nothing any more; with `others: true` that of all his other phones. Only for who signed in, otherwise `login` |
 | `POST /v1/delete` | forgets everything about him, the login and the save too; with `apple` (a fresh code) Apple hears of it |
 
 What `world` holds:
@@ -182,6 +198,9 @@ Every answer that brings the groups brings `world` too, because the app reads th
 
 ## Limits
 
+- In a minute: 40 questions from a phone, 300 from an address, 20 new players from an address (`limits.js`). More hear 429 `busy`
+  with `Retry-After: 60`. Cloudflare counts roughly and in each of its places for itself. `node server/dev.js 8787 limits` counts too.
+- A secret that is not known (any more) gets 401 `login`: the game then signs itself out.
 - 30 people in a group, 5 groups a player, 3 better runs a day. A save has at most 12,000 letters.
 - Free plan: 100,000 requests and 5 million rows read a day, 10 ms for one request. Then it answers with
   errors until midnight UTC, and never sends a bill. One request for a full group takes about 0.5 ms on an M1

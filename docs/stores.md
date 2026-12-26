@@ -97,4 +97,4 @@ No ads and no loot boxes: you see everything and its price in gold before you ta
 | Google: 12 testers in a closed test for 14 days without a break. This takes longest, so begin with it | owner invites them |
 | Google Cloud: "Verify branding" for the login window (name and logo) | owner |
 | Apple: fill the page with the texts and pictures above, choose the build, send it for review | Claude fills, owner says yes |
-| Once a week a copy of the live database (Cloudflare itself can go back 7 days on the free plan) | Claude, open |
+| Once a week a copy of the live database: `server/backup.mjs`, built and tried; it starts with `install` | Claude, after a yes |

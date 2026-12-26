@@ -41,13 +41,13 @@ List<Way> get waysHere => kIsWeb
         _ => const [],
       };
 
-Future<void>? _ready;
-
 Future<Pass?> signInWith(Way way) async {
+  // made for this one try. Its SHA-256 is signed into the letter, and only the server hears the number itself: a letter
+  // that somebody steals on the way is worth nothing
+  final r = math.Random.secure(), nonce = base64Url.encode([for (var i = 0; i < 24; i++) r.nextInt(256)]), hash = '${sha256.convert(utf8.encode(nonce))}';
   if (way == Way.apple) {
-    final r = math.Random.secure(), nonce = base64Url.encode([for (var i = 0; i < 24; i++) r.nextInt(256)]);
     try {
-      final a = await SignInWithApple.getAppleIDCredential(scopes: const [], nonce: '${sha256.convert(utf8.encode(nonce))}');
+      final a = await SignInWithApple.getAppleIDCredential(scopes: const [], nonce: hash);
       return a.identityToken == null ? null : Pass(a.identityToken!, nonce: nonce, code: a.authorizationCode);
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) return null;
@@ -57,12 +57,12 @@ Future<Pass?> signInWith(Way way) async {
     }
   }
   final google = GoogleSignInPlatform.instance;
-  await (_ready ??= google.init(InitParameters(clientId: defaultTargetPlatform == TargetPlatform.iOS ? _ios : null, serverClientId: _web)));
+  await google.init(InitParameters(clientId: defaultTargetPlatform == TargetPlatform.iOS ? _ios : null, serverClientId: _web, nonce: hash));
   try {
     // always the window to choose: two brothers may share a phone
     await google.signOut(const SignOutParams());
     final token = (await google.authenticate(const AuthenticateParameters())).authenticationTokens.idToken;
-    return token == null ? null : Pass(token);
+    return token == null ? null : Pass(token, nonce: nonce);
   } on GoogleSignInException catch (e) {
     if (e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted) return null;
     rethrow;

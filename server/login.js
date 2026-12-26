@@ -34,8 +34,11 @@ export async function whoIs(kind, token, nonce, env, now) {
     const key = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e }, rsa, false, ['verify']);
     if (!await crypto.subtle.verify(rsa, key, bytes(sig), text.encode(`${h}.${p}`))) return null;
     if (!from.from.includes(say.iss) || !ids.includes(say.aud) || !(say.exp * 1000 > now) || typeof say.sub !== 'string' || !say.sub) return null;
-    // Apple signs the nonce of this one try into the letter: a stolen old one is worth nothing
-    if (kind === 'a' && (typeof nonce !== 'string' || nonce.length < 16 || say.nonce !== await sha256(nonce))) return null;
+    // the nonce of this one try is signed into the letter: a stolen one is worth nothing. The phone sent its SHA-256 there
+    // and shows the nonce itself only here. Up to build 13 the game sent none with Google; a letter with a SHA-256 in it
+    // is from a newer one, and must not get in without
+    const fits = typeof nonce === 'string' && nonce.length >= 16 && say.nonce === await sha256(nonce);
+    if (!fits && (kind === 'a' || nonce || /^[0-9a-f]{64}$/.test(say.nonce))) return null;
     return await sha256(`${kind}:${say.sub}`);
   } catch {
     return null;

@@ -90,8 +90,13 @@ a new phone starts from zero, and loses his groups and medals.
 - **Two phones:** every save has a number that grows by one. A phone that has nothing new takes the newer save at once,
   but never during a run. When both have something new he sees both (stars, metres, gold) and chooses. Never merged in
   silence. A save of a newer game (more levels) is not opened by an older one: "Update the game first".
-- **Sign out** saves first, and his progress stays on the phone. **Delete my account and data** removes login, save, groups
+- **Sign out** saves first, and his progress stays on the phone. The server forgets the secret of this phone. **Sign out my
+  other phones** is for a phone he lost or sold: its secret opens nothing any more, and it goes on as a game without a login (older
+  builds too). Up to build 13 signing out was only on the phone. **Delete my account and data** removes login, save, groups
   and medals from the server, and tells Apple. The game on the phone goes on.
+- **A stolen letter opens nothing.** The phone makes a number for every try; its SHA-256 is signed into the letter of Apple or
+  Google, and only our server hears the number itself. Builds up to 13 send none with Google, and those letters are still taken.
+  When nobody plays them any more, take that exception out of `server/login.js`.
 - Code: `lib/app/cloud.dart` (saving), `lib/app/sign_in.dart` (the windows of Apple and Google), `lib/ui/keep_page.dart`,
   `server/login.js`. Tests: `test/login_test.dart`, `server/login.test.js`. Pictures: `SET=login`.
 
@@ -125,8 +130,19 @@ The address players see is a Google Group of the game. Its mail goes to the owne
 
 ### Before many players come
 
-- A limit of requests for each player: today there is none.
-- The database can go back to any minute of the last 7 days (free plan). A weekly copy on the Mac would reach further.
+- **Limits** (`server/limits.js`, the numbers in `server/wrangler.toml`): in a minute 40 questions from a phone, 300 from an
+  address, 20 new players from an address. Cloudflare counts them, roughly, and nothing is written down. Many phones of a
+  mobile network share an address, so the last two are far above what they need. Who comes too often hears "Many players right
+  now. Try again in a minute" and loses nothing.
+- **What that does not stop:** a refused question still counts for the 100,000 of the day, because our program has to start to
+  refuse it. Somebody with a small program can still use them up; then lists and saves stop until 00:00 UTC (3:00 in Bahrain),
+  and the game itself goes on. Only a web address of our own stops him earlier, with a rate limiting rule in front of the server (the free
+  plan has one such rule). The address costs about $10 a year. The owner decides.
+- **Bodies** of more than 48,000 bytes are not read to the end.
+- **Reports** count only from who has been here for three days and has ten stars, and five a day from each.
+- **Players who never had anything** (no star, metre, group or login) are swept away after a month, once a week.
+- **Copies:** the database can go back to any minute of the last 7 days (free plan), and `server/backup.mjs` keeps the last eight
+  weekly copies on the Mac, outside the repo.
 - Before strangers see each other (Apple's rule 1.2): the word filter, reporting (it also hides the name on his own phone), a contact
   address (settings, "Write to us") and the text of the privacy page (`web/privacy.html`) are built. The page goes online with
   `tool/site.js publish`, before the lists are switched on.
@@ -182,7 +198,7 @@ every week. The score is the number of stars. Code: `server/world.js`, switch: `
   two weeks in a row when there are others, and with an odd number another one rests every week. A country that reaches 20
   in the middle of a week waits for a second one or for Sunday. Stars he brings along (first visit, new country) are not new.
 - **Names** of strangers go through a word filter, in Arabic and English. Three reports about the same name hide it from
-  everybody else until the owner has looked: `server/README.md` has the commands.
+  everybody else until the owner has looked (`server/names.js`). A report counts only from somebody who has really played.
 - **Cheating.** The phone sends its own stars, and nobody plays the runs again, on no plan. Stopped: more stars than the game
   has; more than 90 new ones a day (three days together after a pause); winning the same stars twice; bringing stars to another
   country; one player in two countries. Not stopped: a changed game that sends the full number: it stands at the top

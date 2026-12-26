@@ -114,7 +114,7 @@ class Cloud extends ChangeNotifier {
 
   void open() {
     trouble = null;
-    noApple = false;
+    noApple = alone = false;
     // what the page says is true now, not from the last time
     save();
     if (seen) return;
@@ -153,10 +153,24 @@ class Cloud extends ChangeNotifier {
   Future<void> signOut() => _work(() async {
         final why = await _send();
         // without internet the last hours would be missing on the other phone
-        if (why != null || other != null) return why;
+        if (why != null || other != null || !on) return why;
+        // the secret of this phone opens nothing any more. A server from before does not know this question
+        final (_, no) = await online.ask('/v1/logout', {});
+        if (no == Trouble.offline || no == Trouble.busy) return no;
         _end();
         online.part();
         return null;
+      });
+
+  /// True after he has signed out his other phones, until he comes back to this page.
+  bool alone = false;
+
+  /// He lost a phone, or sold it: only this one stays signed in. What is on the
+  /// others stays there.
+  Future<void> outOthers() => _work(() async {
+        final (j, why) = await online.ask('/v1/logout', {'others': true});
+        alone = j != null;
+        return alone ? null : _gone(why);
       });
 
   /// Login, lists and saved progress are gone from the server. The game on this

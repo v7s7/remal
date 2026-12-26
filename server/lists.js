@@ -1,6 +1,7 @@
 // The friends' lists: groups, weeks, months and medals. `worker.js` runs this on
 // Cloudflare, `dev.js` on this computer. The rules are written down in
 // docs/online.md.
+import { may, netOf } from './limits.js';
 import { sha256, tellApple, whoIs } from './login.js';
 import { forgetWorld, hidden, isOn, look, report, rowOf, standing, together, world } from './world.js';
 
@@ -29,30 +30,36 @@ const headers = {
 };
 const answer = (body, status = 200, more) => new Response(JSON.stringify(body), { status, headers: { ...headers, ...more } });
 
-/** [env]: the settings of the server, for logins (login.js). Without them nobody can sign in. */
+/** Too often. His phone keeps what it has and asks again later. */
+const busy = () => refuse(429, 'busy');
+
+/** [env]: the settings of the server, for logins (login.js) and limits (limits.js). Without them nobody can sign in, and
+ *  nobody is counted. */
 export async function handle(request, db, now, env = {}) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-  const today = Math.floor((now + ZONE) / DAY), url = new URL(request.url);
+  const today = Math.floor((now + ZONE) / DAY), url = new URL(request.url), net = netOf(request.headers.get('cf-connecting-ip'));
   try {
+    if (!await may(env.DOOR, net)) busy();
     // the lists of strangers, for who has no country yet: the same for everybody, so a phone may keep them for a minute
     if (url.pathname === '/v1/world' && request.method === 'GET') {
       return answer({ day: today, world: isOn(env) ? await look(db, url.searchParams.get('land'), today, now) : null }, 200, { 'Cache-Control': 'public, max-age=60' });
     }
-    return answer(await route(request, url, db, today, env, now));
+    return answer(await route(request, url, db, today, env, now, net));
   } catch (e) {
-    if (e instanceof Refused) return answer({ error: e.message }, e.status);
+    if (e instanceof Refused) return answer({ error: e.message }, e.status, e.status === 429 ? { 'Retry-After': '60' } : {});
     console.error(e);
     return answer({ error: 'server' }, 500);
   }
 }
 
-async function route(request, url, db, today, env, now) {
+async function route(request, url, db, today, env, now, net) {
   const path = url.pathname, post = request.method === 'POST', on = isOn(env);
   const group = /^\/v1\/groups\/([2-9A-HJKMNP-Z]{6})(?:\/(join|leave|remove))?$/.exec(path);
   // the one question a phone may ask before it has joined: whose list is this?
   if (group && !group[2] && !post) return peek(db, group[1], on);
 
-  const me = await player(request, db);
+  const me = await player(request, db, env);
+  if (!me.row && !await may(env.NEW, net)) busy();
   if (path === '/v1/run' && !post) return run(db, me, url.searchParams);
   if (path === '/v1/save' && !post) return saved(db, me, whole(+url.searchParams.get('rev'), 0, 1e9));
   if (!post) refuse(404, 'path');
@@ -61,6 +68,7 @@ async function route(request, url, db, today, env, now) {
     if (body.apple) await tellApple(body.apple, env, now);
     return forget(db, me);
   }
+  if (path === '/v1/logout') return logout(db, me, body);
   if (path === '/v1/save') return save(db, me, body, today);
   if (on && path === '/v1/report') return report(db, me, body, today);
   if ((body.rules ?? 0) < RULES) refuse(409, 'old');
@@ -77,9 +85,23 @@ async function route(request, url, db, today, env, now) {
 
 // ---- reading what a phone sends ----
 
+const LETTERS = 16000, BYTES = 3 * LETTERS;
+
+/** Stops at the limit: nobody can make the server swallow megabytes. */
 async function read(request) {
-  const text = await request.text();
-  if (text.length > 16000) refuse(413, 'size');
+  if (Number(request.headers.get('content-length')) > BYTES) refuse(413, 'size');
+  const parts = [], from = request.body?.getReader();
+  for (let size = 0; from;) {
+    const { done, value } = await from.read();
+    if (done) break;
+    parts.push(value);
+    if ((size += value.length) > BYTES) {
+      from.cancel().catch(() => {});
+      refuse(413, 'size');
+    }
+  }
+  const text = await new Blob(parts).text();
+  if (text.length > LETTERS) refuse(413, 'size');
   try {
     const body = JSON.parse(text);
     if (body && typeof body === 'object' && !Array.isArray(body)) return body;
@@ -95,12 +117,15 @@ export const clean = (v, letters) =>
 
 /** Nobody has to make an account: the phone invents a number and a secret, once.
  *  Who signed in may have more phones, each with a secret of its own. */
-async function player(request, db) {
+async function player(request, db, env) {
   const m = /^Bearer ([a-z0-9]{12})\.([A-Za-z0-9_-]{22,44})$/.exec(request.headers.get('authorization') ?? '');
   if (!m) refuse(401, 'key');
   const key = await sha256(m[2]);
+  // the secret counts too, so that nobody can use up the turns of somebody else
+  if (!await may(env.PACE, `${m[1]}.${key}`)) busy();
   const row = await db.prepare('SELECT * FROM players WHERE id = ?').bind(m[1]).first();
-  if (row && row.key !== key && !await db.prepare('SELECT 1 AS yes FROM phones WHERE player = ? AND key = ?').bind(m[1], key).first()) refuse(401, 'key');
+  // his secret was taken away (logout): the game hears "login" and goes on as a phone that is signed out
+  if (row && row.key !== key && !await db.prepare('SELECT 1 AS yes FROM phones WHERE player = ? AND key = ?').bind(m[1], key).first()) refuse(401, 'login');
   return { id: m[1], key, row };
 }
 
@@ -238,6 +263,18 @@ async function merge(db, row, to) {
   await forget(db, { id: from, row });
 }
 
+/** The secret of this phone opens nothing any more, or with [others] that of all his other phones: he lost one, or sold it.
+ *  Only for who signed in: for everybody else the secret is the only way back. */
+async function logout(db, me, { others }) {
+  if (!await signed(db, me.id)) refuse(403, 'login');
+  // the secret of his first phone stands in his own row, and no secret has an empty SHA-256
+  await db.batch([
+    db.prepare(`DELETE FROM phones WHERE player = ? AND key ${others ? '<>' : '='} ?`).bind(me.id, me.key),
+    db.prepare(`UPDATE players SET key = '' WHERE id = ? AND key ${others ? '<>' : '='} ?`).bind(me.id, me.key),
+  ]);
+  return { out: true };
+}
+
 async function saved(db, me, rev) {
   const s = await db.prepare('SELECT rev, save FROM saves WHERE player = ?').bind(me.id).first();
   return !s ? { rev: 0 } : s.rev === rev ? { rev } : s;
@@ -262,6 +299,14 @@ async function forget(db, me) {
   await db.batch(['DELETE FROM days WHERE player = ?', 'DELETE FROM months WHERE player = ?', 'DELETE FROM medals WHERE player = ?',
     'DELETE FROM logins WHERE player = ?', 'DELETE FROM phones WHERE player = ?', 'DELETE FROM saves WHERE player = ?', 'DELETE FROM players WHERE id = ?'].map((q) => db.prepare(q).bind(me.id)));
   return { gone: true };
+}
+
+/** Players who are a month old and have never had anything: no star, no metre, no group, no login. Whoever is real and
+ *  comes back after all is written down again by his next question, and has lost nothing. */
+export async function sweep(db, now) {
+  const has = ['members', 'days', 'months', 'medals', 'logins', 'phones', 'saves'].map((t) => `NOT EXISTS (SELECT 1 FROM ${t} WHERE player = p.id)`).join(' AND ');
+  await db.prepare(`DELETE FROM players WHERE id IN (SELECT id FROM players p WHERE made < ? AND stars = 0 AND road = 0 AND wins = 0 AND top = 0 AND hide = 0
+    AND ${has} AND NOT EXISTS (SELECT 1 FROM reports WHERE who = p.id OR reporter = p.id) LIMIT 5000)`).bind(Math.floor((now + ZONE) / DAY) - 30).run();
 }
 
 // ---- lists and medals ----
