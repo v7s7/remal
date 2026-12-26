@@ -46,30 +46,20 @@ String statText(S s, Stat stat, double v) => switch (stat) {
       Stat.calm => '−${(v * 100).round()}%',
     };
 
-/// What his falcon, his net or his dog does, for the window where it is trained.
-enum HelpStat { bite, hold, every, hunts }
+/// How many arrows or bullets fly now and with one more step of Twin Shot, on the card of that power: "2 › 4".
+class ShotsChange extends StatelessWidget {
+  const ShotsChange(this.now, this.then, {super.key, this.size = 30});
 
-/// The numbers that count for each of them.
-List<HelpStat> helpStats(Helper h) => switch (h) {
-      Helper.falcon => const [HelpStat.bite, HelpStat.every],
-      Helper.net => const [HelpStat.hold, HelpStat.every],
-      Helper.hound => const [HelpStat.bite, HelpStat.hold, HelpStat.every, HelpStat.hunts],
-    };
+  final int now, then;
+  final double size;
 
-String helpName(S s, HelpStat stat, Helper h) => switch (stat) {
-      HelpStat.bite => s.helpHit(h),
-      HelpStat.hold => s.helpHold(h),
-      HelpStat.every => s.helpEvery(h),
-      HelpStat.hunts => s.helpHunts,
-    };
-
-/// Such a number as he reads it. Damage is shown ten times as large here too.
-String helpText(S s, HelpStat stat, Loadout l) => switch (stat) {
-      HelpStat.bite => '${(l.helpDamage * 10).round()}',
-      HelpStat.hold => s.seconds(l.helpHold()),
-      HelpStat.every => s.seconds(l.helpEvery),
-      HelpStat.hunts => '${l.hunts}',
-    };
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Text('$now', textDirection: TextDirection.ltr, style: lalezar(size, color: Look.ink)),
+        Padding(padding: EdgeInsets.symmetric(horizontal: size * 0.32), child: SignIcon(AppScope.of(context).s.ar ? Sign.back : Sign.next, size: size * 0.6, color: Look.brown)),
+        Text('$then', textDirection: TextDirection.ltr, style: lalezar(size * 1.14, color: Look.green[2])),
+      ]);
+}
 
 /// The hero as he is now, with one thing changed: another weapon or hero, a
 /// piece of gear worn, or a piece one step better. [train]: his falcon, net or

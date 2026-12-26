@@ -53,7 +53,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Movement: `flutter test tool/walk.dart --dart-define=SET=walk` (or `fall`, `slope`, `bones`, `parts`; `ONLY=oryx,rider`, `BIG=true`) draws every
   enemy step by step into `renders/walk`. After a new painting of an enemy: put the numbers of his legs into `legsOf` in `rig.dart` (`bones` and
   `parts` show them on the picture), then run `SET=measure`, which writes `lib/game/legs.g.dart`.
-  `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog|throw`, `CLOSE=true`; `throw` shows who throws stones; `dog` with `TRAIN=0` to `5`) films the real run into `renders/film` (needs ffmpeg).
+  `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog|throw`, `CLOSE=true`; `throw` shows who throws stones; `dog` with `TRAIN=0` to `5`, and `HERO=1` or `2` for the falcon or the net) films the real run into `renders/film` (needs ffmpeg).
+- The way of a shot, large: `flutter test tool/aim.dart` (`HERO=0`, `ARMS=0,4,9`), then `renders/aim`. Weapon, white dots and shot have to lie on
+  one line (the thin red one).
 - Every enemy of worlds 4 to 7 with what it does, 24 small pictures of each: `flutter test tool/foes.dart` (`WHO=smith,camel`, `PART=0/2`), then `renders/foes`.
 - Pictures for the stores: `flutter test tool/store.dart` (`ONLY=iphone|ipad|play`, `LANG=ar|en`), then `renders/store`. Texts, answers and
   the list of what is open before the release: `docs/stores.md`.
@@ -130,11 +132,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   plays, and his run goes to a friend inside a link (`#d=…`), which opens in the browser at once; in the app
   he pastes it. No server and no account. Friends bring no gold, so nobody has a reason to lose to
   himself. Ten trainers for those who play alone: computer players, and the game says so.
-- Pictures for the profile (`lib/core/faces.dart`): ten for gold in rising steps, six for a clear deed (bosses 1, 2 and 7, trainer 8,
-  100 stars, 1000 m), never by chance, and they change nothing in a run. On the wire and in the save a picture is its place in the list,
-  counted from 1, and 0 is his hero's head: new ones only go to the end. The art is `assets/images/av_<id>.webp`, 256×256, a bust
-  with its own background, face covered, cut by `node build.js faces` from the three sheets in `art/raw/avatars` (animals, sand giant and
-  lion from ChatGPT, the people from Gemini). `Avatar` and `FacePic` load it when it is needed; never draw one with `Pic`.
+- Pictures for the profile (`lib/core/faces.dart`): 19 for gold in rising steps (100 to 20000), nine for a clear deed (bosses 1, 2 and 7,
+  trainers 8 and 10, 100 and 160 stars, 1000 and 2000 m), never by chance, and they change nothing in a run. On the wire and in the save a picture is its place in the list,
+  counted from 1, and 0 is his hero's head: new ones only go to the end, and he sees them in the order of `faceOrder`. The art is `assets/images/av_<id>.webp`, 256×256, a bust
+  with its own background, face covered, cut by `node build.js faces` from the five sheets in `art/raw/avatars` (`people` from Gemini, the others from
+  ChatGPT) with a middle and a side for each, so that every head has the same size. `node build.js profiles` cuts the heads of the heroes. `Avatar` and `FacePic` load it when it is needed; never draw one with `Pic`.
 - Profile: name (12 letters), his picture (or his hero's head) in a frame, duels won. Frames are earned, never by
   chance: trainer 5, trainer 10, seven gifts in a row. The three cloth frames are the owner's own pictures
   (`art/raw/frames`).
@@ -208,8 +210,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   playing.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
-- The owner finished the old game quickly and asked for a harder one. Now the bots need about 43
-  minutes of pure playing (sharp) to 76 (clumsy) for the first 30 levels, and 129 to 232 for all 70. The first three bosses take a
+- The owner finished the old game quickly and asked for a harder one. Now the bots need about 42
+  minutes of pure playing (sharp) to 75 (clumsy) for the first 30 levels, and 121 to 214 for all 70. The first three bosses take a
   clumsy player about 4, 6 and 6 tries. Who never buys a gun gets through too, but needs 152 to 256 minutes. Run
   `tool/balance.dart whole` after every change to the numbers.
 - The ladder of the weapons is in `weapons` in `balance.dart`: `power` is the shown number (`weaponPower(id)`), `raw` how strong
@@ -240,8 +242,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   on Home itself, on the end side, one tap each: the owner wanted them back there, so they have no page. The gift, the challenge of
   the day and the missions are a row above the world card. What opens from the bar is a full page (`GamePage`), not a
   panel; `SheetKind.page` says which. Pages lie on each other in `HomeScreenState`, and Back goes one step back.
-- Leaders: the first three stand on steps, the others in a list, his own line always below with what is missing to the next one.
-  Countries stand there with flags. A stranger has no duel button, only "Report".
+- Leaders: one list over the whole page from the first to the last, the first three with medals. The owner found the steps with three heroes
+  confusing: he saw the rest only after a tap. His own line says what is missing to the next one, in the list when it can be seen at once, else
+  below it. Countries stand there with flags. A stranger has no duel button, only "Report".
 - Gear: he taps a place on the hero, then one of the seven pieces for it.
 - Weapons (a tab of the bag, with its own button in the bar): all 13 as small cards, the weakest first, and one large beside them. The
   owner did not want one number that only says "higher is better": every weapon has two lines, damage and speed, each with a bar
@@ -293,14 +296,26 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `StarDoor` holds the old screen still as one picture while the next opens over it (`_Still`).
 - Powers for his falcon, net or dog (`Power.claw`, `Power.call`): only a hero who has one is offered them, at least one in every second
   offer, and the card shows the animal itself. New powers go to the end of the enum, because a duel link stores their number.
-- The hunter's dog is always there (the owner's wish): it walks beside him, gallops to the closest enemy, holds him and comes home
-  (`Hound` in `sim.dart`, painted by `hound.dart` from one picture with real legs, `node build.js hound`). It stands beside him on Home
-  and in the bag too (`HeroView.dog`). The net holds everybody close to the one it hits (`netWide`).
-- Falcon, net and dog are trained for gold in five steps (`trainPrices`, `trainHit`, `houndHunts` in `balance.dart`; window in `training.dart`,
-  opened beside the hero's name in the bag). A trained dog takes two, then three enemies in one hunt. Training counts in levels and on his own
-  Endless Road, never in a duel and never in the Daily Challenge (`Loadout.training`), and the window says so. After a change of
-  these numbers: `tool/balance.dart heroes`, and measure the goals of the Daily Challenge again (`daily`), where the
-  untrained animal does count.
+- The three helpers have three different jobs (the owner's wish: not all the same, and not only "stronger" and "faster"). The falcon strikes, birds
+  first. The net holds the closest ones where they stand (`netWide`). The dog guards him (`Hound` in `sim.dart`, painted by `hound.dart` from one
+  picture with real legs, `node build.js hound`): it is always beside him, runs at whoever on the ground comes closer than `houndNear`, bites,
+  throws him back and comes home. It stands beside him on Home and in the bag too (`HeroView.dog`).
+- Nobody comes for nothing: when the enemy a helper comes for is gone before it arrives, it turns to the closest one who is still alive
+  (`Ev.turn`, `_Flight.turn`), and with nobody left it comes again at once instead of after the whole pause.
+- Training for gold in five steps (`trainPrices`, window in `training.dart`, opened beside the hero's name in the bag): every step teaches one
+  thing (`Lesson` in `sim.dart`, `Loadout.knows`), and the window lists all five with words. The falcon strikes twice, breaks shields, strikes harder,
+  comes sooner, hits all around. The net pulls birds down, is ready sooner, drags back, holds longer, stays on the sand (`Trap`). The dog barks,
+  fetches chests, rests less, catches stones, saves him once in a run. Training counts in levels and on his own Endless Road, never in a duel and
+  never in the Daily Challenge (`Loadout.training`), and the window says so. After a change of these numbers: `tool/balance.dart heroes`,
+  and measure the goals of the Daily Challenge again (`daily`), where the untrained animal does count. `test/helpers_test.dart` plays all of it.
+- The two powers for them are different too: claw makes the falcon stronger, puts thorns into the net and lets the dog throw further; call
+  brings the falcon sooner, makes the net wider and lets the dog take one more before it rests.
+- The card of Twin Shot shows how many arrows or bullets fly now and then, "2 › 4" (`Sim.volley`), with every weapon. The pause screen says it too.
+- A shot hits whatever is seen of an enemy, up to the right edge, and flies on until it is out of sight (`shotTail`). In duels and on the friends'
+  road the old rule stays (12 points inside), so old links stay good.
+- Weapon, white dots and shot lie on one line at every moment, with every hero and weapon: `HeroPainter.turn` and `_key` put all hands on the line of
+  the shot, all barrels end at the same height, and only the kick of a gun lifts it a little (`test/motion_test.dart`).
+- Outfits are painted by exact areas (`tool/art/heroes.js`), so that no colour runs onto hands, belts and coats.
 - Two powers that go together (`Combo` in `balance.dart`): both from the first step are enough. The card shows it before he chooses
   (gold plate with the other power), a banner says it once, and the pause screen keeps the pairs. A pair makes a run 4 to 18% longer, a card for the animal about as much as Weak Spot or Thorn Tips.
   Never in a duel. No card is offered that would do nothing (Quick Hands at the highest speed of the weapon).

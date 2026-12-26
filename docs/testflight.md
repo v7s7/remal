@@ -20,11 +20,15 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
-- انظر إلى أرجل البطل والأعداء وهم يمشون. هل ترى أحدًا ينزلق على الأرض أو يمشي بشكل غريب؟
-- كل عدو الآن يسقط بطريقته حين تهزمه. هل السقوط طبيعي؟
-- صفحة الأسلحة جديدة: خط للضرر وخط للسرعة، ومقارنة مع سلاحك. هل تعرف الآن أي سلاح تختار ولماذا؟
-- التطويرات الثلاثة رجعت إلى الصفحة الرئيسية. هل مكانها مريح؟
-- في المتجر صور جديدة لملفك تشتريها بالذهب. أي صورة أعجبتك؟
+- صفحة المتصدرين صارت قائمة واحدة من الأول إلى الأخير: اختر دولتك وشاهد مكانك في دولتك وفي العالم. هل رقم نجومك صحيح؟
+- اعمل مجموعة مع ربعك وأرسل لهم الرابط. هل ظهرت نقاطهم عندك؟
+- كل مساعد له عمل مختلف الآن: الصقر ينقضّ، والشبكة تمسك، والكلب يحرس ويرمي من يقترب. درّبهم من صفحة الأبطال: كل خطوة تعلّمهم شيئًا جديدًا. أيهم أعجبك؟
+- إذا مات العدو قبل أن يصل الصقر أو الشبكة أو الكلب، يذهب لأقرب عدو حي. هل رأيت أحدًا يرجع بلا سبب؟
+- السهام والطلقات تصيب العدو من أول ما يظهر في طرف الشاشة، والنقاط البيضاء على خط السلاح تمامًا. جرّبها مع أكثر من سلاح.
+- بطاقة الرمية المزدوجة تقول كم سهمًا ترمي الآن وكم بعدها.
+- في المتجر 12 صورة جديدة، منها البشت. هل كلها واضحة وبنفس الحجم؟
+- في العوالم 4 إلى 7: هل شكل كل عدو يناسب ما يفعله؟ الدرع المكسور يبقى مكسورًا، والحجر المرمي بحجم الحجر الذي في اليد.
+- سجّل الدخول من صفحة ملفك، ثم افتح اللعبة على جهاز آخر. هل رجع تقدمك؟
 - هل المراحل سهلة أم مناسبة أم صعبة؟
 - هل تتوقف اللعبة أو تتقطع، خصوصًا حين يكثر الأعداء؟
 - هل بقي تقدمك من النسخة السابقة كما هو؟
@@ -32,12 +36,18 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
-- Look at the legs of the hero and the enemies while they walk. Does anybody slide or walk in a strange way?
-- Every enemy now falls in his own way when you beat him. Does it look natural?
-- The weapons page is new: a line for damage, a line for speed, and both against your weapon. Do you know now which
-  weapon to choose, and why?
-- The three upgrades are back on the home screen. Is it a good place?
-- The shop has new pictures for your profile, for gold. Which one do you like?
+- Leaders is one list now, from the first to the last: choose your country and look at your place there and in the world. Is the number of your stars right?
+- Make a group with your friends and send them the link. Do you see their points?
+- Every helper has a job of its own now: the falcon strikes, the net holds, the dog guards him and throws back whoever comes
+  close. Train them on the heroes page: every step teaches something new. Which one do you like best?
+- When an enemy falls before the falcon, the net or the dog is there, it takes the closest one alive. Did one ever leave for nothing?
+- Arrows and bullets hit an enemy as soon as he is seen at the edge, and the white dots lie exactly on the line of the weapon. Try
+  a few weapons.
+- The card of Twin Shot says how many arrows fly now and then.
+- 12 new pictures in the shop, two of them with a bisht. Are all of them clear and of the same size?
+- Worlds 4 to 7: does every enemy look like what it does? A broken shield stays broken, and a stone in the air is as big
+  as the one in the hand.
+- Sign in on your profile page, then open the game on another device. Is your progress there?
 - Are the levels easy, good or hard?
 - Does the game stop or stutter, especially with many enemies?
 - Is your progress from the last build still there?
@@ -61,7 +71,8 @@ The app is in App Store Connect as «رمال 2» (`com.rimal.rimal2`), since 25
 
 1. Raise the build number in `pubspec.yaml` (`8.0.0+8` was the first one, `8.0.0+9` has seven worlds and the
    friends' lists, `8.0.0+10` the login, `8.0.0+11` the new pages, stronger guns, powers for the animals and real sounds,
-   `8.0.0+12` real steps and falls, the weapons page and the pictures for the profile). Apple takes each number once.
+   `8.0.0+12` real steps and falls, the weapons page and the pictures for the profile, `8.0.0+13` three different helpers with lessons,
+   12 more pictures, the leaders as one list, shots up to the edge of the screen). Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev`,
    with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`)
 3. Give the archive the permission for Apple's login. It was built without a signature and has lost it, and then the login

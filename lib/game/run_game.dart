@@ -111,19 +111,29 @@ class _Feel {
 class _Flight {
   _Flight(this.foe, this.helper, [this.lane = 0]) : time = helper == Helper.net ? netFlight : falconFlight;
 
-  final Enemy foe;
+  Enemy foe;
   final Helper helper;
 
   /// 1 for the second one of a pair, so that they do not lie over each other.
   final int lane;
 
   /// How long it takes to get there, and how long it is seen.
-  final double time;
-  double get gone => helper == Helper.net ? netFlight : 1.7;
+  double time;
+  double get gone => time + (helper == Helper.net ? 0 : 1.25);
   double t = 0;
 
-  /// Where it struck.
+  /// Where it struck, and where it turned to another one, with its tilt there.
   (double, double)? at;
+  (double, double, double)? from;
+
+  /// It goes to [to] instead, from where it is now.
+  void turn(Enemy to, (double, double, double) here, double takes) {
+    foe = to;
+    from = here;
+    at = null;
+    time = takes;
+    t = 0;
+  }
 }
 
 const _ink = Color(0xFF3A1D0E);
@@ -136,7 +146,7 @@ class RunGame extends Game {
         fx = Effects(art, sim.groundAt),
         hero = HeroPainter(art, hero: sim.loadout.hero, outfit: sim.loadout.outfit, arm: sim.loadout.arm, small: true),
         _bot = app.newBot() {
-    _turned = hero.turn(_arms, sim.aim);
+    _turned = hero.turn(sim.aim);
     _phase = sim.slid / (2 * HeroPainter.stride);
     _nextWorld();
   }
@@ -365,7 +375,7 @@ class RunGame extends Game {
     final walking = sim.phase == Phase.running && !held && !lesson && sim.stun <= 0 && (sim.loadout.fair || sim.pace > 0.5);
     _walk = (_walk + (walking ? dt : -dt) * 6).clamp(0.0, 1.0);
     _phase = sim.slid / (2 * HeroPainter.stride);
-    _turned += (hero.turn(_arms, sim.aim) - _turned) * (1 - math.exp(-60 * dt));
+    _turned = hero.turn(sim.aim);
     if (_wisps > 0) {
       final before = (_wisps / 0.09).floor();
       _wisps -= dt;
@@ -411,7 +421,7 @@ class RunGame extends Game {
     // only the aim of each shot is known, so he turns toward the next one
     final shots = r.run.aims, next = r.sim.aims.length, want = next < shots.length ? stepAim(shots[next]) : r.sim.aim;
     _ghostAim += (want - _ghostAim) * (1 - math.exp(-7 * dt));
-    _ghostTurned += (_ghost!.turn(_armsOf(r.sim), _ghostAim) - _ghostTurned) * (1 - math.exp(-60 * dt));
+    _ghostTurned = _ghost!.turn(_ghostAim);
     if (r.sim.phase != Phase.lost) return;
     _ghostThere = math.max(0, _ghostThere - dt / 0.7);
     if (_rivalFell || ended) return;
@@ -622,6 +632,23 @@ class RunGame extends Game {
           } else {
             app.sfx.play(e.type == Ev.hound ? 'grit' : 'whoosh', volume: 0.6);
           }
+        case Ev.turn:
+          final f = _flights.where((f) => f.foe.uid == e.value.round()).firstOrNull;
+          if (f != null) f.turn(e.foe!, _flightAt(f), f.at == null ? math.max(turnTime, f.time - f.t) : againTime);
+          app.sfx.play('whoosh', volume: 0.5);
+        case Ev.bark:
+          fx.ring(e.x, e.y, 12, 330, 0.45, const Color(0xCCFFF4DC));
+          if (_t - _voiceAt > 2.5) {
+            _voiceAt = _t;
+            app.sfx.oneOf('dog', 2, volume: 0.6);
+          }
+        case Ev.fetch:
+          fx.specks(e.x, e.y + 12, 10, const Color(0xFFFFD75E), 150);
+          app.sfx.play('coins', volume: 0.6);
+        case Ev.leap:
+          app.sfx.play('whoosh', volume: 0.5);
+        case Ev.trap:
+          fx.dust(e.x, e.y, 0.7);
         case Ev.combo:
           final all = [for (final o in sim.events) if (o.type == Ev.combo) Combo.values.byName(o.id)];
           if (e.id != all.first.name) break;
@@ -741,8 +768,9 @@ class RunGame extends Game {
           _mission(MissionKind.power, e.value.round());
         case Ev.streak:
           _say(Shout.streak, app.s.streak(e.value.round()));
-        case Ev.secondWind:
-          _say(Shout.wind, app.s.secondWind);
+        case Ev.secondWind || Ev.rescue:
+          _say(Shout.wind, e.type == Ev.rescue ? app.s.dogSaved : app.s.secondWind);
+          if (e.type == Ev.rescue) app.sfx.oneOf('dog', 2, volume: 0.8);
           for (final foe in sim.foes) {
             final f = _feel[foe.uid], x = f?.x;
             if (x != null) f!.away += x - foe.x;
@@ -920,10 +948,12 @@ class RunGame extends Game {
 
   void _drawDog(Canvas c, Saluki d) {
     final x = d.x, here = sim.groundAt(x), size = 1 + 0.08 * sim.power(Power.claw) + 0.02 * sim.loadout.training;
+    final (ahead, high, up) = d.jump;
     if (x < -_ox - 60) return;
-    _shadow(c, x, 50 * size, 0.24);
+    _shadow(c, x + ahead, 50 * size, 0.24 * (1 - high / 130));
     c.save();
-    c.translate(sx(x), sy(here) + 2);
+    c.translate(sx(x) + ahead, sy(here) + 2 - high);
+    c.rotate(-up);
     d.draw(c, rise: (dx) => sim.groundAt(x + dx) - here, slope: -(sim.groundAt(x + 16) - sim.groundAt(x - 16)) / 32, size: size);
     c.restore();
   }
@@ -1036,6 +1066,9 @@ class RunGame extends Game {
     for (final s in _stuck) {
       _arrow(c, sx(s.x), sy(s.y), s.angle, sink: 0.72);
     }
+    for (final n in sim.traps) {
+      _drawTrap(c, n);
+    }
     for (final k in sim.chests) {
       _drawChest(c, k);
     }
@@ -1044,10 +1077,14 @@ class RunGame extends Game {
       _drawFoe(c, e);
     }
     for (final d in _dogs) {
-      _drawDog(c, d);
+      if (d.at.leap <= 0) _drawDog(c, d);
     }
     _drawRival(c);
     _drawHero(c);
+    // in its jump for a stone it is in front of him
+    for (final d in _dogs) {
+      if (d.at.leap > 0) _drawDog(c, d);
+    }
     if (!ended && app.profile.aimLine) _drawAimLine(c);
     for (final s in sim.shots) {
       _drawShot(c, s);
@@ -1387,41 +1424,51 @@ class RunGame extends Game {
     c.restore();
   }
 
+  /// Where his falcon or his net is now, and how it is turned.
+  (double, double, double) _flightAt(_Flight f) {
+    final k = math.min(1.0, f.t / f.time), from = f.from;
+    final (tx, ty) = _middle(f.foe);
+    if (f.helper == Helper.net) {
+      final (x0, y0, a0) = from ?? (heroX + 34, sim.groundAt(heroX) + 82, -0.5);
+      return (x0 + (tx - x0) * k, y0 + (ty - y0) * k + (from == null ? 34 : 12) * math.sin(math.pi * k), a0 + (0.7 - a0) * k);
+    }
+    final hit = f.at;
+    if (hit != null) {
+      final u = f.t - f.time;
+      return (hit.$1 + 210 * u, hit.$2 + 8 + 130 * u + 190 * u * u, -0.5 * math.min(1, u * 5));
+    }
+    if (from != null) {
+      // it turns in the air: over a small bow to the other one
+      final (x0, y0, a0) = from;
+      return (x0 + (tx - x0) * smooth(k), y0 + (ty + 8 - y0) * k + 30 * math.sin(math.pi * k), a0 * (1 - k) + 0.5 * math.sin(math.pi * k));
+    }
+    // down from the sky behind the hero, claws first
+    final fromX = -_ox - 40 - 70 * f.lane, fromY = 330.0 + 46 * f.lane;
+    return (fromX + (tx - fromX) * k, fromY + (ty + 8 - fromY) * math.sin(k * math.pi / 2), 0.55 * (1 - k));
+  }
+
   void _drawFlight(Canvas c, _Flight f) {
     // stronger with every step of its power, and he sees it
-    final grown = 1 + 0.1 * sim.power(Power.claw);
-    if (f.helper == Helper.net) {
-      final (tx, ty) = _middle(f.foe);
-      final k = f.t / netFlight, fromX = heroX + 34, fromY = sim.groundAt(heroX) + 82;
-      c.save();
-      c.translate(sx(fromX + (tx - fromX) * k), sy(fromY + (ty - fromY) * k + 34 * math.sin(math.pi * k)));
-      c.rotate(-0.5 + 1.2 * k);
-      _middleOf(c, 'fx_net', (0.35 + 0.65 * k) * grown);
-      c.restore();
-      return;
-    }
-    final double x, y, tilt;
-    final String pic;
-    final hit = f.at;
-    if (hit == null) {
-      // down from the sky behind the hero, claws first
-      final (tx, ty) = _middle(f.foe);
-      final k = f.t / falconFlight, fromX = -_ox - 40 - 70 * f.lane, fromY = 330.0 + 46 * f.lane;
-      x = fromX + (tx - fromX) * k;
-      y = fromY + (ty + 8 - fromY) * math.sin(k * math.pi / 2);
-      tilt = 0.55 * (1 - k);
-      pic = 'fx_falcon0';
-    } else {
-      final u = f.t - falconFlight;
-      x = hit.$1 + 210 * u;
-      y = hit.$2 + 8 + 130 * u + 190 * u * u;
-      tilt = -0.5 * math.min(1, u * 5);
-      pic = (f.t * 9).floor().isEven ? 'fx_falcon1' : 'fx_falcon0';
-    }
+    final grown = 1 + 0.1 * sim.power(f.helper == Helper.net ? Power.call : Power.claw), net = f.helper == Helper.net;
+    final (x, y, tilt) = _flightAt(f);
     c.save();
     c.translate(sx(x), sy(y));
+    // going back it looks the other way
+    if (!net && f.at == null && f.from != null && _middle(f.foe).$1 < f.from!.$1 - 8) c.scale(-1, 1);
     c.rotate(tilt);
-    _middleOf(c, pic, 1.05 * grown);
+    _middleOf(c, net ? 'fx_net' : (f.at != null && (f.t * 9).floor().isEven ? 'fx_falcon1' : 'fx_falcon0'), net ? (0.35 + 0.65 * (f.from == null ? math.min(1, f.t / f.time) : 1)) * grown : 1.05 * grown);
+    c.restore();
+  }
+
+  /// A net that lies on the sand.
+  void _drawTrap(Canvas c, Trap n) {
+    final here = sim.groundAt(n.x), slope = (sim.groundAt(n.x + 20) - sim.groundAt(n.x - 20)) / 40;
+    c.save();
+    c.translate(sx(n.x), sy(here) + 3);
+    c.rotate(-math.atan(slope));
+    c.scale(1.05, 0.2);
+    c.rotate(math.pi / 2);
+    _middleOf(c, 'fx_net', 1, alpha: math.min(1, math.min(n.t * 2, (trapFor - n.t) * 5)));
     c.restore();
   }
 
@@ -1606,23 +1653,30 @@ class RunGame extends Game {
     c.saveLayer(Rect.fromLTRB(x - 70, y - 135, x + 85, y + 8), Paint()..color = Color.fromRGBO(0, 0, 0, 0.5 * _ghostThere));
     c.translate(x, y - waistY);
     g.legs(c, _phase + 0.25, _walk, (dx) => sim.groundAt(at + dx) - here);
-    c.translate(0, -bob);
+    c.translate(0, -bob - _inSand);
     c.rotate(_ghostTurned);
     g.body(c, _armsOf(r.sim), twang: twang, t: _t + 1.7);
     c.restore();
   }
 
+  /// How far his feet stand in the sand. His arms do not go down with them, or
+  /// the weapon would lie below its own shots.
+  static const _inSand = 2.0;
+
+  /// How far his upper body goes up with his steps and his breath.
+  double get _bob => 1.2 * _walk * -math.cos(4 * math.pi * _phase) + 0.8 * (1 - _walk) * math.sin(_t * 2.2);
+
   void _drawArcher(Canvas c, double x, double y) {
     _shadow(c, heroX, 56);
     final dizzy = sim.stun > 0 && !ended;
-    final bob = 1.2 * _walk * -math.cos(4 * math.pi * _phase) + 0.8 * (1 - _walk) * math.sin(_t * 2.2);
+    final bob = _bob;
     final twang = _bow && sim.sinceShot < 0.4 ? 3.4 * math.exp(-sim.sinceShot * 11) * math.sin(sim.sinceShot * 95) : 0.0;
     final here = sim.groundAt(heroX);
     c.save();
     c.translate(x, y - waistY);
     hero.legs(c, _phase, _walk, (dx) => sim.groundAt(heroX + dx) - here);
     final back = _recoil.at, ca = math.cos(sim.aim), sa = math.sin(sim.aim);
-    c.translate(-back * ca, -bob + back * sa);
+    c.translate(-back * ca, -bob - _inSand + back * sa);
     c.rotate(_turned - _rise.at + (dizzy ? 0.07 * math.sin(_t * 11) : 0));
     hero.body(c, _arms, twang: twang, t: _t);
     c.restore();
@@ -1735,11 +1789,12 @@ class RunGame extends Game {
 
   void _drawAimLine(Canvas c) {
     final (mx, my) = sim.muzzle(sim.aim);
-    final a = sim.aim, len = 215 * (1 + 0.75 * sim.power(Power.eagle));
-    for (var d = 24.0; d < len; d += 14) {
+    final a = sim.aim, len = 215 * (1 + 0.75 * sim.power(Power.eagle)), bob = _bob;
+    for (var d = 14.0; d < len; d += 14) {
       final x = mx + math.cos(a) * d, y = my + math.sin(a) * d;
       if (y < sim.groundAt(x) + 2 || sx(x) > w) return;
-      final k = 1 - d / len, at = Offset(sx(x), sy(y)), r = 1.3 + 1.5 * k;
+      // the first ones go up and down with the weapon, the far ones show the spot he hits
+      final k = 1 - d / len, at = Offset(sx(x), sy(y) - bob * k), r = 1.3 + 1.5 * k;
       c.drawCircle(at, r + 1, Paint()..color = _ink.withValues(alpha: 0.15 + 0.35 * k));
       c.drawCircle(at, r, Paint()..color = const Color(0xFFFFF4DC).withValues(alpha: 0.25 + 0.75 * k));
     }

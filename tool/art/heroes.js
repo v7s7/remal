@@ -17,6 +17,12 @@ const near = (h, a, w) => Math.abs(((h - a + 540) % 360) - 180) <= w;
 // a painted colour is moved to a new hue; its light and shade stay
 const to = (h, s, k = 1, add = 0) => (H, S, L) => [h, Math.min(1, s), Math.max(0, Math.min(1, L * k + add))];
 
+// the vest of the archer in a new colour, and its light orange trim in gold
+const trimmed = (hue, sat) => (h, s, l) => {
+  const t = Math.max(0, Math.min(1, (l - 0.47) / 0.1)), k = t * t * (3 - 2 * t); if (!k) return [hue, sat, l * 0.95];
+  const a = rgb(hue, sat, l * 0.95), b = rgb(42, 0.66, Math.min(0.8, l * 1.02)); return hsl(...a.map((v, i) => v + (b[i] - v) * k));
+};
+
 // what each hero wears and how to find it: hue, saturation, light, and the place
 // in game units from the sash (X, Y down; 0 when he is falling or lying)
 // the mountain guard's scarf has the colours of his coat: it is found by its shape,
@@ -25,17 +31,15 @@ const WRAP = [[0.5, 1], [4.4, -4.6], [5.4, -10], [5.7, -20], [2, -25.5], [-4, -2
 const WRAP_TIP = { draw1: [3, -22], draw2: [4.6, -22], draw3: [3, -22], draw4: [4, -22], musket1: [4.5, -17.5], musket2: [5, -17.5], musket3: [2.6, -17.5], win: [0, -18.4] };
 const inside = (x, y, p) => { let on = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) on = !on; return on; };
 const CLOTH = {
-  archer: { vest: (h, s, l, X, Y) => near(h, 12, X || Y ? 9 : 6) && s > 0.32 && l > 0.1 && l < 0.46 && Math.abs(X) < (Y > 4 ? 19 : 11.5) && Y > -27 && Y < 22, robe: (h, s, l, X, Y) => h > 21 && h < 62 && ((l > 0.76 && s > 0.04) || (l > 0.55 && h > 25 && s < 0.73) || (l > 0.5 && s < 0.46) || (Y < 41 && h > 25.5 && l > 0.36 && s < 0.5) || (Y < 41 && h > 30 && l > 0.22 && s < 0.5)) },
-  falconer: { vest: (h, s, l) => h > 86 && h < 182 && s > 0.18 && l < 0.34, sash: (h, s, l) => near(h, 62, 22) && s > 0.2 && l < 0.42, check: (h, s, l) => l > 0.3 && ((s > 0.35 && (h > 330 || h < 17)) || (h < 27 && s > 0.5 && l > 0.74)) },
+  falconer: { vest: (h, s, l) => h > 86 && h < 182 && s > 0.18 && l < 0.34 },
   nokhatha: { vest: (h, s, l) => near(h, 214, 22) && s > 0.2 && l < 0.33, check: (h, s, l) => near(h, 212, 24) && s > 0.2 && l >= 0.33 },
   guard: { turban: (h, s, l, X, Y, at) => (!X && !Y ? near(h, 320, 55) && s > 0.12 : l > 0.13 && s > 0.08 && at.wrap && inside(X - at.wrap[0], Y - at.wrap[1], WRAP) && !(Y - at.wrap[1] > -10 && h > 33 && h < 60 && s < 0.6) && !at.hands?.some((b) => X > b[0] && X < b[2] && Y > b[1] && Y < b[3])),
-    coat: (h, s, l, X, Y) => Y < 41 && (Math.abs(Y) > 3 || Math.abs(X) > 13 || (!X && !Y)) && (near(h, 22, 16) ? s > 0.16 && l > 0.07 && l < 0.33 : near(h, 44, 7) && s > 0.2 && l > 0.05 && l < 0.21) },
+    coat: (h, s, l, X, Y) => Y < 41 && (near(h, 22, 16) ? s > 0.16 && l > 0.07 && l < (h > 16 && h < 27 && s < 0.6 ? 0.43 : 0.33) : near(h, 44, 7) && s > 0.2 && l > 0.05 && l < 0.21) },
   knight: { robe: (h, s, l) => near(h, 2, 10) && s > 0.4 && l > 0.1, metal: (h, s, l) => s < 0.2 && l > 0.24 && l < 0.9 },
-  hunter: { vest: (h, s, l) => h > 134 && h < 196 && s > 0.2 && l > 0.05 && l < 0.4, sash: (h, s, l, X, Y) => near(h, 40, 6) && s > 0.7 && l > 0.3 && l < 0.66 && (!X && !Y || Y > -14) },
-  tracker: { coat: (h, s, l) => near(h, 350, 16) && s > 0.24 && l > 0.05 && l < 0.5 },
+  hunter: { vest: (h, s, l) => h > 134 && h < 196 && s > 0.2 && l > 0.05 && l < 0.4 },
 };
 const OUTFITS = {
-  archer: [null, { vest: to(188, 0.55, 0.95), robe: (h, s, l) => [222, 0.26, l * 0.36] }, { vest: to(222, 0.62, 0.95), robe: (h, s, l) => [215, 0.16, Math.min(1, l * 1.04)] }],
+  archer: [null, { vest: trimmed(188, 0.55), robe: (h, s, l) => [222, 0.26, l * 0.36] }, { vest: trimmed(222, 0.62), robe: (h, s, l) => [215, 0.16, Math.min(1, l * 1.04)] }],
   falconer: [null, { vest: to(352, 0.55, 1.1), sash: to(40, 0.45, 1.1), check: (h, s, l) => [30, 0.06, l * 0.42] }, { vest: to(228, 0.3, 0.75), sash: to(42, 0.75, 1.5), check: to(214, 0.5, 0.9) }],
   nokhatha: [null, { vest: to(350, 0.55, 1.15), check: to(352, 0.55, 0.95) }, { vest: to(168, 0.6, 0.95), check: to(160, 0.45, 0.85) }],
   guard: [null, { turban: to(206, 0.5, 1.05), coat: to(216, 0.42, 1.15) }, { turban: to(8, 0.6, 0.95), coat: to(126, 0.3, 1.0) }],
@@ -44,16 +48,112 @@ const OUTFITS = {
   tracker: [null, { coat: to(150, 0.45, 0.95) }, { coat: to(216, 0.55, 1.0) }],
 };
 
+// Cloth that is close to skin or leather in colour is found by its area: only
+// pixels that are surely one thing are named here (what is not in the outfit stays
+// as it is), and every other pixel follows the one it reaches without crossing a line
+// of ink. So no speck of the old colour is left, and none of the new one on a belt.
+const box = (at, X, Y, more = 0) => at.hands?.some((b) => X > b[0] - more && X < b[2] + more && Y > b[1] - more && Y < b[3] + more);
+const ARROWS = { hit: [0, 0.13, 0.145, 0.235], fall: [0, 0.37, 0.12, 0.52], down: [0, 0.62, 0.09, 1], win: [0, 0.17, 0.175, 0.275] }; // his feathers when he leans or lies, in parts of the picture
+// with a gun and when he cheers his belt hangs lower
+const low = (at) => at.gun || at.pose === 'win';
+// the fist on his hip when he cheers
+const cheer = (at, X, Y) => at.pose === 'win' && X < -9.4 && Y > -2 && Y < 8;
+// where he falls or lies nothing is at its usual place: parts of the picture
+const strip = (a, b, c, d, high, wide) => (x, y) => { const t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * high * (d - b) * high) / ((c - a) ** 2 + ((d - b) * high) ** 2))); return Math.hypot(x - a - (c - a) * t, (y - b - (d - b) * t) * high) < wide; };
+const within = (a, b, c, d) => (x, y) => x > a && x < c && y > b && y < d;
+const FALLS = {
+  hit: { belt: (x, y) => y > 0.735 || strip(0.352, 0.469, 0.59, 0.418, 1.248, 0.014)(x, y), head: (x, y) => x > 0.13 && x < 0.47 && y < 0.26 && !(x < 0.175 && y > 0.14), sash: within(0.3, 0.41, 0.74, 0.67) },
+  fall: { belt: (x, y) => (x > 0.735 && y > 0.3) || strip(0.338, 0.678, 0.448, 0.581, 0.851, 0.014)(x, y), head: (x, y) => x > 0.1 && x < 0.4 && y < 0.385 && !(x < 0.17 && y > 0.35), sash: within(0.36, 0.5, 0.58, 0.82) },
+  down: { belt: (x, y) => x > 0.845 || strip(0.538, 0.2, 0.52, 0.72, 0.312, 0.015)(x, y), head: (x, y) => x < 0.3 && y < 0.64 - Math.max(0, x - 0.18) * 3, sash: within(0.46, 0.15, 0.59, 0.78) },
+};
+// [name, what surely belongs to it, the smallest piece that counts, what of it gets the new colour]
+const AREAS = {
+  archer: [
+    ['eyes', (h, s, l) => near(h, 0, 12) && s > 0.6 && l < 0.2 && l > 0.05],
+    ['feathers', (h, s, l, X, Y, at, x, y) => h > 25 && l > 0.28 && (ARROWS[at.pose] ? ((b) => x > b[0] && y > b[1] && x < b[2] && y < b[3])(ARROWS[at.pose]) : X < -9.5 && Y < -30.5 && Y > -46), 0.3],
+    ['robe', (h, s, l, X, Y, at) => Y < 41 && h < 62 && ((h > 29.5 && l > 0.72) || (h > 26 && s < 0.68 && l > 0.62) || (h > 26 && s < 0.5 && l > 0.42)), 3],
+    ['skin', (h, s, l, X, Y, at) => h > 14 && h < 29.5 && s > 0.68 && l > 0.52 && l < 0.82 && (!at.unit || box(at, X, Y, 1) || Y > 38), 3],
+    // the walking pictures are painted a little paler
+    ['vest', (h, s, l, X, Y, at) => (at.unit < 0.12 && Y > 5 && Y < 22 && Math.abs(X) < 19 && h > 7 && h < 25 && s > 0.3 && l > 0.2 && l < 0.66) || h > 7 && h < 18 && s > (at.unit < 0.12 ? 0.38 : 0.55) && l > 0.2 && l < 0.5 && (!at.unit || (Math.abs(X) < (Y > 4 ? 19 : 11.5) && Y > -27 && Y < 22 && !box(at, X, Y))), 1.5],
+    // below the belt is only the vest, and with a gun he wears no strap
+    ['leather', (h, s, l, X, Y, at) => h > 18 && h < 31 && s < 0.66 && l > 0.17 && l < 0.42 && !(at.unit && Math.abs(X) < 19 && Y > 5.5 && Y < 24) && !(at.gun && Math.abs(X) < 12 && Y > -27 && Y < -5.5 && !box(at, X, Y, 4)), 1.6],
+  ],
+  // his belt has the colour of his coat: only the line between them tells, and where he falls its place
+  guard: [
+    ['belt', (h, s, l, X, Y, at, x, y) => l > 0.1 && (at.unit ? Math.abs(X) < 10 && (low(at) ? Y > 0.8 && Y < 4 : Y > -1.6 && Y < 0.3) : FALLS[at.pose].belt(x, y)), 0.8, false],
+    ['rest', (h, s, l, X, Y, at) => at.unit && l > 0.08 && (Math.abs(X) > 12.5 || (low(at) ? Y < -2.8 || Y > 6.5 : Y < -4.6 || Y > 2.6))],
+    ['turban', (h, s, l, X, Y, at, x, y) => !at.unit && FALLS[at.pose].head(x, y) && (h > 262 || h < 28) && s > 0.24 && l > 0.2, 3],
+    ['light', (h, s, l, X, Y, at) => !at.unit && ((l > 0.5 && h < 60) || (s < 0.24 && l > 0.2)), 0.8, false],
+    ['coat', (h, s, l, X, Y, at) => !at.unit && h > 12 && h < 30 && s > 0.28 && s < 0.66 && l > 0.12 && l < 0.44, 0.8, (h, s, l) => l < 0.2 || (l < 0.47 && s < 0.68)],
+  ],
+  tracker: [
+    ['coat', (h, s, l) => (h < 12.5 || h > 340) && s > 0.48 && l > 0.12 && l < 0.4, 2, (h, s, l) => (h < 17 || h > 330) && l < 0.5],
+    ['light', (h, s, l) => (h > 17 && h < 50 && l > 0.14) || (s < 0.2 && l > 0.1), 0.8, false],
+  ],
+  hunter: [
+    ['sash', (h, s, l, X, Y, at, x, y) => h > 30 && h < 48 && s > 0.66 && l > 0.28 && l < 0.7 && (at.unit ? Y > (at.pose === 'musket3' ? -4.4 : -6.2) && (Y < 7 ? Math.abs(X) < 14 : X > (at.pose === 'win' ? 2 : -1) && X < 11.6 && Y < 25) && !cheer(at, X, Y) : FALLS[at.pose].sash(x, y)), (at) => (at.pose === 'fall' || at.pose === 'down' ? 12 : 1.5)],
+    ['green', (h, s, l) => h > 134 && h < 196 && s > 0.2 && l > 0.08 && l < 0.4],
+    ['light', (h, s, l) => ((h > 10 && h < 60 && l > 0.14) || l > 0.8), 0.8, false],
+  ],
+  // his vest has a colour of its own, and its trim stays as it is
+  falconer: [
+    // a palm in shade is as red: where he falls only large pieces count, and never his front hand
+    ['check', (h, s, l, X, Y, at) => X < 14 && !cheer(at, X, Y) && (((h > 330 || h < 22) && s > 0.35 && l > 0.32) || (l > 0.9 && h < 32)), (at) => (at.unit ? 1 : 12)],
+    ['skin', (h, s, l, X, Y, at) => h > 20 && h < 38 && s > 0.62 && l > 0.45 && l < 0.86 && (!at.unit || box(at, X, Y, 1) || cheer(at, X, Y)), 3],
+    ['robe', (h, s, l) => h > 36 && h < 50 && s > 0.4 && l > 0.5],
+    ['leather', (h, s, l) => h > 24 && h < 50 && s < 0.66 && l > 0.12 && l < 0.45],
+    ['sash', (h, s, l) => h > 54 && h < 86 && s > 0.36 && l > 0.12 && l < 0.42, 4],
+    ['green', (h, s, l) => h > 90 && h < 182 && s > 0.18 && l > 0.1 && l < 0.42],
+    ['eyes', (h, s, l) => h > 14 && h < 50 && s > 0.3 && l > 0.05 && l < 0.12],
+  ],
+};
+
+const _areas = new WeakMap();
+/** Which of the things in [AREAS] every pixel belongs to, counted from 1. */
+function areas(im, hero, at) {
+  if (_areas.has(im)) return _areas.get(im);
+  const { w, h, data: d } = im, N = w * h, unit = at.unit ?? at.size, names = AREAS[hero], lab = new Uint8Array(N), light = new Float32Array(N), on = (i) => d[i * 4 + 3] >= 20;
+  for (let i = 0; i < N; i++) {
+    if (!on(i)) continue; const p = i * 4, [H, S, L] = hsl(d[p], d[p + 1], d[p + 2]); light[i] = L;
+    const X = at.unit ? (i % w - at.x) * unit : 0, Y = at.unit ? (((i / w) | 0) - at.y) * unit : 0;
+    lab[i] = names.findIndex(([, is]) => is(H, S, L, X, Y, at, (i % w) / w, i / w / h)) + 1;
+  }
+  const around = (i) => [i % w ? i - 1 : -1, i % w < w - 1 ? i + 1 : -1, i - w, i + w].filter((k) => k >= 0 && k < N);
+  const least = (a) => (typeof a === 'function' ? a(at) : a ?? 0.8);
+  // the soft edge of a line is none of them, and a few pixels alone prove nothing
+  const all0 = Uint8Array.from(lab); for (let i = 0; i < N; i++) if (lab[i]) { const x = i % w; let n = 0; for (let y = -2; y <= 2; y++) for (let k = Math.max(-2, -x); k <= Math.min(2, w - 1 - x); k++) if (all0[i + y * w + k] === lab[i]) n++; if (n < 14) lab[i] = 0; }
+  const seen = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (seen[i] || !lab[i]) continue; const all = [i]; seen[i] = 1;
+    for (let n = 0; n < all.length; n++) for (const k of around(all[n])) if (!seen[k] && lab[k] === lab[i]) { seen[k] = 1; all.push(k); }
+    if (all.length * unit * unit < least(names[lab[i] - 1][2])) for (const k of all) lab[k] = 0;
+  }
+  // from there outwards, the cheapest way first; ink is the dearest
+  const cost = new Float32Array(N).fill(1e9), row = [[]]; for (let i = 0; i < N; i++) if (lab[i]) { cost[i] = 0; row[0].push(i); }
+  for (let c = 0; c < row.length; c++) for (const i of row[c] ?? []) {
+    if (cost[i] < c - 1 || Math.round(cost[i]) !== c) continue;
+    for (const k of around(i)) {
+      if (!on(k)) continue; const p = i * 4, q = k * 4;
+      const next = cost[i] + 1 + (Math.abs(d[p] - d[q]) + Math.abs(d[p + 1] - d[q + 1]) + Math.abs(d[p + 2] - d[q + 2])) / 12 + Math.max(0, 0.24 - light[k]) * 160;
+      if (next < cost[k] - 0.01) { cost[k] = next; lab[k] = lab[i]; (row[Math.round(next)] ??= []).push(k); }
+    }
+  }
+  _areas.set(im, lab); return lab;
+}
+
 /** [at]: where the sash is in this picture, when he stands: {x, y, unit}; the
  *  tip of his scarf and the boxes of his hands, in units from there. */
 function dress(im, hero, outfit, at) {
   const look = OUTFITS[hero][outfit]; if (!look) return im;
-  const d = Buffer.from(im.data), parts = Object.entries(look).map(([k, f]) => [CLOTH[hero][k], f]);
+  const lab = AREAS[hero] && areas(im, hero, at), d = Buffer.from(im.data);
+  const parts = Object.entries(look).filter(([k]) => CLOTH[hero]?.[k]).map(([k, f]) => [CLOTH[hero][k], f]);
   const got = new Uint8Array(im.w * im.h), paint = (i, n) => { const p = i * 4, [H, S, L] = parts[n - 1][1](...hsl(im.data[p], im.data[p + 1], im.data[p + 2])); [d[p], d[p + 1], d[p + 2]] = rgb(H, S, L); got[i] = n; };
   for (let i = 0; i < im.w * im.h; i++) {
     const p = i * 4; if (d[p + 3] < 20) continue;
     const [h, s, l] = hsl(d[p], d[p + 1], d[p + 2]), X = at?.unit ? ((i % im.w) - at.x) * at.unit : 0, Y = at?.unit ? (((i / im.w) | 0) - at.y) * at.unit : 0;
     if (at?.skip?.((i % im.w) / im.w, i / im.w / im.h)) continue;
+    const [name, , , which] = lab?.[i] ? AREAS[hero][lab[i] - 1] : [], own = look[name];
+    if (own || which === false) { got[i] = 9; if (own && which !== false && l > 0.1 && (!which || which(h, s, l))) [d[p], d[p + 1], d[p + 2]] = rgb(...own(h, s, l)); continue; }
     if (h > 12 && h < 29.5 && s > 0.4 && at?.hands?.some((b) => X > b[0] && X < b[2] && Y > b[1] && Y < b[3])) { got[i] = 9; continue; } // skin
     for (let n = 0; n < parts.length; n++) if (parts[n][0](h, s, l, X, Y, at)) { paint(i, n + 1); break; }
   }
@@ -146,4 +246,4 @@ async function cutHero(RAW, hero) {
   return out;
 }
 
-module.exports = { HEROES, OUTFITS, WRAP_TIP, cutHero, dress, hsl, rgb };
+module.exports = { HEROES, OUTFITS, WRAP_TIP, cutHero, dress, areas, hsl, rgb };

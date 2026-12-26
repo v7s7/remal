@@ -19,13 +19,14 @@ class Arms {
   final double string;
   final bool loaded;
 
-  static const _bow = [(0.0, 'draw4'), (0.20, 'draw1'), (0.50, 'draw2'), (0.68, 'draw3'), (0.82, 'draw4')];
+  // the weapon stays on the way of the shot all the time: only his free hand moves
+  static const _bow = [(0.0, 'draw4'), (0.20, 'draw1'), (0.58, 'draw3'), (0.82, 'draw4')];
 
   /// With a quick bow there is no time for the quiver: he keeps the next arrows
   /// in his hand.
-  static const _quickBow = [(0.0, 'draw4'), (0.30, 'draw2'), (0.62, 'draw3'), (0.82, 'draw4')];
+  static const _quickBow = [(0.0, 'draw4'), (0.30, 'draw3'), (0.82, 'draw4')];
   static const quickRate = 3.3;
-  static const _gun = [(0.0, 'musket1'), (0.035, 'musket2'), (0.11, 'musket2'), (0.25, 'musket3'), (0.40, 'musket3'), (0.58, 'musket1')];
+  static const _gun = [(0.0, 'musket1'), (0.035, 'musket2'), (0.11, 'musket2'), (0.32, 'musket1')];
 
   static Arms _at(List<(double, String)> keys, double t, {double string = 0, bool loaded = true}) {
     for (var i = 1; i < keys.length; i++) {
@@ -48,11 +49,12 @@ class Arms {
   static Arms gun(double since, double every) => _at(_gun, since / math.min(1, every / 0.62));
 }
 
-/// One key picture: where the hands are and how the weapon lies in them.
+/// One key picture: where the hands are painted, where they go so that the weapon
+/// stays on the way of the shot, and how it lies in them.
 class _Key {
-  const _Key(this.front, this.back, this.grip, this.angle);
+  const _Key(this.front, this.back, this.toFront, this.toBack, this.grip, this.angle);
 
-  final (double, double) front, back, grip;
+  final (double, double) front, back, toFront, toBack, grip;
   final double angle;
 }
 
@@ -164,7 +166,7 @@ class HeroPainter {
   }
 
   /// Where his front hand and the hand on the string or trigger are.
-  ((double, double), (double, double)) handsAt(Arms p) => (_mix2(_key(p.from).front, _key(p.to).front, p.k), _mix2(_key(p.from).back, _key(p.to).back, p.k));
+  ((double, double), (double, double)) handsAt(Arms p) => (_mix2(_key(p.from).toFront, _key(p.to).toFront, p.k), _mix2(_key(p.from).toBack, _key(p.to).toBack, p.k));
 
   /// His legs. [phase] counts double steps, [amount] is 0 when he stands still,
   /// and [rise] tells how much higher the ground is beside him.
@@ -194,28 +196,43 @@ class HeroPainter {
     });
   }
 
+  /// The picture in which he shoots.
+  String get _shoots => arm.isBow ? 'draw4' : 'musket1';
+
   /// How far the upper body must turn so that arrow or barrel point along
   /// [aim] (radians, up is positive).
-  double turn(Arms p, double aim) => _mix(_turn(p.from, aim), _turn(p.to, aim), p.k);
-
-  double _turn(String pose, double aim) => switch (pose) {
-        // while he reaches for an arrow or works the lock his arms come down a little
-        'draw1' => -aim * 0.5,
-        'draw2' || 'musket3' => -aim * 0.6,
-        'musket2' => -aim - axisOf(hero, 'musket1'),
-        _ => -aim - axisOf(hero, pose),
-      };
+  double turn(double aim) => -aim - axisOf(hero, _shoots);
 
   /// The hand at the quiver in the picture `draw1` of every hero.
   static const _quiver = [(-19.0, -33.0), (-19.0, -33.0), (-19.0, -33.0), (-19.0, -33.0), (-19.0, -33.0), (-16.0, -31.0), (-16.4, -32.8)];
 
   final Map<String, _Key> _keys = {};
   _Key _key(String pose) => _keys.putIfAbsent(pose, () {
-        final h = heroHands['${_id}_$pose']!;
-        // reaching into the quiver, there is nothing to hold but the bow
-        if (h.length < 8) return _Key((h[0], h[1]), _quiver[hero], (h[0], h[1]), 0.34);
-        return _Key((h[0], h[1]), (h[6], h[7]), handsOf(hero, pose).$2, axisOf(hero, pose));
+        final h = heroHands['${_id}_$pose']!, front = (h[0], h[1]), a = axisOf(hero, _shoots), from = handsOf(hero, _shoots).$1;
+        // the closest place on the line on which the shot leaves; the kick of a gun
+        // may throw it half off
+        final near = pose == 'musket2' ? 0.5 : 1.0;
+        (double, double) on((double, double) p) {
+          final d = (p.$1 - from.$1) * math.cos(a) + (p.$2 - from.$2) * math.sin(a);
+          return _mix2(p, (from.$1 + d * math.cos(a), from.$2 + d * math.sin(a)), near);
+        }
+
+        // reaching into the quiver he holds only the bow
+        if (h.length < 8) {
+          final grip = on((h[0] + 3, h[1] - 2.6));
+          return _Key(front, _quiver[hero], (grip.$1, grip.$2 + 2.6), _quiver[hero], grip, a);
+        }
+        final held = handsOf(hero, pose).$2, grip = on(held);
+        return _Key(front, (h[6], h[7]), (grip.$1 + front.$1 - held.$1, grip.$2 + front.$2 - held.$2), on((h[6], h[7])), grip, _mix(axisOf(hero, pose), a, near));
       });
+
+  /// How far the hand that holds the weapon is beside the line on which the shot leaves, and how far the weapon is
+  /// turned away from it. The white dots lie on that line.
+  (double, double) aside(Arms p) {
+    final a = axisOf(hero, _shoots), from = handsOf(hero, _shoots).$1, k = _key(p.from), l = _key(p.to);
+    double far(_Key k) => (k.grip.$2 - from.$2) * math.cos(a) - (k.grip.$1 - from.$1) * math.sin(a);
+    return (_mix(far(k), far(l), p.k), _mix(k.angle, l.angle, p.k) - a);
+  }
 
   /// How far his breath lifts a place: chest, arms and head, never his legs.
   static double _breath(double y, double t) => y > 6 ? 0 : 0.55 * smooth((6 - y) / 28) * (1 - math.cos(t * 1.6535));
@@ -276,7 +293,7 @@ class HeroPainter {
         c.save();
         c.translate(back.$1, back.$2);
         // out of the quiver the arrow swings forward onto the string
-        c.rotate(p.from == 'draw1' ? _mix(1.0, _key('draw2').angle, k) : math.atan2(grip.$2 - back.$2, grip.$1 - back.$1));
+        c.rotate(p.from == 'draw1' ? _mix(1.0, _key('draw3').angle, k) : math.atan2(grip.$2 - back.$2, grip.$1 - back.$1));
         _arrow(c);
         c.restore();
       }
@@ -321,10 +338,11 @@ class HeroPainter {
   }
 
   /// A gun lying along the x axis, with the place [grip] (share of its length)
-  /// at (0, 0).
+  /// at (0, 0). Every barrel ends at the same height, where the shots leave.
   void _gun(Canvas c, {required double grip}) {
-    final shape = weaponShape[arm.id], h = gunLength / shape[0], img = art['wp_${arm.id}'];
-    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(-gunLength * grip, -h * shape[2], gunLength, h), _p);
+    final shape = weaponShape[arm.id], first = weaponShape[firstGun], h = gunLength / shape[0], img = art['wp_${arm.id}'];
+    final top = -h * shape[3] - (first[2] - first[3]) * gunLength / first[0];
+    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(-gunLength * grip, top, gunLength, h), _p);
   }
 
   // ---- the bow, bent by the string ----

@@ -150,6 +150,8 @@ const weapons = [
 
 /// The musket that comes with the second world.
 const int firstGun = 4;
+/// How far past the edge of the screen a shot is still drawn.
+const double shotTail = 140;
 const double splashRange = 60, pelletSpread = 0.045;
 
 /// A shot that jumps on: how far, and what is left of its strength each time.
@@ -194,10 +196,11 @@ const double falconEvery = 7, falconFlight = 0.45, falconHit = 1.6;
 /// The net of the Nokhatha falls on the closest one, and on whoever stands within [netWide] of him.
 const double netEvery = 6, netFlight = 0.3, netRange = 380, netWide = 90, netHold = 2.8, netHoldBoss = 1;
 
-/// The hunter's Saluki walks beside him. It runs to the closest enemy on the ground, bites and holds
-/// him back, and comes home, or goes on to the next one when it is trained ([houndHunts]). The tracker
-/// has read the tracks: his first hit on everybody is harder.
-const double houndEvery = 6, houndSpeed = 640, houndHome = 460, houndRange = 560, houndHold = 1.9, houndHoldBoss = 0.7, houndHit = 1.1;
+/// The hunter's Saluki guards him. It stays at his side until somebody on the ground comes closer than
+/// [houndNear], runs at him, bites, throws him back ([houndThrow]) and holds him for a moment. Then it needs a
+/// rest. Whom it takes after the first one may be as far as [houndNext]. The tracker has read the tracks: his
+/// first hit on everybody is harder.
+const double houndEvery = 4.5, houndSpeed = 640, houndHome = 460, houndNear = 210, houndNext = 380, houndThrow = 150, houndThrowBoss = 40, houndHold = 0.9, houndHoldBoss = 0.5, houndHit = 1.3;
 
 /// How far behind the hunter the dog walks, a second one behind the first, and how far its nose is
 /// from the one it holds.
@@ -206,11 +209,23 @@ const double houndBehind = 56, houndApart = 50, houndNose = 14;
 /// The dog as something that walks: only for drawing it.
 const houndDef = EnemyDef('hound', Rank.medium, Motion.trot, hp: 1, speed: 40, gold: 0, head: (0.14, 0.2), headR: 8, box: (0.1, 0.1, 0.8, 0.96));
 
-/// His falcon, net or dog can be trained for gold: five steps, and every one makes it hit harder or hold
-/// longer, and come again sooner. The dog also takes more enemies in one hunt.
+/// His falcon, net or dog can be trained for gold: five steps, and every one teaches it something ([Lesson]).
 const int trainSteps = 5;
-const double trainHit = 0.12, trainHold = 0.12, trainShare = 0.95;
-const houndHunts = [1, 1, 2, 2, 2, 3];
+
+/// The falcon: how much harder it strikes, how much sooner it comes, and what everybody around the one it
+/// struck feels of it.
+const double talonsHit = 0.4, falconSooner = 1.5, wingsHit = 0.5, wingsWide = 85;
+
+/// How fast a helper turns to the next one when the first is gone.
+const double turnTime = 0.24, againTime = 0.32;
+
+/// The net: how much sooner it is ready, how much longer it holds, how far it drags them back, and how long it
+/// lies on the sand and whom it still catches there.
+const double netSooner = 1.5, netLonger = 1, netDrag = 90, trapFor = 4, trapWide = 34, trapHold = 1.4;
+
+/// The dog: whom its bark slows down and for how long, what a chest brings that it opens, how much less it
+/// rests, how high it jumps for a stone, and how long before it can do that again.
+const double barkWide = 330, barkSlow = 1.6, fetchGold = 0.5, restLess = 1, leapFor = 0.5, leapCatch = 0.22, leapEvery = 2.5;
 const trainPrices = {falconer: [150, 300, 600, 1000, 1600], nokhatha: [250, 500, 900, 1500, 2300], hunter: [600, 1200, 2000, 3000, 4500]};
 
 const double trackerFirst = 1.8;
@@ -797,9 +812,11 @@ enum Combo {
   Power other(Power p) => a == p ? b : a;
 }
 
-/// One step of claw: his helper hits this much harder, and a net or a dog holds on
-/// longer. One step of call: he comes back in this share of the time.
-const double clawHit = 1.2, clawHold = 0.6, callShare = 1 / 1.5;
+/// What a step of these two brings is different for each of them. The falcon strikes harder (clawHit) and comes
+/// back in this share of the time (callShare). In the net there are thorns: so much damage a second (netThorns),
+/// and it gets wider (netWider). The dog bites harder and throws him further back (leapHit, leapThrow), and takes
+/// one more before it rests.
+const double clawHit = 1.2, callShare = 1 / 1.5, netThorns = 0.65, netWider = 60, leapHit = 0.8, leapThrow = 0.5;
 
 /// How far the extra shots of Twin Shot fan out, and close together (volley).
 const double twinFan = 0.085, volleyFan = 0.045;

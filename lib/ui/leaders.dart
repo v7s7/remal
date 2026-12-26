@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
@@ -7,7 +5,6 @@ import '../app/online.dart';
 import '../app/share.dart';
 import '../core/lands.dart';
 import 'duel.dart';
-import 'figures.dart';
 import 'friends.dart';
 import 'kit.dart';
 import 'medal.dart';
@@ -16,8 +13,8 @@ import 'pages.dart';
 /// Whose list it is.
 enum Side { friends, land, world, lands }
 
-/// Who has the most stars: the first three stand on steps in the evening, the
-/// rest follow in a list, and he always sees himself below it.
+/// Who has the most stars: one list from the first to the last, the first three with their medals. He always sees
+/// himself, in the list or below it.
 class LeadersPage extends StatefulWidget {
   const LeadersPage({super.key, this.side, required this.onBack, required this.onWho, required this.onLand, required this.onFriends, required this.onMatch});
 
@@ -59,63 +56,48 @@ class _LeadersPageState extends State<LeadersPage> {
     final app = AppScope.of(context), s = app.s, o = app.online!, p = app.profile, w = o.world, stage = Stage.of(context), room = pageRoom(stage);
     // his country first; without lists of the world only his friends are there
     final side = w == null ? Side.friends : (_side ?? (p.land.isNotEmpty ? Side.land : (o.groups.isNotEmpty ? Side.friends : Side.world)));
-    final free = stage.size.width - room.horizontal, wide = math.min(500.0, free * 0.55), steps = math.min(390.0, free - wide - 14), ar = s.ar;
     final land = landOf[p.land];
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {},
       child: Stack(fit: StackFit.expand, children: [
         const Pic('bg_home', fit: BoxFit.cover, align: Alignment(0.3, 1)),
-        // the list stands on the dark side
-        DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: AlignmentDirectional.centerEnd.resolve(ar ? TextDirection.rtl : TextDirection.ltr), end: AlignmentDirectional.centerStart.resolve(ar ? TextDirection.rtl : TextDirection.ltr), colors: const [Color(0xCC32120A), Color(0xB032120A), Color(0x0032120A)], stops: const [0, 0.42, 0.7]))),
-        PositionedDirectional(
-          start: ar ? room.right : room.left,
-          bottom: 0,
-          top: room.top + 64,
-          width: steps,
-          child: switch (side) {
-            Side.lands => _Steps([for (final (l, n) in w!.lands.take(3)) _LandStep(l, n)], s.waitsLand),
-            Side.friends => _people(app, o.friends, side),
-            Side.land => _people(app, w!.mine?.best ?? const [], side),
-            Side.world => _people(app, w!.all.best, side),
-          },
-        ),
-        PositionedDirectional(
-          start: ar ? room.right : room.left,
-          top: room.top + 10,
-          child: Row(children: [
-            BackButton(widget.onBack),
-            const SizedBox(width: 14),
-            ConstrainedBox(constraints: BoxConstraints(maxWidth: steps - 62), child: FittedBox(fit: BoxFit.scaleDown, child: Semantics(header: true, child: InkWords(s.leaders, size: 31)))),
-          ]),
-        ),
-        PositionedDirectional(
-          end: ar ? room.left : room.right,
-          top: room.top + 14,
-          bottom: room.bottom,
-          width: wide,
+        const DecoratedBox(decoration: BoxDecoration(color: Color(0x9932120A))),
+        Padding(
+          padding: EdgeInsets.fromLTRB(room.left, room.top + 10, room.right, room.bottom),
           child: Column(children: [
-            if (w != null) ...[
-              PageTabs<Side>(
-                fill: true,
-                now: side,
-                onTap: (t) => setState(() => _side = t),
-                all: [
-                  (Side.friends, s.friends, null),
-                  (Side.land, land == null ? s.myLand : s.landName(land), land == null ? null : Flag(land.code, size: 23)),
-                  (Side.world, s.worldTab, null),
-                  (Side.lands, s.landsTab, null),
-                ],
-              ),
-              const SizedBox(height: 11),
-            ],
+            Row(children: [
+              BackButton(widget.onBack),
+              const SizedBox(width: 14),
+              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Semantics(header: true, child: InkWords(s.leaders, size: 31)))),
+              const SizedBox(width: 22),
+              if (w != null)
+                Expanded(
+                  flex: 4,
+                  child: PageTabs<Side>(
+                    fill: true,
+                    now: side,
+                    onTap: (t) => setState(() => _side = t),
+                    all: [
+                      (Side.friends, s.friends, null),
+                      (Side.land, land == null ? s.myLand : s.landName(land), land == null ? null : Flag(land.code, size: 23)),
+                      (Side.world, s.worldTab, null),
+                      (Side.lands, s.landsTab, null),
+                    ],
+                  ),
+                ),
+            ]),
+            const SizedBox(height: 11),
             Expanded(
-              child: switch (side) {
-                Side.friends => _friends(app, o),
-                Side.land => _land(app, w!, land),
-                Side.world => _world(app, w!),
-                Side.lands => _lands(app, w!),
-              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 780),
+                child: switch (side) {
+                  Side.friends => _friends(app, o),
+                  Side.land => _land(app, w!, land),
+                  Side.world => _world(app, w!),
+                  Side.lands => _lands(app, w!),
+                },
+              ),
             ),
             // no internet: what is there is from the last time
             if (o.trouble != null) Padding(padding: const EdgeInsets.only(top: 6), child: Words(s.trouble(o.trouble!), size: 14, weight: 700, color: Look.gold)),
@@ -124,13 +106,6 @@ class _LeadersPageState extends State<LeadersPage> {
       ]),
     );
   }
-
-  // ---- the steps ----
-
-  Widget _people(App app, List<Ranked> list, Side side) => _Steps([
-        for (final (i, f) in list.take(3).indexed)
-          _PersonStep(f, name: _name(app, f), flag: side == Side.world, onTap: () => _look(app, f, side == Side.land ? i + 1 : 0)),
-      ], app.s.waits);
 
   String _name(App app, Ranked f) {
     final name = app.online!.nameOf(f);
@@ -144,23 +119,32 @@ class _LeadersPageState extends State<LeadersPage> {
 
   // ---- the lists ----
 
-  /// Everybody after the first three.
-  Widget _rest(App app, List<Ranked> list, Side side) => _Scroll([
-        for (final (i, f) in list.indexed.skip(3))
-          _Row(i + 1, f, name: _name(app, f), flag: side == Side.world, me: f.id == app.online!.me, onTap: () => _look(app, f, side == Side.land ? i + 1 : 0)),
-      ]);
+  /// Everybody from the first one on. [top]: the list of a country or of the world, where he is told what is missing to
+  /// the next one: in his own line when it can be seen at once, else in a line below the list.
+  Widget _all(App app, List<Ranked> list, Side side, [Top? top]) => LayoutBuilder(builder: (context, box) {
+        final me = app.online!.me, at = list.indexWhere((f) => f.id == me), seen = at >= 0 && (at + 1) * _Row.high <= box.maxHeight;
+        final rows = _Scroll([
+          for (final (i, f) in list.indexed)
+            _Row(i + 1, f, name: _name(app, f), flag: side == Side.world, me: i == at, under: i == at && seen && top != null ? _missing(app, top, side) : null, onTap: () => _look(app, f, side == Side.land ? i + 1 : 0)),
+        ]);
+        if (top == null || seen) return Align(alignment: Alignment.topCenter, child: rows);
+        final my = _me(app);
+        return Column(children: [
+          Flexible(child: rows),
+          const SizedBox(height: 10),
+          _Row(top.at, my, name: _name(app, my), me: true, under: _missing(app, top, side), alone: true, onTap: () => _look(app, my, side == Side.land ? top.at : 0)),
+        ]);
+      });
 
-  /// He himself, always in sight.
-  Widget _mine(App app, Top top, {required bool land}) {
-    final s = app.s, me = _me(app), next = top.next;
-    final under = me.stars == 0 || top.at == 0
+  String _missing(App app, Top top, Side side) {
+    final s = app.s, next = top.next;
+    return _me(app).stars == 0 || top.at == 0
         ? s.firstStar
         : top.at == 1
             ? s.onTop
             : next != null
                 ? s.pass(s.starsOf(next.$2), next.$1.isEmpty ? s.player : next.$1)
-                : (land ? s.placeHere : s.placeWorld);
-    return _Row(top.at, me, name: _name(app, me), me: true, under: under, alone: true, onTap: () => _look(app, me, land ? top.at : 0));
+                : (side == Side.land ? s.placeHere : s.placeWorld);
   }
 
   Widget _button2(String text, VoidCallback tap, {List<Color> colors = Look.red, Key? key, Sign? sign, bool pulse = false}) => Chunky(
@@ -194,8 +178,8 @@ class _LeadersPageState extends State<LeadersPage> {
     final s = app.s, list = o.friends;
     if (o.groups.isEmpty) return _card(s.compete, s.groupHow, _button2(s.invite, widget.onFriends, pulse: true));
     return Column(children: [
-      if (list.length > 3) Flexible(child: _rest(app, list, Side.friends)),
-      if (list.length > 3) const SizedBox(height: 12),
+      Expanded(child: _all(app, list, Side.friends)),
+      const SizedBox(height: 11),
       Row(children: [
         Expanded(child: _button2(s.weekAndMonth, widget.onFriends, colors: Look.teal)),
         const SizedBox(width: 12),
@@ -210,32 +194,39 @@ class _LeadersPageState extends State<LeadersPage> {
     if (top == null) return Center(child: Words(s.moment, size: 17, weight: 600, color: Look.cream));
     final name = s.landName(land);
     return Column(children: [
-      if (top.best.length > 3)
-        Flexible(child: _rest(app, top.best, Side.land))
-      else
-        Flexible(child: _card(top.count > 3 ? name : s.firstOnes(name), w.need > 0 ? s.needPlayers(name, w.need) : s.landHow, _button2(_copied ? s.done : s.invite, _invite, key: _button), land: land.code)),
-      if (top.best.length > 3 && w.need > 0) Padding(padding: const EdgeInsets.only(top: 6), child: FittedBox(fit: BoxFit.scaleDown, child: Words(s.needPlayers(name, w.need), size: 14, weight: 600, color: Look.cream))),
-      const SizedBox(height: 10),
-      _mine(app, top, land: true),
+      Expanded(child: top.best.isEmpty ? _card(s.firstOnes(name), s.landHow, const SizedBox(), land: land.code) : _all(app, top.best, Side.land, top)),
+      // a country that is still small: how many are missing, and a way to call them
+      if (w.need > 0) ...[
+        const SizedBox(height: 11),
+        Row(children: [
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(s.needPlayers(name, w.need), size: 16, weight: 700, color: Look.cream))),
+          const SizedBox(width: 16),
+          SizedBox(width: 220, child: _button2(_copied ? s.done : s.invite, _invite, key: _button)),
+        ]),
+      ],
     ]);
   }
 
   Widget _world(App app, World w) {
     final s = app.s;
     return Column(children: [
-      if (w.all.best.length > 3) Flexible(child: _rest(app, w.all.best, Side.world)) else const Spacer(),
-      const SizedBox(height: 11),
-      if (app.profile.land.isEmpty) _button2(s.pickLandToEnter, widget.onLand, pulse: true) else _mine(app, w.all, land: false),
+      Expanded(child: _all(app, w.all.best, Side.world, app.profile.land.isEmpty ? null : w.all)),
+      if (app.profile.land.isEmpty) ...[const SizedBox(height: 11), SizedBox(width: 420, child: _button2(s.pickLandToEnter, widget.onLand, pulse: true))],
     ]);
   }
 
   Widget _lands(App app, World w) {
-    final s = app.s, m = w.match;
+    final s = app.s, m = w.match, land = app.profile.land, listed = w.lands.any((l) => l.$1 == land);
     return Column(children: [
-      if (w.lands.length > 3)
-        Flexible(child: _Scroll([for (final (i, (l, n)) in w.lands.indexed.skip(3)) _LandRow(i + 1, l, n, me: l == app.profile.land)]))
+      if (w.lands.isNotEmpty)
+        Expanded(child: Align(alignment: Alignment.topCenter, child: _Scroll([for (final (i, (l, n)) in w.lands.indexed) _LandRow(i + 1, l, n, me: l == land)])))
       else
-        Flexible(child: _card(s.landsTab, s.landsSoon, _button2(app.profile.land.isEmpty ? s.pickLand : s.invite, app.profile.land.isEmpty ? widget.onLand : _invite, key: _button))),
+        Expanded(child: _card(
+          s.landsTab,
+          s.landsSoon,
+          // the match below is the red button of this page
+          _button2(land.isEmpty ? s.pickLand : s.invite, land.isEmpty ? widget.onLand : _invite, key: _button, colors: m == null ? Look.red : Look.amber),
+        )),
       if (m != null) ...[
         const SizedBox(height: 11),
         Chunky(
@@ -250,152 +241,14 @@ class _LeadersPageState extends State<LeadersPage> {
         ),
       ],
       const SizedBox(height: 7),
-      FittedBox(fit: BoxFit.scaleDown, child: Words(s.averageRule, size: 14, weight: 600, color: Look.cream)),
+      FittedBox(fit: BoxFit.scaleDown, child: Words(land.isNotEmpty && !listed && w.need > 0 && w.lands.isNotEmpty ? s.needPlayers(s.landName(landOf[land]!), w.need) : s.averageRule, size: 14, weight: 600, color: Look.cream)),
     ]);
   }
 }
 
-// ---- steps ----
-
-/// First in the middle, second before it, third after it.
-class _Steps extends StatelessWidget {
-  const _Steps(this.places, this.empty);
-
-  final List<Widget> places;
-
-  /// What stands at a place that nobody has yet.
-  final String empty;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        // taller screens get higher steps
-        final more = math.max(0.0, box.maxHeight - 366) * 0.45 + Stage.of(context).safe.bottom * 0.5;
-        Widget at(int i) => Expanded(child: SizedBox(height: const [300.0, 272.0, 254.0][i] + more, child: _Place(i, low: const [162.0, 134.0, 116.0][i] + more, empty: empty, child: i < places.length ? places[i] : null)));
-        return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [at(1), at(0), at(2)]);
-      });
-}
-
-class _Place extends StatelessWidget {
-  const _Place(this.i, {required this.low, required this.empty, this.child});
-
-  final int i;
-
-  /// Height of the step.
-  final double low;
-  final String empty;
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
-        Positioned(
-          left: 1,
-          right: 1,
-          bottom: -4,
-          height: low + 4,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF3DBA3), Color(0xFFC79150)]),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-              border: Border.all(color: Look.ink, width: 2.4),
-            ),
-          ),
-        ),
-        Positioned(left: 0, right: 0, bottom: low - 44, child: Center(child: Medal(i + 1, size: 34))),
-        Positioned.fill(
-          child: _StepScope(
-            low: low,
-            child: child ??
-                Stack(children: [
-                  Positioned(left: 8, right: 8, bottom: low - 88, height: 40, child: Center(child: Words(empty, size: 13.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2))),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: low + 10,
-                    child: Center(child: Container(width: 46, height: 46, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0x4432120A), border: Border.all(color: const Color(0xAAFFF4DC), width: 2.4)))),
-                  ),
-                ]),
-          ),
-        ),
-      ]);
-}
-
-/// Tells who stands on a step how high it is.
-class _StepScope extends InheritedWidget {
-  const _StepScope({required this.low, required super.child});
-
-  final double low;
-
-  static double of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<_StepScope>()!.low;
-
-  @override
-  bool updateShouldNotify(_StepScope old) => old.low != low;
-}
-
-Widget _onStep(BuildContext context, {required Widget figure, required Widget name, required Widget stars}) {
-  final low = _StepScope.of(context);
-  return Stack(clipBehavior: Clip.none, children: [
-    Positioned(left: 0, right: 0, bottom: low - 5, top: 0, child: figure),
-    Positioned(left: 7, right: 7, bottom: low - 70, height: 25, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: name))),
-    Positioned(left: 7, right: 7, bottom: low - 97, height: 27, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: stars))),
-  ]);
-}
-
-class _PersonStep extends StatelessWidget {
-  const _PersonStep(this.f, {required this.name, required this.flag, required this.onTap});
-
-  final Ranked f;
-  final String name;
-  final bool flag;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: _onStep(
-            context,
-            figure: LayoutBuilder(builder: (context, box) => Align(alignment: Alignment.bottomCenter, child: HeroView(hero: f.hero, outfit: f.outfit, arm: 0, height: math.min(box.maxHeight * 0.88, box.maxWidth * 1.0)))),
-            name: Row(children: [if (flag && f.land.isNotEmpty) ...[Flag(f.land, size: 21), const SizedBox(width: 7)], Words(name, size: 20, big: true)]),
-            stars: Stars(f.stars, size: 20),
-          ),
-        ),
-      );
-}
-
-class _LandStep extends StatelessWidget {
-  const _LandStep(this.land, this.stars);
-
-  final String land;
-  final int stars;
-
-  @override
-  Widget build(BuildContext context) => _onStep(
-        context,
-        figure: LayoutBuilder(builder: (context, box) {
-          final h = math.min(box.maxHeight * 0.86, 170.0), flag = math.min((box.maxWidth - 16) / Flag.shape, 78.0);
-          return Align(
-            alignment: Alignment.bottomCenter,
-            child: SizedBox(
-              width: flag * Flag.shape + 9,
-              height: h,
-              child: Stack(clipBehavior: Clip.none, children: [
-                // the pole
-                Positioned(left: 0, top: 0, bottom: 0, width: 9, child: DecoratedBox(decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFB27843), Color(0xFF7C4722)]), borderRadius: BorderRadius.circular(5), border: Border.all(color: Look.ink, width: 2)))),
-                Positioned(left: 4, top: 6, child: Flag(land, size: flag)),
-              ]),
-            ),
-          );
-        }),
-        name: Words(AppScope.of(context).s.landName(landOf[land]!), size: 20, big: true),
-        stars: Stars(stars, size: 20),
-      );
-}
-
 // ---- rows ----
 
-/// The list below the steps, as high as it needs to be and no higher.
+/// The list, as high as it needs to be and no higher.
 class _Scroll extends StatelessWidget {
   const _Scroll(this.rows);
 
@@ -411,9 +264,27 @@ class _Scroll extends StatelessWidget {
       );
 }
 
+/// His place: a medal for the first three.
+class _Number extends StatelessWidget {
+  const _Number(this.place, {required this.me});
+
+  final int place;
+  final bool me;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 46,
+        child: Center(
+          child: place >= 1 && place <= 3 ? Medal(place, size: 35) : FittedBox(fit: BoxFit.scaleDown, child: Words(place > 0 ? thousands(place) : '-', size: 20, big: true, color: me ? Look.ink : Look.brown)),
+        ),
+      );
+}
+
 /// Place, picture, name and one number.
 class _Row extends StatelessWidget {
   const _Row(this.place, this.f, {required this.name, this.flag = false, this.me = false, this.alone = false, this.under, required this.onTap});
+
+  static const double high = 46;
 
   final int place;
   final Ranked f;
@@ -430,7 +301,7 @@ class _Row extends StatelessWidget {
     final s = AppScope.of(context).s, inside = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 13),
       child: Row(children: [
-        SizedBox(width: 46, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Words(place > 0 ? thousands(place) : '-', size: 20, big: true, color: me ? Look.ink : Look.brown)))),
+        _Number(place, me: me),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 17), child: Avatar(hero: f.hero, outfit: f.outfit, frame: f.frame, face: f.face, size: 26)),
         Expanded(
           child: FittedBox(
@@ -452,7 +323,7 @@ class _Row extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: alone ? Slab(height: 51, colors: Slab.gold, child: inside) : Container(height: 45, color: me ? Look.gold : null, child: inside),
+        child: alone ? Slab(height: 51, colors: Slab.gold, child: inside) : Container(height: _Row.high, color: me ? Look.gold : null, child: inside),
       ),
     );
   }
@@ -467,11 +338,11 @@ class _LandRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 45,
+        height: _Row.high,
         color: me ? Look.gold : null,
         padding: const EdgeInsets.symmetric(horizontal: 13),
         child: Row(children: [
-          SizedBox(width: 46, child: Center(child: Words('$place', size: 20, big: true, color: me ? Look.ink : Look.brown))),
+          _Number(place, me: me),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: Flag(land, size: 31)),
           Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(AppScope.of(context).s.landName(landOf[land]!), size: 18.5, weight: 700))),
           Stars(stars, size: 21),

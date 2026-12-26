@@ -41,7 +41,6 @@ void main() {
           final why = '${heroes[h].id} weapon ${w.id} at ${(t * rate).toStringAsFixed(3)}';
           expect(_far(f0, f1), lessThan(9), reason: 'front hand, $why');
           expect(_far(b0, b1), lessThan(9), reason: 'other hand, $why');
-          expect((m.turn(a, 0.9) - m.turn(b, 0.9)).abs(), lessThan(0.21), reason: 'turn, $why');
           // only letting go of the string is sudden
           if (b.string > 0) expect((a.string - b.string).abs(), lessThan(0.31), reason: 'string, $why');
         }
@@ -52,9 +51,23 @@ void main() {
   test('at the moment of the shot he aims exactly where the shot goes', () {
     for (var h = 0; h < heroes.length; h++) {
       for (final w in weapons) {
-        final m = HeroPainter(art, hero: h, outfit: 0, arm: w.id, small: true), arms = w.isBow ? Arms.bow(1) : Arms.gun(9, 1);
+        final m = HeroPainter(art, hero: h, outfit: 0, arm: w.id, small: true);
         for (final aim in [-0.4, 0.0, 0.8]) {
-          expect(m.turn(arms, aim) + axisOf(h, w.isBow ? 'draw4' : 'musket1'), closeTo(-aim, 1e-9));
+          expect(m.turn(aim) + axisOf(h, w.isBow ? 'draw4' : 'musket1'), closeTo(-aim, 1e-9));
+        }
+      }
+    }
+  });
+
+  test('the weapon lies on the line of the white dots at every moment, only the kick of a gun lifts it a little', () {
+    for (var h = 0; h < heroes.length; h++) {
+      for (final w in weapons) {
+        final m = HeroPainter(art, hero: h, outfit: 0, arm: w.id, small: true);
+        for (var t = 0.0; t < 1; t += 0.01) {
+          final (beside, turned) = m.aside(w.isBow ? Arms.bow(t, rate: w.rate) : Arms.gun(t / w.rate, 1 / w.rate));
+          final kick = !w.isBow && t / w.rate < 0.33, why = '${heroes[h].id} weapon ${w.id} at ${t.toStringAsFixed(2)}';
+          expect(beside.abs(), lessThan(kick ? 6 : 0.01), reason: why);
+          expect(turned.abs(), lessThan(kick ? 0.2 : 0.001), reason: why);
         }
       }
     }
