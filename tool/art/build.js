@@ -146,7 +146,7 @@ const FOES = {
   jumpers: [3, 1, 0.93, ['locust', 46], ['crab', 50], ['baboon', 62]],
   animals2: [3, 2, 0.93, ['viper', 38], ['jerboa', 54], ['dhabb', 40], ['owl', 56], ['mongoose', 35], ['stork', 54]],
   animals3: [3, 2, 0.93, ['caracal', 54], ['bull', 84], ['oryx', 98], ['beetle', 46], ['porcupine', 60], ['porcupine_ball', 54]],
-  men2: [3, 1, 'edge', ['raider', 82], ['slinger', 104], ['bearer', 126]],
+  men2: [3, 1, 'edge', ['raider', 82], ['slinger', 104], ['bearer', 126]], // the slinger is made again by slinger()
   riders: [2, 1, 0.93, ['rider', 136], ['smith', 112]],
   kings: [2, 1, 'edge', ['king_dhabb', 122], ['king_leopard', 120]],
   men3: [2, 1, 0.93, ['fixer', 108], ['sentinel', 104]],
@@ -283,6 +283,36 @@ async function hound() {
   return data.sprites;
 }
 
+// The slinger twice, on the same canvas. For the run without his sling: the game turns it, with a stone as large as the one that
+// flies (`Slinger` in lib/game/slinger.dart). For the enemy book whole, and there his stones are repainted that large too: they were
+// four times smaller. Places are measured on the painting, 229 by 437.
+const STONE = 20; // width in units, `stoneW` in lib/game/slinger.dart
+async function slinger() {
+  const men = await key(RAW + 'foes/men2.webp', { warm: 'edge' }), t = take(men, [objects(men, 3)[1].id], 3), k = t.w / 229, UNIT = 437 / 104;
+  const help = await key(RAW + 'mountain/companions.webp', { warm: 0.95 });
+  const rock = take(help, [help.comps.find((c) => (c.y0 + c.y1) / 2 > help.H / 2 && (c.x0 + c.x1) / 2 > help.W / 2).id]);
+  const whole = { data: Buffer.from(t.data), w: t.w, h: t.h }, bare = { data: Buffer.from(t.data), w: t.w, h: t.h };
+  const lay = async (on, x, y, wide, turn, free = () => true) => {
+    const { data: d, info } = await sharp(await img(rock).resize({ width: Math.round(wide * k) }).png().toBuffer()).rotate(turn, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).raw().toBuffer({ resolveWithObject: true });
+    for (let j = 0; j < info.height; j++) for (let i = 0; i < info.width; i++) {
+      const X = Math.round(x * k - info.width / 2) + i, Y = Math.round(y * k - info.height / 2) + j, q = (j * info.width + i) * 4, a = d[q + 3] / 255;
+      if (a === 0 || X < 0 || Y < 0 || X >= on.w || Y >= on.h || !free(X / k, Y / k)) continue;
+      const p = (Y * on.w + X) * 4, b = on.data[p + 3] / 255, sum = a + b * (1 - a);
+      for (let c = 0; c < 3; c++) on.data[p + c] = (d[q + c] * a + on.data[p + c] * b * (1 - a)) / sum;
+      on.data[p + 3] = sum * 255;
+    }
+  };
+  // the front rim of his bag stays in front of the stones
+  const rim = (x, y) => y < 251 + 8.5 * Math.max(0, 1 - ((x - 150) / 25) ** 2);
+  for (const on of [whole, bare]) { await lay(on, 165, 238, 44, 80, rim); await lay(on, 142, 239, 48, 0, rim); }
+  await lay(whole, 187, 38, STONE * UNIT, 0);
+  const strap = 'M157 9 C 212 10 222 58 150 33', line = (c, w) => `<path d="${strap}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  whole.data = await img(whole).composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${t.w}" height="${t.h}" viewBox="0 0 ${t.w / k} ${t.h / k}">${line('#3A1D0E', 11)}${line('#9A6B3C', 6.5)}</svg>`) }]).raw().toBuffer();
+  for (let y = 0; y < bare.h; y++) for (let x = 0; x < bare.w; x++) if (y / k < 59.5 || (y / k < 66 && x / k > 46.5)) bare.data[(y * bare.w + x) * 4 + 3] = 0;
+  for (const [name, im] of [['en_slinger', whole], ['en_slinger_bare', bare]]) { const s = await save(im, name, 104); data.sprites[name] = [+(104 * s.w / s.h).toFixed(2), 104]; }
+  return data.sprites;
+}
+
 // ---------- pictures for the profile ----------
 // three sheets of squares: animals and the four others from ChatGPT, people from Gemini
 async function faces() {
@@ -369,11 +399,11 @@ async function backgrounds() {
 
 (async () => {
   const only = process.argv[2]?.split(','); // rebuilds the pictures of some heroes only, or one group such as 'faces'
-  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, hound }[n]()))); return; }
+  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, hound, slinger }[n]()))); return; }
   // old pictures that nothing makes any more must not stay in the app
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.webp') && f !== 'logo.webp') fs.unlinkSync(OUT + f);
   await Promise.all([...HEROES.map(hero), weapons(), enemies(), pieces(), backgrounds(), faces()]);
-  await profiles();
+  await profiles(); await slinger();
   const f = (v) => v.map((x) => x.toFixed(2)).join(', ');
   let s = '// Made by tool/art/build.js. Do not edit by hand.\n// Sizes are in game units (the stage is 440 units high).\n\n/// Width and height of each sprite.\nconst Map<String, (double, double)> spriteSize = {\n';
   for (const [k, v] of Object.entries(data.sprites).sort()) s += `  '${k}': (${f(v)}),\n`;

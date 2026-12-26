@@ -12,6 +12,7 @@ import 'package:rimal2/game/fall.dart';
 import 'package:rimal2/game/golem.dart';
 import 'package:rimal2/game/hero.dart';
 import 'package:rimal2/game/rig.dart';
+import 'package:rimal2/game/slinger.dart';
 import 'package:rimal2/game/spring.dart';
 
 double _far((double, double) a, (double, double) b) => math.sqrt(math.pow(a.$1 - b.$1, 2) + math.pow(a.$2 - b.$2, 2));
@@ -205,6 +206,39 @@ void main() {
     }
     expect(most, greaterThan(0.06));
     expect(press, 0);
+  });
+
+  test('a sling turns without a jump and lets the stone go where its flight begins', () {
+    final d = enemies['slinger']!;
+    for (final seed in [0.0, 0.3, 0.71]) {
+      for (final dt in [1 / 120, 1 / 60, 1 / 30]) {
+        final e = Enemy(d, 600, 0, 9, 9, 1, seed)..act = slingWind + 0.9, s = Sling(seed);
+        var at = s.at(d), thrown = 0;
+        for (var t = 0.0; t < 9; t += dt) {
+          e.act -= dt;
+          final throws = e.act <= 0;
+          if (throws) e.act = slingEvery;
+          s.move(e, dt);
+          final now = s.at(d);
+          // on its fastest round it goes a quarter of the way in 1/20 s
+          expect((now - at).distance, lessThan(4 + 900 * dt), reason: '$seed $dt $t');
+          at = now;
+          if (!throws) continue;
+          thrown++;
+          expect(at.dx, closeTo(-0.1 * d.w, 0.01));
+          expect(at.dy, closeTo(-0.95 * d.h, 0.01));
+          expect(s.near, isTrue);
+          expect(Sling.loaded(e), 0, reason: 'the stone is in the air now');
+        }
+        expect(thrown, 2);
+      }
+    }
+    // it hangs in his sling, and never in front of his face
+    expect(stoneW / 2, lessThan(stoneR), reason: 'what looks like a hit is one');
+    for (var a = 0.0; a < 2 * math.pi; a += 0.1) {
+      final p = (Sling(0)..spin = a).at(d);
+      expect((p - Offset((d.head.$1 - 0.5) * d.w, (d.head.$2 - 1) * d.h)).distance, greaterThan(d.headR + stoneW / 2 - 2));
+    }
   });
 
   test('springs come back to rest, also on slow phones', () {
