@@ -16,7 +16,7 @@ enum BitLook { dot, pic, ring, spark, feather, star }
 /// One short-lived thing on the screen. World units, y up.
 class Bit {
   Bit(this.x, this.y, this.vx, this.vy, this.life, this.size,
-      {this.pic, this.color = const Color(0xFFFFFFFF), this.grow = 0, this.gravity = 0, this.spin = 0, this.rot = 0, this.drag = 0, this.alpha = 1, this.grounded = true, BitLook? look})
+      {this.pic, this.color = const Color(0xFFFFFFFF), this.grow = 0, this.gravity = 0, this.spin = 0, this.rot = 0, this.drag = 0, this.alpha = 1, this.grounded = true, this.flip = false, this.under = false, BitLook? look})
       : left = life,
         look = look ?? (pic == null ? BitLook.dot : BitLook.pic);
 
@@ -29,6 +29,9 @@ class Bit {
 
   /// Moves along with the ground as he walks.
   final bool grounded;
+
+  /// The picture the other way round, and behind the hero instead of before him.
+  final bool flip, under;
 }
 
 class _Coin {
@@ -154,6 +157,17 @@ class Effects {
     if (_tags.length > 5) _tags.removeAt(0);
   }
 
+  /// Two friends have hit the same one: two rings that open into each other, and stars to all sides.
+  void pair(double x, double y) {
+    ring(x - 9, y, 9, 200, 0.3, const Color(0xFF7FF0DC));
+    ring(x + 9, y, 9, 200, 0.3, const Color(0xFFFFC94A));
+    final n = light ? 4 : 8;
+    for (var i = 0; i < n; i++) {
+      final a = 2 * math.pi * (i + _v(-0.2, 0.2)) / n, v = _v(150, 260);
+      add(Bit(x, y, math.cos(a) * v, math.sin(a) * v, _v(0.35, 0.55), _v(5, 8), look: BitLook.star, color: i.isEven ? const Color(0xFF7FF0DC) : const Color(0xFFFFC94A), drag: 2.2, rot: _v(0, 6), spin: _v(-8, 8), grounded: false));
+    }
+  }
+
   /// A thin circle that opens quickly.
   void ring(double x, double y, double r, double grow, double life, Color color) => add(Bit(x, y, 0, 0, life, r, look: BitLook.ring, grow: grow, color: color, grounded: false));
 
@@ -178,6 +192,35 @@ class Effects {
   void step(double x, double y, double size) {
     add(Bit(x, y - 1, _v(10, 34), _v(2, 9), _v(0.3, 0.55), 5 + 9 * size, pic: 'fx_dust', grow: 16 * size, alpha: 0.42));
     if (!light) specks(x, y, 1 + size.round(), const Color(0xFFE2B47E), 45 + 25 * size);
+  }
+
+  /// His own foot comes down. [way] is 1 when he walks forward and -1 when he walks back: the cloud stands where the foot was
+  /// and trails away from him. In the rain ([wet]) it is a splash, and [sand] is the colour of the
+  /// ground: where that is not warm, the dust is grey.
+  void footfall(double x, double y, double way, Color sand, {bool wet = false, bool pale = false}) {
+    final side = way < 0 ? -1.0 : 1.0;
+    if (wet) {
+      ring(x, y - 1, 2, 40, 0.22, const Color(0x99E4F4F6));
+      for (var i = 0; i < (light ? 2 : 6); i++) {
+        final a = _v(0.5, math.pi - 0.5), v = _v(46, 92);
+        add(Bit(x, y, math.cos(a) * v - side * 16, math.sin(a) * v, _v(0.25, 0.4), _v(1.3, 2.5), color: const Color(0xE6D9EEF2), gravity: 300));
+      }
+      return;
+    }
+    final cloud = pale ? 'fx_smoke0' : 'fx_dust';
+    add(Bit(x - side * 9, y - 3, -side * _v(14, 22), _v(1, 3), _v(0.75, 0.95), 10, pic: cloud, grow: _v(20, 26), drag: 1.6, alpha: 0.8, flip: side < 0, under: true));
+    if (light) return;
+    // a thin rest of it that hangs in the air behind him
+    add(Bit(x - side * 20, y + 3, -side * _v(14, 24), _v(5, 10), _v(1.0, 1.4), 9, pic: pale ? 'fx_smoke0' : 'fx_dust', grow: 15, drag: 0.9, alpha: 0.34, rot: side * _v(0.05, 0.25), flip: side < 0, under: true));
+    grains(x, y, side, 4, sand);
+  }
+
+  /// Sand that his foot throws behind him as it leaves the ground.
+  void grains(double x, double y, double side, int n, Color sand) {
+    for (var i = 0; i < n; i++) {
+      final a = _v(0.5, 1.25), v = _v(45, 105);
+      add(Bit(x, y, -side * math.cos(a) * v, math.sin(a) * v, _v(0.25, 0.45), _v(1, 2), color: sand, gravity: 270));
+    }
   }
 
   void feathers(double x, double y, int n) {
@@ -313,14 +356,24 @@ class Effects {
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round;
 
+  double _seen(Bit b) => (b.alpha * math.min(1, b.left / b.life * 1.8)).clamp(0.0, 1.0);
+
+  /// What is behind the hero: the dust of his own feet.
+  void renderUnder(Canvas c, double Function(double) sx, double Function(double) sy) {
+    final p = Paint()..filterQuality = FilterQuality.low;
+    for (final b in _bits) {
+      if (b.under) _pic(c, b.pic!, sx(b.x), sy(b.y), b.size, b.rot, p..color = Color.fromRGBO(255, 255, 255, _seen(b)), bottom: true, flip: b.flip);
+    }
+  }
+
   void render(Canvas c, double Function(double) sx, double Function(double) sy, Offset counter, double wide) {
     final p = Paint()..filterQuality = FilterQuality.low;
     for (final b in _bursts) {
       _burst(c, b, Offset(sx(b.x), sy(b.y)));
     }
     for (final b in _bits) {
-      final a = (b.alpha * math.min(1, b.left / b.life * 1.8)).clamp(0.0, 1.0);
-      final at = Offset(sx(b.x), sy(b.y)), color = b.color.withValues(alpha: b.color.a * a);
+      if (b.under) continue;
+      final a = _seen(b), at = Offset(sx(b.x), sy(b.y)), color = b.color.withValues(alpha: b.color.a * a);
       switch (b.look) {
         case BitLook.dot:
           c.drawCircle(at, b.size, Paint()..color = color);
@@ -360,7 +413,7 @@ class Effects {
           continue;
         case BitLook.pic:
       }
-      _pic(c, b.pic!, sx(b.x), sy(b.y), b.size, b.rot, p..color = Color.fromRGBO(255, 255, 255, a), bottom: b.pic == 'fx_dust');
+      _pic(c, b.pic!, sx(b.x), sy(b.y), b.size, b.rot, p..color = Color.fromRGBO(255, 255, 255, a), bottom: b.pic == 'fx_dust', flip: b.flip);
     }
     for (final k in _coins) {
       if (k.wait > 0) continue;
@@ -442,13 +495,14 @@ class Effects {
         );
       });
 
-  void _pic(Canvas c, String name, double x, double y, double height, double rot, Paint p, {bool bottom = false}) {
+  void _pic(Canvas c, String name, double x, double y, double height, double rot, Paint p, {bool bottom = false, bool flip = false}) {
     final img = art[name];
     final (w, h) = spriteSize[name]!;
     final wide = height * w / h;
     c.save();
     c.translate(x, y);
     if (rot != 0) c.rotate(rot);
+    if (flip) c.scale(-1, 1);
     c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(-wide / 2, bottom ? -height : -height / 2, wide, height), p);
     c.restore();
   }

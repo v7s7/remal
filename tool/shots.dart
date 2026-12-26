@@ -362,6 +362,15 @@ void main() {
         await tap(s.enemiesHere);
         await look('bag_foes');
         await show(SheetKind.settings);
+        fake.code = 'ABCDE23456';
+        await show(SheetKind.admin);
+        await t.enterText(find.byType(EditableText), 'abcde-23456');
+        await tap(s.enter);
+        await look('admin_in');
+        await t.tap(find.bySemanticsLabel(s.walkBack));
+        await look('admin_back');
+        await tap(s.setForAll);
+        await look('admin_set');
         await show(SheetKind.account);
         await tap(s.signWith(true));
         await look('account_on');

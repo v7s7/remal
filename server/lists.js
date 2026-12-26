@@ -2,6 +2,7 @@
 // Cloudflare, `dev.js` on this computer. The rules are written down in
 // docs/online.md.
 import { may, netOf, newcomer } from './limits.js';
+import { admin, count, moveAdmin, settings } from './live.js';
 import { sha256, tellApple, whoIs } from './login.js';
 import { forgetWorld, hidden, isOn, look, report, rowOf, standing, together, world } from './world.js';
 
@@ -44,6 +45,11 @@ export async function handle(request, db, now, env = {}) {
     if (url.pathname === '/v1/world' && request.method === 'GET') {
       return answer({ day: today, world: isOn(env) ? await look(db, url.searchParams.get('land'), today, now) : null }, 200, { 'Cache-Control': 'public, max-age=60' });
     }
+    // how the owner has set the game, for every phone
+    if (url.pathname === '/v1/now' && request.method === 'GET') {
+      const [{ set, every }] = await Promise.all([settings(db, now, today), count(db, url.searchParams, today)]);
+      return answer({ day: today, now: set, every });
+    }
     return answer(await route(request, url, db, today, env, now, net));
   } catch (e) {
     if (e instanceof Refused) return answer({ error: e.message }, e.status, e.status === 429 ? { 'Retry-After': '60' } : {});
@@ -77,6 +83,7 @@ async function route(request, url, db, today, env, now, net) {
   if (path === '/v1/login') return login(db, me, body, today, env, now);
 
   await keep(db, me, body, today, on);
+  if (path === '/v1/admin') return admin(db, me, body, today, now, refuse);
   if (path === '/v1/groups') await make(db, me, body, today);
   else if (group) await { join, leave, remove }[group[2]](db, me, group[1], body, today);
   else if (path !== '/v1/sync') refuse(404, 'path');
@@ -261,6 +268,7 @@ async function merge(db, row, to) {
     work.push(db.prepare('DELETE FROM reports WHERE who = reporter'));
   }
   await db.batch(work);
+  await moveAdmin(db, from, to);
   await forget(db, { id: from, row });
 }
 
@@ -296,6 +304,7 @@ async function save(db, me, body, today) {
 /** Everything about him is gone, also his medals, his login and his progress. */
 async function forget(db, me) {
   if (me.row && 'land' in me.row) await forgetWorld(db, me.row);
+  await moveAdmin(db, me.id);
   for (const g of (await db.prepare('SELECT g.* FROM groups g JOIN members m ON m.grp = g.code WHERE m.player = ?').bind(me.id).all()).results) await out(db, g, me.id);
   await db.batch(['DELETE FROM days WHERE player = ?', 'DELETE FROM months WHERE player = ?', 'DELETE FROM medals WHERE player = ?',
     'DELETE FROM logins WHERE player = ?', 'DELETE FROM phones WHERE player = ?', 'DELETE FROM saves WHERE player = ?', 'DELETE FROM players WHERE id = ?'].map((q) => db.prepare(q).bind(me.id)));

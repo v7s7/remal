@@ -28,6 +28,7 @@ import 'scenery.dart';
 import 'slinger.dart';
 import 'shapes.dart';
 import 'spring.dart';
+import 'steps.dart';
 
 enum Shout { combo, boss, streak, best, wind, treasure, mission, head, world, fresh }
 
@@ -181,7 +182,6 @@ class RunGame extends Game {
         team = sim.team ? app.meeting?.play : null,
         _bot = app.newBot() {
     _turned = hero.turn(sim.aim);
-    _phase = sim.slid / (2 * HeroPainter.stride);
     _nextWorld();
   }
 
@@ -214,6 +214,9 @@ class RunGame extends Game {
 
   /// 1 at new points, falling to 0: the number of whoever got them jumps.
   double minePulse = 0, theirsPulse = 0;
+
+  /// The same for the hits of two friends together.
+  double pairPulse = 0;
   int _mineSeen = 0, _theirsSeen = 0;
 
   /// Set in a daily challenge, with the stars of this run.
@@ -275,8 +278,13 @@ class RunGame extends Game {
   double _zoom = 1, _zoomTo = 1, _slow = 0, _wisps = 0, _flashSeed = 0;
   Offset _zoomAt = Offset.zero;
 
-  /// Double steps he has taken, and 0-1 how much he walks.
-  double _phase = 0, _walk = 0;
+  /// His steps, and 0-1 how much he walks.
+  late final Steps _legs = Steps(sim.fullSpeed, slid: sim.slid);
+  double get _phase => _legs.phase;
+  double _walk = 0;
+
+  /// His footprints in the sand: where, how old, and whether of the foot in front.
+  final Prints _prints = Prints();
 
   /// How far the ground had gone one step ago, and since then.
   double _slid, _moved = 0;
@@ -383,6 +391,7 @@ class RunGame extends Game {
         if (lesson) _turn(0.02);
       }
       _checkLesson();
+      if (!sim.duel && !sim.team) sim.back = app.back;
       // how far the ground goes in this picture
       var gone = 0.0;
       if (!lesson) {
@@ -402,6 +411,8 @@ class RunGame extends Game {
           _moved = sim.slid - _slid;
           _slid = sim.slid;
           gone += _moved;
+          _legs.go(_moved);
+          _dustOfSteps();
           _moveBodies(step);
           _moveFlights(step);
           _moveDogs(step);
@@ -421,6 +432,7 @@ class RunGame extends Game {
         _saveIn -= dt;
         if (_saveIn <= 0) {
           _saveIn = 3;
+          app.live?.ask(playing: true);
           app.saveRun();
         }
       }
@@ -432,6 +444,7 @@ class RunGame extends Game {
       for (final s in _stuck) {
         s.x += gone;
       }
+      _prints.update(dt, gone);
       _stuck.removeWhere((s) => s.x > stageW + 40 || s.x < -_ox - 40);
       if (fx.update(dt, gone) > 0) coinPulse = 1;
     }
@@ -448,9 +461,10 @@ class RunGame extends Game {
     if (sim.headKills > _headsSeen) headPulse = 1;
     _headsSeen = sim.headKills;
     headPulse = math.max(0, headPulse - dt * 4);
-    final walking = sim.phase == Phase.running && !held && !lesson && sim.stun <= 0 && (sim.loadout.fair || sim.pace > 0.5);
+    pairPulse = math.max(0, pairPulse - dt * 4);
+    final walking = sim.phase == Phase.running && !held && !lesson && sim.stun <= 0 && (sim.loadout.fair || sim.pace.abs() > 0.5);
     _walk = (_walk + (walking ? dt : -dt) * 6).clamp(0.0, 1.0);
-    _phase = sim.slid / (2 * HeroPainter.stride);
+    _legs.toward(sim.fullSpeed, dt);
     _turned = hero.turn(sim.aim);
     if (_wisps > 0) {
       final before = (_wisps / 0.09).floor();
@@ -518,6 +532,26 @@ class RunGame extends Game {
       if (d == null || d == e.def) continue;
       _feel.remove(e.uid);
       _inFoe.remove(e.uid);
+    }
+  }
+
+  /// The ground of every world, for the grains his feet throw up.
+  static const _sand = [Color(0xFFE2B47E), Color(0xFFEBD3A4), Color(0xFFC2AA94), Color(0xFFC6C4EC), Color(0xFFD9EEF2), Color(0xFFA08E88), Color(0xFFE2B47E)];
+
+  /// A foot comes down, or leaves the ground: dust and a footprint.
+  void _dustOfSteps() {
+    final wet = sim.era.id == 4, sand = _sand[sim.era.id], quiet = _walk <= 0.6 || _corrected || ended;
+    for (final (foot, down) in _legs.changed()) {
+      final p = foot > 1 ? _partner : null, front = foot.isOdd;
+      if (quiet || foot > 1 && (p == null || p.at.away)) continue;
+      final (far, near) = (p?.painter ?? hero).feet;
+      final x = (p?.at.x ?? myX) + (front ? near : far) + _legs.reach(down), g = sim.groundAt(x);
+      if (down) {
+        fx.footfall(x, g, _legs.side, sand, wet: wet, pale: const {2, 3, 5}.contains(sim.era.id));
+        if (!light) _prints.add(x, front);
+      } else if (!light && !wet) {
+        fx.grains(x, g, _legs.side, 2, sand);
+      }
     }
   }
 
@@ -600,6 +634,7 @@ class RunGame extends Game {
       final body = _creature(e.def.id), rig = body.rig;
       if (body is Golem) body.go = f.go += (((was - e.x + _moved) / dt).clamp(0.0, 18.0) / 10 - f.go) * (1 - math.exp(-6 * dt));
       if (rig == null) continue;
+      rig.ground = sim.fullSpeed;
       final walk = f.walk ??= Walk(rig, e.step, e.seed);
       // his way over the ground: his own, and what the ground came toward him.
       // Whoever is thrown back drags his feet
@@ -655,7 +690,7 @@ class RunGame extends Game {
     final t = team;
     if (t == null) return 0;
     final (a, b) = (sim.fighters[0], sim.fighters[1]);
-    return Object.hash(a.kills, b.kills, (t.waiting || t.hisTurn) && t.quiet > 1, t.hisPause, t.alone, t.outside, t.broken, t.choosing, t.hisTurn, t.chooseLeft?.ceil(), t.waiting || t.hisTurn ? t.quiet.floor() : 0);
+    return Object.hash(a.kills, b.kills, sim.pairs, (pairPulse * 5).ceil(), (t.waiting || t.hisTurn) && t.quiet > 1, t.hisPause, t.alone, t.outside, t.broken, t.choosing, t.hisTurn, t.chooseLeft?.ceil(), t.waiting || t.hisTurn ? t.quiet.floor() : 0);
   }
 
   void _checkLesson() {
@@ -818,6 +853,12 @@ class RunGame extends Game {
           fx.ring(e.x, e.y, 10, 420, 0.5, const Color(0xFFFFC94A));
           app.sfx.play('combo', volume: 0.7);
           app.buzz(2);
+        case Ev.pair:
+          fx.pair(e.x, e.y);
+          fx.word(app.s.pairHit, e.x, sim.enemyBase(e.foe!) + e.foe!.def.h + 34, size: 25, color: const Color(0xFF7FF0DC));
+          app.sfx.play('combo', volume: 0.4);
+          app.buzz(1);
+          pairPulse = 1;
         case Ev.thorn:
           final (tx, ty) = _middle(e.foe!);
           fx.sparks(e.x, e.y, math.atan2(ty - e.y, tx - e.x), 9, const Color(0xFF8A5A2B), 420, wide: 0.25);
@@ -1015,7 +1056,7 @@ class RunGame extends Game {
   }
 
   /// The old world fades into the new one, as soon as its pictures are there.
-  static double _began(Sim sim) => sim.slid - sim.time * (sim.oldGround ? walkSpeed : -walkSpeed * groundPace);
+  static double _began(Sim sim) => sim.slid + sim.time * sim.fullSpeed;
 
   void _enter(int era) {
     final pics = Art.world(era);
@@ -1270,6 +1311,7 @@ class RunGame extends Game {
     c.restore();
 
     _drawFlags(c);
+    _prints.draw(c, sx, (x) => sy(sim.groundAt(x)));
     for (final b in _bodies) {
       _drawBody(c, b);
     }
@@ -1290,6 +1332,7 @@ class RunGame extends Game {
       if (d.at.leap <= 0) _drawDog(c, d);
     }
     _drawRival(c);
+    fx.renderUnder(c, sx, sy);
     _drawPartner(c);
     _drawHero(c);
     // in its jump for a stone it is in front of him
@@ -1765,7 +1808,8 @@ class RunGame extends Game {
 
   void _flag(Canvas c, int metres, {required bool goal}) {
     // it stands on the sand, comes with it, and is beside him at its metre
-    final x = heroX + (metres * unitsPerMetre - sim.scroll) * (sim.oldGround ? 1 : groundPace), px = sx(x);
+    // it waits for him on the way he walks: behind his back when he goes back
+    final x = heroX + (metres * unitsPerMetre - sim.scroll) * (sim.oldGround ? 1 : _legs.way * (_legs.way < 0 ? backPace : groundPace)), px = sx(x);
     if (px < -70 || px > w + 70) return;
     const ink = Color(0xFF3A1D0E);
     final wave = math.sin(_t * 3.1 + metres), flap = math.sin(_t * 6.3 + metres * 0.7);
@@ -1879,7 +1923,7 @@ class RunGame extends Game {
     _shadow(c, at, 50, 0.13 * _ghostThere);
     c.saveLayer(Rect.fromLTRB(x - 70, y - 135, x + 85, y + 8), Paint()..color = Color.fromRGBO(0, 0, 0, 0.5 * _ghostThere));
     c.translate(x, y - waistY);
-    g.legs(c, _phase + 0.25, _walk, (dx) => sim.groundAt(at + dx) - here);
+    g.legs(c, _phase + 0.25, _walk, (dx) => sim.groundAt(at + dx) - here, step: _legs.stride, way: _legs.way);
     c.translate(0, -bob - _inSand);
     c.rotate(_ghostTurned);
     g.body(c, _armsOf(r.sim), twang: twang, t: _t + 1.7);
@@ -1901,7 +1945,7 @@ class RunGame extends Game {
     final here = sim.groundAt(myX);
     c.save();
     c.translate(x, y - waistY);
-    hero.legs(c, _phase, _walk, (dx) => sim.groundAt(myX + dx) - here);
+    hero.legs(c, _phase, _walk, (dx) => sim.groundAt(myX + dx) - here, step: _legs.stride, way: _legs.way);
     final back = _recoil.at, ca = math.cos(sim.aim), sa = math.sin(sim.aim);
     c.translate(-back * ca, -bob - _inSand + back * sa);
     c.rotate(_turned - _rise.at + (dizzy ? 0.07 * math.sin(_t * 11) : 0));
@@ -1947,7 +1991,7 @@ class RunGame extends Game {
       c.save();
     }
     c.translate(x, y - waistY);
-    p.painter.legs(c, _phase + 0.25, _walk, (dx) => sim.groundAt(at + dx) - here);
+    p.painter.legs(c, _phase + 0.25, _walk, (dx) => sim.groundAt(at + dx) - here, step: _legs.stride, way: _legs.way);
     final back = p.recoil.at, ca = math.cos(f.aim), sa = math.sin(f.aim);
     c.translate(-back * ca, -bob - _inSand + back * sa);
     c.rotate(p.turned - p.rise.at + (dizzy ? 0.07 * math.sin(_t * 11) : 0));

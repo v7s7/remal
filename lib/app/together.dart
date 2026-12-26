@@ -63,7 +63,7 @@ enum NoRoom { none, full, old }
 /// It talks to the server on a clock of its own, so that the friend hears from him also while his game
 /// stands still.
 class Meeting extends ChangeNotifier {
-  Meeting({required this.me, String? code, Dial? dial, required this.begin, this.bestWith}) : host = code == null, _code = code ?? _letters(codeLetters, codeLength), _dial = dial ?? roomsAt(roomsAddress) {
+  Meeting({required this.me, String? code, Dial? dial, required this.begin, this.bestWith, this.back}) : host = code == null, _code = code ?? _letters(codeLetters, codeLength), _dial = dial ?? roomsAt(roomsAddress) {
     _call();
     _clock = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
   }
@@ -79,6 +79,9 @@ class Meeting extends ChangeNotifier {
 
   /// How far the two have come before.
   final int Function(Mate)? bestWith;
+
+  /// Whether the owner has everybody walk back now. The phone that chooses the road asks it.
+  final bool Function()? back;
 
   String _code;
   final String _key = _letters('abcdefghijklmnopqrstuvwxyz0123456789', 20);
@@ -269,7 +272,7 @@ class Meeting extends ChangeNotifier {
   /// Who sits in front chooses the road.
   void _both() {
     if (seat != 0 || !ready || !mateReady || !there || trouble != null) return;
-    final run = 1 + math.Random().nextInt(0x3ffffffe);
+    final run = teamRoad(math.Random(), back?.call() ?? false);
     _say({'k': 'go', 'run': run});
     _start(run);
   }

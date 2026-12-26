@@ -22,7 +22,8 @@ enum Board { week, month }
 /// Why the last question to the server brought nothing.
 /// [out]: his login is not known (any more). [busy]: asked too often, or too
 /// many new players at once: a minute later it works again.
-enum Trouble { offline, old, full, tooMany, gone, out, busy, server }
+/// [admin] and [code]: he is not the owner, or his code is wrong (`live.dart`).
+enum Trouble { offline, old, full, tooMany, gone, out, busy, admin, code, server }
 
 /// Somebody in a list, as the server knows him.
 class Ranked {
@@ -358,6 +359,16 @@ class Online extends ChangeNotifier {
     return _ask(path, more == null ? null : {'rules': duelRules, 'day': today(), 'me': _me, ...more});
   }
 
+  /// How the owner has set the game (`live.dart`). Says nothing about who asks.
+  Future<Map<String, dynamic>?> how(String query) async {
+    try {
+      final r = await _http.get(Uri.parse('$address/v1/now$query')).timeout(const Duration(seconds: 12));
+      return r.statusCode == 200 ? jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic> : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// He signed in: from now on this phone speaks for that player.
   void become(String player) {
     if (_l.id == player) return;
@@ -372,7 +383,7 @@ class Online extends ChangeNotifier {
       final r = await (body == null ? _http.get(uri, headers: headers) : _http.post(uri, headers: {...headers, 'Content-Type': 'application/json'}, body: jsonEncode(body))).timeout(const Duration(seconds: 12));
       final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
       if (r.statusCode == 200) return (j, null);
-      return (null, switch (j['error']) { 'old' => Trouble.old, 'full' => Trouble.full, 'groups' => Trouble.tooMany, 'group' => Trouble.gone, 'login' => Trouble.out, 'busy' => Trouble.busy, _ => Trouble.server });
+      return (null, switch (j['error']) { 'old' => Trouble.old, 'full' => Trouble.full, 'groups' => Trouble.tooMany, 'group' => Trouble.gone, 'login' => Trouble.out, 'admin' => Trouble.admin, 'code' => Trouble.code, 'busy' => Trouble.busy, _ => Trouble.server });
     } on FormatException {
       return (null, Trouble.server);
     } catch (_) {

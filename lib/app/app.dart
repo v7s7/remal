@@ -15,6 +15,7 @@ import '../core/profile.dart';
 import '../core/sim.dart';
 import '../core/team.dart';
 import 'cloud.dart';
+import 'live.dart';
 import 'online.dart';
 import 'sfx.dart';
 import 'share.dart';
@@ -94,6 +95,7 @@ class App extends ChangeNotifier {
     saved = store.loadRun(profile);
     _newDay();
     this.online?.sync();
+    live = this.online == null ? null : (Live(online: this.online!, store: store, today: () => today, played: profile.starTotal > 0 || profile.road > 0)..ask());
     if (this.online case final o?) {
       final c = cloud != null ? cloud(this) : (waysHere.isEmpty ? null : Cloud(online: o, restart: goOnWith, free: () => sim == null));
       this.cloud = c?..addListener(notifyListeners);
@@ -169,6 +171,16 @@ class App extends ChangeNotifier {
   /// The phone missed frames in an earlier run. Kept while the app is open.
   bool slowPhone = false;
 
+  /// What the owner chose for all players, or null while there is no server.
+  late final Live? live;
+
+  /// He walks backwards, away from the enemies. The owner chooses it for everybody, also while they play. Duels stay as
+  /// they are, because old links need their old road, and two friends agree on it when they start.
+  bool get back => tryBack ?? live?.back ?? false;
+
+  /// The owner tries it on his own phone first.
+  bool? tryBack;
+
   S get s => S(profile.lang == 'ar');
   int get today => dayNumber(_clock());
   Bot? newBot() => botSkill == null ? null : Bot(botSkill!, 5);
@@ -191,6 +203,7 @@ class App extends ChangeNotifier {
   /// is counted when it ends.
   void wake() {
     meeting?.wake();
+    live?.ask();
     if (sim != null) return;
     _newDay();
     online?.sync();
@@ -241,6 +254,7 @@ class App extends ChangeNotifier {
 
   /// The same run for every player of this day.
   void newDaily() {
+    live?.ask();
     _dropSaved();
     sim = dailyToday.start(best: profile.bestOn(today), aimLine: profile.aimLine);
     changed();
@@ -248,6 +262,7 @@ class App extends ChangeNotifier {
 
   /// Starts in the chosen world, or on the endless road.
   void newRun({int? seed}) {
+    live?.ask();
     _dropSaved();
     final road = profile.endless && profile.roadOpen, n = seed ?? _clock().microsecondsSinceEpoch % 0x7fffffff, level = allLevels[profile.stage];
     sim = road ? Sim(era: eras[0], loadout: profile.loadout(0), seed: n, endless: true) : Sim.level(level, loadout: profile.loadout(level.world), seed: n, ease: profile.ease(level.index, hard: profile.hard), hard: profile.hard);
@@ -391,6 +406,7 @@ class App extends ChangeNotifier {
       dial: dial,
       begin: _walkTogether,
       bestWith: (m) => p.pairs[m.id] ?? 0,
+      back: () => back,
     )..addListener(notifyListeners);
     notifyListeners();
   }

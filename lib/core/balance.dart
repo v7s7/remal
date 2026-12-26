@@ -25,6 +25,10 @@ const double walkSpeed = 30;
 /// [walkSpeed]. It must stay slower than the slowest enemy, or they would seem to
 /// walk backwards.
 const double groundPace = 0.4;
+
+/// The same when he walks backwards, away from the enemies ([Sim.back]). They then have more ground to cover, never less, so
+/// he may go faster.
+const double backPace = 0.6;
 const double enemySpeedScale = 1.6;
 const double aimMin = -30 * math.pi / 180, aimMax = 40 * math.pi / 180;
 
@@ -771,6 +775,10 @@ const double duelTime = 90, duelStep = 1 / 360;
 const double teamHp = 2.3;
 const int teamWinds = 1;
 
+/// Two friends who hit the same enemy within [pairTime] seconds of each other: the second hit hurts [pairMore] more.
+/// Then this enemy has peace from it for [pairRest] seconds, so that it stays something to aim for.
+const double pairTime = 1, pairMore = 0.6, pairRest = 2;
+
 /// Health of the enemies in a duel, [p] is 0-1 through it.
 double duelHp(double p) => 1.3 + 2.8 * p * p;
 
@@ -781,6 +789,9 @@ double stepAim(int s) => aimMin + s / 1023 * (aimMax - aimMin);
 
 /// Seconds an enemy lights up after a hit.
 const double hitFlash = 0.12;
+
+/// How fast the ground comes toward him, below 0 when he walks back.
+double groundRun(bool back) => back ? -walkSpeed * backPace : walkSpeed * groundPace;
 
 /// Height of the rolling ground above its base line at a point of the map.
 double hill(double worldX) => 9 * exact.sin(worldX * 0.0071) + 5 * exact.sin(worldX * 0.0173 + 1.3);
