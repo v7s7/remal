@@ -25,9 +25,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
 | `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `machines` (the light of the machines in world 7). |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), `shop` (weapons, heroes, upgrades), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear. |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
@@ -39,10 +39,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `pause`, `friends`, `login`, `pages`), then look in `renders/shots`.
+  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `pause`, `friends`, `login`, `pages`, `quick`), then look in `renders/shots`.
   `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
   `pages` shows every full page; `--dart-define=ONLY=ar` (or `en`, `tab`, `up` for an upright phone) takes one part of it.
+  `quick` shows Home on six kinds of screens: a new player without gold, and one with everything high and a run he left halfway.
   `door` shows the star door half open and the three power cards. `cards` shows the cards for the falcon, the dog and the net, pairs of
   powers, and what they do.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
@@ -118,7 +119,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   plays, and his run goes to a friend inside a link (`#d=…`), which opens in the browser at once; in the app
   he pastes it. No server and no account. Friends bring no gold, so nobody has a reason to lose to
   himself. Ten trainers for those who play alone: computer players, and the game says so.
-- Profile: name (12 letters), his hero's head in a frame, duels won. Frames are earned, never by
+- Pictures for the profile (`lib/core/faces.dart`): ten for gold in rising steps, six for a clear deed (bosses 1, 2 and 7, trainer 8,
+  100 stars, 1000 m), never by chance, and they change nothing in a run. On the wire and in the save a picture is its place in the list,
+  counted from 1, and 0 is his hero's head: new ones only go to the end. The art is `assets/images/av_<id>.webp`, 256×256, a bust
+  with its own background, face covered. `Avatar` loads it when it is needed; never draw one with `Pic`.
+- Profile: name (12 letters), his picture (or his hero's head) in a frame, duels won. Frames are earned, never by
   chance: trainer 5, trainer 10, seven gifts in a row. The three cloth frames are the owner's own pictures
   (`art/raw/frames`).
 - Days in a row: two rest days protect the row, every seventh gift brings one back. Never for sale.
@@ -205,12 +210,20 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Movement has no jumps: hands, aim and feet blend between pictures, and
   `test/motion_test.dart` checks it at the highest fire rate for every hero and weapon. Bows
   faster than 3.3 shots a second skip the reach to the quiver.
-- The pages were chosen by the owner from designs on 26 December 2026: Home with a leather bar (shop, gear, upgrades, leaders,
-  levels), his picture at the top, a world card and one big Play button. What opens from the bar is a full page (`GamePage`), not a
+- The pages were chosen by the owner from designs on 26 December 2026: Home with a leather bar (shop, gear, weapons, leaders,
+  levels), his picture at the top, a world card and one big Play button. The three quick upgrades (weapon, fire rate, income) stand
+  on Home itself, on the end side, one tap each: the owner wanted them back there, so they have no page. The gift, the challenge of
+  the day and the missions are a row above the world card. What opens from the bar is a full page (`GamePage`), not a
   panel; `SheetKind.page` says which. Pages lie on each other in `HomeScreenState`, and Back goes one step back.
 - Leaders: the first three stand on steps, the others in a list, his own line always below with what is missing to the next one.
   Countries stand there with flags. A stranger has no duel button, only "Report".
-- Gear: he taps a place on the hero, then one of the seven pieces for it. Shop: one weapon large, the others in a row with their power.
+- Gear: he taps a place on the hero, then one of the seven pieces for it.
+- Weapons (a tab of the bag, with its own button in the bar): all 13 as small cards, the weakest first, and one large beside them. The
+  owner did not want one number that only says "higher is better": every weapon has two lines, damage and speed, each with a bar
+  and its number (`StatLines` in `numbers.dart`, small ones on the cards of the shop). A bar is full at the best of all 13 with his
+  upgrades, a mark shows the weapon in his hand, green with ↑ is what he would win and red with ↓ what he would lose. Damage is
+  one pull of the trigger: three balls of 89 are "3 × 89" and 268. "Good against" follows from the numbers of the weapon
+  (`goodAgainst`), so never write such words by hand.
 - Lists, challenge and profile stay simple (the owner: "simple and clean, not too advanced"). A line of a list is place,
   picture, name and one number; a tap on it opens the friend's profile. A profile has four boxes: furthest metres on the
   Endless Road, medals, stars, duels won. One red button on a screen, at most one line that explains. Anything new
