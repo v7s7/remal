@@ -40,13 +40,16 @@ class Banner {
 /// Somebody who was beaten: he falls, lies there for a moment, and the sand
 /// covers him.
 class _Body {
-  _Body(this.fall, this.x, this.arrows, [this.lift = 0]) : up = fall.high;
+  _Body(this.fall, this.x, this.arrows, {this.lift = 0, this.broken = false}) : up = fall.high;
 
   final Fall fall;
   EnemyDef get def => fall.def;
 
   /// How far the giant had his boulder up when he fell.
   final double lift;
+
+  /// His armour was broken.
+  final bool broken;
   final List<(double, double, double)> arrows;
   double x, up, t = 0;
 
@@ -95,6 +98,10 @@ class _Feel {
 
   /// The slinger's sling.
   Sling? sling;
+
+  /// A fennec that jumps out of a box of the camel: 0-1. It lies folded in
+  /// there, because the box is smaller than it is.
+  double out = 1;
 
   /// How far the lion's mane is shut in the picture, 0-1.
   double mane = 0;
@@ -248,6 +255,9 @@ class RunGame extends Game {
         final d = enemies[id] ?? houndDef;
         return id == 'golem' ? Golem(d, art[d.art], art['fx_boulder'], spriteSize['fx_boulder']!) : Creature(d, art[d.trick == Trick.sling ? '${d.art}_bare' : d.art]);
       });
+
+  /// He as he looks now: armour that broke stays broken.
+  Creature _asNow(EnemyDef d, {required bool broken}) => broken && _worn.contains(d.id) ? _creatures.putIfAbsent('${d.id}_broken', () => Creature(d, art['${d.art}_broken'])) : _creature(d.id);
 
   double get baseY => h - 92 - (h - stageH) * 0.3;
 
@@ -433,6 +443,7 @@ class RunGame extends Game {
       f.shield.move(dt);
       f.bar += (e.hp / e.maxHp - f.bar) * (1 - math.exp(-5 * dt));
       if (e.def.id == 'golem') _moveGiant(e, f, dt);
+      f.out = math.min(1, f.out + dt / 0.42);
       f.mane = (f.mane + (e.rolled ? dt : -dt) / 0.16).clamp(0, 1);
       if (e.def.trick == Trick.sling) (f.sling ??= Sling(e.seed)).move(e, dt);
       final body = _creature(e.def.id), rig = body.rig;
@@ -639,6 +650,15 @@ class RunGame extends Game {
           _stoneTold = true;
         case Ev.leave:
           fx.dust(e.x, sim.groundAt(e.x), 0.5);
+          final from = _bodies.isEmpty ? null : _bodies.last;
+          if (e.id == 'fennec' && from?.def.id == 'camel') {
+            // out of the box in front or the one behind it
+            final f = _feel.putIfAbsent(e.foe!.uid, _Feel.new);
+            f
+              ..out = 0
+              ..x = e.x
+              ..away = from!.x + (e.x < from.x ? 0.045 : 0.262) * from.def.w - e.x;
+          }
         case Ev.bounce:
           fx.specks(e.x, e.y, 7, const Color(0xFFBFD6FF), 150);
           app.sfx.play('clang', volume: 0.3);
@@ -849,7 +869,7 @@ class RunGame extends Game {
   void _fall(SimEvent e) {
     final f = e.foe!;
     final high = f.def.flies || f.alt > 0 ? math.max(0.0, e.y - sim.groundAt(e.x)) : 0.0;
-    _bodies.add(_Body(Fall(f.def, head: e.head, seed: f.seed, step: f.step, high: high), f.x, _inFoe.remove(f.uid) ?? const [], _feel[f.uid]?.lift ?? 0)..push = f.def.isBoss ? 0 : (e.head ? 130 : 70));
+    _bodies.add(_Body(Fall(f.def, head: e.head, seed: f.seed, step: f.step, high: high), f.x, _inFoe.remove(f.uid) ?? const [], lift: _feel[f.uid]?.lift ?? 0, broken: f.shield <= 0 && f.maxShield > 0)..push = f.def.isBoss ? 0 : (e.head ? 130 : 70));
     final sling = _feel[f.uid]?.sling;
     if (sling != null && Sling.loaded(f) > 0) {
       final at = sling.at(f.def);
@@ -1157,11 +1177,12 @@ class RunGame extends Game {
       if (deep >= 1) return;
     }
     if (_fast(e)) _hurry(c, e, sx(ex), sy(base));
+    final out = feel?.out ?? 1;
     c.save();
     // under the sand nothing of him is seen
     if (deep > 0) c.clipRect(Rect.fromLTRB(0, 0, w, ground + 3));
     c.translate(sx(ex), sy(base) + (d.flies ? 0 : 2));
-    final lean = feel?.lean.at ?? 0, body = _creature(d.id);
+    final lean = feel?.lean.at ?? 0, body = _asNow(d, broken: e.shield <= 0 && e.maxShield > 0);
     // the sand giant moves his own arms and legs, and holds his boulder himself
     if (body is Golem) {
       body
@@ -1171,11 +1192,17 @@ class RunGame extends Game {
     }
     // when the others have won the road he turns round and runs
     final flees = sim.phase == Phase.won && !sim.duel ? math.cos(math.pi * smooth(_endT / 0.22)) : 1.0;
+    if (out < 1) {
+      // in a small arc from the height of the boxes down to the ground
+      c.translate(0, -(1 - out) * (1 + 1.6 * out) * 42);
+      c.rotate(0.5 * math.sin(math.pi * out) * (1 - 2 * out));
+      c.scale(0.42 + 0.58 * smooth(out * 1.25));
+    }
     if (flees < 1) c.scale(flees.abs() < 0.12 ? 0.12 * (flees < 0 ? -1 : 1) : flees, 1);
     final turn = (body is Golem ? 0 : Creature.rock(e, walk) + 0.05 * e.lifting) + 0.62 * lean, press = Creature.press(e), wide = 1 - 0.9 * lean + 0.6 * press, tall = 1 + 0.55 * lean - press;
     c.rotate(turn);
     c.scale(wide, tall);
-    if (walk != null) _pose(e, walk, up, ex, turn, wide, tall, flees < 0 ? -1 : 1);
+    if (walk != null) _pose(e, walk, up, ex, turn, wide, tall, flees < 0 ? -1 : 1, body.rig);
     final boulder = (d.id == 'chief' || d.id == 'volcano') && sim.phase == Phase.running ? _boulderOf(e) : null;
     if (boulder != null) _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
     final sling = feel?.sling;
@@ -1292,7 +1319,10 @@ class RunGame extends Game {
 
   /// These wear their armour in the picture, so they get no round shield. It
   /// falls off with a crack all the same.
-  static const _armoured = {'beetle', 'eagle', 'smith', 'sentinel'};
+  static const _armoured = {..._worn, 'sentinel'};
+
+  /// Of these there is a second picture with the armour broken.
+  static const _worn = {'beetle', 'eagle', 'smith'};
   static const _resinTint = ColorFilter.mode(Color(0x70F2A62C), BlendMode.srcATop);
 
   /// Somebody holds a flag up on the road, and this one hurries behind it.
@@ -1405,7 +1435,7 @@ class RunGame extends Game {
   }
 
   void _drawBody(Canvas c, _Body b) {
-    final d = b.def, g = sim.groundAt(b.x), gone = smooth((b.t - b.lies) / _Body.sinks), body = _creature(d.id), slope = (sim.groundAt(b.x + 10) - sim.groundAt(b.x - 10)) / 20;
+    final d = b.def, g = sim.groundAt(b.x), gone = smooth((b.t - b.lies) / _Body.sinks), body = _asNow(d, broken: b.broken), slope = (sim.groundAt(b.x + 10) - sim.groundAt(b.x - 10)) / 20;
     final long = switch (b.fall.kind) { FallKind.back || FallKind.front => d.w * 0.7 + (d.h - d.w * 0.4) * smooth(b.t / b.fall.time), _ => d.w * 0.8 };
     _shadow(c, b.x + switch (b.fall.kind) { FallKind.back => 0.4, FallKind.front => -0.4, _ => 0.0 } * d.h * smooth(b.t / b.fall.time), long, 0.26 * (1 - gone) * (b.up > 0 ? 1 - math.min(0.6, b.up / 400) : 1));
     // lights up once, then slowly turns darker

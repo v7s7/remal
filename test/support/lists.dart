@@ -18,6 +18,9 @@ class FakeLists {
   final List<(String path, Map<String, dynamic> body)> asked = [];
   bool down = false;
 
+  /// The letters arrive, but no answer comes back.
+  bool mute = false;
+
   /// Everybody who plays for a country. Null: this server has no lists of the
   /// world, like the real one before they were switched on.
   List<Map<String, dynamic>>? people;
@@ -56,7 +59,10 @@ class FakeLists {
 
   String? refuse;
 
-  Online call(App app) => Online(profile: app.profile, store: app.store, today: () => app.today, address: 'http://lists', client: MockClient(_answer));
+  Online call(App app) => Online(profile: app.profile, store: app.store, today: () => app.today, address: 'http://lists', client: MockClient((q) async {
+        final a = await _answer(q);
+        return mute ? throw http.ClientException('lost') : a;
+      }));
 
   static Map<String, dynamic> friend(String id, String name, {int hero = 0, int outfit = 0, int frame = 0, int? face, int today = 0, int week = 0, int metres = 0, List<int> medals = const [0, 0, 0], List<int> last = const [0, 0], int road = 0, int stars = 0, int wins = 0}) =>
       {'face': ?face, 'id': id, 'name': name, 'hero': hero, 'outfit': outfit, 'frame': frame, 'week': week, 'played': 1, 'today': today, 'metres': metres, 'medals': medals, 'last': last, 'road': road, 'stars': stars, 'wins': wins};

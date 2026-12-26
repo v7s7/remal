@@ -381,7 +381,25 @@ class Online extends ChangeNotifier {
 
   // ---- groups ----
 
-  Future<bool> make(String name) => _join('/v1/groups', {'name': name});
+  /// His groups before one that he made without hearing an answer.
+  Set<String>? _unsure;
+
+  /// When only the answer was lost, the group is there already: he looks before
+  /// he makes it a second time.
+  Future<bool> make(String name) async {
+    if (_unsure case final had?) {
+      if (!await _send('/v1/sync', {})) return false;
+      _unsure = null;
+      if (groups.where((g) => g.owner == me && !had.contains(g.code)).firstOrNull case final g?) {
+        choose(g);
+        return true;
+      }
+    }
+    final had = {for (final g in groups) g.code}, made = await _join('/v1/groups', {'name': name});
+    if (!made && trouble == Trouble.offline) _unsure = had;
+    return made;
+  }
+
   Future<bool> join(String code) => _join('/v1/groups/$code/join', {}, code);
 
   /// The group he made or joined is the one he sees next.

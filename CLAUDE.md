@@ -54,6 +54,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   enemy step by step into `renders/walk`. After a new painting of an enemy: put the numbers of his legs into `legsOf` in `rig.dart` (`bones` and
   `parts` show them on the picture), then run `SET=measure`, which writes `lib/game/legs.g.dart`.
   `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog|throw`, `CLOSE=true`; `throw` shows who throws stones; `dog` with `TRAIN=0` to `5`) films the real run into `renders/film` (needs ffmpeg).
+- Every enemy of worlds 4 to 7 with what it does, 24 small pictures of each: `flutter test tool/foes.dart` (`WHO=smith,camel`, `PART=0/2`), then `renders/foes`.
 - Pictures for the stores: `flutter test tool/store.dart` (`ONLY=iphone|ipad|play`, `LANG=ar|en`), then `renders/store`. Texts, answers and
   the list of what is open before the release: `docs/stores.md`.
 - Several pictures on one sheet: `node tool/sheets/shotsheet.js name 3 660 home_ar home_en …`.
@@ -65,6 +66,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
+- Many phones at once: `flutter test tool/many.dart` (`SEED=2`) starts the server on this computer and lets about 180 made-up players with the real
+  code of the app play twelve days on a bad connection. Every evening it compares all lists with a count of its own. Run it after every change of
+  `online.dart`, `ladder.dart` or `server/`.
 - The server: `node --test server/lists.test.js server/login.test.js server/world.test.js`; how to play against the server on this computer is in
   `server/README.md`. `tool/site.js` builds the page for testers with the real server
   (`https://rimal-lists.rimal2.workers.dev`); an app for phones needs
@@ -222,6 +226,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Nobody is flipped over when he is beaten (the owner's wish): `fall.dart` has a fall for each kind (animals sink on their legs, camels kneel, men
   fall on their back or front, birds tumble down, insects curl up, stone men burst, the sand giant falls into a heap). Then he sinks into the sand.
   The hero's own fall is one movement through three paintings, without a blend (that showed him twice).
+- What a picture shows is what he has: armour that broke stays broken (`en_beetle_broken`, `en_eagle_broken`, `en_smith_broken`, `node build.js armour`;
+  `_asNow` in `run_game.dart`). The eagle wears no helmet, because his head is where he is weak. A fennec comes out of the camel's box small and
+  unfolds (`_Feel.out`): the box is smaller than it is. On pages an enemy is a `FoePic` and never a `Pic`: who throws boulders holds one there too.
 - A stone has one size in the bag, in the sling and in the air (`stoneW` in `slinger.dart`; the owner saw a small one painted and a large one
   fly). The slinger's sling is not in his painting for the run (`en_slinger_bare`, `node build.js slinger`): the game turns it and lets
   the stone go where the rules begin its flight.

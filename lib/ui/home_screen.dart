@@ -643,8 +643,8 @@ class _Play extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Column(mainAxisSize: MainAxisSize.min, children: [
-              InkWords(run == null ? s.play : s.newRun, size: run != null ? 31 : (road || !open ? 46 : 41)),
-              if (!road && open) Transform.translate(offset: const Offset(0, -4), child: InkWords(s.levelName(p.stage, hard: p.hard), size: 20, color: const Color(0xFFFFE9A0), width: 3)),
+              InkWords(run == null ? s.play : s.newRun, size: run != null ? (tight ? 26 : 31) : (road || !open ? 46 : 41)),
+              if (!road && open) Transform.translate(offset: const Offset(0, -4), child: InkWords(s.levelName(p.stage, hard: p.hard), size: run != null && tight ? 17 : 20, color: const Color(0xFFFFE9A0), width: 3)),
             ]),
             if (run == null) ...[const SizedBox(width: 18), open ? Transform.flip(flipX: s.ar, child: const SignIcon(Sign.play, size: 32)) : const SignIcon(Sign.lock, size: 32)],
           ]),

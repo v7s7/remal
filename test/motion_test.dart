@@ -241,6 +241,13 @@ void main() {
     }
   });
 
+  test('armour that breaks has a second picture that lies exactly over the first', () {
+    for (final id in ['beetle', 'eagle', 'smith']) {
+      expect(enemies[id]!.shield, greaterThan(0));
+      expect(spriteSize['en_${id}_broken'], spriteSize['en_$id'], reason: id);
+    }
+  });
+
   test('springs come back to rest, also on slow phones', () {
     for (final dt in [1 / 120, 1 / 60, 1 / 20]) {
       final s = Spring(760, 17)..push(3.4);
