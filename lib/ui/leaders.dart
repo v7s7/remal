@@ -230,12 +230,17 @@ class _LeadersPageState extends State<LeadersPage> {
   }
 
   Widget _lands(App app, World w) {
-    final s = app.s, m = w.match;
+    final s = app.s, m = w.match, land = app.profile.land, listed = w.lands.any((l) => l.$1 == land);
     return Column(children: [
       if (w.lands.length > 3)
         Flexible(child: _Scroll([for (final (i, (l, n)) in w.lands.indexed.skip(3)) _LandRow(i + 1, l, n, me: l == app.profile.land)]))
       else
-        Flexible(child: _card(s.landsTab, s.landsSoon, _button2(app.profile.land.isEmpty ? s.pickLand : s.invite, app.profile.land.isEmpty ? widget.onLand : _invite, key: _button))),
+        Flexible(child: _card(
+          s.landsTab,
+          s.landsSoon(mine: listed ? s.landName(landOf[land]!) : null, first: w.lands.isEmpty),
+          // the match below is the red button of this page
+          _button2(land.isEmpty ? s.pickLand : s.invite, land.isEmpty ? widget.onLand : _invite, key: _button, colors: m == null ? Look.red : Look.amber),
+        )),
       if (m != null) ...[
         const SizedBox(height: 11),
         Chunky(

@@ -103,6 +103,7 @@ void main() {
     await t.tap(find.text('Countries').last);
     await p.run(0.4);
     expect(p.app.online!.world!.lands.map((l) => l.$1), ['sa', 'bh'], reason: 'two players are no country yet');
+    expect(find.textContaining('Bahrain is on the list'), findsWidgets, reason: 'and not that it could be the first');
     await t.tap(find.text('Bahrain against Saudi Arabia').last);
     await p.run(0.5);
     expect(find.byType(MatchPage), findsOneWidget);

@@ -20,11 +20,11 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
-- انظر إلى أرجل البطل والأعداء وهم يمشون. هل ترى أحدًا ينزلق على الأرض أو يمشي بشكل غريب؟
-- كل عدو الآن يسقط بطريقته حين تهزمه. هل السقوط طبيعي؟
-- صفحة الأسلحة جديدة: خط للضرر وخط للسرعة، ومقارنة مع سلاحك. هل تعرف الآن أي سلاح تختار ولماذا؟
-- التطويرات الثلاثة رجعت إلى الصفحة الرئيسية. هل مكانها مريح؟
-- في المتجر صور جديدة لملفك تشتريها بالذهب. أي صورة أعجبتك؟
+- صفحة المتصدرين: اختر دولتك وشاهد مكانك في دولتك وفي العالم. هل رقم نجومك صحيح؟
+- اعمل مجموعة مع ربعك وأرسل لهم الرابط. هل ظهرت نقاطهم عندك؟
+- كلب الصياد يمشي معه دائمًا ويهجم وحده. درّبه أو درّب الصقر أو الشبكة من صفحة الأبطال. هل تلاحظ الفرق؟
+- في العوالم 4 إلى 7: هل شكل كل عدو يناسب ما يفعله؟ الدرع المكسور يبقى مكسورًا، والحجر المرمي بحجم الحجر الذي في اليد.
+- سجّل الدخول من صفحة ملفك، ثم افتح اللعبة على جهاز آخر. هل رجع تقدمك؟
 - هل المراحل سهلة أم مناسبة أم صعبة؟
 - هل تتوقف اللعبة أو تتقطع، خصوصًا حين يكثر الأعداء؟
 - هل بقي تقدمك من النسخة السابقة كما هو؟
@@ -32,12 +32,13 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
-- Look at the legs of the hero and the enemies while they walk. Does anybody slide or walk in a strange way?
-- Every enemy now falls in his own way when you beat him. Does it look natural?
-- The weapons page is new: a line for damage, a line for speed, and both against your weapon. Do you know now which
-  weapon to choose, and why?
-- The three upgrades are back on the home screen. Is it a good place?
-- The shop has new pictures for your profile, for gold. Which one do you like?
+- Leaders: choose your country and look at your place there and in the world. Is the number of your stars right?
+- Make a group with your friends and send them the link. Do you see their points?
+- The hunter's dog always walks with him and attacks by itself. Train the dog, the falcon or the net on the heroes page.
+  Do you feel the difference?
+- Worlds 4 to 7: does every enemy look like what it does? A broken shield stays broken, and a stone in the air is as big
+  as the one in the hand.
+- Sign in on your profile page, then open the game on another device. Is your progress there?
 - Are the levels easy, good or hard?
 - Does the game stop or stutter, especially with many enemies?
 - Is your progress from the last build still there?

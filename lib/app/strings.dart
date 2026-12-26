@@ -739,7 +739,10 @@ class S {
   String get findLand => _t('Search for a country', 'ابحث عن دولة');
   String firstOnes(String land) => _t('You are the first in $land', 'أنتم أول اللاعبين في $land');
   String needPlayers(String land, int n) => _t('With $n players, $land joins the countries.', 'عند $n لاعبًا تدخل $land قائمة الدول.');
-  String get landsSoon => _t('A country is here as soon as it has 20 players. Yours could be the first.', 'تدخل الدولة هنا عندما يصير فيها 20 لاعبًا. دولتك قد تكون الأولى.');
+  /// [mine]: the name of his country when it is in the list, [first]: no country is.
+  String landsSoon({String? mine, bool first = false}) => mine != null
+      ? _t('$mine is on the list. Every star you win lifts it.', '$mine في القائمة، وكل نجمة تكسبها ترفع دولتك.')
+      : _t('A country is here as soon as it has 20 players.', 'تدخل الدولة هنا عندما يصير فيها 20 لاعبًا.') + (first ? _t(' Yours could be the first.', ' دولتك قد تكون الأولى.') : '');
   String get averageRule => _t('Average stars of the 20 best players of each country', 'متوسط نجوم أفضل 20 لاعبًا من كل دولة');
   String versus(String a, String b) => _t('$a against $b', '$a ضد $b');
   String get against2 => _t('vs', 'ضد');
