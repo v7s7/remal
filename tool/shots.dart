@@ -1,5 +1,5 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, door, cards, duel, pause, friends, login, pages)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, door, cards, duel, pause, friends, login, pages, train)
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -430,6 +430,45 @@ void main() {
       await p.shot('page_keep');
       await p.close();
     });
+  }
+
+  // the dog beside the hunter, and where he trains it (also the falcon and the net)
+  if (_set == 'train') {
+    for (final (name, lang, size, safe) in const [
+      ('ar', 'ar', Size(874, 402), EdgeInsets.fromLTRB(59, 0, 59, 20)), ('en', 'en', Size(667, 375), EdgeInsets.zero), //
+      ('tab', 'ar', Size(1180, 820), EdgeInsets.zero), ('up', 'ar', Size(390, 844), EdgeInsets.fromLTRB(0, 47, 0, 34)),
+    ]) {
+      testWidgets('train $name', (t) async {
+        final p = await Player.open(t, size: size, safe: safe, setup: (p) => p
+          ..lang = lang
+          ..reach(30, step: 3)
+          ..gold = 5240
+          ..grant(arm: 5)
+          ..grant(hero: falconer)
+          ..trained[falconer] = trainSteps
+          ..grant(hero: hunter)
+          ..trained[hunter] = 1);
+        final s = p.app.s, home = t.state<HomeScreenState>(find.byType(HomeScreen));
+        await p.run(1);
+        await p.shot('train_home_$name');
+        home.show(SheetKind.bag);
+        await p.run(0.6);
+        await t.tap(find.text(s.heroesTab).last);
+        await p.run(0.8);
+        await p.shot('train_bag_$name');
+        for (final (h, i) in const [(Helper.hound, hunter), (Helper.net, nokhatha), (Helper.falcon, falconer)]) {
+          await t.tap(find.bySemanticsLabel(RegExp('^${RegExp.escape(s.heroName(i))}')).last);
+          await p.run(0.4);
+          if (name == 'ar') await p.shot('train_bag_${h.name}_$name');
+          await t.tap(find.text(s.trainHelper(h)).last);
+          await p.run(0.5);
+          await p.shot('train_${h.name}_$name');
+          home.back();
+          await p.run(0.4);
+        }
+        await p.close();
+      });
+    }
   }
 
   // levels, the map, his gear, and the enemies that jump, charge and hide

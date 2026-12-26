@@ -31,9 +31,15 @@ On a computer set to Arabic, Java writes `classes٢.dex` with an Arabic digit an
 
 - Name: رمال 2 (Arabic), Rimal 2 (English). A game, free, no ads, no purchases.
 - Description: the beta description in `testflight.md`.
-- Data safety: the friends' lists are optional. Only a player who makes or joins a group sends his chosen
-  nickname, his character and his scores to our own server. It goes over https, is given to nobody, and "Delete my
-  data from the lists" in the game removes it. No email, contacts, location, advertising ID or tracking.
-- When the login is switched on (`online.md`), add: a user ID (a SHA-256 of the number Google or Apple gives this game) and the saved
-  progress, both only for a player who signs in. Google then also wants the address of a page where he can ask for deletion.
+- Data safety: the lists are optional. Only a player who makes or joins a group, or chooses a country for the lists of
+  countries and world, sends his chosen nickname, his character and picture, his scores and stars, and the country he chose
+  himself to our own server. Name, picture, stars and country are then seen by other players. It goes over https, is given to
+  nobody else, and "Delete my data from the lists" in the game removes it. No email, contacts, location, advertising ID or tracking:
+  the country is a choice, never read from the phone.
+- The login adds: a user ID (a SHA-256 of the number Google or Apple gives this game) and the saved progress, both only for a
+  player who signs in. Google also wants the address of a page where he can ask for deletion: `privacy.html`, with its part
+  about deleting.
+- In the form that is: Personal info → Name (the nickname, optional) and User IDs (optional); App activity → Other actions (scores and progress,
+  optional). Collected, not shared, encrypted on the way, can be deleted. Purpose: app functionality, account management.
+- Users interact: yes, they see names other players chose. There is a word filter and a way to report a name. No chat.
 - Permissions: only the internet. `AndroidManifest.xml` takes out the two for fingerprints that Google's login library brings along.

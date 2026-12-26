@@ -28,6 +28,7 @@ import 'package:rimal2/ui/home_screen.dart';
 import 'package:rimal2/ui/kit.dart';
 import 'package:rimal2/ui/numbers.dart';
 import 'package:rimal2/ui/pages.dart';
+import 'package:rimal2/ui/training.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart';
@@ -360,6 +361,43 @@ void main() {
     p.app.continueRun();
     await p.run(0.5);
     expect([p.app.sim!.loadout.hero, p.app.sim!.loadout.outfit], [falconer, 1]);
+    await p.close();
+  });
+
+  testWidgets('he trains his dog for gold, and Back closes that window first', (t) async {
+    final p = await Player.open(t, setup: (p) => p
+      ..lang = 'en'
+      ..grant(hero: hunter)
+      ..gold = trainPrices[hunter]!.first + 10);
+    await t.tap(find.text('My gear').last);
+    await p.run(0.5);
+    await t.tap(find.text('Heroes').last);
+    await p.run(0.3);
+    await t.tap(find.text('Train the dog').last);
+    await p.run(0.4);
+    expect(find.byType(TrainWindow), findsOneWidget);
+    await t.tap(find.text('Train').last);
+    await p.run(0.4);
+    expect([p.app.profile.trained[hunter], p.app.profile.gold], [1, 10]);
+    // the next step is too dear
+    await t.tap(find.text('Not enough gold').last);
+    await p.run(0.3);
+    expect(p.app.profile.trained[hunter], 1);
+    expect(await t.binding.handlePopRoute(), isTrue);
+    await p.run(0.4);
+    expect([find.byType(TrainWindow).evaluate().length, find.byType(Collection).evaluate().length], [0, 1]);
+    // the archer has nobody to train
+    await t.tap(find.bySemanticsLabel('The Archer').last);
+    await p.run(0.3);
+    expect(find.byType(TrainButton), findsNothing);
+    expect(await t.binding.handlePopRoute(), isTrue);
+    await p.run(0.4);
+    expect(find.byType(Collection), findsNothing);
+    // the dog walks along in the run
+    p.app.newRun(seed: 3);
+    await p.run(0.5);
+    final sim = p.app.sim!;
+    expect([sim.hounds.length, sim.loadout.training], [1, 1]);
     await p.close();
   });
 

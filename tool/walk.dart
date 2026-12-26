@@ -33,7 +33,7 @@ Future<void> _measure() async {
     ..writeln('/// width of the painting: front, back, front, back and so on.')
     ..writeln('const Map<String, List<List<int>>> legEdges = {');
   for (final MapEntry(key: id, value: legs) in legsOf.entries) {
-    final d = enemies.values.firstWhere((d) => (d.pic ?? d.id) == id), img = await _load(d.art), rig = Rig(d, legs);
+    final d = [...enemies.values, houndDef].firstWhere((d) => (d.pic ?? d.id) == id), img = await _load(d.art), rig = Rig(d, legs);
     final px = (await img.toByteData())!, iw = img.width, ih = img.height;
     (int, double) at(double x, double y) {
       final u = ((x / d.w + 0.5) * iw).round(), v = ((y / d.h + 1) * ih).round();
@@ -265,7 +265,7 @@ void main() {
       final ids = _only.isEmpty ? [for (final d in enemies.values) if (d.pic == null && legsOf.containsKey(d.id)) d.id] : _only.split(',');
       Directory('renders/walk').createSync(recursive: true);
       for (final id in ids) {
-        final d = enemies[id]!, body = Creature(d, await _load(d.art)), rig = body.rig!;
+        final d = enemies[id] ?? houndDef, body = Creature(d, await _load(d.art)), rig = body.rig!;
         const zoom = _big ? 6.0 : 2.6;
         final count = _set == 'bones' ? 1 : (_set == 'parts' ? 3 : 8), cw = (d.w * 1.45) * zoom, ch = (d.h + 46 + d.leap * 0.5) * zoom;
         final rec = ui.PictureRecorder(), c = Canvas(rec);

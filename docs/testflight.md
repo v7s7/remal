@@ -47,8 +47,9 @@ daily challenge. It works offline and has no ads and no purchases.
 
 - Sign-in required: no.
 - Notes: The game needs no sign-in, has no ads and no purchases, and works offline. Progress is saved on
-  the phone. The friends' lists are optional: only when a player makes or joins a group does the game
-  send his chosen nickname, his character and his scores to our own small server. Signing in with Apple or
+  the phone. The lists are optional: only when a player makes or joins a group of friends, or chooses a country for the
+  lists by country ("Leaders" on the home screen), does the game send his chosen nickname, his character and his scores to our own
+  small server. Names go through a word filter, and any name can be reported in the game; three reports hide it. There is no chat. Signing in with Apple or
   Google is optional too (tap the picture on the home screen, then "Save my progress"): it only keeps a copy of his progress,
   and we store no email and no real name. "Delete my account and data" on the same page removes all of it from our
   server. No contacts, location or tracking. Level 1 starts with the Play button.

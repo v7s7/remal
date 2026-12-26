@@ -19,6 +19,7 @@ import 'effects.dart';
 import 'fall.dart';
 import 'golem.dart';
 import 'hero.dart';
+import 'hound.dart';
 import 'machines.dart';
 import 'rig.dart';
 import 'scenery.dart';
@@ -95,9 +96,9 @@ class _Feel {
   double mane = 0;
 }
 
-/// His falcon, his net or his dog on the way to an enemy.
+/// His falcon or his net on the way to an enemy.
 class _Flight {
-  _Flight(this.foe, this.helper, [this.lane = 0]) : x = heroX - 30 - 52.0 * lane, time = switch (helper) { Helper.net => netFlight, Helper.hound => Sim.houndTime(foe.front), _ => falconFlight };
+  _Flight(this.foe, this.helper, [this.lane = 0]) : time = helper == Helper.net ? netFlight : falconFlight;
 
   final Enemy foe;
   final Helper helper;
@@ -107,12 +108,8 @@ class _Flight {
 
   /// How long it takes to get there, and how long it is seen.
   final double time;
-  double get gone => switch (helper) { Helper.net => netFlight, Helper.hound => time + 5, _ => 1.7 };
+  double get gone => helper == Helper.net ? netFlight : 1.7;
   double t = 0;
-
-  /// The dog: where it is, and the moment it let go and ran home.
-  double x;
-  double? home;
 
   /// Where it struck.
   (double, double)? at;
@@ -232,6 +229,7 @@ class RunGame extends Game {
   final List<_Body> _bodies = [];
   final List<_Stuck> _stuck = [];
   final List<_Flight> _flights = [];
+  final List<Saluki> _dogs = [];
 
   /// When his falcon or his dog was heard last.
   double _voiceAt = -9;
@@ -243,7 +241,7 @@ class RunGame extends Game {
   bool get ended => sim.phase == Phase.won || sim.phase == Phase.lost;
   Machines get _machines => Machines(art, scenery.air);
   Creature _creature(String id) => _creatures.putIfAbsent(id, () {
-        final d = enemies[id]!;
+        final d = enemies[id] ?? houndDef;
         return id == 'golem' ? Golem(d, art[d.art], art['fx_boulder'], spriteSize['fx_boulder']!) : Creature(d, art[d.art]);
       });
 
@@ -313,6 +311,7 @@ class RunGame extends Game {
           _hear();
           _moveBodies(step);
           _moveFlights(step);
+          _moveDogs(step);
           _moveFeel(step);
           _progress = sim.progress;
           _reload = sim.reload;
@@ -593,9 +592,11 @@ class RunGame extends Game {
           app.buzz(1);
           _shake(1.4);
         case Ev.falcon || Ev.net || Ev.hound:
-          final second = _flights.any((f) => f.t == 0);
-          _flights.add(_Flight(e.foe!, switch (e.type) { Ev.net => Helper.net, Ev.hound => Helper.hound, _ => Helper.falcon }, second ? 1 : 0));
-          if (second) break;
+          if (e.type != Ev.hound) {
+            final second = _flights.any((f) => f.t == 0);
+            _flights.add(_Flight(e.foe!, e.type == Ev.net ? Helper.net : Helper.falcon, second ? 1 : 0));
+            if (second) break;
+          }
           // the falcon calls as it comes down, the dog barks as it runs, but not every
           // time when they come often
           final voice = e.type != Ev.net && _t - _voiceAt > 6;
@@ -861,24 +862,40 @@ class RunGame extends Game {
     for (final f in _flights) {
       f.t += dt;
       if (f.at == null && f.t >= f.time) f.at = _middle(f.foe);
-      if (f.helper == Helper.hound) _moveHound(f, dt);
     }
-    _flights.removeWhere((f) => f.t > f.gone || f.x < -_ox - 80);
+    _flights.removeWhere((f) => f.t > f.gone);
   }
 
-  /// The dog runs there, holds on to him, and runs home past the archer.
-  void _moveHound(_Flight f, double dt) {
-    final e = f.foe, there = !e.dead && sim.foes.contains(e);
-    // the bite itself comes from the rules, a step after it got there
-    if (f.home == null && f.at != null && (!there || f.t > f.time + 0.2 && !(e.hound && e.net > 0))) f.home = f.t;
-    if (f.home != null) {
-      f.x -= houndSpeed * 0.75 * dt;
-    } else if (f.at != null) {
-      f.x = e.front - 14;
-    } else {
-      final to = e.front - 14, left = math.max(dt, f.time - f.t);
-      f.x += (to - f.x) * math.min(1, dt / left);
+  /// The dogs of the hunter. When the run is over they come back to him.
+  void _moveDogs(double dt) {
+    final all = sim.hounds;
+    while (_dogs.length < all.length) {
+      _dogs.add(Saluki(_creature('hound'), all[_dogs.length]));
     }
+    for (final d in _dogs) {
+      final h = d.at;
+      if (ended && h.does != Dog.beside) {
+        h
+          ..does = h.x == h.place ? Dog.beside : Dog.home
+          ..x += (h.place - h.x).clamp(-houndHome * dt, houndHome * dt);
+      } else if (sim.phase == Phase.lost && h.x > h.place - 58) {
+        // he falls on his back: the dog steps out of the way
+        h.x -= 120 * dt;
+      } else if (h.does != Dog.beside && (sim.phase != Phase.running || sim.freeze > 0)) {
+        continue;
+      }
+      d.move(dt, _moved);
+    }
+  }
+
+  void _drawDog(Canvas c, Saluki d) {
+    final x = d.x, here = sim.groundAt(x), size = 1 + 0.08 * sim.power(Power.claw) + 0.02 * sim.loadout.training;
+    if (x < -_ox - 60) return;
+    _shadow(c, x, 50 * size, 0.24);
+    c.save();
+    c.translate(sx(x), sy(here) + 2);
+    d.draw(c, rise: (dx) => sim.groundAt(x + dx) - here, slope: -(sim.groundAt(x + 16) - sim.groundAt(x - 16)) / 32, size: size);
+    c.restore();
   }
 
   (double, double) _middle(Enemy e) => (e.x, sim.enemyBase(e) + e.def.h * 0.6);
@@ -995,6 +1012,9 @@ class RunGame extends Game {
     final foes = [...sim.foes]..sort((a, b) => b.x.compareTo(a.x));
     for (final e in foes) {
       _drawFoe(c, e);
+    }
+    for (final d in _dogs) {
+      _drawDog(c, d);
     }
     _drawRival(c);
     _drawHero(c);
@@ -1323,19 +1343,6 @@ class RunGame extends Game {
   void _drawFlight(Canvas c, _Flight f) {
     // stronger with every step of its power, and he sees it
     final grown = 1 + 0.1 * sim.power(Power.claw);
-    if (f.helper == Helper.hound) {
-      final holds = f.at != null && f.home == null, g = sim.groundAt(f.x), stride = (f.t * 5.2) % 1;
-      _shadow(c, f.x, 46, 0.24);
-      c.save();
-      c.translate(sx(f.x) + (holds ? 1.6 * math.sin(_t * 34) : 0), sy(g) + 2);
-      c.scale(f.home != null ? -grown : grown, grown);
-      final (dw, dh) = spriteSize[holds ? 'fx_hound2' : (stride < 0.5 ? 'fx_hound0' : 'fx_hound1')]!;
-      // stretched in the air, gathered on the ground
-      final up = holds ? 0.0 : (stride < 0.5 ? 7 * math.sin(math.pi * stride * 2) : 0.0);
-      _image(c, holds ? 'fx_hound2' : (stride < 0.5 ? 'fx_hound0' : 'fx_hound1'), Rect.fromLTWH(-dw / 2, -dh - up, dw, dh));
-      c.restore();
-      return;
-    }
     if (f.helper == Helper.net) {
       final (tx, ty) = _middle(f.foe);
       final k = f.t / netFlight, fromX = heroX + 34, fromY = sim.groundAt(heroX) + 82;

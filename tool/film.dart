@@ -1,8 +1,8 @@
 // Films the real run, 30 pictures a second, to judge movement:
-//   flutter test tool/film.dart --dart-define=ERA=0 [--dart-define=SEC=8] [--dart-define=SET=cast|boss|play|lose] [--dart-define=CLOSE=true]
+//   flutter test tool/film.dart --dart-define=ERA=0 [--dart-define=SEC=8] [--dart-define=SET=cast|boss|play|lose|dog] [--dart-define=CLOSE=true]
 // cast: everybody of a world walks in and is beaten, one after the other. boss:
 // the boss walks and falls. play: a computer player walks the road. lose: he is
-// beaten himself.
+// beaten himself. dog: only the hunter's dog works (TRAIN=0 to 5).
 // The film goes to renders/film (needs ffmpeg).
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -15,7 +15,7 @@ import 'package:rimal2/core/sim.dart';
 
 import '../test/support/harness.dart';
 
-const _set = String.fromEnvironment('SET', defaultValue: 'cast'), _era = int.fromEnvironment('ERA'), _sec = int.fromEnvironment('SEC'), _hero = int.fromEnvironment('HERO', defaultValue: -1);
+const _set = String.fromEnvironment('SET', defaultValue: 'cast'), _era = int.fromEnvironment('ERA'), _sec = int.fromEnvironment('SEC'), _hero = int.fromEnvironment('HERO', defaultValue: -1), _train = int.fromEnvironment('TRAIN');
 const _close = bool.fromEnvironment('CLOSE');
 
 void main() {
@@ -23,7 +23,8 @@ void main() {
     final p = await Player.open(t, ratio: _close ? 2 : 1, bot: _set == 'play' || _set == 'lose' ? 0.8 : null, setup: (p) {
       p.wins.fillRange(0, eras.length, 1);
       p.era = _era;
-      p.grant(arm: [1, 4, 6, 8, 10, 11, 12][_era], hero: _hero < 0 ? [0, 2, 4, 5, 6, 5, 0][_era] : _hero);
+      p.grant(arm: [1, 4, 6, 8, 10, 11, 12][_era], hero: _set == 'dog' ? hunter : (_hero < 0 ? [0, 2, 4, 5, 6, 5, 0][_era] : _hero));
+      p.trained.fillRange(0, heroes.length, _train);
       p.levels[Upgrade.weapon] = 13 + 4 * _era;
       p.levels[Upgrade.rate] = 12;
       p.reach(_era * levelsPerWorld + 9, step: 4);
@@ -49,7 +50,20 @@ void main() {
         sim.secondWinds = 0;
         sim.foes.add(Enemy(enemies[e.weak]!, heroX + 90, 0, 900, 900, uid++, 0.2));
       }
-      if (_set != 'play' && _set != 'lose') {
+      if (_set == 'dog') {
+        sim
+          ..spawnIn = 999
+          ..xp = -999
+          ..aim = 1.1;
+        if (f == 0) sim.helpIn = 1.5;
+        if (now >= next) {
+          final d = enemies[[e.weak, e.medium, e.tank][i++ % 3]]!;
+          sim.foes.add(Enemy(d, 640, 0, 60, 60, uid++, 0.2));
+          next = now + 1.3;
+        }
+        // nobody comes too close to the camera
+        sim.foes.removeWhere((x) => x.x < heroX + 90);
+      } else if (_set != 'play' && _set != 'lose') {
         sim
           ..spawnIn = 999
           ..xp = -999

@@ -268,7 +268,26 @@ class Rock {
 /// Who comes to his help: every hero has at most one of them.
 enum Helper { falcon, net, hound }
 
-/// Something his falcon, net or dog will do in a moment.
+/// What a dog does now: it walks beside him, runs to somebody, holds him, or runs home.
+enum Dog { beside, out, holds, home }
+
+/// A dog of the hunter. The first one walks behind him, the second (Two Salukis) behind the first.
+class Hound {
+  Hound(this.lane) : x = heroX - houndBehind - houndApart * lane;
+
+  final int lane;
+  double get place => heroX - houndBehind - houndApart * lane;
+
+  /// The middle of the dog.
+  double x;
+  Dog does = Dog.beside;
+
+  /// Whom it is after, and how many more it takes before it goes home.
+  int uid = -1, left = 0;
+  bool get busy => does == Dog.out || does == Dog.holds;
+}
+
+/// Something his falcon or his net will do in a moment.
 class _Soon {
   _Soon(this.t, this.uid, this.helper);
 
@@ -277,9 +296,12 @@ class _Soon {
   final Helper helper;
 }
 
+/// Who or what a hero has with him.
+Helper? helperOf(int hero) => switch (hero) { falconer => Helper.falcon, nokhatha => Helper.net, hunter => Helper.hound, _ => null };
+
 /// Everything one run needs to know about the player's permanent progress.
 class Loadout {
-  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.marks = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn(), this.fair = false, this.lent = false});
+  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.marks = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn(), this.trained = const [], this.fair = false, this.lent = false});
 
   /// Upgrade levels.
   final int weapon, rate, income;
@@ -298,6 +320,9 @@ class Loadout {
   /// What his gear gives him.
   final Worn worn;
 
+  /// How far the helper of every hero is trained, by the place in [heroes].
+  final List<int> trained;
+
   /// In a duel every hero is equally strong: his looks count, his gift does not.
   final bool fair;
   bool _is(int h) => !fair && hero == h;
@@ -309,15 +334,15 @@ class Loadout {
   bool get _ladder => !fair && !lent;
 
   /// The animal or the net of his hero.
-  Helper? get helper => fair ? null : switch (hero) { falconer => Helper.falcon, nokhatha => Helper.net, hunter => Helper.hound, _ => null };
+  Helper? get helper => fair ? null : helperOf(hero);
 
   Loadout wearing({required int arm, required int hero, required int outfit}) =>
-      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn, fair: fair, lent: lent);
+      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn, trained: trained, fair: fair, lent: lent);
 
   /// The same hero with other upgrade levels or other gear, for "what would
   /// this change" on the screens.
-  Loadout having({int? weapon, int? rate, int? income, Worn? worn}) => Loadout(
-      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn, fair: fair, lent: lent);
+  Loadout having({int? weapon, int? rate, int? income, Worn? worn, List<int>? trained}) => Loadout(
+      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn, trained: trained ?? this.trained, fair: fair, lent: lent);
 
   // The numbers of a run. The screens show the same ones, so what the player
   // reads is what he gets.
@@ -325,8 +350,18 @@ class Loadout {
   /// Damage of one hit, before a headshot.
   double get damage => weapons[arm].damage * (_ladder ? weapons[arm].might : 1) * weaponMul(weapon) * (1 + worn.damage);
 
-  /// What his falcon or his dog does in one hit. They get stronger with his weapon.
-  double helpDamage(double hit) => hit * weaponMul(weapon) * (_ladder ? weaponPower(arm) / weaponPower(0) : 1);
+  /// The training of the helper he has with him. It does not count where everybody gets the same.
+  int get training => helper == null || lent || hero >= trained.length ? 0 : trained[hero];
+
+  /// What his falcon or his dog does in one hit. They get stronger with his weapon and with training.
+  double get helpDamage => switch (helper) { Helper.falcon => falconHit, Helper.hound => houndHit, _ => 0.0 } * weaponMul(weapon) * (_ladder ? weaponPower(arm) / weaponPower(0) : 1) * (1 + trainHit * training);
+
+  /// How long his net or his dog holds somebody, and a boss.
+  double helpHold({bool boss = false}) => switch (helper) { Helper.net => boss ? netHoldBoss : netHold, Helper.hound => boss ? houndHoldBoss : houndHold, _ => 0.0 } * (1 + trainHold * training);
+
+  /// Seconds from one visit of his helper to the next, and how many the dog takes in one.
+  double get helpEvery => switch (helper) { Helper.net => netEvery, Helper.hound => houndEvery, _ => falconEvery } * exact.power(trainShare, training);
+  int get hunts => houndHunts[training];
 
   /// Shots a second. [quick] is the level of Quick Hands in the run.
   double fireRate([int quick = 0]) => math.min(weapons[arm].cap, weapons[arm].rate * rateMul(rate) * (1 + worn.rate) * (1 + 0.18 * quick)) * (_is(guard) ? guardRate : 1);
@@ -443,6 +478,9 @@ class Sim {
   final List<Chest> chests = [];
   final List<Rock> rocks = [];
   final List<_Soon> _soon = [];
+
+  /// The dogs of the hunter. They are beside him again when a saved run goes on.
+  late final List<Hound> hounds = [if (loadout.helper == Helper.hound) Hound(0)];
   final List<SimEvent> events = [];
 
   /// A daily challenge and a duel bring no gold on the way.
@@ -460,7 +498,7 @@ class Sim {
   List<Combo> brings(Power p) => [for (final c in Combo.values) if (c.has(p) && !duel && power(p) == 0 && power(c.other(p)) > 0) c];
 
   /// Seconds between two visits of his helper.
-  double get helpEvery => switch (loadout.helper) { Helper.net => netEvery, Helper.hound => houndEvery, _ => falconEvery } * exact.power(callShare, power(Power.call));
+  double get helpEvery => loadout.helpEvery * exact.power(callShare, power(Power.call));
   double get progress => math.min(bossOut || time >= length ? 0.99 : 1, time / length);
 
   /// 0-1 for screens: a won run counts as the whole way.
@@ -1168,24 +1206,13 @@ class Sim {
     for (final h in _soon) {
       h.t -= dt;
       if (h.t > 0) continue;
-      for (final e in foes) {
-        if (e.uid != h.uid || e.dead || e.hidden) continue;
-        final claw = power(Power.claw), hold = 1 + clawHold * claw;
-        if (has(Combo.marked)) e.marked = markedTime;
-        if (h.helper == Helper.net) {
-          e.net = (e.def.isBoss ? netHoldBoss : netHold) * hold;
-          continue;
+      final at = foes.where((e) => e.uid == h.uid && !e.dead && !e.hidden).firstOrNull;
+      if (at == null) continue;
+      _touch(at, h.helper);
+      if (h.helper == Helper.net) {
+        for (final e in foes) {
+          if (e != at && !e.dead && !e.hidden && !e.fake && e.net <= 0 && (e.x - at.x).abs() <= netWide) _touch(e, h.helper);
         }
-        final dog = h.helper == Helper.hound, hurt = loadout.helpDamage(dog ? houndHit : falconHit) * (1 + clawHit * claw);
-        e.flash = hitFlash;
-        if (dog) {
-          e.net = (e.def.isBoss ? houndHoldBoss : houndHold) * hold;
-          e.hound = true;
-        } else {
-          e.slow = 0.5;
-        }
-        events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: hurt, id: h.helper.name, foe: e));
-        _hurt(e, hurt);
       }
       if (phase != Phase.running) return;
     }
@@ -1194,34 +1221,116 @@ class Sim {
     final helper = loadout.helper;
     if (helper == null) return;
     helpIn -= dt;
-    if (helpIn > 0) return;
-    final net = helper == Helper.net, dog = helper == Helper.hound;
     // with a second falcon, net or dog the next one is taken too
-    final taken = <int>{};
-    for (var n = has(Combo.pair) ? 2 : 1; n > 0; n--) {
-      final best = _prey(net: net, dog: dog, not: taken);
+    final two = has(Combo.pair) ? 2 : 1, taken = <int>{};
+    if (helper == Helper.hound) return _hunt(dt, two);
+    if (helpIn > 0) return;
+    final net = helper == Helper.net;
+    for (var n = two; n > 0; n--) {
+      final best = _prey(helper, taken);
       if (best == null) break;
       taken.add(best.uid);
-      _soon.add(_Soon(net ? netFlight : (dog ? houndTime(best.front) : falconFlight), best.uid, helper));
-      events.add(SimEvent(net ? Ev.net : (dog ? Ev.hound : Ev.falcon), x: best.x, y: enemyBase(best) + best.def.h * 0.6, foe: best));
+      _soon.add(_Soon(net ? netFlight : falconFlight, best.uid, helper));
+      events.add(SimEvent(net ? Ev.net : Ev.falcon, x: best.x, y: enemyBase(best) + best.def.h * 0.6, foe: best));
     }
     if (taken.isNotEmpty) helpIn = helpEvery;
   }
 
+  /// His helper has reached somebody.
+  void _touch(Enemy e, Helper by) {
+    final claw = power(Power.claw);
+    if (has(Combo.marked)) e.marked = markedTime;
+    if (by != Helper.falcon) {
+      e.net = loadout.helpHold(boss: e.def.isBoss) * (1 + clawHold * claw);
+      e.hound = by == Helper.hound;
+    }
+    if (by == Helper.net) return;
+    final hurt = loadout.helpDamage * (1 + clawHit * claw);
+    e.flash = hitFlash;
+    if (by == Helper.falcon) e.slow = 0.5;
+    events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: hurt, id: by.name, foe: e));
+    _hurt(e, hurt);
+  }
+
   /// Whom his helper takes next.
-  Enemy? _prey({required bool net, required bool dog, required Set<int> not}) {
+  Enemy? _prey(Helper by, Set<int> not) {
+    final net = by == Helper.net, dog = by == Helper.hound;
     Enemy? best;
     for (final e in foes) {
-      if (not.contains(e.uid) || e.x > stageW - 60 || e.hidden || e.fake || (net && (e.front > heroX + netRange || e.net > 0)) || (dog && (e.def.flies || e.front > heroX + houndRange || e.net > 0))) continue;
+      if (not.contains(e.uid) || e.dead || e.x > stageW - 60 || e.hidden || e.fake || (net && (e.front > heroX + netRange || e.net > 0)) || (dog && (e.def.flies || e.front > heroX + houndRange || e.net > 0))) continue;
       // the falcon likes birds best, then whoever is closest
-      bool first(Enemy a, Enemy b) => !net && !dog && a.def.flies != b.def.flies ? a.def.flies : a.front < b.front;
+      bool first(Enemy a, Enemy b) => by == Helper.falcon && a.def.flies != b.def.flies ? a.def.flies : a.front < b.front;
       if (best == null || first(e, best)) best = e;
     }
     return best;
   }
 
-  /// How long the dog runs to somebody at [x].
-  static double houndTime(double x) => math.max(0.15, (x - heroX) / houndSpeed);
+  /// The dogs of the hunter: beside him, on the way to somebody, holding him, or on the way home.
+  /// A trained dog takes the next one before it comes home.
+  void _hunt(double dt, int many) {
+    while (hounds.length < many) {
+      // the second one comes running from behind
+      hounds.add(Hound(hounds.length)
+        ..x = -160
+        ..does = Dog.home);
+    }
+    Enemy? of(Hound h) {
+      for (final e in foes) {
+        if (e.uid == h.uid && !e.dead && !e.hidden) return e;
+      }
+      return null;
+    }
+
+    // a dog on its way home turns round when it is time again
+    var sent = false;
+    bool send(Hound h) {
+      final e = _prey(Helper.hound, {for (final o in hounds) if (o != h && o.busy) o.uid});
+      if (e == null) return false;
+      h
+        ..uid = e.uid
+        ..does = Dog.out;
+      events.add(SimEvent(Ev.hound, x: e.x, y: enemyBase(e) + e.def.h * 0.6, foe: e));
+      return true;
+    }
+
+    for (final h in hounds) {
+      if (helpIn > 0 || h.busy || !send(h)) continue;
+      h.left = loadout.hunts - 1;
+      sent = true;
+    }
+    if (sent) helpIn = helpEvery;
+    for (final h in hounds) {
+      switch (h.does) {
+        case Dog.beside:
+          break;
+        case Dog.out:
+          final e = of(h);
+          if (e == null) {
+            h.does = send(h) ? Dog.out : Dog.home;
+            break;
+          }
+          final to = e.front - houndNose, way = houndSpeed * dt;
+          h.x += (to - h.x).clamp(-way, way);
+          if ((to - h.x).abs() > 1) break;
+          h.does = Dog.holds;
+          _touch(e, Helper.hound);
+          if (phase != Phase.running) return;
+        case Dog.holds:
+          final e = of(h);
+          if (e != null && e.net > 0) {
+            h.x = e.front - houndNose;
+          } else if (h.left > 0 && send(h)) {
+            h.left--;
+          } else {
+            h.does = Dog.home;
+          }
+        case Dog.home:
+          h.x += (h.place - h.x).clamp(-houndHome * dt, houndHome * dt);
+          if (h.x == h.place) h.does = Dog.beside;
+      }
+    }
+    foes.removeWhere((e) => e.dead);
+  }
 
   static double stompEvery(Enemy e) => e.def.isBoss ? 0.95 : 0.62;
 

@@ -255,11 +255,7 @@ async function pieces() {
     for (const [q, name] of names.entries()) if (name) await square(take(k, k.comps.filter((c) => c.n > 60 && at(c) === q).map((c) => c.id)), name);
   }
   { const k = await key(RAW + 'future/bow.webp', { warm: 0.93 }); await square(take(k, [objects(k, 2)[1].id]), 'stuff6'); }
-  { // the hunter's Saluki: running stretched out, running gathered, holding on
-    const k = await key(RAW + 'foes/saluki.webp', { warm: 0.95 }), dogs = objects(k, 3).map((c) => take(k, [c.id], 3)), tall = dogs[2].h;
-    for (const [i, im] of dogs.entries()) { const units = 40 * im.h / tall, r = await save(im, 'fx_hound' + i, units); data.sprites['fx_hound' + i] = [+(units * r.w / r.h).toFixed(2), +units.toFixed(2)]; }
-    await square(dogs[2], 'hound');
-  }
+  await hound();
   const IC = { a: ['twin', 'pierce', null], b: [null, 'marksman', 'quick'], c: ['sandstorm', 'heavy', 'gold'], d: [null, 'wind', 'coin'], e: ['chest', 'chest_open', 'gift'], f: ['scroll', 'weapon', 'rate'] };
   for (const [s, names] of Object.entries(IC)) {
     const k = await key(RAW + 'ic_' + s + '.png', { warm: 0.93 }), third = k.W / 3;
@@ -275,6 +271,16 @@ async function pieces() {
     const split = s === 'c' ? 330 : k.W / 2;
     for (let i = 0; i < 2; i++) { const ids = k.comps.filter((c) => c.n > 30 && ((c.x0 + c.x1) / 2 >= split ? 1 : 0) === i).map((c) => c.id), [name, units] = list[i], im = take(k, ids), r = await save(im, 'fx_' + name, units); data.sprites['fx_' + name] = [+(units * r.w / r.h).toFixed(2), units]; }
   }
+}
+
+// ---------- the hunter's Saluki ----------
+// It is painted running stretched out, running gathered, and standing. In a run only the standing one is used, turned
+// round like every enemy: its legs move on their own (rig.dart). The gathered one is on the cards, all of it is the icon.
+async function hound() {
+  const k = await key(RAW + 'foes/saluki.webp', { warm: 0.95 }), dogs = objects(k, 3).map((c) => take(k, [c.id], 3)), tall = dogs[2].h;
+  const units = 40 * dogs[1].h / tall, r = await save(dogs[1], 'fx_hound1', units); data.sprites.fx_hound1 = [+(units * r.w / r.h).toFixed(2), +units.toFixed(2)];
+  const b = await img(dogs[2]).flop().raw().toBuffer(), w = await save({ data: b, w: dogs[2].w, h: dogs[2].h }, 'en_hound', 40); data.sprites.en_hound = [+(40 * w.w / w.h).toFixed(2), 40];
+  return data.sprites;
 }
 
 // ---------- pictures for the profile ----------
@@ -363,7 +369,7 @@ async function backgrounds() {
 
 (async () => {
   const only = process.argv[2]?.split(','); // rebuilds the pictures of some heroes only, or one group such as 'faces'
-  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces }[n]()))); return; }
+  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, hound }[n]()))); return; }
   // old pictures that nothing makes any more must not stay in the app
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.webp') && f !== 'logo.webp') fs.unlinkSync(OUT + f);
   await Promise.all([...HEROES.map(hero), weapons(), enemies(), pieces(), backgrounds(), faces()]);

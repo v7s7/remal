@@ -46,14 +46,41 @@ String statText(S s, Stat stat, double v) => switch (stat) {
       Stat.calm => '−${(v * 100).round()}%',
     };
 
+/// What his falcon, his net or his dog does, for the window where it is trained.
+enum HelpStat { bite, hold, every, hunts }
+
+/// The numbers that count for each of them.
+List<HelpStat> helpStats(Helper h) => switch (h) {
+      Helper.falcon => const [HelpStat.bite, HelpStat.every],
+      Helper.net => const [HelpStat.hold, HelpStat.every],
+      Helper.hound => const [HelpStat.bite, HelpStat.hold, HelpStat.every, HelpStat.hunts],
+    };
+
+String helpName(S s, HelpStat stat, Helper h) => switch (stat) {
+      HelpStat.bite => s.helpHit(h),
+      HelpStat.hold => s.helpHold(h),
+      HelpStat.every => s.helpEvery(h),
+      HelpStat.hunts => s.helpHunts,
+    };
+
+/// Such a number as he reads it. Damage is shown ten times as large here too.
+String helpText(S s, HelpStat stat, Loadout l) => switch (stat) {
+      HelpStat.bite => '${(l.helpDamage * 10).round()}',
+      HelpStat.hold => s.seconds(l.helpHold()),
+      HelpStat.every => s.seconds(l.helpEvery),
+      HelpStat.hunts => '${l.hunts}',
+    };
+
 /// The hero as he is now, with one thing changed: another weapon or hero, a
-/// piece of gear worn, or a piece one step better.
-Loadout loadoutWith(Profile p, {int? arm, int? hero, int? wear, int? improve}) {
+/// piece of gear worn, or a piece one step better. [train]: his falcon, net or
+/// dog one step further.
+Loadout loadoutWith(Profile p, {int? arm, int? hero, int? wear, int? improve, bool train = false}) {
   final now = p.loadout(p.era);
   var worn = now.worn;
   if (wear != null) worn = Worn.of(p.gearStep, {...p.wears, gear[wear].slot: wear}.values);
   if (improve != null) worn = Worn.of([for (final (i, s) in p.gearStep.indexed) i == improve ? s + 1 : s], p.wears.values);
-  return now.wearing(arm: arm ?? now.arm, hero: hero ?? now.hero, outfit: now.outfit).having(worn: worn);
+  final who = hero ?? now.hero;
+  return now.wearing(arm: arm ?? now.arm, hero: who, outfit: now.outfit).having(worn: worn, trained: !train ? null : [for (final (i, n) in p.trained.indexed) i == who ? n + 1 : n]);
 }
 
 /// A number, and what it becomes when the choice on the screen would change
