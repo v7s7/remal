@@ -19,8 +19,8 @@ Testers in the internal test do not count for the 14 days.
 2. `android/key.properties` points to the upload key outside the repo (`storeFile`, `storePassword`,
    `keyAlias`, `keyPassword`). Git ignores it. Without it the build is signed with the debug key, and Google
    refuses that.
-3. `flutter build appbundle --release --dart-define=API=https://rimal-lists.rimal2.workers.dev`, with the login also
-   `--dart-define=GOOGLE_WEB=…` (`online.md`)
+3. `flutter build appbundle --release --dart-define=API=https://rimal-lists.rimal2.workers.dev
+   --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=GOOGLE_WEB=…` (`online.md`)
 4. The file is `build/app/outputs/bundle/release/app-release.aab`.
 
 On a computer set to Arabic, Java writes `classes٢.dex` with an Arabic digit and the bundle breaks.
@@ -40,6 +40,8 @@ On a computer set to Arabic, Java writes `classes٢.dex` with an Arabic digit an
   player who signs in. Google also wants the address of a page where he can ask for deletion: `privacy.html`, with its part
   about deleting.
 - In the form that is: Personal info → Name (the nickname, optional) and User IDs (optional); App activity → Other actions (scores and progress,
-  optional). Collected, not shared, encrypted on the way, can be deleted. Purpose: app functionality, account management.
-- Users interact: yes, they see names other players chose. There is a word filter and a way to report a name. No chat.
+  optional). Since build 14 also App activity → App interactions, for analytics: how many phones opened the game on a day and with which build,
+  only as totals. Collected, not shared, encrypted on the way, can be deleted. Purpose: app functionality, account management.
+- Users interact: yes, they see names other players chose. There is a word filter and a way to report a name. No chat: two
+  friends on one road have four fixed signs. The friend's phone gets the nickname, the hero and the picture, and the room forgets them after about three hours.
 - Permissions: only the internet. `AndroidManifest.xml` takes out the two for fingerprints that Google's login library brings along.

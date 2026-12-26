@@ -227,7 +227,7 @@ Why 3 tries: computer players (skill 0.8 against 0.6) played a week 6,000 times.
 3 tries for both and the best 5 days of 7, he won 64% by metres and 84% by points. Missing two days costs
 almost nothing (85% with all seven days).
 
-## 6. Two friends on one road, live (built 26 December 2026, the server is not online)
+## 6. Two friends on one road, live (built 26 December 2026, the server is online since 27 December)
 
 The owner wanted a team: "one goes in with another one, and both play together", smooth and without lag when they shoot.
 The button stays hidden in every build without the address of the rooms (`ROOMS`, `roomsAddress` in
@@ -262,7 +262,13 @@ missed part of the run in fast motion from the words of the other one. An app th
 into its place: the key to it is only in the memory. Every word says how much was sent before it, so a lost one is noticed
 and said again.
 
-**The enemies** have 2.3 times the health (`teamHp`). Two bots then come about 1350 m, one alone comes about 1000.
+**The enemies** have 2.3 times the health (`teamHp`). Two bots then come about 1370 m, one alone comes about 730 to 1000.
+
+**What makes it a team** (27 December 2026). When both hit the same enemy within 0.35 s, the second hit is 60% stronger
+(`pairMore`, once in six seconds for one enemy), and the result counts these hits. A small button at the left edge has four fixed
+signs (`TeamPlay.signs`: «كفو!» «يلا!» «انتبه!» «الراس!»), seen over the hero on both phones for two seconds, one in 1.5 s
+at most; that is all they can say. One tap on "invite" makes the room and opens the list of whom to send it to. They
+walk forward or back together: the phone that chooses the road puts it into the number of the road (`teamBack`).
 
 **What it costs: nothing, up to a point.** A phone says about 5.4 words a second. Cloudflare counts 20 incoming words of a
 socket as one request, and outgoing ones not at all, so a run of ten minutes is about 325 of the 100,000 free requests a
@@ -274,6 +280,22 @@ paid plan.
 Tried on 26 December 2026 with two real pages of the game and the Worker in Cloudflare's own program on this computer: 120 and
 300 ms from one to the other, the same run on both to the end, 60 pictures a second.
 
-**Before it goes online:** the owner's yes for the deploy, one line about the rooms on the privacy page (name, hero and
-picture go to the friend, nothing is kept longer than about three hours), then `server/rooms/measure.mjs` from Bahrain, then a
-build with `ROOMS`. Two real phones on two networks have not been tried yet.
+**Online since 27 December 2026** (`https://rimal-rooms.rimal2.workers.dev`), after the owner's yes: `measure.mjs` from Bahrain says
+about 150 ms from phone to phone. The privacy page has a line about it, and the apps get the address with `ROOMS` from build
+14 on. The page for testers has no rooms yet, so the link in an invite opens an old page there: the friend writes the
+code in the app. Two real phones on two networks have not been tried yet.
+
+## 7. What the owner sets while they play (27 December 2026)
+
+He wanted to try two ways of walking on all phones at once, and to see how many play.
+
+- **The setting.** `GET /v1/now` answers how the game is set (`SETTINGS` in `server/live.js`; now only `walk`: `ahead` or `back`). A phone
+  asks when the game opens, when it comes back, before a run and about every two minutes during one, and keeps the last answer
+  (`lib/app/live.dart`). With more than 1,200 phones a day they ask less often, so that this never takes more than a third of
+  the free plan. A new setting: one line in `SETTINGS`, one in `Live`, one card on the page.
+- **His page** («التحكم», `lib/ui/admin_page.dart`): it stands in the settings of whoever is an admin and signed in; without a login five taps on the version open it. Who may use it is decided by the server
+  alone: the table `admins`. `node server/admin.js code` prints a code that makes one player an admin, once, within 30 days;
+  only its hash is stored. "Try it on my phone" changes his own phone until the app is closed.
+- **The numbers** are only totals: with its first question of a day a phone says that it is there, for the first time of the week,
+  the month or ever, and which build it is. The table `counts` holds no number of a player, and no address. Somebody who wants
+  to can send wrong numbers, so they are for him to look at and decide nothing by themselves.

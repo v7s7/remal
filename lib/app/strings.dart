@@ -522,6 +522,12 @@ class S {
       };
 
   String streak(int n) => _t('$n× HEADSHOT STREAK!', '${count(n, 'رأس واحد', 'رأسان متتاليان', 'رؤوس متتالية', 'رأسًا متتاليًا', 'رأس متتالٍ')}!');
+
+  /// Over the head he hit: what it was, then praise that grows with every one in a row.
+  String headWord(int row) => switch (row) { < 2 => _t('Headshot!', 'رأس!'), 2 => _t('Nice!', 'كفو!'), 3 => _t('Great!', 'عاش!'), 4 => _t('Amazing!', 'خطير!'), < 10 => _t('Unstoppable!', 'ما يخطي!'), _ => _t('Legend!', 'أسطوري!') };
+
+  /// Two friends hit the same enemy at the same time.
+  String get pairHit => _t('Together!', 'مع بعض!');
   String get newBest => _t('NEW BEST!', 'رقم قياسي جديد!');
   String get treasure => _t('SKILL TREASURE!', 'كنز المهارة!');
   String get chestRule => _t('Every 10th enemy drops a chest. 10 headshots in a row bring a golden one.', 'كل عاشر عدو يترك صندوقًا، و10 إصابات رأس متتالية تأتي بصندوق ذهبي.');
@@ -603,6 +609,13 @@ class S {
   String get wrongCode => _t('Six letters and numbers', 'الرمز ستة حروف وأرقام');
   String get enterRoom => _t('Join', 'ادخل');
   String get makeRoom => _t('With a friend', 'مع ربعك');
+  /// What the two can call to each other during a run, see [TeamPlay.signs].
+  String teamSign(int i) => switch (i) { 0 => _t('Well done!', 'كفو!'), 1 => _t("Let's go!", 'يلا!'), 2 => _t('Watch out!', 'انتبه!'), _ => _t('The head!', 'الراس!') };
+  String get teamSigns => _t('Call to your friend', 'كلّم ربعك');
+  String pairHits(int n) => _t('Together: $n', 'مع بعض: $n');
+  String get hitsTogether => _t('Hits together', 'ضربات مع بعض');
+  String get beaten => _t('Beaten', 'هزم');
+  String get headsHit => _t('Headshots', 'في الرأس');
   String get roomCode => _t('Room code', 'رمز الغرفة');
   String get sendInvite => _t('Send the invite', 'أرسل الدعوة');
   String get waitsFriend => _t('Waiting for your friend', 'بانتظار صديقك');
@@ -767,6 +780,8 @@ class S {
         Trouble.tooMany => _t('You are in 5 groups already', 'أنت في 5 مجموعات، وهذا هو الحد'),
         Trouble.gone => _t('This group does not exist any more', 'هذه المجموعة لم تعد موجودة'),
         Trouble.busy => _t('Many players right now. Try again in a minute', 'اللاعبون كثيرون الآن. حاول بعد دقيقة'),
+        Trouble.admin => _t('This page is only for the owner of the game', 'هذه الصفحة لصاحب اللعبة فقط'),
+        Trouble.code => _t('This code is wrong, or it was used already', 'الرمز غير صحيح، أو استُخدم من قبل'),
         Trouble.out || Trouble.server => _t('It did not work. Try again later', 'لم ينجح ذلك. حاول لاحقًا'),
       };
 
@@ -889,6 +904,27 @@ String inRow(int n) => _t('Days in a row: $n', 'أيام متتالية: $n');
   String get tutorialReset => _t('It will show on your next run', 'سيظهر في جولتك القادمة');
   String get reset => _t('Start the game from zero', 'ابدأ اللعبة من الصفر');
   String get resetSure => _t('Tap again to erase everything', 'اضغط مرة أخرى لمسح كل شيء');
+  // ---- the page of the owner ----
+  String get adminPage => _t('Control', 'التحكم');
+  String get adminCode => _t('Admin code', 'رمز المدير');
+  String get enter => _t('Enter', 'دخول');
+  String get walkAhead => _t('Walks forward', 'يمشي للأمام');
+  String get walkBack => _t('Walks back', 'يمشي للخلف');
+  String get nowForAll => _t('Now for everybody', 'الآن عند الكل');
+  String get setForAll => _t('Set it for everybody', 'طبّقه على الكل');
+  String get tryIt => _t('Try it on my phone', 'جرّبه على جوالي');
+  String get setHow => _t('Every open game changes within about two minutes', 'تتغير كل لعبة مفتوحة خلال دقيقتين تقريبًا');
+  String get isSet => _t('Done. Everybody gets it now', 'تم. يصل الآن إلى الكل');
+  String get playersToday => _t('Players today', 'لاعبو اليوم');
+  String get newToday => _t('New today', 'جدد اليوم');
+  String get thisMonth => _t('This month', 'هذا الشهر');
+  String get last14 => _t('The last 14 days', 'آخر 14 يومًا');
+  String get inLists => _t('In the lists', 'في القوائم');
+  String get signedIn => _t('Signed in', 'سجّلوا الدخول');
+  String get friendGroups => _t('Groups of friends', 'مجموعات الأصدقاء');
+  String get versions => _t('Versions', 'النسخ');
+  String get namesWait => _t('Reported names', 'أسماء عليها بلاغات');
+
   String get dev => _t('Dev mode (invincible)', 'وضع المطوّر (بلا خسارة)');
   String get devGold => _t('+5000 gold', '+5000 ذهب');
   String get devMax => _t('Max upgrades', 'أقصى التطويرات');

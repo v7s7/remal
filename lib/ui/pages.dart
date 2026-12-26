@@ -31,7 +31,7 @@ class BackButton extends StatelessWidget {
 /// A page that covers the whole screen: a leather bar with the way back, the
 /// title and what else belongs to it, and sand paper below.
 class GamePage extends StatelessWidget {
-  const GamePage({super.key, required this.title, required this.onBack, this.middle, this.end, required this.child});
+  const GamePage({super.key, required this.title, required this.onBack, this.middle, this.end, this.scene, required this.child});
 
   final String title;
   final VoidCallback onBack;
@@ -41,6 +41,9 @@ class GamePage extends StatelessWidget {
 
   /// His gold, or nothing.
   final Widget? end;
+
+  /// A painting below the bar in place of the sand paper. Then [child] has the whole room and looks after the edges itself.
+  final Widget? scene;
   final Widget child;
 
   static const barHeight = 62.0;
@@ -69,7 +72,7 @@ class GamePage extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 2, child: ColoredBox(color: seam)),
-          Expanded(child: _Rise(child: Padding(padding: EdgeInsets.fromLTRB(room.left, 14, room.right, room.bottom), child: child))),
+          Expanded(child: scene == null ? _Rise(child: Padding(padding: EdgeInsets.fromLTRB(room.left, 14, room.right, room.bottom), child: child)) : ClipRect(child: Stack(fit: StackFit.expand, children: [scene!, child]))),
         ]),
       ),
     );

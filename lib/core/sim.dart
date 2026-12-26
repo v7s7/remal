@@ -92,6 +92,9 @@ enum Ev {
   lap,
   win,
   lose,
+
+  /// Both friends have hit the same enemy within a moment.
+  pair,
 }
 
 class SimEvent {
@@ -193,6 +196,10 @@ class Enemy {
   /// Seconds his shots still hurt it more, because his helper has touched it.
   double marked = 0;
 
+  /// Which of two friends hit it last, 2 right after both did, and when that was.
+  int pairBy = -1;
+  double pairAt = 0;
+
   /// The tracker's first hit has found it.
   bool known = false;
 
@@ -228,6 +235,8 @@ class Enemy {
     hound = o.hound;
     by = o.by;
     marked = o.marked;
+    pairBy = o.pairBy;
+    pairAt = o.pairAt;
     known = o.known;
     strong = o.strong;
     angry = o.angry;
@@ -744,6 +753,23 @@ class Sim {
   /// level he stands still while a boss is there.
   double ground = 0, pace = 1;
 
+  /// He walks backwards, away from the enemies, and not toward them. The owner chooses it for everybody (`App.back`), so it
+  /// may change in the middle of a run: he slows down, stands, and goes the other way.
+  bool get back => _back;
+  bool _back = false;
+  set back(bool v) {
+    if (v == _back) return;
+    _back = v;
+    // before the first step there is nothing to slow down from
+    if (time == 0) pace = v ? -1 : 1;
+  }
+
+  /// How fast the ground comes toward him, below 0 when it goes away from him.
+  double get groundSpeed => _old ? -walkSpeed : _comes;
+
+  /// The same at his full speed.
+  double get fullSpeed => _old ? -walkSpeed : groundRun(_back);
+
   double spawnIn = 0.8, freeze = 0;
 
   /// Seconds until his falcon or net.
@@ -754,6 +780,9 @@ class Sim {
   int get round => lap ~/ roundLaps + 1;
   double gold = 0, xp = 0, xpNeed = firstLevelXp;
   int level = 1, kills = 0, headKills = 0, bossKills = 0, secondWinds = 0;
+
+  /// How often two friends have hit the same enemy together.
+  int pairs = 0;
 
   /// How many marks of the road are behind him, with those of earlier runs.
   late int marks = loadout.marks;
@@ -824,6 +853,8 @@ class Sim {
   /// everybody has to meet exactly the same (duels, the friends' road) it stays as
   /// it was in the first version, so that old links are still good.
   double groundAt(double x) => hill(x - slid);
+
+  double get _comes => walkSpeed * pace * (pace < 0 ? backPace : groundPace);
 
   /// How far the ground has gone to the right since the start. It is below 0 when
   /// he walks forward.
@@ -995,8 +1026,8 @@ class Sim {
     }
     scroll += walkSpeed * dt;
     final stands = stage != null && foes.any((e) => e.def.isBoss && e.x < stageW);
-    pace += ((stands ? 0 : 1) - pace) * math.min(1, 3 * dt);
-    ground += walkSpeed * groundPace * pace * dt;
+    pace += ((stands ? 0 : (_back ? -1 : 1)) - pace) * math.min(1, 3 * dt);
+    ground += _comes * dt;
     for (final f in fighters) {
       _reload(f, dt);
     }
@@ -1692,7 +1723,7 @@ class Sim {
     for (final n in traps) {
       n
         ..t -= dt
-        ..x -= walkSpeed * groundPace * pace * dt;
+        ..x -= _comes * dt;
       for (final e in foes) {
         if (e.dead || e.hidden || e.fake || e.net > 0 || e.def.flies || (e.x - n.x).abs() > trapWide || !n.caught.add(e.uid)) continue;
         e
@@ -2014,6 +2045,11 @@ class Sim {
     if (f.loadout._is(tracker) && !e.known) dmg *= trackerFirst;
     e.known = true;
     if (e.marked > 0) dmg *= 1 + markedMore;
+    if (_crowd > 1 && _pairs(s, e)) {
+      dmg *= 1 + pairMore;
+      pairs++;
+      events.add(SimEvent(Ev.pair, x: x, y: y, id: e.def.id, foe: e, who: s.who, n: s.n));
+    }
     if (e.rolled) dmg *= rollHurt;
     if (e.def.trick == Trick.refill) e.clock = 0;
     if (arm.sticky > 0) e.sticky = math.max(e.sticky, arm.sticky * (e.def.isBoss ? 0.4 : 1));
@@ -2073,6 +2109,17 @@ class Sim {
       }
     }
     if (dmg > 0) _hurt(e, dmg, head: head);
+  }
+
+  /// The friend has hit this enemy a moment ago.
+  bool _pairs(Shot s, Enemy e) {
+    final since = time - e.pairAt;
+    if (e.pairBy == 2 && since < pairRest) return false;
+    final both = e.pairBy == 1 - s.who && since < pairTime;
+    e
+      ..pairBy = both ? 2 : s.who
+      ..pairAt = time;
+    return both;
   }
 
   /// 0-1 for one shot and one enemy, the same on every phone.
@@ -2151,7 +2198,7 @@ class Sim {
 
   void _moveChests(double dt) {
     for (final c in chests) {
-      c.x -= walkSpeed * groundPace * pace * dt;
+      c.x -= _comes * dt;
       // it waits for the dog that is on its way
       if (!hounds.any((h) => h.does == Dog.fetch && h.chest == c)) c.t -= dt;
       if (c.t <= 0) _open(c);
@@ -2190,6 +2237,7 @@ class Sim {
     countdown = o.countdown;
     ground = o.ground;
     pace = o.pace;
+    _back = o._back;
     spawnIn = o.spawnIn;
     freeze = o.freeze;
     helpIn = o.helpIn;
@@ -2198,6 +2246,7 @@ class Sim {
     xp = o.xp;
     xpNeed = o.xpNeed;
     level = o.level;
+    pairs = o.pairs;
     kills = o.kills;
     headKills = o.headKills;
     bossKills = o.bossKills;
@@ -2251,7 +2300,7 @@ class Sim {
       b = (b * 37 + a) % 999983;
     }
 
-    [tick, phase.index, time, scroll, ground, spawnIn, lap, xp, level, kills, headKills, secondWinds, rng.state % 100003, hitRng.state % 100003].forEach(add);
+    [tick, phase.index, time, scroll, ground, spawnIn, lap, xp, level, kills, headKills, if (team) pairs, secondWinds, rng.state % 100003, hitRng.state % 100003].forEach(add);
     for (final f in fighters) {
       [f.reload, f.stun, f.fired, f.landed, f.streak, f.kills, f.pulls, f.chosen, f.away ? 1 : 0].forEach(add);
       f.powers.values.forEach(add);
@@ -2283,6 +2332,7 @@ class Sim {
         'endless': endless, 'daily': daily, 'stage': stage?.index, 'ease': ease, 'hard': hard, 'closest': closest, 'more': me._more, 'fresh': _freshSeen, 'giant': _giantOut, 'came': _came, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn, 'felled': felled,
         if (me._volley > 0) 'volley': me._volley,
         if (rescued) 'rescued': true,
+        if (_back) 'back': true,
         if (!duel) 'blows': [me._blows, me._heads],
       };
 
@@ -2296,6 +2346,7 @@ class Sim {
     s.cardRng.state = j['cards'] as int? ?? s.cardRng.state;
     s.hitRng.state = j['hits'] as int? ?? s.hitRng.state;
     s
+      ..back = j['back'] == true
       ..time = _d(j['time'])
       ..scroll = _d(j['scroll'])
       ..ground = j['ground'] == null ? _d(j['scroll']) * groundPace : _d(j['ground'])

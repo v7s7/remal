@@ -3,19 +3,20 @@ import 'dart:ui';
 
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 
+import '../app/strings.dart' show brief;
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
 import 'art.dart';
 import 'shapes.dart';
 
 /// How a bit is drawn: a round spot, a picture, a growing ring, a spark with a
-/// tail, or a leaf-shaped feather.
-enum BitLook { dot, pic, ring, spark, feather }
+/// tail, a leaf-shaped feather, or a small star of gold with an edge of ink.
+enum BitLook { dot, pic, ring, spark, feather, star }
 
 /// One short-lived thing on the screen. World units, y up.
 class Bit {
   Bit(this.x, this.y, this.vx, this.vy, this.life, this.size,
-      {this.pic, this.color = const Color(0xFFFFFFFF), this.grow = 0, this.gravity = 0, this.spin = 0, this.rot = 0, this.drag = 0, this.alpha = 1, this.grounded = true, BitLook? look})
+      {this.pic, this.color = const Color(0xFFFFFFFF), this.grow = 0, this.gravity = 0, this.spin = 0, this.rot = 0, this.drag = 0, this.alpha = 1, this.grounded = true, this.flip = false, this.under = false, BitLook? look})
       : left = life,
         look = look ?? (pic == null ? BitLook.dot : BitLook.pic);
 
@@ -28,6 +29,9 @@ class Bit {
 
   /// Moves along with the ground as he walks.
   final bool grounded;
+
+  /// The picture the other way round, and behind the hero instead of before him.
+  final bool flip, under;
 }
 
 class _Coin {
@@ -46,6 +50,30 @@ class _Word {
   double y, t = 0;
 }
 
+/// The flash of a headshot: a star with long points that is there at once, and gone before it is in the way.
+class _Burst {
+  _Burst(this.x, this.y, this.r, this.turn, this.hot);
+
+  final double x, y, r, turn;
+
+  /// 0-1: how many headshots in a row it stands for.
+  final double hot;
+  double t = 0;
+  static const life = 0.24;
+}
+
+/// What stands over a head that was hit: a word, and how much it hurt. Whoever is hit there again within a moment
+/// has one number that grows, not five that lie over each other.
+class _Tag {
+  _Tag(this.uid, this.x, this.y);
+
+  final int uid;
+  double x, y, sum = 0, t = 0, pop = 0;
+  int row = 1;
+  String word = '';
+  static const life = 0.95, joins = 0.6;
+}
+
 /// Dust, sparks, smoke, coins and floating numbers.
 class Effects {
   Effects(this.art, this._ground);
@@ -58,6 +86,8 @@ class Effects {
   final List<Bit> _bits = [];
   final List<_Coin> _coins = [];
   final List<_Word> _words = [];
+  final List<_Burst> _bursts = [];
+  final List<_Tag> _tags = [];
   final Map<String, (TextPainter, TextPainter)> _painters = {};
 
   /// Fewer bits on phones that cannot keep up.
@@ -84,12 +114,58 @@ class Effects {
     }
   }
 
-  void hit(double x, double y, {required bool head, required bool crit}) {
-    final big = head || crit;
+  void hit(double x, double y, {bool crit = false}) {
+    final big = crit;
     add(Bit(x, y, 0, 0, big ? 0.2 : 0.13, big ? 26 : 14, pic: 'fx_spark', grow: big ? 90 : 50, rot: _v(0, 6), grounded: false));
     ring(x, y, big ? 7 : 4, big ? 190 : 110, big ? 0.24 : 0.16, big ? const Color(0xFFFFE08A) : const Color(0xFFFFF4DC));
     sparks(x, y, 0, big ? 9 : 4, big ? const Color(0xFFFFD75E) : const Color(0xFFFFF1CF), big ? 330 : 210, wide: 2.6);
     if (big) specks(x, y, 6, const Color(0xFFFFD75E), 170);
+  }
+
+  /// A headshot, the best thing he can do: a star bursts on the head ([r] is its size), sparks and small stars fly on along
+  /// the way of the shot ([a]), more of them with every headshot in a row.
+  void headshot(double x, double y, double a, {required double r, required int row, bool kill = false}) {
+    final hot = ((row - 1) / 9).clamp(0.0, 1.0), size = (r * 1.9).clamp(34.0, 62.0) * (kill ? 1.3 : 1) * (1 + 0.25 * hot);
+    // several balls of one shot are one burst
+    if (!_bursts.any((b) => b.t < 0.07 && (b.x - x).abs() + (b.y - y).abs() < 40)) {
+      _bursts.add(_Burst(x, y, size, _v(-0.3, 0.3), hot));
+      ring(x, y, size * 0.7, kill ? 300 : 210, kill ? 0.24 : 0.18, const Color(0xE6FFE9A8));
+      if (row >= 5) ring(x, y, size * 0.2, 460, 0.36, const Color(0xFFFFA93A));
+    }
+    sparks(x, y, a, kill ? 12 : 7, const Color(0xFFFFE9A8), 620, wide: 0.42);
+    sparks(x, y, math.pi + a, 4, const Color(0xFFFFFFFF), 260, wide: 0.9);
+    final n = (kill ? 4 : 2) + math.min(row, 6);
+    for (var i = 0; i < (light ? n ~/ 2 : n); i++) {
+      // spread like a fan, so that they never fly as one lump
+      final to = a - 0.35 + 1.9 * (i + _v(0.1, 0.9)) / n, v = _v(230, 430);
+      add(Bit(x, y, math.cos(to) * v, math.sin(to) * v + 40, _v(0.45, 0.8), _v(6.5, 10.5), look: BitLook.star, color: i.isEven ? const Color(0xFFFFC93D) : const Color(0xFFFFF3C4), gravity: 720, drag: 0.7, rot: _v(0, 6), spin: _v(-10, 10)));
+    }
+  }
+
+  /// The word and the number over the head of [uid].
+  void headTag(int uid, String word, double hurt, double x, double y, int row) {
+    var g = _tags.where((g) => g.uid == uid && g.t < _Tag.joins).firstOrNull;
+    if (g == null) _tags.add(g = _Tag(uid, x, y));
+    g
+      ..x = x
+      ..y = math.max(g.y, y)
+      ..word = word
+      ..row = row
+      ..sum += hurt
+      ..t = 0
+      ..pop = 1;
+    if (_tags.length > 5) _tags.removeAt(0);
+  }
+
+  /// Two friends have hit the same one: two rings that open into each other, and stars to all sides.
+  void pair(double x, double y) {
+    ring(x - 9, y, 9, 200, 0.3, const Color(0xFF7FF0DC));
+    ring(x + 9, y, 9, 200, 0.3, const Color(0xFFFFC94A));
+    final n = light ? 4 : 8;
+    for (var i = 0; i < n; i++) {
+      final a = 2 * math.pi * (i + _v(-0.2, 0.2)) / n, v = _v(150, 260);
+      add(Bit(x, y, math.cos(a) * v, math.sin(a) * v, _v(0.35, 0.55), _v(5, 8), look: BitLook.star, color: i.isEven ? const Color(0xFF7FF0DC) : const Color(0xFFFFC94A), drag: 2.2, rot: _v(0, 6), spin: _v(-8, 8), grounded: false));
+    }
   }
 
   /// A thin circle that opens quickly.
@@ -116,6 +192,35 @@ class Effects {
   void step(double x, double y, double size) {
     add(Bit(x, y - 1, _v(10, 34), _v(2, 9), _v(0.3, 0.55), 5 + 9 * size, pic: 'fx_dust', grow: 16 * size, alpha: 0.42));
     if (!light) specks(x, y, 1 + size.round(), const Color(0xFFE2B47E), 45 + 25 * size);
+  }
+
+  /// His own foot comes down. [way] is 1 when he walks forward and -1 when he walks back: the cloud stands where the foot was
+  /// and trails away from him. In the rain ([wet]) it is a splash, and [sand] is the colour of the
+  /// ground: where that is not warm, the dust is grey.
+  void footfall(double x, double y, double way, Color sand, {bool wet = false, bool pale = false}) {
+    final side = way < 0 ? -1.0 : 1.0;
+    if (wet) {
+      ring(x, y - 1, 2, 40, 0.22, const Color(0x99E4F4F6));
+      for (var i = 0; i < (light ? 2 : 6); i++) {
+        final a = _v(0.5, math.pi - 0.5), v = _v(46, 92);
+        add(Bit(x, y, math.cos(a) * v - side * 16, math.sin(a) * v, _v(0.25, 0.4), _v(1.3, 2.5), color: const Color(0xE6D9EEF2), gravity: 300));
+      }
+      return;
+    }
+    final cloud = pale ? 'fx_smoke0' : 'fx_dust';
+    add(Bit(x - side * 9, y - 3, -side * _v(14, 22), _v(1, 3), _v(0.75, 0.95), 10, pic: cloud, grow: _v(20, 26), drag: 1.6, alpha: 0.8, flip: side < 0, under: true));
+    if (light) return;
+    // a thin rest of it that hangs in the air behind him
+    add(Bit(x - side * 20, y + 3, -side * _v(14, 24), _v(5, 10), _v(1.0, 1.4), 9, pic: pale ? 'fx_smoke0' : 'fx_dust', grow: 15, drag: 0.9, alpha: 0.34, rot: side * _v(0.05, 0.25), flip: side < 0, under: true));
+    grains(x, y, side, 4, sand);
+  }
+
+  /// Sand that his foot throws behind him as it leaves the ground.
+  void grains(double x, double y, double side, int n, Color sand) {
+    for (var i = 0; i < n; i++) {
+      final a = _v(0.5, 1.25), v = _v(45, 105);
+      add(Bit(x, y, -side * math.cos(a) * v, math.sin(a) * v, _v(0.25, 0.45), _v(1, 2), color: sand, gravity: 270));
+    }
   }
 
   void feathers(double x, double y, int n) {
@@ -233,6 +338,17 @@ class Effects {
       w.y += dt * 34 * math.max(0, 1 - w.t);
     }
     _words.removeWhere((w) => w.t > 1.05);
+    for (final b in _bursts) {
+      b.t += dt;
+    }
+    _bursts.removeWhere((b) => b.t > _Burst.life);
+    for (final g in _tags) {
+      g.t += dt;
+      g.pop = math.max(0, g.pop - dt * 5.5);
+      g.y += dt * 26 * math.max(0, 1 - 1.4 * g.t);
+      g.x += scrolled;
+    }
+    _tags.removeWhere((g) => g.t > _Tag.life);
     return landed;
   }
 
@@ -240,11 +356,24 @@ class Effects {
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round;
 
-  void render(Canvas c, double Function(double) sx, double Function(double) sy, Offset counter) {
+  double _seen(Bit b) => (b.alpha * math.min(1, b.left / b.life * 1.8)).clamp(0.0, 1.0);
+
+  /// What is behind the hero: the dust of his own feet.
+  void renderUnder(Canvas c, double Function(double) sx, double Function(double) sy) {
     final p = Paint()..filterQuality = FilterQuality.low;
     for (final b in _bits) {
-      final a = (b.alpha * math.min(1, b.left / b.life * 1.8)).clamp(0.0, 1.0);
-      final at = Offset(sx(b.x), sy(b.y)), color = b.color.withValues(alpha: b.color.a * a);
+      if (b.under) _pic(c, b.pic!, sx(b.x), sy(b.y), b.size, b.rot, p..color = Color.fromRGBO(255, 255, 255, _seen(b)), bottom: true, flip: b.flip);
+    }
+  }
+
+  void render(Canvas c, double Function(double) sx, double Function(double) sy, Offset counter, double wide) {
+    final p = Paint()..filterQuality = FilterQuality.low;
+    for (final b in _bursts) {
+      _burst(c, b, Offset(sx(b.x), sy(b.y)));
+    }
+    for (final b in _bits) {
+      if (b.under) continue;
+      final a = _seen(b), at = Offset(sx(b.x), sy(b.y)), color = b.color.withValues(alpha: b.color.a * a);
       switch (b.look) {
         case BitLook.dot:
           c.drawCircle(at, b.size, Paint()..color = color);
@@ -276,9 +405,15 @@ class Effects {
           c.drawOval(Rect.fromCenter(center: Offset.zero, width: b.size * 2.4, height: b.size * 0.8), Paint()..color = color);
           c.restore();
           continue;
+        case BitLook.star:
+          // it does not fade, it gets smaller: cheaper, and clearer
+          final r = b.size * math.min(1.0, b.left / b.life * 2.4);
+          c.drawPath(glint(at, r + 2.6, b.rot), Paint()..color = _ink);
+          c.drawPath(glint(at, r, b.rot), Paint()..color = b.color);
+          continue;
         case BitLook.pic:
       }
-      _pic(c, b.pic!, sx(b.x), sy(b.y), b.size, b.rot, p..color = Color.fromRGBO(255, 255, 255, a), bottom: b.pic == 'fx_dust');
+      _pic(c, b.pic!, sx(b.x), sy(b.y), b.size, b.rot, p..color = Color.fromRGBO(255, 255, 255, a), bottom: b.pic == 'fx_dust', flip: b.flip);
     }
     for (final k in _coins) {
       if (k.wait > 0) continue;
@@ -301,6 +436,47 @@ class Effects {
       if (fade < 1) c.restore();
       c.restore();
     }
+    for (final g in _tags) {
+      _tag(c, g, Offset(sx(g.x), sy(g.y)), wide);
+    }
+  }
+
+  static const _ink = Color(0xFF3A1D0E);
+
+  void _burst(Canvas c, _Burst b, Offset at) {
+    // out in two pictures, a moment there, then it closes: no fading, so it stays crisp
+    final k = b.t / _Burst.life, r = b.r * (k < 0.16 ? 0.55 + 0.6 * k / 0.16 : (k < 0.5 ? 1.15 - 0.15 * (k - 0.16) / 0.34 : 1 - smooth((k - 0.5) / 0.5)));
+    if (r < 2) return;
+    final turn = b.turn + 0.5 * k;
+    c.drawPath(spikes(at, r + 2.6, turn), Paint()..color = _ink);
+    c.drawPath(spikes(at, r, turn), Paint()..color = Color.lerp(const Color(0xFFFFC22E), const Color(0xFFFF6B2B), b.hot)!);
+    c.drawPath(spikes(at, r * 0.66, turn), Paint()..color = const Color(0xFFFFF7D6));
+  }
+
+  /// Gold for the first one, and hotter with every one in a row.
+  static Color heat(int row) => switch (row) { < 2 => const Color(0xFFFFE27A), < 3 => const Color(0xFFFFCB3D), < 5 => const Color(0xFFFFA62E), < 10 => const Color(0xFFFF8330), _ => const Color(0xFFFF5F38) };
+
+  void _tag(Canvas c, _Tag g, Offset at, double wide) {
+    final size = 25.0 + math.min(g.row - 1, 9) * 1.1, number = _painter(brief((g.sum * 10).round()), size.roundToDouble(), heat(g.row)), word = _painter(g.word, (size * 0.72).roundToDouble(), const Color(0xFFFFF4DC));
+    final fade = ((_Tag.life - g.t) / 0.22).clamp(0.0, 1.0), pop = 1 + 0.55 * g.pop * g.pop, w = math.max(number.$2.width, word.$2.width), h = number.$2.height * 0.74 + word.$2.height * 0.74;
+    // never over the edge of the screen
+    final x = at.dx.clamp(w * 0.6 + 6, wide - w * 0.6 - 6);
+    c.save();
+    c.translate(x, at.dy);
+    c.scale(pop);
+    // a little askew, like stamped on
+    c.rotate(-0.06 * g.pop - 0.035);
+    if (fade < 1) c.saveLayer(Rect.fromCenter(center: Offset.zero, width: w + size, height: h + size), Paint()..color = Color.fromRGBO(0, 0, 0, fade));
+    void at0((TextPainter, TextPainter) t, double y) {
+      final to = Offset(-t.$2.width / 2, y - t.$2.height / 2);
+      t.$1.paint(c, to);
+      t.$2.paint(c, to);
+    }
+
+    at0(word, -size * 0.82);
+    at0(number, 0);
+    if (fade < 1) c.restore();
+    c.restore();
   }
 
   (TextPainter, TextPainter) _painter(String text, double size, Color color) => _painters.putIfAbsent('$text|$size|${color.toARGB32()}', () {
@@ -313,24 +489,28 @@ class Effects {
               ..style = PaintingStyle.stroke
               ..strokeWidth = size * 0.24
               ..strokeJoin = StrokeJoin.round
-              ..color = const Color(0xFF3A1D0E),
+              ..color = _ink,
           )),
           make(TextStyle(fontFamily: 'Lalezar', fontSize: size, color: color)),
         );
       });
 
-  void _pic(Canvas c, String name, double x, double y, double height, double rot, Paint p, {bool bottom = false}) {
+  void _pic(Canvas c, String name, double x, double y, double height, double rot, Paint p, {bool bottom = false, bool flip = false}) {
     final img = art[name];
     final (w, h) = spriteSize[name]!;
     final wide = height * w / h;
     c.save();
     c.translate(x, y);
     if (rot != 0) c.rotate(rot);
+    if (flip) c.scale(-1, 1);
     c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(-wide / 2, bottom ? -height : -height / 2, wide, height), p);
     c.restore();
   }
 
   /// A name over somebody's head: its middle is at [at].
+  /// Words as their thick edge and their filling, kept for the next time.
+  (TextPainter, TextPainter) words(String text, double size, Color color) => _painter(text, size, color);
+
   void label(Canvas c, String text, Offset at, double size, Color color, double alpha) {
     final (edge, fill) = _painter(text, size, color);
     final to = at - Offset(edge.width / 2, edge.height / 2);

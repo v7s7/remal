@@ -10,7 +10,7 @@ import 'sim.dart';
 ///
 /// Raise this whenever a number or a rule changes that such a run uses: two phones with different rules
 /// must not play together. `test/team_test.dart` fails when it was forgotten.
-const int teamRules = 1;
+const int teamRules = 2;
 
 /// Seconds to choose a power before the first card is taken, and how long the run waits for a friend
 /// whose phone is silent before the other one goes on alone.
@@ -51,9 +51,15 @@ class Mate {
 /// year and somebody who began today can walk together. Measured so that all of them come about equally far.
 const teamKits = [(0, 4, 4), (4, 5, 4), (1, 4, 4), (2, 5, 4), (5, 4, 4), (3, 4, 5), (6, 5, 4), (7, 4, 4), (8, 2, 3), (9, 2, 4), (10, 5, 5), (12, 3, 4)];
 
+/// From this number on both of them walk back on their road: who chooses the road chooses that too, so the two phones
+/// never differ. Below it they walk forward.
+const int teamBack = 0x20000000;
+int teamRoad(math.Random r, bool back) => 1 + r.nextInt(teamBack - 2) + (back ? teamBack : 0);
+
 Sim teamSim(int seed, List<Mate> two, List<Hand> hands, {int seat = 0, int best = 0}) {
   final (arm, weapon, rate) = teamKits[seed % teamKits.length];
-  return Sim.team([for (final m in two) Loadout(weapon: weapon, rate: rate, arm: arm, hero: m.hero, outfit: m.outfit, aimLine: m.aimLine, bestRoad: best, fair: true)], hands, seed: seed, seat: seat);
+  final s = Sim.team([for (final m in two) Loadout(weapon: weapon, rate: rate, arm: arm, hero: m.hero, outfit: m.outfit, aimLine: m.aimLine, bestRoad: best, fair: true)], hands, seed: seed, seat: seat);
+  return s..back = seed >= teamBack;
 }
 
 /// One phone's side of a run with a friend.
@@ -280,7 +286,7 @@ class TeamPlay {
   // ---- what happens is shown once ----
 
   /// These happen once and never again, however often the last moments are played.
-  static const _once = {Ev.shot, Ev.hit, Ev.kill, Ev.leave, Ev.boss, Ev.lap, Ev.levelUp, Ev.rock, Ev.rockBreak, Ev.rockLand, Ev.stuck, Ev.bounce, Ev.clang, Ev.shieldBreak, Ev.splash, Ev.combo, Ev.streak, Ev.angry, Ev.mirage, Ev.pop, Ev.newBest};
+  static const _once = {Ev.shot, Ev.hit, Ev.kill, Ev.leave, Ev.boss, Ev.lap, Ev.levelUp, Ev.rock, Ev.rockBreak, Ev.rockLand, Ev.stuck, Ev.bounce, Ev.clang, Ev.shieldBreak, Ev.splash, Ev.combo, Ev.streak, Ev.angry, Ev.mirage, Ev.pop, Ev.newBest, Ev.pair};
 
   /// Too late these are worth nothing any more.
   static const _small = {Ev.quiver, Ev.nock, Ev.stomp, Ev.land};
@@ -310,6 +316,33 @@ class TeamPlay {
     speak();
   }
 
+  // ---- signs ----
+
+  /// The few things two friends can say to each other. There is no other chat.
+  static const signs = 4;
+
+  /// What was said and is not on the screen yet: who, and which one.
+  final List<(int, int)> said = [];
+  final _saidAt = [-9.0, -9.0];
+  double _clock = 0;
+
+  /// Seconds until he may say something again.
+  double get signIn => math.max(0, 1.5 - (_clock - _saidAt[seat]));
+
+  void sign(int i) {
+    if (signIn > 0 || alone || i < 0 || i >= signs) return;
+    _saidAt[seat] = _clock;
+    said.add((seat, i));
+    send?.call({'k': 'sign', 'i': i});
+  }
+
+  void _hearSign(Object? i) {
+    // somebody else's program may send as many as it likes: one in a second is seen
+    if (i is! int || i < 0 || i >= signs || _clock - _saidAt[other] < 1) return;
+    _saidAt[other] = _clock;
+    said.add((other, i));
+  }
+
   // ---- words ----
 
   int _aimsSent = 0, _picksSent = 0;
@@ -318,6 +351,7 @@ class TeamPlay {
 
   /// Called often, also while the game stands still. [linked]: the server answers this phone.
   void beat(double dt, {bool linked = true}) {
+    _clock += dt;
     _sinceWord += dt;
     _sinceMore += dt;
     quiet += dt;
@@ -391,6 +425,8 @@ class TeamPlay {
         _hearState(j);
       case 'g':
         _hearGap(j);
+      case 'sign':
+        _hearSign(j['i']);
       case 'back':
         _letIn();
       case 'more':

@@ -14,9 +14,11 @@ Plain JavaScript, nothing to install. The rules are in `docs/online.md`.
 | `crowd.js` | 401 made-up players in 13 countries for the server on this computer, never for a real one. |
 | `../tool/many.dart` | About 180 made-up phones with the real code of the app: twelve days on a bad connection, every list compared each evening (`flutter test tool/many.dart`). |
 | `limits.js` | How often a phone and an address may ask. |
+| `live.js` | What the owner sets for all players while they play, his page, and how many phones come (`docs/online.md`, part 7). |
+| `admin.js` | Makes a code for his page, shows who is an admin, and takes one away. |
 | `names.js` | Shows the names that are hidden, and keeps them or takes them away. |
 | `backup.mjs` | The weekly copy of the live database on the Mac. |
-| `lists.test.js`, `login.test.js`, `world.test.js`, `safety.test.js` | Its tests. |
+| `lists.test.js`, `login.test.js`, `world.test.js`, `safety.test.js`, `live.test.js` | Its tests. |
 
 ## On this computer
 
@@ -55,7 +57,16 @@ The limits, the reports that count, the sign-out and the weekly sweep are on the
 was made before the deploy. Tried with players of our own, who are deleted again: 41 new players in a row from one address, of
 whom 20 got in that minute; a phone that was refused after about 400 questions; three invented players whose reports hid nobody.
 
-## The rooms (`server/rooms`, not online yet)
+### The owner's page (online since 27 December 2026)
+
+Three new tables of `schema.sql` (`settings`, `admins`, `counts`) came before the deploy: `node server/backup.mjs now`, then
+`npx wrangler d1 execute rimal-lists --remote --file schema.sql`, which only makes what is missing, then `npx wrangler deploy`.
+
+    node server/admin.js              who is an admin
+    node server/admin.js code         a code for the page, good for one player and 30 days
+    node server/admin.js out ID       he is none any more
+
+## The rooms (`server/rooms`, online since 27 December 2026)
 
 Where two friends meet to walk one road together (`docs/online.md`, part 6). A Worker of its own, without a database: every room is
 one Durable Object that passes words from one phone to the other and sleeps while nobody talks. It knows who sits where
@@ -78,7 +89,7 @@ one Durable Object that passes words from one phone to the other and sleeps whil
 Then two pages play without a hand on them: `http://localhost:8321/?rooms=ws://localhost:8791&room=new&bot=0.6&tutorial=0`, and with
 the code from its console `…&room=CODE&bot=0.5`. When a run ends, both consoles tell the same number behind `print`.
 
-To put it online, only after the owner says yes: `cd server/rooms`, `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`, `npx
+After a change, only after the owner says yes: `cd server/rooms`, `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`, `npx
 wrangler whoami`, `npx wrangler deploy`, then `measure.mjs` with the new `wss://` address, and
 `--dart-define=ROOMS=wss://…` in the build commands of the apps and in `tool/site.js`.
 

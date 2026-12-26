@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
 import '../app/hook.dart';
+import '../app/live.dart';
 import '../app/share.dart';
 import '../core/balance.dart';
 import '../core/lands.dart';
@@ -47,9 +48,10 @@ class SwitchList extends StatelessWidget {
 }
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, required this.onBack, required this.onAccount, required this.onLand});
+  const SettingsPage({super.key, required this.onBack, required this.onAccount, required this.onLand, required this.onAdmin});
 
-  final VoidCallback onBack, onAccount, onLand;
+  /// [onAdmin]: the page of the owner. It stands here for him alone; on a phone without a login five taps on the version open it.
+  final VoidCallback onBack, onAccount, onLand, onAdmin;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -58,9 +60,22 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   Timer? _sure, _sureLists;
   bool _told = false;
+  int _taps = 0;
+  Live? _live;
+
+  @override
+  void initState() {
+    super.initState();
+    final app = AppScope.read(context);
+    _live = app.live?..addListener(_changed);
+    if (app.cloud?.on ?? false) _live?.look();
+  }
+
+  void _changed() => mounted ? setState(() {}) : null;
 
   @override
   void dispose() {
+    _live?.removeListener(_changed);
     _sure?.cancel();
     _sureLists?.cancel();
     super.dispose();
@@ -95,7 +110,11 @@ class _SettingsPageState extends State<SettingsPage> {
     return GamePage(
       title: s.settings,
       onBack: widget.onBack,
-      end: Words(s.version, size: 14, weight: 600, color: const Color(0xCCFFF4DC)),
+      end: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: app.live == null ? null : () => ++_taps % 5 == 0 ? widget.onAdmin() : null,
+        child: SizedBox(height: 48, child: Center(child: Words('${s.version} ($buildNumber)', size: 14, weight: 600, color: const Color(0xCCFFF4DC)))),
+      ),
       child: SingleChildScrollView(
         child: Column(children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -132,6 +151,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 app.changed();
                 setState(() => _told = true);
               }),
+              if (app.live?.admin ?? false) ListLine(s.adminPage, onTap: widget.onAdmin),
               ListLine(s.privacy, onTap: () => openLink('$privacyLink#${s.ar ? 'ar' : 'en'}')),
               ListLine(s.writeUs, onTap: () => openLink(mailLink)),
             ]),

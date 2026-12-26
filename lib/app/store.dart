@@ -21,7 +21,7 @@ class Store {
   /// A page opened with test options has a save of its own: a test never
   /// touches what somebody really played.
   static final _slot = hook.isEmpty ? 'rimal2' : 'rimal2.test';
-  static final _profile = '$_slot.profile', _run = '$_slot.run', _lists = '$_slot.lists', _cloud = '$_slot.cloud';
+  static final _profile = '$_slot.profile', _run = '$_slot.run', _lists = '$_slot.lists', _cloud = '$_slot.cloud', _live = '$_slot.live';
 
   /// Whose progress this is. After progress came from another phone, nothing
   /// that is still on its way may write the old one again.
@@ -66,6 +66,10 @@ class Store {
   /// His login and what was saved last, see `cloud.dart`.
   Map<String, dynamic>? loadCloud() => _read(_cloud, (j) => j);
   Future<void> saveCloud(Map<String, dynamic> j) => _prefs.setString(_cloud, jsonEncode(j));
+
+  /// How the owner has set the game, see `live.dart`.
+  Map<String, dynamic>? loadLive() => _read(_live, (j) => j);
+  Future<void> saveLive(Map<String, dynamic> j) => _prefs.setString(_live, jsonEncode(j));
 
   /// The last answer of the server, to show without internet.
   Map<String, dynamic>? loadLists() => _read(_lists, (j) => j);

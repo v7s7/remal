@@ -10,6 +10,7 @@ import '../core/lands.dart';
 import '../core/levels.dart';
 import '../core/sim.dart';
 import '../game/air.dart';
+import 'admin_page.dart';
 import 'collection.dart';
 import 'duel.dart';
 import 'faces.dart';
@@ -158,7 +159,8 @@ class HomeScreenState extends State<HomeScreen> {
             })),
         SheetKind.bag => Collection(key: ValueKey(_bag), page: _bag, training: _training, onTraining: () => setState(() => _training = true), onLevel: _openMap, onClose: back),
         SheetKind.profile => ProfilePage(key: _profile, onBack: back, onLand: () => show(SheetKind.land), onKeep: () => show(SheetKind.account)),
-        SheetKind.settings => SettingsPage(onBack: back, onLand: () => show(SheetKind.land), onAccount: () => show(SheetKind.account)),
+        SheetKind.settings => SettingsPage(onBack: back, onLand: () => show(SheetKind.land), onAccount: () => show(SheetKind.account), onAdmin: () => show(SheetKind.admin)),
+        SheetKind.admin when app.live != null => AdminPage(app.live!, onBack: back),
         SheetKind.account when app.cloud != null => AccountPage(app.cloud!, onBack: back),
         SheetKind.land when app.online != null => LandPage(onBack: back),
         SheetKind.leaders when app.online != null => LeadersPage(

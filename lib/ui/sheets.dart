@@ -28,7 +28,8 @@ enum SheetKind {
   land(page: true),
   shop(page: true),
   bag(page: true),
-  account(page: true);
+  account(page: true),
+  admin(page: true);
 
   const SheetKind({this.page = false});
 

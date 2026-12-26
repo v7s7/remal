@@ -122,6 +122,28 @@ CREATE TABLE IF NOT EXISTS reports (
   PRIMARY KEY (who, reporter)
 ) WITHOUT ROWID;
 
+-- What the owner chose for all players (live.js), and under 'code' the SHA-256 of a code that makes somebody an admin.
+CREATE TABLE IF NOT EXISTS settings (
+  name TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  who TEXT NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS admins (
+  player TEXT PRIMARY KEY,
+  made INTEGER NOT NULL
+) WITHOUT ROWID;
+
+-- How many phones came on a day ('d'), in a week ('w') and a month ('m'), how many for the first time ('n'), and with which
+-- build of the game ('bios 14'). Nothing here says which phones they were.
+CREATE TABLE IF NOT EXISTS counts (
+  what TEXT NOT NULL,
+  term INTEGER NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (what, term)
+) WITHOUT ROWID;
+
 -- How many new players came from one address in this minute (limits.js). [door] is 16 bits of a hash of the address, and
 -- the lines of the last minute go with the next new player.
 CREATE TABLE IF NOT EXISTS doors (

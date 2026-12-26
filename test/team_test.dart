@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/bot.dart';
@@ -262,6 +264,20 @@ void main() {
     expect(duelSim(4, hero: 0, outfit: 0).team, false);
   });
 
+  test('they walk forward or back together, and the road tells both phones which', () {
+    final r = math.Random(4);
+    for (var i = 0; i < 200; i++) {
+      final ahead = teamRoad(r, false), back = teamRoad(r, true);
+      expect([ahead > 0, ahead < teamBack, back > teamBack, back < 0x40000000], everyElement(true));
+    }
+    expect({for (var i = 0; i < 300; i++) teamRoad(r, i.isOdd) % teamKits.length}.length, teamKits.length, reason: 'every weapon comes both ways');
+    final (ahead, _) = write(8, most: 30);
+    final (back, hands) = write(teamBack + 8, most: 30);
+    expect([ahead.back, back.back], [false, true]);
+    expect([ahead.slid < -100, back.slid > 100], [true, true], reason: 'the ground goes the other way');
+    expect(replay(teamBack + 8, hands, back.tick, seat: 1).print, back.print);
+  });
+
   /// This number changes when a rule changes that a run with a friend uses. Then raise [teamRules], so
   /// that two phones with different rules do not play together, and write the new one here.
   test('the rules are those of version $teamRules', () {
@@ -269,6 +285,6 @@ void main() {
     for (var seed = 0; seed < 2 * teamKits.length; seed++) {
       all = (all * 31 + write(seed, most: seed < 3 ? 150 : 45).$1.print) % 1000000007;
     }
-    expect((teamRules, all), (1, 633630990));
+    expect((teamRules, all), (2, 894170840));
   });
 }

@@ -65,6 +65,14 @@ class FakeLists {
 
   String? refuse;
 
+  /// How the owner has set the game, the code for his page, and who has used it.
+  String walk = 'ahead';
+
+  /// What the phones said when they asked for it.
+  final List<String> nows = [];
+  String? code;
+  final Set<String> owners = {};
+
   Online call(App app) => Online(profile: app.profile, store: app.store, today: () => app.today, address: 'http://lists', client: MockClient((q) async {
         final a = await _answer(q);
         return mute ? throw http.ClientException('lost') : a;
@@ -79,6 +87,10 @@ class FakeLists {
     http.Response say(Object j, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(j)), status);
     if (down) throw http.ClientException('no way');
     final body = q.body.isEmpty ? <String, dynamic>{} : jsonDecode(q.body) as Map<String, dynamic>, path = q.url.path, parts = path.split('/');
+    if (path == '/v1/now') {
+      nows.add(q.url.query);
+      return say({'day': 0, 'now': {'walk': walk}});
+    }
     asked.add((path, body));
     if (refuse case final r?) return say({'error': r}, 409);
     final [who0, secret, ...] = [...?q.headers['Authorization']?.split(' ')[1].split('.'), '', ''];
@@ -101,6 +113,19 @@ class FakeLists {
       if (rev != l.rev) return say({'rev': l.rev, 'save': l.save, if (q.method == 'POST') 'other': true});
       if (q.method == 'POST') logins[at.key] = (player: id, rev: rev + 1, save: body['save'] as String);
       return say({'rev': logins[at.key]!.rev});
+    }
+    if (path == '/v1/admin') {
+      if (body['code'] case final String c) {
+        if (code == null || c.replaceAll('-', '').toUpperCase() != code) return say({'error': 'code'}, 403);
+        code = null;
+        owners.add(who0);
+      }
+      if (!owners.contains(who0)) return say({'error': 'admin'}, 403);
+      if (body['set'] case {'walk': final String w}) walk = w;
+      return say({
+        ...const {'day': 0, 'week': 214, 'month': 388, 'fresh': 23, 'players': 1240, 'logins': 95, 'groups': 31, 'road': 40, 'hidden': 2},
+        'days': const [18, 22, 31, 27, 35, 44, 52, 41, 47, 58, 66, 61, 74, 87], 'builds': const [['ios 14', 61], ['android 14', 26]], 'now': {'walk': walk},
+      });
     }
     if (q.method == 'GET') {
       if (path == '/v1/world') return say({'day': 0, 'world': _world('')});

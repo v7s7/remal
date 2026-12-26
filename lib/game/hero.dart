@@ -112,23 +112,23 @@ class HeroPainter {
     c.restore();
   }
 
-  /// Weapon raised over his head.
-  void win(Canvas c) {
+  /// He holds his weapon up in his fist, across his arm and high over his head. It lies behind him, so his fingers close
+  /// around it, and neither his arm nor his face is ever covered.
+  void win(Canvas c, {double tilt = 0}) {
     c.save();
     c.translate(0, -waistY);
-    _part(c, 'win');
     final h = heroHands['${_id}_win']!;
     c.save();
     c.translate(h[0], h[1]);
     if (arm.isBow) {
-      c.rotate(0.30);
+      c.rotate(-1.72 + tilt);
       _bow(c, 0, 0);
     } else {
-      c.rotate(-1.15);
+      c.rotate(-0.42 + tilt);
       _gun(c, grip: 0.40);
     }
     c.restore();
-    _hand(c, 'win', 'win', front: true);
+    _part(c, 'win');
     c.restore();
   }
 
@@ -152,13 +152,20 @@ class HeroPainter {
   /// Middles of his two feet in the picture of his legs (tool/art/feet.js).
   static const _feet = [(-15.4, 13.1), (-12.9, 15.6), (-16.1, 11.9), (-19.1, 18.9), (-15.9, 12.1), (-14.3, 15.3), (-15.2, 16.6)];
 
-  /// Length of one step in game units. The foot on the ground moves exactly with
+  /// His longest step in game units. The foot on the ground moves exactly with
   /// the ground, so it never slides.
   static const stride = 12.6;
 
+  /// The step he takes when the ground goes by at [speed]: who walks slowly takes shorter steps, and not the same ones in
+  /// slow motion.
+  static double strideAt(double speed) => math.min(stride, 2.42 * math.sqrt(speed.abs()));
+
+  /// Middles of his feet: the far one and the one in front.
+  (double, double) get feet => _feet[hero];
+
   /// One foot during a double step: how far along it is, and how high (0-1). In
   /// the first half it stands on the ground, in the second it swings forward.
-  static (double, double) footAt(double p) {
+  static (double, double) footAt(double p, [double stride = stride]) {
     p -= p.floorToDouble();
     if (p < 0.5) return (stride * (2 * p - 0.5), 0);
     final s = 2 * p - 1;
@@ -169,15 +176,18 @@ class HeroPainter {
   ((double, double), (double, double)) handsAt(Arms p) => (_mix2(_key(p.from).toFront, _key(p.to).toFront, p.k), _mix2(_key(p.from).toBack, _key(p.to).toBack, p.k));
 
   /// His legs. [phase] counts double steps, [amount] is 0 when he stands still,
-  /// and [rise] tells how much higher the ground is beside him.
-  void legs(Canvas c, double phase, double amount, double Function(double x) rise) {
+  /// and [rise] tells how much higher the ground is beside him. [step] is the length of a step and
+  /// [way] where he goes: 1 forward, -1 back.
+  void legs(Canvas c, double phase, double amount, double Function(double x) rise, {double step = stride, double way = 0}) {
     final (a, b) = _feet[hero];
     final mid = (a + b) / 2;
     (double, double, double) foot(double at, double p) {
-      var (x, lift) = footAt(p);
+      var (x, lift) = footAt(p, step);
+      // the foot behind him hangs from its toes, the one in front comes with the heel first; it is the same when he goes back
+      final tilt = lift * (0.10 - 0.62 * x / step);
       x *= amount;
       lift *= amount;
-      return (x, -rise(at + x) - 5.5 * lift, 0.38 * lift);
+      return (x, -rise(at + x) - 5.5 * lift, tilt * amount);
     }
 
     final (ax, ay, at) = foot(a, phase);
@@ -186,12 +196,12 @@ class HeroPainter {
       final leg = smooth((y - 31) / 12), cloth = 0.5 * smooth((y - 5) / 34), w = math.max(leg, cloth), s = smooth((x - mid + 5) / 10);
       var dx = _mix(ax, bx, s) * w, dy = _mix(ay, by, s) * leg;
       if (y > 40) {
-        // the heel comes up first
         final tilt = _mix(at, bt, s) * smooth((y - 40) / 6), cx = s < 0.5 ? a : b;
         dx -= tilt * (y - 52);
         dy += tilt * (x - cx);
       }
-      dx += 1.3 * amount * math.sin(4 * math.pi * phase - y * 0.07) * cloth * 2 * (1 - leg);
+      // the hem swings with his steps, and stays a little behind him
+      dx += amount * (1.3 * math.sin(4 * math.pi * phase - y * 0.07) - 1.5 * way) * cloth * 2 * (1 - leg);
       return (dx, dy);
     });
   }

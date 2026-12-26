@@ -226,10 +226,22 @@ class Rig {
 
   /// A galloper with short legs touches the ground for a shorter moment, or his
   /// feet would slide.
-  late final Gait gait = _own ?? () {
-    final g = Gait.of(def), v = def.speed * enemySpeedScale - walkSpeed * groundPace;
+  Gait get gait => _own ?? (_gait ??= _fit());
+  Gait? _gait;
+
+  /// How fast the ground comes toward the hero, and so goes along with everybody else ([Sim.fullSpeed]).
+  double get ground => _ground;
+  double _ground = walkSpeed * groundPace;
+  set ground(double v) {
+    if (v == _ground) return;
+    _ground = v;
+    _gait = null;
+  }
+
+  Gait _fit() {
+    final g = Gait.of(def), v = def.speed * enemySpeedScale - ground;
     return def.motion == Motion.bound && v * g.duty * g.cycle > most ? Gait(g.cycle, most / (v * g.cycle) * 0.98, g.at, lift: g.lift, more: g.more, off: g.off, reach: g.reach) : g;
-  }();
+  }
 
   /// In units of the game, from the middle of his feet: y points down.
   final List<(double, double)> hips = [], knees = [], ankles = [], toes = [];

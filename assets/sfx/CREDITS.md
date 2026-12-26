@@ -31,7 +31,7 @@ licence texts are in `tool/sfx/kenney`.
 | `bow_nock` | impactWood_light |
 | `bow_draw` | handleSmallLeather |
 | `hit` | impactSoft_heavy, impactWood_light |
-| `head` | impactWood_light, impactSoft_heavy, impactMetal_medium |
+| `head1` to `head3` | impactWood_light, impactSoft_heavy, impactPlank_medium, impactMining, impactMetal_medium, impactMetal_heavy |
 | `combo` | drawKnife3, impactMetal_heavy, impactPlank_medium |
 | `bow_quiver` | handleSmallLeather |
 | `upgrade_weapon` | impactMetal_heavy, drawKnife3 |

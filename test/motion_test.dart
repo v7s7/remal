@@ -12,6 +12,7 @@ import 'package:rimal2/game/fall.dart';
 import 'package:rimal2/game/golem.dart';
 import 'package:rimal2/game/hero.dart';
 import 'package:rimal2/game/rig.dart';
+import 'package:rimal2/game/steps.dart';
 import 'package:rimal2/game/slinger.dart';
 import 'package:rimal2/game/spring.dart';
 
@@ -97,6 +98,29 @@ void main() {
     }
   });
 
+  test('forward or back, and while he changes his mind, the foot on the ground goes exactly with the ground', () {
+    for (final (from, to) in [(false, false), (true, true), (false, true), (true, false)]) {
+      final s = Steps(groundRun(from)), dt = 1 / 120;
+      var down = 0;
+      for (var i = 0; i < 600; i++) {
+        final turned = i > 200, speed = groundRun(turned ? to : from), before = [for (final p in [0.0, 0.5]) HeroPainter.footAt(s.phase + p, s.stride)];
+        s.toward(speed, dt);
+        final stride = s.stride;
+        s.go(-speed * dt);
+        for (final (k, p) in const [0.0, 0.5].indexed) {
+          final now = HeroPainter.footAt(s.phase + p, stride), was = before[k];
+          if (now.$2 != 0 || was.$2 != 0) continue;
+          // in the half second of the change his steps grow or shrink a little under him
+          expect(now.$1 - was.$1, closeTo(-speed * dt, turned && i < 440 && from != to ? 0.12 : 1e-3), reason: '$from $to $i');
+        }
+        down += s.changed().where((c) => c.$1 < 2 && c.$2).length;
+      }
+      // about two steps in a second, not a slide and not a dance
+      expect(down / 5, inInclusiveRange(1.2, 2.4), reason: '$from $to');
+      expect(s.way, closeTo(to ? -1 : 1, 0.01));
+    }
+  });
+
   test('while he stands in the menus his robe moves, but never his legs', () async {
     // 4 pixels for each unit; the ground is at 55, the hem at 40
     const k = 4.0, w = 100, h = 115;
@@ -158,22 +182,24 @@ void main() {
     for (final d in enemies.values) {
       final rig = Rig.of(d);
       if (rig == null || d.motion == Motion.hop) continue;
-      final v = d.speed * enemySpeedScale - walkSpeed * groundPace, walk = Walk(rig, 0, 0.37);
-      expect(v, greaterThan(0), reason: '${d.id} would walk backwards');
-      for (var t = 0.0; t < 2; t += 1 / 60) {
-        walk.go(v / 60, 1 / 60, t, 0.37);
-      }
-      for (var i = 0; i < 240; i++) {
-        final before = [for (var k = 0; k < rig.legs.length; k++) walk.foot(k)];
-        walk.go(v / 60, 1 / 60, 2 + (i + 1) / 60, 0.37);
-        var stands = 0;
-        for (var k = 0; k < rig.legs.length; k++) {
-          final now = walk.foot(k), was = before[k];
-          if (now.$2 != 0 || was.$2 != 0) continue;
-          stands++;
-          expect(now.$1 - was.$1, closeTo(v / 60, 0.03), reason: '${d.id} slides on leg $k');
+      for (final back in [false, true]) {
+        final v = d.speed * enemySpeedScale - groundRun(back), walk = Walk(rig..ground = groundRun(back), 0, 0.37);
+        expect(v, greaterThan(0), reason: '${d.id} would walk backwards');
+        for (var t = 0.0; t < 2; t += 1 / 60) {
+          walk.go(v / 60, 1 / 60, t, 0.37);
         }
-        if (d.motion == Motion.walk || d.motion == Motion.stomp) expect(stands, greaterThan(0), reason: '${d.id} floats');
+        for (var i = 0; i < 240; i++) {
+          final before = [for (var k = 0; k < rig.legs.length; k++) walk.foot(k)];
+          walk.go(v / 60, 1 / 60, 2 + (i + 1) / 60, 0.37);
+          var stands = 0;
+          for (var k = 0; k < rig.legs.length; k++) {
+            final now = walk.foot(k), was = before[k];
+            if (now.$2 != 0 || was.$2 != 0) continue;
+            stands++;
+            expect(now.$1 - was.$1, closeTo(v / 60, 0.03), reason: '${d.id} slides on leg $k');
+          }
+          if (d.motion == Motion.walk || d.motion == Motion.stomp) expect(stands, greaterThan(0), reason: '${d.id} floats');
+        }
       }
     }
   });
