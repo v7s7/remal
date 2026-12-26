@@ -1,5 +1,5 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, door, cards, duel, pause, friends, login, pages, train)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, door, cards, duel, team, pause, friends, login, pages, train)
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/art_data.g.dart';
 import 'package:rimal2/app/cloud.dart';
 import 'package:rimal2/app/share.dart';
+import 'package:rimal2/app/together.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/duel.dart';
@@ -26,6 +27,7 @@ import 'package:rimal2/ui/sheets.dart';
 
 import '../test/support/harness.dart';
 import '../test/support/lists.dart';
+import '../test/support/rooms.dart';
 
 const _set = String.fromEnvironment('SET', defaultValue: 'run');
 
@@ -1114,6 +1116,86 @@ void main() {
         await p.run(150, until: () => p.game.ended);
         await p.run(5);
         await look('practice');
+        await p.close();
+      });
+    }
+  }
+
+  // two friends on one road: the menu, the room, the run, a friend who is gone, the result
+  if (_set == 'team') {
+    const only = String.fromEnvironment('ONLY');
+    for (final (name, lang, size) in [('ar', 'ar', const Size(844, 390)), ('en', 'en', const Size(844, 390)), ('tab', 'ar', const Size(1024, 768)), ('up', 'ar', const Size(390, 844))]) {
+      if (only.isNotEmpty && only != name) continue;
+      testWidgets('team $name', (t) async {
+        final rooms = Rooms(delay: const Duration(milliseconds: 60)), ar = lang == 'ar';
+        Meeting.clock = () => t.binding.clock.now().microsecondsSinceEpoch / 1e6;
+        final p = await Player.open(t, bot: 0.8, size: size, dial: rooms.dial('me'), setup: (p) => p
+          ..lang = lang
+          ..name = ar ? 'عزيز' : 'Aziz'
+          ..trainer = 3
+          ..pairs['abcdefabcdef'] = 312
+          ..reach(6));
+        Future<void> look(String what) => p.shot('team_${what}_$name');
+        final home = t.state<HomeScreenState>(find.byType(HomeScreen));
+        await look('home');
+        home.show(SheetKind.duel);
+        await p.run(1.2);
+        await look('menu');
+        p.app.openTogether();
+        await p.run(1.2);
+        await look('start');
+        p.app.meet();
+        await p.run(1.2);
+        await look('room');
+        final f = BotFriend(rooms, code: p.app.meeting!.code, name: ar ? 'عبود' : 'Abood', skill: 0.8);
+        await p.run(1.2);
+        p.app.meeting!.setReady(true);
+        await p.run(0.8);
+        await look('ready');
+        f.frozen = true;
+        f.room.setReady(true);
+        await p.run(1.4);
+        await look('cards');
+        await p.run(1.4);
+        await look('chooses');
+        f.frozen = false;
+        final sim = p.app.sim!, play = p.app.meeting!.play!;
+        await p.run(60, until: () => sim.phase == Phase.running && sim.foes.where((e) => e.x < 640).length > 1 && sim.shots.length > 1);
+        await look('run1');
+        await p.run(90, until: () => sim.tick > 22000 && sim.phase == Phase.running && sim.foes.length > 3 && sim.shots.length > 3);
+        await look('run2');
+        p.screen.pause();
+        await p.run(1);
+        await look('pause');
+        p.screen.resume();
+        await p.run(1);
+        rooms.cut('friend');
+        await p.run(5);
+        await look('waits');
+        await p.run(12, until: () => play.alone);
+        await p.run(0.7);
+        await look('gone');
+        await p.run(3);
+        await look('alone');
+        rooms.mend('friend');
+        await p.run(14, until: () => !play.alone);
+        await p.run(0.8);
+        await look('back');
+        await p.run(900, until: () => sim.boss != null && sim.boss!.x < 700 && sim.phase == Phase.running || p.game.ended);
+        await look('boss');
+        await p.run(900, until: () => p.game.ended);
+        for (final (i, s) in [0.4, 0.5, 0.6].indexed) {
+          await p.run(s);
+          await look('end$i');
+        }
+        await p.run(4);
+        await look('result');
+        debugPrint('$name ${sim.metres} m, ${[for (final f in sim.fighters) f.kills]}');
+        f.close();
+        await p.run(0.7);
+        await look('left');
+        p.app.closeResults();
+        await p.run(0.5);
         await p.close();
       });
     }

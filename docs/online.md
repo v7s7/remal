@@ -207,3 +207,54 @@ Why 3 tries: computer players (skill 0.8 against 0.6) played a week 6,000 times.
 30 tries a day and the better one 3, the better one won 0% of the weeks by metres and 8% by duel points. With
 3 tries for both and the best 5 days of 7, he won 64% by metres and 84% by points. Missing two days costs
 almost nothing (85% with all seven days).
+
+## 6. Two friends on one road, live (built 26 December 2026, the server is not online)
+
+The owner wanted a team: "one goes in with another one, and both play together", smooth and without lag when they shoot.
+The button stays hidden in every build without the address of the rooms (`ROOMS`, `roomsAddress` in
+`lib/app/together.dart`).
+
+**How it plays.** Both walk the same endless road, the friend 46 units behind. The same weapon at the same level for
+both (`teamKits`), each with his own hero and outfit. A room has a code of six letters; the invite is a link with it
+(`#t=CODE`). No strangers, no chat. Both choose their power at the same moment while the run waits, 6 seconds at most
+(`teamChoose`), then the first card counts. Kills are counted for each, the way for both. When an enemy gets through,
+the run is over for both. No gold, no medals, nothing for the lists: only "best together", kept on the phone for the
+last 30 friends.
+
+**Why nobody sees lag.** Only what the two hands do goes over the line: the aim of every shot and the chosen powers, never
+a place of an enemy. Each phone plays the whole run itself (`lib/core/team.dart`):
+
+- `sure` is the run as far as the hands of both are known, `now` is the one on the screen. His own shot leaves at once.
+- What the friend shot a moment ago arrives late. Then `now` starts again from `sure` and plays the last moments once more,
+  in the same picture (`Sim.take`). An enemy slides to his new place, a hit that nobody saw is drawn late, and
+  somebody who fell too early stands up again, which is rare (the table).
+- Every few seconds both compare a number of the whole run (`Sim.print`). If it differs, the game says so.
+
+| One way, phone to phone | Kills taken back of about 3000 | Same run on both phones |
+|---|---|---|
+| 30 ms | 0 | 8 of 8 |
+| 60 to 200 ms | 2 | 24 of 24 |
+| 300 ms | 18 | 8 of 8 |
+
+**When a line breaks.** After 10 seconds the other one goes on alone (60 when the friend pressed pause, or when his phone
+still talks but his game stands still); from then on
+nobody waits for the friend, and the enemies have the health for one. The friend comes back by playing the
+missed part of the run in fast motion from the words of the other one. An app that was closed completely cannot come back
+into its place: the key to it is only in the memory. Every word says how much was sent before it, so a lost one is noticed
+and said again.
+
+**The enemies** have 2.3 times the health (`teamHp`). Two bots then come about 1350 m, one alone comes about 1000.
+
+**What it costs: nothing, up to a point.** A phone says about 5.4 words a second. Cloudflare counts 20 incoming words of a
+socket as one request, and outgoing ones not at all, so a run of ten minutes is about 325 of the 100,000 free requests a
+day: about 300 runs a day. If a room counts as awake the whole time (75 GB-s of 13,000), it is about 170. At the
+limit the rooms answer with an error until midnight UTC and the game says "Connecting". Durable Objects have a limit of
+their own, so the lists go on; only entering a room counts for both. Before a big number of players the owner decides about the
+paid plan.
+
+Tried on 26 December 2026 with two real pages of the game and the Worker in Cloudflare's own program on this computer: 120 and
+300 ms from one to the other, the same run on both to the end, 60 pictures a second.
+
+**Before it goes online:** the owner's yes for the deploy, one line about the rooms on the privacy page (name, hero and
+picture go to the friend, nothing is kept longer than about three hours), then `server/rooms/measure.mjs` from Bahrain, then a
+build with `ROOMS`. Two real phones on two networks have not been tried yet.

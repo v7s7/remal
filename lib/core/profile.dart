@@ -108,6 +108,19 @@ class Profile {
   /// The steps of his falcon, his net and his dog, by the hero they belong to.
   final List<int> trained = List.filled(heroes.length, 0);
 
+  /// How far he and a friend came together, by the number of the friend. The last [_pairs] of them.
+  final Map<String, int> pairs = {};
+  static const _pairs = 30;
+
+  void walkedWith(String id, int metres) {
+    // whoever he walked with last stands at the end
+    final most = math.max(metres, pairs.remove(id) ?? 0);
+    pairs[id] = most;
+    while (pairs.length > _pairs) {
+      pairs.remove(pairs.keys.first);
+    }
+  }
+
   /// Longest way on the endless road, in metres.
   int road = 0;
 
@@ -736,6 +749,7 @@ class Profile {
     _boughtHeroes.clear();
     _boughtOutfits.clear();
     tutorialDone = false;
+    pairs.clear();
     _newMissions();
   }
 
@@ -753,6 +767,7 @@ class Profile {
         'giftStreak': giftStreak, 'giftDay': giftDay, 'rest': rest,
         'name': name, 'frame': frame, 'frames': [...frames], 'face': face, 'faces': [..._boughtFaces], 'duels': [trainer, duelsWon, duelsPlayed],
         'daily': [dailyDay, dailyBest, dailyStars],
+        if (pairs.isNotEmpty) 'pairs': pairs,
         'ladder': ladder.toJson(), 'land': [land, landDay], 'hidden': hidden,
         'week': [weekId, weekStars, weekTaken],
         'all': [allStars, allKills, allHeads, allBosses, longestStreak],
@@ -884,6 +899,11 @@ class Profile {
         ..longestStreak = streak;
     }
     p.road = j['road'] as int;
+    if (j['pairs'] case final Map all) {
+      for (final e in all.entries) {
+        if (e.value case final int m when m > 0) p.walkedWith('${e.key}', m);
+      }
+    }
     p.marksTaken = math.max(0, j['marks'] as int? ?? 0);
     p.endless = p.roadOpen && (j['endless'] as bool? ?? false);
     p._boughtArms.addAll((j['arms'] as List).cast<int>());

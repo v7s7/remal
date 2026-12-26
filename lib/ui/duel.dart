@@ -170,25 +170,41 @@ class _DuelMenuState extends State<DuelMenu> {
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s, p = app.profile, done = p.trainer >= trainers, step = math.min(p.trainer + 1, trainers), t = trainerRun(step, name: s.trainerName(step)), prize = trainerFrame(step);
+    final app = AppScope.of(context), s = app.s, p = app.profile, done = p.trainer >= trainers, step = math.min(p.trainer + 1, trainers), gap = app.canMeet ? 10.0 : 14.0, t = trainerRun(step, name: s.trainerName(step)), prize = trainerFrame(step);
     ArtScope.of(context).need(Art.fight(t.hero, t.outfit));
     return Column(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
         height: 236,
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // both on one road, live. Only where there is a server for the rooms
+          if (app.canMeet) ...[
+            Expanded(
+              child: _Choice(
+                picture: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  myAvatar(app, size: 54),
+                  const SizedBox(width: 22),
+                  Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 2) % heroes.length, outfit: 0, size: 54)),
+                ]),
+                title: s.together,
+                about: Words(s.togetherRule, size: 14.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
+                button: Chunky(height: 54, width: double.infinity, pulse: true, onTap: app.openTogether, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playTogether, size: 25))),
+              ),
+            ),
+            SizedBox(width: gap),
+          ],
           Expanded(
             child: _Choice(
               picture: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 myAvatar(app, size: 54),
-                const Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: Pic('ic_crit', width: 34, height: 34)),
+                Padding(padding: EdgeInsets.symmetric(horizontal: app.canMeet ? 12 : 20), child: const Pic('ic_crit', width: 34, height: 34)),
                 Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 1) % heroes.length, outfit: 0, size: 54)),
               ]),
               title: s.withFriend,
               about: Words(s.duelRule, size: 14.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
-              button: Chunky(height: 54, width: double.infinity, pulse: true, onTap: app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playAndSend, size: 25))),
+              button: Chunky(height: 54, width: double.infinity, colors: app.canMeet ? Look.amber : Look.red, pulse: !app.canMeet, onTap: app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playAndSend, size: 25))),
             ),
           ),
-          const SizedBox(width: 14),
+          SizedBox(width: gap),
           Expanded(
             child: _Choice(
               picture: Avatar.of(t, size: 54),
@@ -224,7 +240,7 @@ class _Choice extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(13, 8, 13, 12),
         decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(14)),
         child: Column(children: [
-          SizedBox(height: 88, child: Center(child: picture)),
+          SizedBox(height: 88, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: picture))),
           FittedBox(fit: BoxFit.scaleDown, child: Words(title, size: 23, big: true)),
           Expanded(child: Center(child: about)),
           button,

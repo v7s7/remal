@@ -8,6 +8,7 @@ import 'app/app.dart';
 import 'app/hook.dart';
 import 'app/sfx.dart';
 import 'app/store.dart';
+import 'app/together.dart' show roomsAt;
 import 'core/faces.dart';
 import 'core/profile.dart';
 import 'game/art.dart';
@@ -34,6 +35,7 @@ Future<void> main() async {
         profile: p,
         sfx: sfx,
         botSkill: double.tryParse(hook['bot'] ?? ''),
+        dial: hook['rooms'] == null ? null : roomsAt(hook['rooms']!),
         renew: open,
       );
   final app = open(profile);
@@ -85,6 +87,7 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
         if (s != null) ...Art.fight(s.loadout.hero, s.loadout.outfit),
       if (_app.sim case final s?) ...Art.world(s.era.id),
       if (_app.duel?.rival case final r?) ...Art.fight(r.run.hero, r.run.outfit),
+      if (_app.sim case final s? when s.team) for (final f in s.fighters) ...Art.fight(f.loadout.hero, f.loadout.outfit),
     };
   }
 
@@ -131,7 +134,10 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
     // only when the old screen is gone: StarDoor still draws it for a moment
     _undress?.cancel();
     _undress = Timer(const Duration(seconds: 1), () {
-      if (mounted) _art?.keepHeroes(_wanted);
+      if (!mounted) return;
+      // the friend he meets stands on the page of the room
+      final m = _app.meeting?.mate;
+      _art?.keepHeroes({..._wanted, if (m != null) ...[...Art.show(m.hero, m.outfit), ...Art.fight(m.hero, m.outfit)]});
     });
   }
 

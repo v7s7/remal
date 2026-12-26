@@ -226,7 +226,7 @@ class _FriendsSheetState extends State<FriendsSheet> {
         Padding(
           padding: const EdgeInsetsDirectional.only(end: 30),
           child: Row(children: [
-            for (final (i, t) in [s.week, s.month, s.duelTitle].indexed)
+            for (final (i, t) in [s.week, s.month, app.canMeet ? s.together : s.duelTitle].indexed)
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 7),
                 child: Semantics(

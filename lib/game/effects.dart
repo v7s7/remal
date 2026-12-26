@@ -330,6 +330,16 @@ class Effects {
     c.restore();
   }
 
+  /// A name over somebody's head: its middle is at [at].
+  void label(Canvas c, String text, Offset at, double size, Color color, double alpha) {
+    final (edge, fill) = _painter(text, size, color);
+    final to = at - Offset(edge.width / 2, edge.height / 2);
+    if (alpha < 1) c.saveLayer((to & edge.size).inflate(4), Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+    edge.paint(c, to);
+    fill.paint(c, to);
+    if (alpha < 1) c.restore();
+  }
+
   void dispose() {
     for (final (a, b) in _painters.values) {
       a.dispose();

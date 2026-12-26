@@ -5,6 +5,7 @@ import '../core/lands.dart';
 import '../core/profile.dart';
 import '../core/sim.dart' show Helper, Lesson;
 import 'online.dart';
+import 'together.dart' show NoRoom;
 
 /// All text in the game, in English and Arabic.
 class S {
@@ -593,6 +594,41 @@ class S {
   String get duel => _t('Duel a friend', 'تحدي ربعي');
   String get duelTitle => _t('1 against 1', '1 ضد 1');
   String get duelRule => _t('90 seconds. Most points win.', 'دقيقة ونصف، والأكثر نقاطًا يفوز.');
+  // two friends on one road
+  String get together => _t('Together', 'مع بعض');
+  String get togetherRule => _t('One road. You two against them all', 'طريق واحد، وأنتما ضدهم جميعًا');
+  String get playTogether => _t('Play together', 'العبوا مع بعض');
+  String get haveCode => _t('Got a code?', 'عندك رمز؟');
+  String get codeHint => _t('Code or link', 'الرمز أو الرابط');
+  String get wrongCode => _t('Six letters and numbers', 'الرمز ستة حروف وأرقام');
+  String get enterRoom => _t('Join', 'ادخل');
+  String get makeRoom => _t('With a friend', 'مع ربعك');
+  String get roomCode => _t('Room code', 'رمز الغرفة');
+  String get sendInvite => _t('Send the invite', 'أرسل الدعوة');
+  String get waitsFriend => _t('Waiting for your friend', 'بانتظار صديقك');
+  String waitsFor(String name) => _t('Waiting for ${_by(name)}', 'بانتظار $name');
+  String get ready => _t('Ready', 'جاهز');
+  String get notReady => _t('Not yet', 'لحظة');
+  String get connecting => _t('Connecting', 'جاري الاتصال');
+  String get noLine => _t('No connection. Trying again', 'انقطع الاتصال، نحاول مرة ثانية');
+  String noRoom(NoRoom why) => switch (why) {
+        NoRoom.none => _t('This room is gone. Ask for a new code.', 'هذه الغرفة ما عادت موجودة. اطلب رمزًا جديدًا.'),
+        NoRoom.full => _t('Two players are in this room already.', 'في هذه الغرفة لاعبان من قبل.'),
+        NoRoom.old => _t('You two have different versions of the game. Update it on both phones.', 'نسختا اللعبة مختلفتان. حدّثوا اللعبة في الجوالين.'),
+      };
+  String mateLeft(String name) => _t('${_by(name)} has left', 'خرج $name');
+  String mateChooses(String name) => _t('${_by(name)} is choosing', '$name يختار');
+  String matePaused(String name) => _t('${_by(name)} has paused', '$name أوقف اللعبة');
+  String mateAway(String name) => _t('${_by(name)} is offline', 'انقطع $name');
+  String get goAlone => _t('Go on alone for now', 'أكمل وحدك إلى أن يرجع');
+  String mateBack(String name) => _t('${_by(name)} is back!', 'رجع $name!');
+  String get comingBack => _t('Getting you back into the run', 'نرجعك إلى الجولة');
+  String get runsDiffer => _t('The two phones did not agree. Please start again.', 'اختلف الجوالان. ابدؤوا من جديد.');
+  String pairBest(int m) => _t('Best together: ${metres(m)}', 'أبعد مسافة معًا: ${metres(m)}');
+  String get newPairBest => _t('YOUR BEST TOGETHER!', 'أبعد مسافة معًا!');
+  String get leaveRoom => _t('Leave', 'اخرج');
+  String mateWaits(String name) => _t('${_by(name)} is waiting for you', '$name ينتظرك');
+  String roomMessage(String code) => ar ? 'رمال 2 | تعال نلعب مع بعض 🏹\nطريق واحد، وأنا وأنت ضدهم كلهم. افتح الرابط، أو اكتب الرمز $code:' : 'Rimal 2 | Come and play with me 🏹\nOne road, you and me against all of them. Open the link, or enter the code $code:';
   String get friends => _t('My friends', 'ربعي');
   String get withFriend => _t('Against a friend', 'ضد ربعك');
   String against(String name) => _t('Against ${_by(name)}', 'ضد $name');

@@ -11,6 +11,7 @@ import '../app/strings.dart';
 import '../core/balance.dart';
 import '../core/ladder.dart';
 import '../core/sim.dart';
+import '../core/team.dart' show teamChoose;
 import '../game/run_game.dart';
 import 'duel.dart';
 import 'figures.dart' show FoePic, helperPic;
@@ -20,6 +21,7 @@ import 'level_map.dart';
 import 'numbers.dart';
 import 'results.dart';
 import 'settings.dart';
+import 'together_page.dart';
 
 class RunScreen extends StatefulWidget {
   const RunScreen({super.key, required this.sim});
@@ -148,6 +150,8 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             listenable: game.tick,
             builder: (context, _) => Stack(children: [
               if (!game.ended) _Hud(game: game, onPause: pause),
+              if (game.team != null && !game.ended && !game.held)
+                Positioned(key: const ValueKey('news'), left: 0, right: 0, top: stage.size.height * 0.36, child: IgnorePointer(child: Center(child: TeamNews(game)))),
               if (sim.phase == Phase.countdown && !game.held) _Countdown(sim.countdown.ceil()),
               if (game.lesson && !game.held)
                 Positioned(key: const ValueKey('lesson'), left: 0, right: 0, top: stage.safe.top + 84, child: IgnorePointer(child: PopIn(child: InkWords(app.s.tutorial, size: 29)))),
@@ -155,13 +159,13 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               Positioned(key: const ValueKey('banner'), left: 0, right: 0, top: stage.size.height * 0.24, child: IgnorePointer(child: _BannerView(game))),
               Positioned.fill(
                 key: const ValueKey('cards'),
-                child: Shown(sim.phase == Phase.choosing && !game.held ? _Cards(key: ValueKey(sim.level * 100 + sim.powers.values.fold<int>(0, (a, b) => a + b)), game: game) : null),
+                child: Shown(sim.phase == Phase.choosing && !game.held && (game.team?.choosing ?? true) ? _Cards(key: ValueKey(sim.level * 100 + sim.powers.values.fold<int>(0, (a, b) => a + b)), game: game) : null),
               ),
             ]),
           ),
         ),
       Shown(game.held ? _PausePanel(game: game, onResume: resume) : null),
-      if (_result case final r?) r.duel?.day != null ? DayResult(result: r) : (r.duel != null ? DuelResult(result: r) : Results(result: r)),
+      if (_result case final r?) r.sim.team ? TeamResult(result: r) : r.duel?.day != null ? DayResult(result: r) : (r.duel != null ? DuelResult(result: r) : Results(result: r)),
     ]));
   }
 }
@@ -191,7 +195,7 @@ class _Hud extends StatelessWidget {
           const SizedBox(width: 10),
           IgnorePointer(
             child: SizedBox(
-              width: sim.duel ? 104 : 160,
+              width: sim.duel || sim.team ? 104 : 160,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 FittedBox(fit: BoxFit.scaleDown, child: InkWords(day != null ? (day.attempt > 0 ? s.tryOf(day.attempt, ladderTries) : s.practice) : (level == null ? s.eraName(sim.era.id) : s.levelName(level.index, hard: sim.hard)), size: 20)),
                 const SizedBox(height: 3),
@@ -209,8 +213,8 @@ class _Hud extends StatelessWidget {
           ),
         ]),
       ),
-      if (sim.duel)
-        Positioned(left: safe.left, right: safe.right, top: top + 3, child: IgnorePointer(child: Center(child: DuelBar(game))))
+      if (sim.duel || sim.team)
+        Positioned(left: safe.left, right: safe.right, top: top + 3, child: IgnorePointer(child: Center(child: sim.team ? TeamBar(game) : DuelBar(game))))
       else
       Positioned(
         left: stage.size.width / 2 - 140 + (safe.left - safe.right) / 2,
@@ -279,15 +283,16 @@ class _Hud extends StatelessWidget {
                   if (game.stars < 3) InkWords(s.nextGoal(d.goals[game.stars]), size: 15),
                 ]),
               )
-            else if (!sim.duel)
+            else if (!sim.duel && !sim.team)
               Transform.scale(
                 scale: 1 + 0.12 * game.coinPulse,
                 child: Pill(pad: const EdgeInsets.fromLTRB(8, 3, 14, 3), child: GoldText(sim.gold.round(), size: 23)),
               ),
-            if (!sim.duel) const SizedBox(height: 5),
+            if (!sim.duel && !sim.team) const SizedBox(height: 5),
             Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < sim.secondWinds; i++) const Padding(padding: EdgeInsets.only(right: 5), child: Pic('ic_wind', width: 28, height: 28)),
-              Pill(
+              // with a friend the numbers of both stand in the middle
+              if (!sim.team) Pill(
                 pad: const EdgeInsets.fromLTRB(8, 1, 12, 1),
                 child: Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
                   Pic(level == null ? 'ic_marksman' : 'ic_crit', width: 21, height: 21),
@@ -553,7 +558,8 @@ class _CardsState extends State<_Cards> {
     app.buzz(1);
     setState(() => _picked = p);
     _go = Timer(const Duration(milliseconds: 220), () {
-      widget.game.sim.choose(p);
+      final t = widget.game.team;
+      t == null ? widget.game.sim.choose(p) : t.choose(p);
       app.saveRun();
     });
   }
@@ -581,6 +587,8 @@ class _CardsState extends State<_Cards> {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           PopIn(child: InkWords(_level == 1 ? s.chooseTitle : s.levelUp(_level), size: 38, gradient: const [Color(0xFFFFF7C2), Color(0xFFF5B93A)])),
           if (_level > 1 && !_anyCombo) InkWords(s.chooseTitle, size: 20),
+          // with a friend the run waits for both, but not for ever
+          if (widget.game.team?.chooseLeft case final left?) Padding(padding: const EdgeInsets.only(top: 6), child: SizedBox(width: 220, child: InkBar(value: left / teamChoose, height: 11, colors: Look.amber))),
           SizedBox(height: h * (_anyCombo ? 0.015 : 0.035)),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (final (i, (p, _)) in _offer.indexed)
@@ -910,6 +918,7 @@ class _PausePanel extends StatelessWidget {
                   GoalLine(s.goalNear(level.near), on: near, gone: !near),
                   const SizedBox(height: 9),
                 ],
+                if (game.team case final t?) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.mateWaits(mateName(s, t.mate)), size: 15.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 2)),
                 if (counted) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.tryCounts(d.attempt, ladderTries), size: 14.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 3)),
                 const SwitchList(),
               ]),
@@ -924,10 +933,10 @@ class _PausePanel extends StatelessWidget {
                   onTap: onResume,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [const SignIcon(Sign.play, size: 24), const SizedBox(width: 10), InkWords(s.resume, size: 28)]),
                 ),
+                if (!sim.team) const SizedBox(height: 10),
+                if (!sim.team) Chunky(height: 48, width: double.infinity, colors: Look.amber, onTap: app.restartRun, child: InkWords(counted && app.profile.ladder.triesLeft(d.day!) == 0 ? s.practice : s.restart, size: 21)),
                 const SizedBox(height: 10),
-                Chunky(height: 48, width: double.infinity, colors: Look.amber, onTap: app.restartRun, child: InkWords(counted && app.profile.ladder.triesLeft(d.day!) == 0 ? s.practice : s.restart, size: 21)),
-                const SizedBox(height: 10),
-                Chunky(height: 48, width: double.infinity, colors: Look.teal, onTap: app.leaveRun, child: InkWords(s.home, size: 21)),
+                Chunky(height: 48, width: double.infinity, colors: Look.teal, onTap: app.leaveRun, child: InkWords(sim.team ? s.leaveRoom : s.home, size: 21)),
               ]),
             ),
           ]),

@@ -13,6 +13,7 @@ import '../core/ladder.dart';
 import '../core/levels.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
+import '../core/team.dart';
 import 'cloud.dart';
 import 'online.dart';
 import 'sfx.dart';
@@ -20,6 +21,7 @@ import 'share.dart';
 import 'sign_in.dart';
 import 'store.dart';
 import 'strings.dart';
+import 'together.dart';
 
 /// What the results screen shows.
 class RunResult {
@@ -85,7 +87,7 @@ class Duel {
 
 /// The one object that knows the player's progress and which screen is open.
 class App extends ChangeNotifier {
-  App({required this.store, required this.profile, required this.sfx, DateTime Function()? clock, this.botSkill, this.share = sharePicture, this.renew, Online Function(App)? online, Cloud Function(App)? cloud}) : _clock = clock ?? DateTime.now {
+  App({required this.store, required this.profile, required this.sfx, DateTime Function()? clock, this.botSkill, this.share = sharePicture, this.dial, this.renew, Online Function(App)? online, Cloud Function(App)? cloud}) : _clock = clock ?? DateTime.now {
     this.online = online != null ? online(this) : (apiAddress.isEmpty ? null : Online(profile: profile, store: store, today: () => today));
     this.online?.addListener(notifyListeners);
     sfx.enabled = profile.sound;
@@ -135,6 +137,16 @@ class App extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The way to the rooms where friends meet. Tests put their own here.
+  final Dial? dial;
+
+  /// Whether he can walk with a friend: there is a server for the rooms.
+  bool get canMeet => roomsAddress.isNotEmpty || dial != null;
+
+  /// The page where two friends meet is open, and the room he is in.
+  bool together = false;
+  Meeting? meeting;
+
   /// A group that he is asked to join, from a link.
   String? groupInvite;
 
@@ -178,6 +190,7 @@ class App extends ChangeNotifier {
   /// The app is back, perhaps on another day. A run that is open goes on and
   /// is counted when it ends.
   void wake() {
+    meeting?.wake();
     if (sim != null) return;
     _newDay();
     online?.sync();
@@ -246,6 +259,12 @@ class App extends ChangeNotifier {
   /// Takes a link, a code or a whole message. False when there is no duel and
   /// no group in it.
   bool openInvite(String text) {
+    final room = canMeet ? roomIn(text) : null;
+    if (room != null) {
+      // never out of a run that he plays with somebody
+      if (room != meeting?.code && sim?.team != true) meet(room);
+      return true;
+    }
     final code = online == null ? null : groupIn(text);
     if (code != null) {
       groupInvite = code;
@@ -354,6 +373,61 @@ class App extends ChangeNotifier {
     return '${rival != null && d.step == 0 && d.lead > 0 ? s.duelReply(d.mine, d.theirs) : s.duelMessage(d.mine)}\n$link';
   }
 
+  // ---- with a friend ----
+
+  void openTogether() {
+    together = true;
+    notifyListeners();
+  }
+
+  /// Makes a room, or goes into the one with this [code].
+  void meet([String? code]) {
+    _leaveRoom();
+    final p = profile, hero = p.hero;
+    together = true;
+    meeting = Meeting(
+      me: Mate(id: online?.me ?? '', name: p.name, hero: hero, outfit: p.outfits[hero], frame: p.frame, face: p.face, aimLine: p.aimLine),
+      code: code,
+      dial: dial,
+      begin: _walkTogether,
+      bestWith: (m) => p.pairs[m.id] ?? 0,
+    )..addListener(notifyListeners);
+    notifyListeners();
+  }
+
+  void _leaveRoom() {
+    meeting
+      ?..removeListener(notifyListeners)
+      ..leave();
+    meeting = null;
+  }
+
+  /// Closes the page, and leaves the room.
+  void closeTogether() {
+    _leaveRoom();
+    together = false;
+    if (sim?.team ?? false) sim = null;
+    notifyListeners();
+  }
+
+  void _walkTogether(TeamPlay p) {
+    _done = [];
+    duel = null;
+    sim = p.now;
+    notifyListeners();
+  }
+
+  /// No gold and no medals: only how far the two of them came.
+  RunResult _endTogether(Sim s) {
+    final id = meeting?.mate?.id ?? '', before = s.loadout.bestRoad;
+    if (id.isNotEmpty) profile.walkedWith(id, s.metres);
+    store.saveProfile(profile);
+    return RunResult(s, bonus: 0, missions: [..._done], newBest: before > 0 && s.metres > before, bestBefore: before.toDouble());
+  }
+
+  /// The words that go with the link to his room.
+  String get roomText => '${s.roomMessage(meeting!.code!)}\n${roomLink(meeting!.code!)}';
+
   /// Straight into a level, from the results.
   void playLevel(int i, {bool hard = false}) {
     profile.chooseLevel(i, hard: hard);
@@ -376,13 +450,14 @@ class App extends ChangeNotifier {
   void saveRun() {
     final s = sim;
     if (s == null || s.phase == Phase.won || s.phase == Phase.lost) return;
-    // a duel has no second half: both played it in one go
-    if (!s.duel) store.saveRun(s);
+    // a duel has no second half: both played it in one go. And a run with a friend is live
+    if (!s.duel && !s.team) store.saveRun(s);
     store.saveProfile(profile);
   }
 
   void leaveRun() {
     final s = sim!;
+    if (s.team) return closeTogether();
     saveRun();
     if (!s.duel) saved = Sim.fromJson(s.toJson(), s.loadout);
     sim = null;
@@ -407,6 +482,7 @@ class App extends ChangeNotifier {
   RunResult finishRunAfter(VoidCallback first) {
     first();
     if (sim!.duel) return _endDuel(sim!);
+    if (sim!.team) return _endTogether(sim!);
     final s = sim!, day = s.daily, stars = day == null ? 0 : profile.starsOn(day);
     final before = day != null ? profile.bestOn(day).toDouble() : (s.endless ? profile.road.toDouble() : (s.stage == null ? profile.best[s.era.id] : 0.0)), now = s.endless ? s.metres.toDouble() : s.distance;
     if (s.stage != null && s.phase == Phase.won) countMission(MissionKind.levels, 1);
@@ -450,6 +526,12 @@ class App extends ChangeNotifier {
   /// The same kind of run once more, from the results.
   void again() {
     final s = sim!;
+    if (s.team) {
+      // back to the room, and he is ready there
+      sim = null;
+      meeting?.setReady(true);
+      return notifyListeners();
+    }
     if (s.duel) return _duelAgain();
     if (s.stage != null) return playLevel(s.stage!.index, hard: s.hard);
     // he may have looked at another world before he went on with this road
@@ -458,6 +540,7 @@ class App extends ChangeNotifier {
   }
 
   void closeResults() {
+    if (sim?.team ?? false) return closeTogether();
     sim = null;
     duel = null;
     notifyListeners();

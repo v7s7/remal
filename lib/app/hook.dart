@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -16,7 +17,8 @@ import 'app.dart';
 /// `screen` can also be a page or a sheet (`SheetKind`: `daily`, `missions`, `gift`,
 /// `settings`, `duel`, `profile`, `shop`, `leaders`, `land`, `account`), `today`, which starts the daily challenge, or `fight`, a duel
 /// against `trainer=3`. `name`, `frame`, `face` and
-/// `trainers` set his profile. A page with any of these keeps
+/// `trainers` set his profile. `rooms=ws://localhost:8790` is another server for the rooms, `room=new` makes a room there and
+/// `room=K7PQ2M` goes into one; then he is always ready, and the console tells the code and how every run ended. A page with any of these keeps
 /// its own save, so a test never touches real progress.
 const hookOn = bool.fromEnvironment('HOOK');
 
@@ -65,5 +67,26 @@ void applyHook(App app) {
   if (face != null) p.grant(face: face);
   if (h['screen'] == 'today') app.newDaily();
   if (h['screen'] == 'fight') app.playDuel(step: number('trainer') ?? 1);
+  if (h['room'] case final room?) _meet(app, room);
   if (h['screen'] == 'run') app.newRun(seed: number('seed') ?? 1);
+}
+
+/// Two pages meet and walk without a hand on them.
+void _meet(App app, String room) {
+  app.meet(room == 'new' ? null : room);
+  String? told;
+  void tell(String what) => what == told ? null : debugPrint('rooms: ${told = what}');
+  Timer.periodic(const Duration(milliseconds: 500), (t) {
+    final m = app.meeting, p = m?.play;
+    if (m == null) return t.cancel();
+    if (m.trouble != null) return tell('${m.trouble}');
+    if (m.mate != null && m.there && !m.ready && app.sim == null) m.setReady(true);
+    if (p == null) return tell('code ${m.code}');
+    if (p.ended && app.sim != null) tell('end ${p.seed} print ${p.sure.print} ${p.sure.metres} m kills ${[for (final f in p.sure.fighters) f.kills]} broken ${p.broken} returns ${p.returns} again ${p.again} gaps ${[for (final h in p.hands) h.gaps.length]}');
+  });
+  Timer.periodic(const Duration(seconds: 5), (t) {
+    final p = app.meeting?.play;
+    if (app.meeting == null) return t.cancel();
+    if (p != null && !p.ended) debugPrint('rooms: at ${p.now.tick} sure ${p.sure.tick} ${p.now.metres} m linked ${app.meeting!.linked} quiet ${p.quiet.toStringAsFixed(1)} delay ${p.delay.toStringAsFixed(2)} alone ${p.alone} outside ${p.outside}');
+  });
 }
