@@ -33,8 +33,8 @@ installing anything. That needs no server, so a thousand duels cost the same as 
 - A lost run says how close it was, only when it is true.
 - Frames for the profile: earned (trainers, days in a row), never by chance. The three cloth frames are
   the owner's own pictures (`art/raw/frames`).
-- Pictures inside the frame: ten for gold, six for a deed (`lib/core/faces.dart`). Friends see them once the new server
-  code is online; until then they see the head of the hero (`server/README.md`, "Before the next deploy").
+- Pictures inside the frame: ten for gold, six for a deed (`lib/core/faces.dart`). The server hands them to
+  friends since 26 December 2026. In builds before 12 friends still see the head of the hero.
 - The daily result as a few plain signs for WhatsApp, which do not give anything away.
 
 ## 3. Ramadan (expected about 8 February 2027)
