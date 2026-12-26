@@ -7,6 +7,19 @@ owner and never written here: this repo is public.
 
 **Arabic**
 
+رمال 2 لعبة رماية بإصبع واحد. تمشي مع رامٍ في الصحراء، وتحرّك إصبعك لتصوّب. فيها 70 مرحلة في سبعة
+عوالم، وعتاد تجمعه وتطوّره، وطريق بلا نهاية، وتحدٍّ يومي. تعمل بدون إنترنت، ولا إعلانات فيها ولا شراء.
+
+**English**
+
+Rimal 2 is a one-finger archery game. You walk through the desert with an archer and slide your
+finger to aim. It has 70 levels in seven worlds, gear to collect and improve, an endless road and a
+daily challenge. It works offline and has no ads and no purchases.
+
+## What to Test
+
+**Arabic**
+
 - جديد: «مع بعض». من زر «ربعي» في الشاشة الرئيسية ادعُ صديقك، وامشوا على طريق واحد في نفس اللحظة. هل كانت اللعبة سلسة عندكما؟
 - أثناء اللعب مع ربعك: زر الكلام على اليسار فيه «كفو!» و«يلا!» و«انتبه!» و«الراس!». وإذا أصبتما العدو نفسه معًا، تكون الضربة أقوى.
 - إصابة الرأس صار لها شكل وصوت جديدان. هل تحس بها؟
@@ -42,7 +55,9 @@ owner and never written here: this repo is public.
 - Notes: The game needs no sign-in, has no ads and no purchases, and works offline. Progress is saved on
   the phone. The lists are optional: only when a player makes or joins a group of friends, or chooses a country for the
   lists by country ("Leaders" on the home screen), does the game send his chosen nickname, his character and his scores to our own
-  small server. Names go through a word filter, and any name can be reported in the game; three reports hide it. There is no chat. Signing in with Apple or
+  small server. Names go through a word filter, and any name can be reported in the game; three reports hide it. There is no chat. "Together" lets two friends
+  who share a room code walk one road at the same time over a second small server of ours: the friend sees the nickname and the character, and the
+  only messages are four fixed words. To try it, open "My friends" on the home screen on two devices; one makes the room, the other types its code. Signing in with Apple or
   Google is optional too (tap the picture on the home screen, then "Save my progress"): it only keeps a copy of his progress,
   and we store no email and no real name. "Delete my account and data" on the same page removes all of it from our
   server. No contacts, location or tracking. Level 1 starts with the Play button.
