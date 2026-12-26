@@ -52,7 +52,8 @@ class _Body {
   int knocks = 0;
 
   /// Seconds he lies there before the sand covers him, and how long that takes.
-  double get lies => fall.time + (def.isBoss ? 6 : 1.7);
+  /// A camel sinks soon: its rider has jumped off and is on the painting still.
+  double get lies => fall.time + (def.isBoss ? 6 : (def.id == 'rider' ? 0.1 : 1.7));
   static const sinks = 0.9;
 
   /// The last hit still carries him on for a moment.
@@ -1436,7 +1437,8 @@ class RunGame extends Game {
   }
 
   void _flag(Canvas c, int metres, {required bool goal}) {
-    final x = heroX + metres * unitsPerMetre - sim.scroll, px = sx(x);
+    // it stands on the sand, comes with it, and is beside him at its metre
+    final x = heroX + (metres * unitsPerMetre - sim.scroll) * (sim.loadout.fair ? 1 : groundPace), px = sx(x);
     if (px < -70 || px > w + 70) return;
     const ink = Color(0xFF3A1D0E);
     final wave = math.sin(_t * 3.1 + metres), flap = math.sin(_t * 6.3 + metres * 0.7);

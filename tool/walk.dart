@@ -6,7 +6,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal2/core/art_data.g.dart';
@@ -300,7 +300,7 @@ void main() {
           } else if (_set == 'bones') {
             body.draw(c, 0, 0, bend: 0);
             for (var i = 0; i < rig.legs.length; i++) {
-              final p = Paint()..strokeWidth = 1.2..color = [Colors.blue, Colors.red, Colors.cyan, Colors.purple, Colors.green][i];
+              final p = Paint()..strokeWidth = 1.2..color = const [Color(0xFF2196F3), Color(0xFFF44336), Color(0xFF00BCD4), Color(0xFF9C27B0), Color(0xFF4CAF50)][i];
               Offset o((double, double) a) => Offset(a.$1, a.$2);
               c.drawLine(o(rig.hips[i]), o(rig.knees[i]), p);
               c.drawLine(o(rig.knees[i]), o(rig.ankles[i]), p);
