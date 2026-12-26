@@ -361,17 +361,28 @@ async function armour() {
 
 // ---------- pictures for the profile ----------
 // three sheets of squares: animals and the four others from ChatGPT, people from Gemini
+// every head has the same size in its circle. [view]: the middle and the side of the square to cut, in parts of the
+// tile; past the edge the rays of the background go on
 async function faces() {
   const sheets = {
-    animals: [3, ['falcon', 'saluki', 'camel', 'oryx', 'wolf', 'leopard']],
-    others: [2, ['fennec', 'horse', 'golem', 'lion']],
-    people: [3, ['captain', 'diver', 'smith', 'nightwalker', 'incense', 'sentinel']],
+    animals: [3, { falcon: [0.49, 0.5, 1], saluki: [0.52, 0.47, 1.06], camel: [0.46, 0.455, 1.09], oryx: [0.42, 0.5, 1], wolf: [0.45, 0.45, 1.1], leopard: [0.455, 0.455, 1.09] }],
+    others: [2, { fennec: [0.49, 0.45, 1.12], horse: [0.44, 0.45, 1.12], golem: [0.46, 0.38, 0.92], lion: [0.46, 0.52, 1.04] }],
+    people: [3, { captain: [0.52, 0.5, 1], diver: [0.5, 0.5, 1], smith: [0.52, 0.45, 0.9], nightwalker: [0.52, 0.49, 1], incense: [0.52, 0.49, 0.98], sentinel: [0.52, 0.49, 0.94] }],
+    bishts: [3, { bisht: [0.5, 0.48, 1], royal: [0.5, 0.48, 1], coffee: [0.53, 0.48, 1], dune: [0.5, 0.49, 1], astronaut: [0.49, 0.49, 1.02], racer: [0.53, 0.49, 1] }],
+    riders: [3, { gamer: [0.5, 0.47, 1], fan: [0.51, 0.48, 1], driver: [0.5, 0.47, 1], hawker: [0.47, 0.49, 1.02], goldguard: [0.51, 0.48, 1], stallion: [0.6, 0.5, 0.85] }],
   };
   for (const [sheet, [cols, names]] of Object.entries(sheets)) {
-    const file = RAW + `avatars/${sheet}.webp`, { width, height } = await sharp(file).metadata(), w = width / cols, h = height / (names.length / cols), side = Math.round(Math.min(w, h) * 0.97);
-    for (const [i, name] of names.entries()) {
-      const left = Math.round((i % cols + 0.5) * w - side / 2), top = Math.round((Math.floor(i / cols) + 0.5) * h - side / 2);
-      await sharp(file).extract({ left, top, width: side, height: side }).resize(256, 256, { kernel: 'lanczos3' }).webp({ quality: 88, effort: 6 }).toFile(OUT + `av_${name}.webp`);
+    const list = Object.entries(names), { data: d, info: { width, height } } = await sharp(RAW + `avatars/${sheet}.webp`).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const w = width / cols, h = height / (list.length / cols), S = 768, rim = 0.012;
+    for (const [i, [name, [cx, cy, side]]] of list.entries()) {
+      const out = Buffer.alloc(S * S * 3), ox = (i % cols) * w, oy = Math.floor(i / cols) * h;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        let u = cx + ((x + 0.5) / S - 0.5) * side - 0.5, v = cy + ((y + 0.5) / S - 0.5) * side - 0.5;
+        const over = Math.max(Math.abs(u), Math.abs(v)) / (0.5 - rim); if (over > 1) { u /= over; v /= over; }
+        const px = ox + (u + 0.5) * w - 0.5, py = oy + (v + 0.5) * h - 0.5, x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0, a = (y0 * width + x0) * 3;
+        for (let k = 0; k < 3; k++) out[(y * S + x) * 3 + k] = (d[a + k] * (1 - fx) + d[a + 3 + k] * fx) * (1 - fy) + (d[a + width * 3 + k] * (1 - fx) + d[a + width * 3 + 3 + k] * fx) * fy;
+      }
+      await sharp(out, { raw: { width: S, height: S, channels: 3 } }).resize(256, 256, { kernel: 'lanczos3' }).webp({ quality: 88, effort: 6 }).toFile(OUT + `av_${name}.webp`);
     }
   }
 }
@@ -381,6 +392,9 @@ async function faces() {
 // owner's frames that go around it
 async function profiles() {
   const view = 33, side = 168; // game units and picture pixels
+  // alone, without the heroes, it takes their size from the last whole build
+  const last = fs.readFileSync(path.join(ROOT, 'lib', 'core', 'art_data.g.dart'), 'utf8');
+  for (const name of HEROES) heroTall[name] ??= +last.match(new RegExp(`'${name}_bow': \\(([^)]*)\\)`))[1].split(',')[3];
   for (const name of HEROES) {
     for (let o = 0; o < 3; o++) {
       const file = OUT + `h_${name}_${o}_bow.webp`, { data: d, info: { width: w, height: h } } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -445,7 +459,7 @@ async function backgrounds() {
 
 (async () => {
   const only = process.argv[2]?.split(','); // rebuilds the pictures of some heroes only, or one group such as 'faces'
-  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, hound, slinger, armour }[n]()))); return; }
+  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, profiles, hound, slinger, armour }[n]()))); return; }
   // old pictures that nothing makes any more must not stay in the app
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.webp') && f !== 'logo.webp') fs.unlinkSync(OUT + f);
   await Promise.all([...HEROES.map(hero), weapons(), enemies(), pieces(), backgrounds(), faces()]);

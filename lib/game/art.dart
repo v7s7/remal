@@ -67,7 +67,7 @@ class Art extends ChangeNotifier {
 
   /// Everything a hero needs in a run.
   static List<String> fight(int hero, int outfit) => [
-        for (final p in const ['low1', 'draw1', 'draw2', 'draw3', 'draw4', 'musket1', 'musket2', 'musket3', 'win', 'hit', 'fall', 'down']) heroPic(hero, outfit, p),
+        for (final p in const ['low1', 'draw1', 'draw3', 'draw4', 'musket1', 'musket2', 'win', 'hit', 'fall', 'down']) heroPic(hero, outfit, p),
       ];
 
   static List<String> get allHeroes => [

@@ -3,7 +3,7 @@ import '../core/faces.dart';
 import '../core/gear.dart';
 import '../core/lands.dart';
 import '../core/profile.dart';
-import '../core/sim.dart' show Helper;
+import '../core/sim.dart' show Helper, Lesson;
 import 'online.dart';
 
 /// All text in the game, in English and Arabic.
@@ -171,7 +171,7 @@ class S {
         _t('His net holds the near enemies every ${netEvery.round()} seconds, and he earns +15% gold', 'شبكته تمسك الأعداء القريبين كل ${netEvery.round()} ثوانٍ، ويكسب +15% ذهبًا'),
         _t('Starts with one Second Wind, but shoots 8% slower', 'يبدأ بنَفَس ثانٍ، لكن رميه أبطأ بنسبة 8%'),
         _t('His headshots do +0.6× damage', 'إصابته للرأس أقوى بمقدار 0.6×'),
-        _t('His Saluki walks beside him and holds an enemy every ${houndEvery.round()} seconds', 'كلبه السلوقي يمشي معه ويمسك عدوًّا كل ${houndEvery.round()} ثوانٍ'),
+        _t('His Saluki guards him and throws back whoever comes too close', 'كلبه السلوقي يحرسه، ويرمي للخلف كل من يقترب منه'),
         _t('His first hit on every enemy is 1.8× as strong', 'أول إصابة له لكل عدو أقوى 1.8×'),
       ][i];
 
@@ -188,11 +188,52 @@ class S {
         Helper.hound => _t('Train the dog', 'درّب السلوقي'),
       };
   String get trainNow => _t('Train', 'درّب');
-  String helpHit(Helper h) => h == Helper.falcon ? _t('Strike', 'قوة الانقضاض') : _t('Bite', 'قوة العضّة');
-  String helpHold(Helper h) => h == Helper.net ? _t('Holds for', 'تمسك العدو') : _t('Holds for', 'يمسك العدو');
-  String helpEvery(Helper h) => h == Helper.net ? _t('Thrown every', 'يرميها كل') : _t('Hunts every', 'يهجم كل');
-  String get helpHunts => _t('Enemies in one hunt', 'أعداء في كل هجمة');
-  String seconds(double v) => _t('${v.toStringAsFixed(1)} s', '${v.toStringAsFixed(1)} ث');
+  /// What each of them does without any training.
+  String helperJob(Helper h) => switch (h) {
+        Helper.falcon => _t('Comes down from the sky and strikes, birds first', 'ينقضّ من السماء، ويبدأ بالطيور'),
+        Helper.net => _t('Holds the closest enemies where they stand', 'تمسك أقرب الأعداء في مكانهم'),
+        Helper.hound => _t('Guards him and throws back whoever comes too close', 'يحرسه، ويرمي للخلف كل من يقترب منه'),
+      };
+
+  static String _secs(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+
+  /// What one step of the training teaches.
+  String lessonName(Lesson l) => switch (l) {
+        Lesson.again => _t('Two in one', 'ضربتان'),
+        Lesson.shield => _t('Shield breaker', 'كاسر الدروع'),
+        Lesson.talons => _t('Steel talons', 'مخالب فولاذية'),
+        Lesson.sooner => _t('Quick return', 'عودة أسرع'),
+        Lesson.wings => _t('Wing beat', 'ضربة الجناح'),
+        Lesson.birds => _t('Bird catcher', 'صيّاد الطيور'),
+        Lesson.ready => _t('Quick hands', 'رمية أسرع'),
+        Lesson.drag => _t('Pull back', 'السحب للخلف'),
+        Lesson.longer => _t('Tight knots', 'عُقَد محكمة'),
+        Lesson.trap => _t('Net on the sand', 'فخ على الرمل'),
+        Lesson.bark => _t('Bark', 'النباح'),
+        Lesson.fetch => _t('Treasure nose', 'جالب الكنوز'),
+        Lesson.rest => _t('Tireless', 'لا يتعب'),
+        Lesson.stones => _t('Stone catcher', 'صائد الأحجار'),
+        Lesson.rescue => _t('Rescuer', 'المنقذ'),
+      };
+
+  String lessonText(Lesson l) => switch (l) {
+        Lesson.again => _t('When its enemy falls, it strikes one more', 'إذا أسقط عدوًّا، انقضّ على عدو آخر'),
+        Lesson.shield => _t('Its strike breaks a shield at once', 'انقضاضه يكسر الدرع فورًا'),
+        Lesson.talons => _t('Strikes ${(talonsHit * 100).round()}% harder', 'ضربته أقوى بنسبة ${(talonsHit * 100).round()}%'),
+        Lesson.sooner => _t('Comes every ${_secs(falconEvery - falconSooner)} seconds, not ${_secs(falconEvery)}', 'يأتي كل ${_secs(falconEvery - falconSooner)} ثوانٍ بدل ${_secs(falconEvery)}'),
+        Lesson.wings => _t('Hurts everybody around its enemy too', 'يؤذي كل من حول عدوّه أيضًا'),
+        Lesson.birds => _t('Pulls birds down to the ground', 'تُسقط الطيور على الأرض'),
+        Lesson.ready => _t('Ready every ${_secs(netEvery - netSooner)} seconds, not ${_secs(netEvery)}', 'جاهزة كل ${_secs(netEvery - netSooner)} ثوانٍ بدل ${_secs(netEvery)}'),
+        Lesson.drag => _t('Drags whoever it caught away from him', 'تجرّ من أمسكته بعيدًا عنه'),
+        Lesson.longer => _t('Holds ${_secs(netLonger)} second longer', 'تمسك العدو ثانية إضافية'),
+        Lesson.trap => _t('Stays on the sand and catches the next ones', 'تبقى على الرمل وتمسك من يمر عليها'),
+        Lesson.bark => _t('Its bark slows everybody near', 'نباحه يبطئ كل الأعداء القريبين'),
+        Lesson.fetch => _t('Opens chests by itself, with ${(fetchGold * 100).round()}% more gold', 'يفتح الصناديق بنفسه، وذهبها أكثر بنسبة ${(fetchGold * 100).round()}%'),
+        Lesson.rest => _t('Attacks every ${_secs(houndEvery - restLess)} seconds, not ${_secs(houndEvery)}', 'يهجم كل ${_secs(houndEvery - restLess)} ثوانٍ بدل ${_secs(houndEvery)}'),
+        Lesson.stones => _t('Jumps and catches stones thrown at him', 'يقفز ويلتقط الأحجار قبل أن تصيبه'),
+        Lesson.rescue => _t('Saves him once in every run', 'ينقذه مرة واحدة في كل جولة'),
+      };
+  String get dogSaved => _t('YOUR DOG SAVED YOU!', 'كلبك أنقذك!');
   String get fullyTrained => _t('Fully trained', 'وصل أقصى تدريب');
   String get trainNotThere => _t('Does not count in duels and the Daily Challenge: there everybody is equal', 'لا يُحسب في المبارزات وتحدي اليوم: هناك الكل سواء');
 
@@ -404,12 +445,12 @@ class S {
   String levelUp(int l) => _t('Power level $l', 'مستوى القوة $l');
 
   String get myPowers => _t('Your powers', 'قواك في هذه الجولة');
-  static final _claw = '${(clawHit * 100).round()}%', _hold = '${(clawHold * 100).round()}%', _call = '${((1 / callShare - 1) * 100).round()}%';
+  static final _claw = '${(clawHit * 100).round()}%', _leap = '${(leapHit * 100).round()}%', _far = '${(leapThrow * 100).round()}%', _call = '${((1 / callShare - 1) * 100).round()}%';
 
   /// [h] is what the hero has with him: a falcon, a net or a dog.
   String powerName(Power p, [Helper? h]) => switch (p) {
-        Power.claw => switch (h) { Helper.net => _t('Strong Net', 'شبكة متينة'), Helper.hound => _t('Strong Bite', 'عضّة قوية'), _ => _t('Sharp Talons', 'مخالب حادّة') },
-        Power.call => switch (h) { Helper.net => _t('Quick Net', 'شبكة سريعة'), Helper.hound => _t('Quick Saluki', 'سلوقي سريع'), _ => _t('Quick Falcon', 'صقر سريع') },
+        Power.claw => switch (h) { Helper.net => _t('Thorny Net', 'شبكة شائكة'), Helper.hound => _t('Big Leap', 'وثبة قوية'), _ => _t('Sharp Talons', 'مخالب حادّة') },
+        Power.call => switch (h) { Helper.net => _t('Wide Net', 'شبكة واسعة'), Helper.hound => _t('No Rest', 'مطاردة متواصلة'), _ => _t('Quick Falcon', 'صقر سريع') },
         Power.twin => _t('Twin Shot', 'الرمية المزدوجة'),
         Power.pierce => _t('Piercing', 'الاختراق'),
         Power.thorns => _t('Thorn Tips', 'رؤوس شائكة'),
@@ -425,13 +466,13 @@ class S {
 
   String powerText(Power p, [Helper? h]) => switch (p) {
         Power.claw => switch (h) {
-            Helper.net => _t('Your net holds $_hold longer', 'شبكتك تمسك العدو مدة أطول بنسبة $_hold'),
-            Helper.hound => _t('Your dog bites $_claw harder and holds $_hold longer', 'عضّة كلبك أقوى بنسبة $_claw ويمسك أطول بنسبة $_hold'),
+            Helper.net => _t('Thorns in the net hurt whoever it holds', 'شوك في الشبكة يؤذي كل من تمسكه'),
+            Helper.hound => _t('Your dog bites $_leap harder and throws them $_far further', 'عضّة كلبك أقوى بنسبة $_leap ويرميهم أبعد بنسبة $_far'),
             _ => _t('Your falcon hits $_claw harder', 'ضربة صقرك أقوى بنسبة $_claw'),
           },
         Power.call => switch (h) {
-            Helper.net => _t('Your net flies $_call more often', 'ترمي شبكتك أكثر بنسبة $_call'),
-            Helper.hound => _t('Your dog attacks $_call more often', 'كلبك يهجم أكثر بنسبة $_call'),
+            Helper.net => _t('Your net catches enemies further around', 'شبكتك تمسك أعداء أبعد حولها'),
+            Helper.hound => _t('Your dog takes one more enemy before it rests', 'كلبك يهاجم عدوًّا إضافيًّا قبل أن يرتاح'),
             _ => _t('Your falcon attacks $_call more often', 'صقرك ينقضّ أكثر بنسبة $_call'),
           },
         Power.twin => _t('One more shot each time, fanned out', 'رمية إضافية كل مرة، تنتشر كالمروحة'),
@@ -446,6 +487,12 @@ class S {
         Power.eagle => _t('Aim line is 75% longer', 'خط التصويب أطول بنسبة 75%'),
         Power.wind => _t('Survive being overrun once', 'تنجو مرة واحدة إذا وصل إليك العدو'),
       };
+
+  /// Under the two numbers on the card of Twin Shot, and what he shoots now, on the pause screen.
+  String perShot({required bool bow}) => bow ? _t('arrows each time', 'عدد السهام في كل رمية') : _t('bullets each time', 'عدد الطلقات في كل رمية');
+  String shotsNow(int n, {required bool bow}) => bow
+      ? _t('You shoot $n arrows each time', 'ترمي ${count(n, 'سهمًا واحدًا', 'سهمين', 'سهام', 'سهمًا', 'سهم')} في كل مرة')
+      : _t('You shoot $n bullets each time', 'تطلق ${count(n, 'طلقة واحدة', 'طلقتين', 'طلقات', 'طلقة', 'طلقة')} في كل مرة');
 
   String comboName(Combo c, [Helper? h]) => switch (c) {
         Combo.volley => _t('Tight Volley', 'رشقة متقاربة'),
@@ -606,7 +653,19 @@ class S {
         'wolf' => _t('Wolf', 'الذيب'),
         'sentinel' => _t('Shield guard', 'حارس الدرع'),
         'nightwalker' => _t('Night walker', 'ساري الليل'),
-        _ => _t('Lion', 'الأسد'),
+        'lion' => _t('Lion', 'الأسد'),
+        'fan' => _t('Football fan', 'المشجّع'),
+        'coffee' => _t('Coffee host', 'راعي الدلّة'),
+        'gamer' => _t('Gamer', 'اللاعب المحترف'),
+        'racer' => _t('Camel racer', 'راعي الهجن'),
+        'dune' => _t('Dune driver', 'بطل الكثبان'),
+        'driver' => _t('Race driver', 'سائق السباق'),
+        'bisht' => _t('Black bisht', 'البشت الأسود'),
+        'hawker' => _t('Falcon master', 'شيخ الصقّارين'),
+        'royal' => _t('Royal bisht', 'البشت الملكي'),
+        'stallion' => _t('Black stallion', 'الحصان الأدهم'),
+        'astronaut' => _t('Astronaut', 'رائد الفضاء'),
+        _ => _t('Golden knight', 'الفارس الذهبي'),
       };
 
   /// What brings a picture that gold cannot buy.
@@ -723,8 +782,6 @@ class S {
   String get placeHere => _t('Your place in your country', 'مركزك في دولتك');
   String get placeWorld => _t('Your place in the world', 'مركزك في العالم');
   String get firstStar => _t('Win a star to be in the list', 'اكسب نجمة لتدخل القائمة');
-  String get waits => _t('Waits for a player', 'ينتظر لاعبًا');
-  String get waitsLand => _t('Waits for a country', 'ينتظر دولة');
   String get player => _t('Player', 'لاعب');
   String get inviteOne => _t('Invite a friend', 'ادعُ صديقًا');
   String get pickLand => _t('Choose your country', 'اختر دولتك');
@@ -739,10 +796,7 @@ class S {
   String get findLand => _t('Search for a country', 'ابحث عن دولة');
   String firstOnes(String land) => _t('You are the first in $land', 'أنتم أول اللاعبين في $land');
   String needPlayers(String land, int n) => _t('With $n players, $land joins the countries.', 'عند $n لاعبًا تدخل $land قائمة الدول.');
-  /// [mine]: the name of his country when it is in the list, [first]: no country is.
-  String landsSoon({String? mine, bool first = false}) => mine != null
-      ? _t('$mine is on the list. Every star you win lifts it.', '$mine في القائمة، وكل نجمة تكسبها ترفع دولتك.')
-      : _t('A country is here as soon as it has 20 players.', 'تدخل الدولة هنا عندما يصير فيها 20 لاعبًا.') + (first ? _t(' Yours could be the first.', ' دولتك قد تكون الأولى.') : '');
+  String get landsSoon => _t('A country is here as soon as it has 20 players. Yours could be the first.', 'تدخل الدولة هنا عندما يصير فيها 20 لاعبًا. دولتك قد تكون الأولى.');
   String get averageRule => _t('Average stars of the 20 best players of each country', 'متوسط نجوم أفضل 20 لاعبًا من كل دولة');
   String versus(String a, String b) => _t('$a against $b', '$a ضد $b');
   String get against2 => _t('vs', 'ضد');

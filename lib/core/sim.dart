@@ -76,6 +76,18 @@ enum Ev {
   /// The lion shuts his mane (1), or opens it (0).
   mane,
   hound,
+
+  /// His falcon or his net turns to somebody else, because the first one is gone: [SimEvent.value] is the uid of that one.
+  turn,
+
+  /// The dog barks, opens a chest, jumps for a stone, or saves him.
+  bark,
+  fetch,
+  leap,
+  rescue,
+
+  /// The net lies on the sand.
+  trap,
   fresh,
   lap,
   win,
@@ -253,6 +265,17 @@ class Chest {
 
   double x, t;
   final bool golden;
+
+  /// The dog has opened it: there is more in it.
+  bool fetched = false;
+}
+
+/// A net that lies on the sand and catches whoever steps on it.
+class Trap {
+  Trap(this.x);
+
+  double x, t = trapFor;
+  final Set<int> caught = {};
 }
 
 /// A boulder on its way to the hero, or something small: the stone of a slinger
@@ -268,8 +291,34 @@ class Rock {
 /// Who comes to his help: every hero has at most one of them.
 enum Helper { falcon, net, hound }
 
-/// What a dog does now: it walks beside him, runs to somebody, holds him, or runs home.
-enum Dog { beside, out, holds, home }
+/// What it learns, one lesson for every step of its training, in this order.
+enum Lesson {
+  again(Helper.falcon),
+  shield(Helper.falcon),
+  talons(Helper.falcon),
+  sooner(Helper.falcon),
+  wings(Helper.falcon),
+  birds(Helper.net),
+  ready(Helper.net),
+  drag(Helper.net),
+  longer(Helper.net),
+  trap(Helper.net),
+  bark(Helper.hound),
+  fetch(Helper.hound),
+  rest(Helper.hound),
+  stones(Helper.hound),
+  rescue(Helper.hound);
+
+  const Lesson(this.helper);
+  final Helper helper;
+
+  /// The step that teaches it, from 1.
+  int get step => index % trainSteps + 1;
+  static List<Lesson> of(Helper h) => values.sublist(h.index * trainSteps, (h.index + 1) * trainSteps);
+}
+
+/// What a dog does now: it walks beside him, runs to somebody, holds him, runs home, or runs to a chest.
+enum Dog { beside, out, holds, home, fetch }
 
 /// A dog of the hunter. The first one walks behind him, the second (Two Salukis) behind the first.
 class Hound {
@@ -285,6 +334,14 @@ class Hound {
   /// Whom it is after, and how many more it takes before it goes home.
   int uid = -1, left = 0;
   bool get busy => does == Dog.out || does == Dog.holds;
+
+  /// It has touched somebody since it left him.
+  bool bit = false;
+  Chest? chest;
+
+  /// Seconds of its jump for a stone that are left, that stone, and how long until it can jump again.
+  double leap = 0, tired = 0;
+  Rock? stone;
 }
 
 /// Something his falcon or his net will do in a moment.
@@ -292,8 +349,11 @@ class _Soon {
   _Soon(this.t, this.uid, this.helper);
 
   double t;
-  final int uid;
+  int uid;
   final Helper helper;
+
+  /// It is on its way to a second one, after it has beaten the first.
+  bool again = false;
 }
 
 /// Who or what a hero has with him.
@@ -353,15 +413,17 @@ class Loadout {
   /// The training of the helper he has with him. It does not count where everybody gets the same.
   int get training => helper == null || lent || hero >= trained.length ? 0 : trained[hero];
 
-  /// What his falcon or his dog does in one hit. They get stronger with his weapon and with training.
-  double get helpDamage => switch (helper) { Helper.falcon => falconHit, Helper.hound => houndHit, _ => 0.0 } * weaponMul(weapon) * (_ladder ? weaponPower(arm) / weaponPower(0) : 1) * (1 + trainHit * training);
+  /// It has learned this.
+  bool knows(Lesson l) => helper == l.helper && training >= l.step;
+
+  /// What his falcon or his dog does in one hit, and thorns in a net in a second. They get stronger with his weapon.
+  double get helpDamage => switch (helper) { Helper.falcon => falconHit * (knows(Lesson.talons) ? 1 + talonsHit : 1), Helper.hound => houndHit, Helper.net => netThorns, _ => 0.0 } * weaponMul(weapon) * (_ladder ? weaponPower(arm) / weaponPower(0) : 1);
 
   /// How long his net or his dog holds somebody, and a boss.
-  double helpHold({bool boss = false}) => switch (helper) { Helper.net => boss ? netHoldBoss : netHold, Helper.hound => boss ? houndHoldBoss : houndHold, _ => 0.0 } * (1 + trainHold * training);
+  double helpHold({bool boss = false}) => switch (helper) { Helper.net => boss ? netHoldBoss : netHold + (knows(Lesson.longer) ? netLonger : 0), Helper.hound => boss ? houndHoldBoss : houndHold, _ => 0.0 };
 
-  /// Seconds from one visit of his helper to the next, and how many the dog takes in one.
-  double get helpEvery => switch (helper) { Helper.net => netEvery, Helper.hound => houndEvery, _ => falconEvery } * exact.power(trainShare, training);
-  int get hunts => houndHunts[training];
+  /// Seconds from one visit of his falcon or net to the next, and how long his dog rests.
+  double get helpEvery => switch (helper) { Helper.net => netEvery - (knows(Lesson.ready) ? netSooner : 0), Helper.hound => houndEvery - (knows(Lesson.rest) ? restLess : 0), _ => falconEvery - (knows(Lesson.sooner) ? falconSooner : 0) };
 
   /// Shots a second. [quick] is the level of Quick Hands in the run.
   double fireRate([int quick = 0]) => math.min(weapons[arm].cap, weapons[arm].rate * rateMul(rate) * (1 + worn.rate) * (1 + 0.18 * quick)) * (_is(guard) ? guardRate : 1);
@@ -476,6 +538,10 @@ class Sim {
   final List<Enemy> foes = [];
   final List<Shot> shots = [];
   final List<Chest> chests = [];
+  final List<Trap> traps = [];
+
+  /// The dog has saved him in this run.
+  bool rescued = false;
   final List<Rock> rocks = [];
   final List<_Soon> _soon = [];
 
@@ -498,7 +564,7 @@ class Sim {
   List<Combo> brings(Power p) => [for (final c in Combo.values) if (c.has(p) && !duel && power(p) == 0 && power(c.other(p)) > 0) c];
 
   /// Seconds between two visits of his helper.
-  double get helpEvery => loadout.helpEvery * exact.power(callShare, power(Power.call));
+  double get helpEvery => loadout.helpEvery * (loadout.helper == Helper.falcon ? exact.power(callShare, power(Power.call)) : 1);
   double get progress => math.min(bossOut || time >= length ? 0.99 : 1, time / length);
 
   /// 0-1 for screens: a won run counts as the whole way.
@@ -713,6 +779,9 @@ class Sim {
   /// Shots of the double barrel that still follow the first one.
   int _again = 0;
   double _againIn = 0;
+
+  /// How many arrows or bullets fly when he shoots once, and with so many [more] steps of Twin Shot.
+  int volley([int more = 0]) => (1 + power(Power.twin) + more) * arm.pellets * arm.burst;
 
   void _fire({bool more = false}) {
     sinceShot = 0;
@@ -938,7 +1007,10 @@ class Sim {
         e.alt = math.max(0, e.alt - fallSpeed * dt);
         if (e.alt == 0) events.add(SimEvent(Ev.land, x: e.x, id: e.def.id, foe: e));
       }
-      if (e.def.flies) {
+      if (e.def.flies && e.net > 0 && loadout.knows(Lesson.birds)) {
+        // the net is heavy: the bird comes down with it
+        e.alt = math.max(0, e.alt - fallSpeed * 1.3 * dt);
+      } else if (e.def.flies) {
         final near = ((e.x - 170) / 620).clamp(0.0, 1.0);
         final high = e.def.trick == Trick.swoop && (e.warning || e.rush <= 0 && e.x > swoopFrom);
         final target = high ? swoopHigh + 20 * e.seed - math.max(0, e.def.h - 60) * 0.6 : math.max(34, e.def.sway + 4) + (e.def.h < 42 ? 4 : 0) + (120 + 55 * e.seed) * near * near;
@@ -963,13 +1035,14 @@ class Sim {
         e.x += 260;
         continue;
       }
-      if (secondWinds > 0) {
-        secondWinds--;
+      if (secondWinds > 0 || loadout.knows(Lesson.rescue) && !rescued) {
+        final saved = loadout.knows(Lesson.rescue) && !rescued;
+        saved ? rescued = true : secondWinds--;
         for (final f in foes) {
           f.x = math.min(spawnX, math.max(f.x + 160, heroX + 330 + f.def.w / 2 + 60 * f.seed));
           f.slow = 1;
         }
-        events.add(const SimEvent(Ev.secondWind, x: heroX));
+        events.add(SimEvent(saved ? Ev.rescue : Ev.secondWind, x: heroX));
         return;
       }
       phase = Phase.lost;
@@ -1203,23 +1276,62 @@ class Sim {
   // ---- his falcon and his net ----
 
   void _help(double dt) {
+    final add = <_Soon>[];
     for (final h in _soon) {
       h.t -= dt;
+      var at = foes.where((e) => e.uid == h.uid && !e.dead && !e.hidden).firstOrNull;
+      if (at == null) {
+        // whom it came for is gone: it turns to the closest one who is still there
+        at = _prey(h.helper, {for (final o in _soon) o.uid}, next: true);
+        if (at == null) {
+          // nobody: it comes back as soon as there is somebody
+          h.t = -1;
+          helpIn = math.min(helpIn, 0.4);
+          continue;
+        }
+        events.add(SimEvent(Ev.turn, x: at.x, y: enemyBase(at) + at.def.h * 0.6, value: h.uid.toDouble(), foe: at));
+        h
+          ..uid = at.uid
+          ..t = math.max(h.t, turnTime);
+      }
       if (h.t > 0) continue;
-      final at = foes.where((e) => e.uid == h.uid && !e.dead && !e.hidden).firstOrNull;
-      if (at == null) continue;
       _touch(at, h.helper);
       if (h.helper == Helper.net) {
+        final wide = netWide + netWider * power(Power.call);
         for (final e in foes) {
-          if (e != at && !e.dead && !e.hidden && !e.fake && e.net <= 0 && (e.x - at.x).abs() <= netWide) _touch(e, h.helper);
+          if (e != at && !e.dead && !e.hidden && !e.fake && e.net <= 0 && (e.x - at.x).abs() <= wide) _touch(e, h.helper);
+        }
+        if (loadout.knows(Lesson.trap)) {
+          traps.add(Trap(at.x)..caught.addAll([for (final e in foes) if (e.net > 0) e.uid]));
+          events.add(SimEvent(Ev.trap, x: at.x, y: groundAt(at.x)));
+        }
+      } else {
+        if (loadout.knows(Lesson.wings)) {
+          for (final e in foes) {
+            if (e == at || e.dead || e.hidden || e.fake || (e.x - at.x).abs() > wingsWide + e.def.w / 2) continue;
+            e
+              ..flash = hitFlash
+              ..slow = math.max(e.slow, 0.5);
+            _hurt(e, loadout.helpDamage * (1 + clawHit * power(Power.claw)) * wingsHit);
+          }
+        }
+        if (at.dead && !h.again && loadout.knows(Lesson.again)) {
+          final to = _prey(h.helper, {for (final o in _soon) o.uid}, next: true);
+          if (to != null) {
+            events.add(SimEvent(Ev.turn, x: to.x, y: enemyBase(to) + to.def.h * 0.6, value: at.uid.toDouble(), foe: to));
+            add.add(_Soon(againTime, to.uid, h.helper)..again = true);
+          }
         }
       }
       if (phase != Phase.running) return;
     }
-    _soon.removeWhere((h) => h.t <= 0);
+    _soon
+      ..removeWhere((h) => h.t <= 0)
+      ..addAll(add);
     foes.removeWhere((e) => e.dead);
     final helper = loadout.helper;
     if (helper == null) return;
+    _spring(dt);
     helpIn -= dt;
     // with a second falcon, net or dog the next one is taken too
     final two = has(Combo.pair) ? 2 : 1, taken = <int>{};
@@ -1236,37 +1348,83 @@ class Sim {
     if (taken.isNotEmpty) helpIn = helpEvery;
   }
 
+  /// The nets on the sand: whoever steps on one is caught, once.
+  void _spring(double dt) {
+    for (final n in traps) {
+      n
+        ..t -= dt
+        ..x -= walkSpeed * groundPace * pace * dt;
+      for (final e in foes) {
+        if (e.dead || e.hidden || e.fake || e.net > 0 || e.def.flies || (e.x - n.x).abs() > trapWide || !n.caught.add(e.uid)) continue;
+        e
+          ..net = e.def.isBoss ? trapHold / 3 : trapHold
+          ..hound = false;
+      }
+    }
+    traps.removeWhere((n) => n.t <= 0);
+  }
+
   /// His helper has reached somebody.
   void _touch(Enemy e, Helper by) {
-    final claw = power(Power.claw);
+    final claw = power(Power.claw), boss = e.def.isBoss;
     if (has(Combo.marked)) e.marked = markedTime;
     if (by != Helper.falcon) {
-      e.net = loadout.helpHold(boss: e.def.isBoss) * (1 + clawHold * claw);
-      e.hound = by == Helper.hound;
+      e
+        ..net = loadout.helpHold(boss: boss)
+        ..hound = by == Helper.hound;
     }
-    if (by == Helper.net) return;
-    final hurt = loadout.helpDamage * (1 + clawHit * claw);
+    if (by == Helper.net) {
+      if (loadout.knows(Lesson.drag)) e.shove = math.max(e.shove, boss ? netDrag / 4 : netDrag);
+      if (claw > 0) {
+        e
+          ..sting = math.max(e.sting, e.net)
+          ..stingDps = math.max(e.stingDps, loadout.helpDamage * claw);
+      }
+      return;
+    }
+    if (by == Helper.hound) {
+      final far = (boss ? houndThrowBoss : houndThrow) * (1 + leapThrow * claw);
+      // never past the edge he came from
+      e
+        ..shove = math.max(e.shove, math.min(far, math.max(0, spawnX - e.x)))
+        ..rush = 0;
+      if (loadout.knows(Lesson.bark)) {
+        for (final o in foes) {
+          if (o != e && !o.dead && !o.fake && !o.def.isBoss && o.front < heroX + barkWide) o.slow = math.max(o.slow, barkSlow);
+        }
+        events.add(SimEvent(Ev.bark, x: e.front, y: groundAt(e.front) + 26));
+      }
+    } else {
+      e.slow = 0.5;
+      if (e.shield > 0 && loadout.knows(Lesson.shield)) {
+        e
+          ..shield = 0
+          ..clock = e.def.trick == Trick.refill ? 0 : e.clock;
+        events.add(SimEvent(Ev.shieldBreak, x: e.x, y: enemyBase(e) + e.def.h * 0.5, foe: e));
+      }
+    }
+    final hurt = loadout.helpDamage * (1 + (by == Helper.hound ? leapHit : clawHit) * claw);
     e.flash = hitFlash;
-    if (by == Helper.falcon) e.slow = 0.5;
     events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: hurt, id: by.name, foe: e));
     _hurt(e, hurt);
   }
 
-  /// Whom his helper takes next.
-  Enemy? _prey(Helper by, Set<int> not) {
+  /// Whom his helper takes next. [next]: it has already left him, so a falcon does not look for birds first and a
+  /// dog goes further.
+  Enemy? _prey(Helper by, Set<int> not, {bool next = false}) {
     final net = by == Helper.net, dog = by == Helper.hound;
     Enemy? best;
     for (final e in foes) {
-      if (not.contains(e.uid) || e.dead || e.x > stageW - 60 || e.hidden || e.fake || (net && (e.front > heroX + netRange || e.net > 0)) || (dog && (e.def.flies || e.front > heroX + houndRange || e.net > 0))) continue;
+      if (not.contains(e.uid) || e.dead || e.x > stageW - 60 || e.hidden || e.fake || (net && (e.front > heroX + netRange || e.net > 0)) || (dog && (e.def.flies || e.front > heroX + (next ? houndNext : houndNear) || e.net > 0))) continue;
       // the falcon likes birds best, then whoever is closest
-      bool first(Enemy a, Enemy b) => by == Helper.falcon && a.def.flies != b.def.flies ? a.def.flies : a.front < b.front;
+      bool first(Enemy a, Enemy b) => by == Helper.falcon && !next && a.def.flies != b.def.flies ? a.def.flies : a.front < b.front;
       if (best == null || first(e, best)) best = e;
     }
     return best;
   }
 
   /// The dogs of the hunter: beside him, on the way to somebody, holding him, or on the way home.
-  /// A trained dog takes the next one before it comes home.
+  /// Some take the next one before they come home.
   void _hunt(double dt, int many) {
     while (hounds.length < many) {
       // the second one comes running from behind
@@ -1283,43 +1441,75 @@ class Sim {
 
     // a dog on its way home turns round when it is time again
     var sent = false;
-    bool send(Hound h) {
-      final e = _prey(Helper.hound, {for (final o in hounds) if (o != h && o.busy) o.uid});
+    bool send(Hound h, {bool next = false}) {
+      final e = _prey(Helper.hound, {for (final o in hounds) if (o != h && o.busy) o.uid}, next: next);
       if (e == null) return false;
       h
         ..uid = e.uid
+        ..chest = null
         ..does = Dog.out;
       events.add(SimEvent(Ev.hound, x: e.x, y: enemyBase(e) + e.def.h * 0.6, foe: e));
       return true;
     }
 
     for (final h in hounds) {
-      if (helpIn > 0 || h.busy || !send(h)) continue;
-      h.left = loadout.hunts - 1;
+      if (helpIn > 0 || h.busy || h.leap > 0 || !send(h)) continue;
+      h
+        ..left = power(Power.call)
+        ..bit = false;
       sent = true;
     }
     if (sent) helpIn = helpEvery;
     for (final h in hounds) {
+      _leap(h, dt);
       switch (h.does) {
         case Dog.beside:
-          break;
+          if (!loadout.knows(Lesson.fetch) || h.leap > 0) break;
+          final c = chests.where((c) => !hounds.any((o) => o.chest == c)).firstOrNull;
+          if (c == null) break;
+          h
+            ..chest = c
+            ..does = Dog.fetch;
+        case Dog.fetch:
+          final c = h.chest;
+          if (c == null || !chests.contains(c)) {
+            h
+              ..chest = null
+              ..does = Dog.home;
+            break;
+          }
+          final to = c.x - 26, way = houndSpeed * dt;
+          h.x += (to - h.x).clamp(-way, way);
+          if ((to - h.x).abs() > 1) break;
+          c
+            ..fetched = true
+            ..t = 0;
+          events.add(SimEvent(Ev.fetch, x: c.x, y: groundAt(c.x)));
+          h
+            ..chest = null
+            ..does = Dog.home;
         case Dog.out:
           final e = of(h);
           if (e == null) {
-            h.does = send(h) ? Dog.out : Dog.home;
+            // he is gone: the closest one who is still there, or home, ready to go again
+            if (send(h, next: true)) break;
+            h.does = Dog.home;
+            if (!h.bit) helpIn = math.min(helpIn, 0.3);
             break;
           }
           final to = e.front - houndNose, way = houndSpeed * dt;
           h.x += (to - h.x).clamp(-way, way);
           if ((to - h.x).abs() > 1) break;
-          h.does = Dog.holds;
+          h
+            ..does = Dog.holds
+            ..bit = true;
           _touch(e, Helper.hound);
           if (phase != Phase.running) return;
         case Dog.holds:
           final e = of(h);
           if (e != null && e.net > 0) {
             h.x = e.front - houndNose;
-          } else if (h.left > 0 && send(h)) {
+          } else if (h.left > 0 && send(h, next: true)) {
             h.left--;
           } else {
             h.does = Dog.home;
@@ -1330,6 +1520,33 @@ class Sim {
       }
     }
     foes.removeWhere((e) => e.dead);
+  }
+
+  /// At his side it jumps for a stone that would hit him, and catches it.
+  void _leap(Hound h, double dt) {
+    h.tired -= dt;
+    if (h.leap > 0) {
+      final before = h.leap;
+      h.leap = math.max(0, h.leap - dt);
+      final r = h.stone;
+      if (r != null && before > leapFor - leapCatch && h.leap <= leapFor - leapCatch) {
+        h.stone = null;
+        if (rocks.remove(r)) events.add(SimEvent(Ev.rockBreak, x: r.x, y: r.y, id: r.light ? 'light' : ''));
+      }
+      return;
+    }
+    if (h.does != Dog.beside || h.tired > 0 || !loadout.knows(Lesson.stones)) return;
+    for (final r in rocks) {
+      // where it will be when his jaws are up there
+      final x = r.x + r.vx * leapCatch, y = r.y + r.vy * leapCatch - rockGravity * leapCatch * leapCatch / 2;
+      if (x > heroX + 62 || y < groundAt(heroX) + 20 || hounds.any((o) => o.stone == r)) continue;
+      h
+        ..leap = leapFor
+        ..tired = leapEvery
+        ..stone = r;
+      events.add(SimEvent(Ev.leap, x: h.x, y: groundAt(h.x)));
+      return;
+    }
   }
 
   static double stompEvery(Enemy e) => e.def.isBoss ? 0.95 : 0.62;
@@ -1349,7 +1566,12 @@ class Sim {
   void _moveShots(double dt) {
     for (final s in shots) {
       final nx = s.x + s.vx * dt, ny = s.y + s.vy * dt;
-      if (phase == Phase.running) _sweep(s, nx, ny); // never past the edge of the screen: no unseen kills
+      // never past the edge of the screen: no unseen kills
+      final edge = loadout.fair ? double.infinity : stageW;
+      if (phase == Phase.running && s.x < stageW) {
+        final cut = nx > edge ? (edge - s.x) / (nx - s.x) : 1.0;
+        _sweep(s, s.x + (nx - s.x) * cut, s.y + (ny - s.y) * cut);
+      }
       if (s.gone) continue;
       if (s.turned) {
         s.turned = false;
@@ -1358,10 +1580,13 @@ class Sim {
       s.x = nx;
       s.y = ny;
       final g = groundAt(s.x);
-      if (s.y < g) {
+      if (s.x >= stageW) {
+        // it is seen until its tail has left the screen, but hurts nobody any more
+        s.gone = s.x > stageW + shotTail;
+      } else if (s.y < g) {
         s.gone = true;
         events.add(SimEvent(Ev.stuck, x: s.x, y: g, angle: exact.atan2(s.vy, s.vx)));
-      } else if (s.x >= stageW || s.y > 700 || s.x < heroX - 60) {
+      } else if (s.y > 700 || s.x < heroX - 60) {
         s.gone = true;
       }
     }
@@ -1386,7 +1611,8 @@ class Sim {
     for (final e in foes) {
       if (e.dead || e.hidden || s.hit.contains(e.uid) || e.left > nx + 5) continue;
       final (hx, hy) = headOf(e);
-      if (hx > stageW - 12) continue; // not on the screen yet
+      // not on the screen yet: in a duel that means his head, else all of him
+      if (loadout.fair ? hx > stageW - 12 : e.left + e.def.box.$1 * e.def.w > stageW) continue;
       final ball = e.rolled, head = ball ? null : _circle(s.x, s.y, nx, ny, hx, hy, e.def.headR);
       final base = enemyBase(e), b = e.def.box, w = e.def.w, h = e.def.h;
       // whoever hits the small one under a lantern hits the lantern
@@ -1399,7 +1625,7 @@ class Sim {
       final ux = (nx - s.x) / len, uy = (ny - s.y) / len;
       final t0 = body ?? head!;
       final px = s.x + (nx - s.x) * t0, py = s.y + (ny - s.y) * t0;
-      final onHead = !ball && (head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null);
+      final onHead = !ball && (loadout.fair || hx - e.def.headR < stageW) && (head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null);
       found.add((math.min(head ?? 9, body ?? 9), e, onHead));
     }
     found.sort((a, b) => a.$1.compareTo(b.$1));
@@ -1574,14 +1800,15 @@ class Sim {
   void _moveChests(double dt) {
     for (final c in chests) {
       c.x -= walkSpeed * groundPace * pace * dt;
-      c.t -= dt;
+      // it waits for the dog that is on its way
+      if (!hounds.any((h) => h.does == Dog.fetch && h.chest == c)) c.t -= dt;
       if (c.t <= 0) _open(c);
     }
     chests.removeWhere((c) => c.t <= 0);
   }
 
   void _open(Chest c) {
-    final amount = ((c.golden ? treasureGold : chestGold) * goldMul).roundToDouble();
+    final amount = ((c.golden ? treasureGold : chestGold) * goldMul * (c.fetched ? 1 + fetchGold : 1)).roundToDouble();
     gold += amount;
     events.add(SimEvent(Ev.chestOpen, x: c.x, y: groundAt(c.x), value: amount, head: c.golden));
   }
@@ -1600,6 +1827,7 @@ class Sim {
         'arm': loadout.arm, 'hero': loadout.hero, 'outfit': loadout.outfit,
         'endless': endless, 'daily': daily, 'stage': stage?.index, 'ease': ease, 'hard': hard, 'closest': closest, 'more': _more, 'fresh': _freshSeen, 'giant': _giantOut, 'came': _came, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn, 'felled': felled,
         if (_volley > 0) 'volley': _volley,
+        if (rescued) 'rescued': true,
         if (!duel) 'blows': [_blows, _heads],
       };
 
@@ -1635,6 +1863,7 @@ class Sim {
       ..lap = j['lap'] as int? ?? 0
       ..bossKills = j['bossKills'] as int? ?? 0
       ..helpIn = _d(j['help'] ?? 3)
+      ..rescued = j['rescued'] as bool? ?? false
       .._volley = j['volley'] as int? ?? 0
       .._blows = (j['blows'] as List?)?[0] as int? ?? 0
       .._heads = (j['blows'] as List?)?[1] as int? ?? 0

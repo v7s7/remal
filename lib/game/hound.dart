@@ -36,7 +36,7 @@ class Saluki {
   void move(double dt, double moved) {
     if (dt <= 0) return;
     _t += dt;
-    final was = _x, there = at.does == Dog.holds, runs = at.does == Dog.out || at.does == Dog.home;
+    final was = _x, there = at.does == Dog.holds, runs = at.does == Dog.out || at.does == Dog.home || at.does == Dog.fetch || at.leap > 0;
     _x += (at.x - _x) * (1 - math.exp(-(there ? 26 : 13) * dt));
     final home = at.does == Dog.home && at.x > at.place + 6, speed = (_x - was + moved) / dt;
     _way = (_way + (home ? -dt : dt) / 0.09).clamp(-1.0, 1.0);
@@ -47,6 +47,13 @@ class Saluki {
     final far = speed * dt * (_way < 0 ? -1 : 1);
     _trot.go(_fast > 0.5 ? 0 : far, dt, _t, 0);
     _run.go(math.max(0, far), dt, _t, 0);
+  }
+
+  /// Its jump for a stone: how far ahead of its place, how high, and how much its nose points up.
+  (double, double, double) get jump {
+    if (at.leap <= 0) return (0, 0, 0);
+    final k = 1 - at.leap / leapFor, top = math.sin(math.pi * k);
+    return (98 * top * (1 - 0.12 * k), 44 * top, 0.55 * math.cos(math.pi * k) * math.min(1, 4 * k));
   }
 
   /// Draws it on the point (0, 0), where the ground is [rise] higher than under its middle at every place. [size] grows with its

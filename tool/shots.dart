@@ -409,8 +409,12 @@ void main() {
         await p.run(0.4);
         await tap(s.faces);
         await look('profile_faces');
-        for (final (what, n) in const [('wear', 11), ('buy', 4), ('locked', 16)]) {
-          await t.tap(find.bySemanticsLabel(s.faceName(faceOf(n)!)).last);
+        for (final (what, n) in const [('wear', 11), ('buy', 4), ('locked', 27)]) {
+          final all = find.byType(GridView).last, one = find.descendant(of: all, matching: find.bySemanticsLabel(s.faceName(faceOf(n)!)));
+          await t.scrollUntilVisible(one, 60, scrollable: find.descendant(of: all, matching: find.byType(Scrollable)));
+          await t.ensureVisible(one);
+          await p.run(0.1);
+          await t.tap(one);
           await look('profile_faces_$what');
         }
         home.back();
@@ -1387,6 +1391,19 @@ void main() {
   // as they come, under a finger, and picked
   // the power cards of a hero with an animal, a pair of powers, and what they do
   if (_set == 'cards') {
+    // Twin Shot with a gun of three balls and with one of two bullets
+    for (final arm in [6, 10]) {
+      testWidgets('twin $arm', (t) async {
+        final p = await Player.open(t, setup: (p) => p
+          ..lang = 'ar'
+          ..grant(arm: arm));
+        p.app.newRun(seed: 5);
+        p.app.sim!.offer = [Power.twin, Power.quick, Power.pierce];
+        await p.run(1);
+        await p.shot('cards_twin_$arm');
+        await p.close();
+      });
+    }
     for (final (lang, hero) in [('ar', falconer), ('en', hunter), ('ar', nokhatha)]) {
       testWidgets('cards $lang $hero', (t) async {
         final p = await Player.open(t, setup: (p) {
@@ -1422,7 +1439,7 @@ void main() {
         // the pair at work: both on their way, then the marks
         sim.foes.clear();
         for (final (i, id) in ['hyena', 'scorpion', 'hyena'].indexed) {
-          sim.foes.add(Enemy(enemies[id]!, heroX + 330 + 110 * i, 0, 900, 900, 700 + i, 0.2 * i));
+          sim.foes.add(Enemy(enemies[id]!, heroX + (hero == hunter ? 170 + 60 * i : 330 + 110 * i), 0, 900, 900, 700 + i, 0.2 * i));
         }
         sim
           ..aim = aimMax
@@ -1554,7 +1571,7 @@ class _Poses extends CustomPainter {
         } else {
           final arms = isBow ? Arms.bow(bow[i]) : Arms.gun(gun[i - bow.length], 1);
           m.legs(c, i / 8, 1, (x) => 0.1 * x);
-          c.rotate(m.turn(arms, [0.0, 0.5, -0.4][page]));
+          c.rotate(m.turn([0.0, 0.5, -0.4][page]));
           m.body(c, arms, t: i * 0.2);
         }
         c.restore();

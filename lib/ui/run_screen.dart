@@ -17,6 +17,7 @@ import 'figures.dart' show FoePic, helperPic;
 import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
+import 'numbers.dart';
 import 'results.dart';
 import 'settings.dart';
 
@@ -582,7 +583,7 @@ class _CardsState extends State<_Cards> {
           if (_level > 1 && !_anyCombo) InkWords(s.chooseTitle, size: 20),
           SizedBox(height: h * (_anyCombo ? 0.015 : 0.035)),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (final (i, (p, has)) in _offer.indexed)
+            for (final (i, (p, _)) in _offer.indexed)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 9),
                 child: PopIn(
@@ -606,7 +607,7 @@ class _CardsState extends State<_Cards> {
                           onPointerUp: _up,
                           onPointerCancel: (e) => _up(e, meant: false),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            _Card(power: p, has: has, helper: widget.game.sim.loadout.helper, combo: _combos[p]!.isNotEmpty, height: _anyCombo ? 238 : 254),
+                            _Card(power: p, sim: widget.game.sim, helper: widget.game.sim.loadout.helper, combo: _combos[p]!.isNotEmpty, height: _anyCombo ? 238 : 254),
                             // the same height for all, so the three cards stay in one line
                             if (_anyCombo) SizedBox(height: 70, child: _combos[p]!.isEmpty ? null : _ComboPlate(power: p, combos: _combos[p]!, helper: widget.game.sim.loadout.helper)),
                           ]),
@@ -699,10 +700,10 @@ class _Plus extends CustomPainter {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.power, required this.has, required this.height, this.helper, this.combo = false});
+  const _Card({required this.power, required this.sim, required this.height, this.helper, this.combo = false});
 
   final Power power;
-  final int has;
+  final Sim sim;
   final double height;
   final Helper? helper;
 
@@ -711,7 +712,7 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context).s;
+    final s = AppScope.of(context).s, has = sim.power(power);
     return Panel(
       width: 194,
       height: height,
@@ -728,7 +729,20 @@ class _Card extends StatelessWidget {
         const SizedBox(height: 4),
         FittedBox(fit: BoxFit.scaleDown, child: Words(s.powerName(power, helper), size: 25, big: true)),
         const SizedBox(height: 2),
-        Expanded(child: Center(child: Words(s.powerText(power, helper), size: 16, align: TextAlign.center, lines: 3, color: Look.brown))),
+        Expanded(
+          child: Center(
+            child: power == Power.twin
+                // how many fly now, and how many then
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      ShotsChange(sim.volley(), sim.volley(1)),
+                      Words(s.perShot(bow: sim.arm.isBow), size: 15, color: Look.brown),
+                    ]),
+                  )
+                : Words(s.powerText(power, helper), size: 16, align: TextAlign.center, lines: 3, color: Look.brown),
+          ),
+        ),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (var i = 0; i < power.max; i++)
             CustomPaint(size: const Size(23, 22), painter: _Pip(i < has ? 2 : (i == has ? 1 : 0))),
@@ -861,7 +875,7 @@ class _ChosenState extends State<_Chosen> {
       // two that go together, as two pictures on gold; a tap says what they do
       if (pairs.isNotEmpty) Wrap(spacing: 5, runSpacing: 4, alignment: WrapAlignment.center, children: [for (final c in pairs) _couple(c, s)]),
       const SizedBox(height: 2),
-      SizedBox(height: 36, child: Center(child: Words(_pair == null ? s.powerText(_shown!, _helper) : '${s.comboName(_pair!, _helper)}: ${s.comboText(_pair!, _helper)}', size: 13.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2))),
+      SizedBox(height: 36, child: Center(child: Words(_pair == null ? (_shown == Power.twin ? s.shotsNow(widget.sim.volley(), bow: widget.sim.arm.isBow) : s.powerText(_shown!, _helper)) : '${s.comboName(_pair!, _helper)}: ${s.comboText(_pair!, _helper)}', size: 13.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2))),
     ]);
   }
 }

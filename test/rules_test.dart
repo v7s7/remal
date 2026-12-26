@@ -301,7 +301,7 @@ void main() {
 
     test('the ladder is true in a run: against tough enemies a stronger weapon wins more', () {
       int wins(int arm) => [
-            for (var i = 0; i < 80; i++)
+            for (var i = 0; i < 160; i++)
               runToEnd(Sim.level(allLevels[20 + i % 10], loadout: Loadout(weapon: 17, rate: 12, arm: arm), seed: i * 17 + 3, ease: 0.7), Bot(0.5, i * 31 + 5), 600).phase,
           ].where((p) => p == Phase.won).length;
       // 400 runs give 8, 40, 68, 94 and 141
@@ -322,7 +322,7 @@ void main() {
       for (var day = Daily.futureFrom; day < Daily.futureFrom + Daily.kinds; day++) {
         final d = Daily(day), l = d.start().loadout;
         expect(l.damage, weapons[d.arm].damage * weaponMul(l.weapon), reason: 'day $day');
-        expect(l.helpDamage, closeTo(switch (l.helper) { Helper.falcon => falconHit, Helper.hound => houndHit, _ => 0 } * weaponMul(l.weapon), 1e-9), reason: 'day $day');
+        expect(l.helpDamage, closeTo(switch (l.helper) { Helper.falcon => falconHit, Helper.hound => houndHit, Helper.net => netThorns, _ => 0 } * weaponMul(l.weapon), 1e-9), reason: 'day $day');
         // also after a break, and with something else in his hands
         final again = Sim.fromJson((jsonDecode(jsonEncode(d.start().toJson())) as Map).cast<String, dynamic>(), d.loadout(best: 0, aimLine: true));
         expect([again.damage, again.loadout.having().lent], [l.damage, true]);
@@ -619,6 +619,39 @@ void main() {
       expect(d1.shove, greaterThan(e1.shove * 5));
     });
 
+    test('a shot hits whatever is seen of an enemy at the right edge, but a duel keeps its old rule', () {
+      for (final fair in [false, true]) {
+        for (final id in ['raider', 'hyena', 'camel']) {
+          final s = plain(loadout: Loadout(fair: fair)), def = enemies[id]!;
+          // only a small part of him has come in
+          final e = put(s, id, stageW + def.w / 2 - def.box.$1 * def.w - 6);
+          var hit = false;
+          for (var y = 8.0; y < def.h && !hit; y += 6) {
+            s.shots.add(Shot(stageW - 60, s.enemyBase(e) + y, 900, 0, 0));
+            s.reload = 0;
+            for (var i = 0; i < 12 && !hit; i++) {
+              s.step(1 / 60);
+              e.x = stageW + def.w / 2 - def.box.$1 * def.w - 6;
+              hit = e.hp < 100;
+            }
+          }
+          expect(hit, !fair, reason: '$id fair $fair');
+        }
+      }
+    });
+
+    test('a shot is seen until it has left the picture', () {
+      final s = plain()..aim = 0;
+      s.shots.add(Shot(stageW - 80, 300, 900, 200, 0));
+      var last = 0.0;
+      while (s.shots.isNotEmpty) {
+        s.reload = 0;
+        last = math.max(last, s.shots.first.x);
+        s.step(1 / 60);
+      }
+      expect(last, greaterThan(stageW + 40));
+    });
+
     test('the net also catches everybody beside the first one', () {
       final s = plain(loadout: const Loadout(hero: nokhatha)), near = put(s, 'marine', 330), beside = put(s, 'marine', 330 + netWide - 20), far = put(s, 'marine', 330 + netWide + 60);
       s.helpIn = 0.01;
@@ -626,48 +659,37 @@ void main() {
       expect([near.net > 1, beside.net > 1, far.net], [true, true, 0]);
     });
 
-    test('the dog is always there: beside him, out, and home again', () {
+    test('the dog guards him: it stays beside him until somebody comes close, throws him back and comes home', () {
       final s = plain(loadout: const Loadout(hero: hunter)), dog = s.hounds.single, e = put(s, 'raider', 520);
       expect([dog.x, dog.does], [dog.place, Dog.beside]);
-      s.helpIn = 0.3;
+      s.helpIn = 0;
+      wait(s, 0.5);
+      expect([dog.does, e.net], [Dog.beside, 0], reason: 'he is still too far');
+      e.x = heroX + houndNear;
       wait(s, 3, until: () => dog.does == Dog.holds);
-      expect([dog.does, e.net > 0, dog.x > heroX + 100], [Dog.holds, true, true]);
-      // it never jumps from one place to another
-      var x = dog.x, far = 0.0;
+      expect([dog.does, e.net > 0, dog.x > heroX + 60], [Dog.holds, true, true]);
+      final from = e.x;
+      // it never jumps from one place to another, also while it throws him back
+      var x = dog.x, far = 0.0, back = 0.0;
       s.helpIn = 99;
       wait(s, 6, until: () {
         far = math.max(far, (dog.x - x).abs());
         x = dog.x;
+        back = math.max(back, e.x - from);
         return dog.does == Dog.beside;
       });
+      expect(back, greaterThan(houndThrow * 0.8));
       expect([dog.does, dog.x], [Dog.beside, dog.place]);
       expect(far, lessThan(houndSpeed / 30));
+      // a bird is nothing for a dog
+      s.foes.clear();
+      s.helpIn = 0;
+      final bird = put(s, 'eagle', heroX + 120)..alt = 90;
+      wait(s, 0.3);
+      expect([dog.does, bird.net], [Dog.beside, 0]);
       for (final h in [0, falconer, nokhatha, tracker]) {
         expect(plain(loadout: Loadout(hero: h)).hounds, isEmpty);
       }
-    });
-
-    test('a trained dog bites harder, holds longer, comes sooner and takes the next one too', () {
-      Loadout at(int step) => Loadout(hero: hunter, trained: [for (var i = 0; i < heroes.length; i++) i == hunter ? step : 0]);
-      for (var i = 0; i < trainSteps; i++) {
-        final a = at(i), b = at(i + 1);
-        expect([b.helpDamage > a.helpDamage, b.helpHold() > a.helpHold(), b.helpEvery < a.helpEvery, b.hunts >= a.hunts], everyElement(isTrue), reason: 'step $i');
-      }
-      expect([at(0).hunts, at(trainSteps).hunts], [1, 3]);
-
-      int bitten(int step) {
-        final s = plain(loadout: at(step)), all = [for (final x in [480.0, 560.0, 640.0, 720.0]) put(s, 'raider', x)], seen = <int>{};
-        s.helpIn = 0.01;
-        wait(s, 0.1);
-        s.helpIn = 99;
-        wait(s, 12, until: () {
-          seen.addAll([for (final e in all) if (e.hound) e.uid]);
-          return s.hounds.single.does == Dog.beside;
-        });
-        return seen.length;
-      }
-
-      expect([bitten(0), bitten(2), bitten(trainSteps)], [1, 2, 3]);
     });
 
     test('training costs gold, only for a hero who is his, and is never lost', () {
@@ -700,7 +722,9 @@ void main() {
       for (final h in [falconer, nokhatha, hunter]) {
         final free = Loadout(hero: h, trained: all), lent = Loadout(hero: h, trained: all, lent: true), base = Loadout(hero: h, lent: true);
         expect(free.training, trainSteps);
-        expect([lent.training, lent.helpDamage, lent.helpEvery, lent.hunts], [0, base.helpDamage, base.helpEvery, 1]);
+        expect([lent.training, lent.helpDamage, lent.helpEvery], [0, base.helpDamage, base.helpEvery]);
+        expect([for (final l in Lesson.values) if (lent.knows(l)) l], isEmpty);
+        expect([for (final l in Lesson.values) if (free.knows(l)) l], Lesson.of(free.helper!));
         expect(Loadout(hero: h, trained: all, fair: true).helper, isNull);
       }
       for (var day = Daily.futureFrom; day < Daily.futureFrom + Daily.kinds; day++) {
@@ -709,12 +733,12 @@ void main() {
     });
 
     test("the hunter's dog holds the closest, and the tracker's first hit is harder", () {
-      final s = plain(loadout: const Loadout(hero: hunter)), e = put(s, 'raider', 500);
-      put(s, 'raider', 700);
+      final s = plain(loadout: const Loadout(hero: hunter)), e = put(s, 'raider', 300);
+      put(s, 'raider', 350);
       s.helpIn = 0.01;
       final heard = wait(s, 2, until: () => e.net > 0);
       expect(heard.any((v) => v.type == Ev.hound), isTrue);
-      expect([e.hound, e.net > 1, e.hp < 100], [true, true, true]);
+      expect([e.hound, e.net > houndHold / 2, e.hp < 100], [true, true, true]);
 
       double first(int hero) {
         final s = plain(loadout: Loadout(hero: hero)), e = put(s, 'raider', 500);
@@ -972,7 +996,7 @@ void main() {
 
     test('it is still the same challenge that its goals were made for', () {
       final metres = [for (final k in [1, 3, 9, 14, 17]) runToEnd(Daily(Daily.futureFrom + k).start(), Bot(0.8, 9), 1500).metres];
-      expect(metres, [233, 378, 526, 616, 889], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
+      expect(metres, [353, 697, 346, 551, 839], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
     });
 
     test('the goals rise, and good players can reach them', () {
@@ -1103,11 +1127,16 @@ void main() {
       expect(Profile.fromJson(jsonDecode(jsonEncode(old)) as Map<String, dynamic>).rest, maxRest, reason: 'saves from before still load');
     });
 
-    test('pictures: ten for gold in rising steps, six for a deed, all with their own name', () {
+    test('pictures: nineteen for gold in rising steps, nine for a deed, all with their own name', () {
       expect({for (final f in faces) f.id}.length, faces.length);
-      final sold = [for (final f in faces) if (f.price > 0) f.price];
-      expect((sold.length, faces.length), (10, 16));
+      final seen = [for (final n in faceOrder) faces[n - 1]], sold = [for (final f in seen) if (f.price > 0) f.price];
+      expect((sold.length, faces.length), (19, 28));
+      expect(faceOrder.toSet(), hasLength(faces.length));
       expect(sold, [...sold]..sort());
+      expect(sold.toSet(), hasLength(sold.length));
+      expect([for (final f in seen.skip(sold.length)) f.price], everyElement(0), reason: 'what he earns comes last');
+      // saves and the server know them by their place
+      expect(faces.take(16).map((f) => f.id), ['fennec', 'camel', 'saluki', 'falcon', 'oryx', 'diver', 'incense', 'smith', 'horse', 'leopard', 'golem', 'captain', 'wolf', 'sentinel', 'nightwalker', 'lion']);
       for (final f in faces) {
         expect((f.price > 0) != (f.deed != null), isTrue, reason: '${f.id}: gold or a deed, never both and never nothing');
         for (final ar in [true, false]) {

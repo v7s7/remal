@@ -90,7 +90,10 @@ void main() {
     final home = t.state<HomeScreenState>(find.byType(HomeScreen));
     home.show(SheetKind.leaders);
     await p.run(0.6);
-    // his own line below, and what is missing to the next
+    // one list from the first to the last, all of it to be seen at once, with him and what is missing to the next
+    for (final (i, f) in p.app.online!.world!.mine!.best.indexed) {
+      if (i < 5) expect(find.text(f.name).hitTestable(), findsWidgets, reason: '${i + 1}: ${f.name}');
+    }
     final top = p.app.online!.world!.mine!;
     expect((top.at, top.count, top.next), (6, 6, ('Player4', 50 - p.app.profile.starTotal + 1)));
     expect(find.textContaining('to pass Player4'), findsWidgets);
@@ -103,7 +106,7 @@ void main() {
     await t.tap(find.text('Countries').last);
     await p.run(0.4);
     expect(p.app.online!.world!.lands.map((l) => l.$1), ['sa', 'bh'], reason: 'two players are no country yet');
-    expect(find.textContaining('Bahrain is on the list'), findsWidgets, reason: 'and not that it could be the first');
+    expect([find.text('Saudi Arabia').hitTestable().evaluate().length, find.text('Bahrain').hitTestable().evaluate().length], everyElement(greaterThan(0)), reason: 'both stand in the list, from the first on');
     await t.tap(find.text('Bahrain against Saudi Arabia').last);
     await p.run(0.5);
     expect(find.byType(MatchPage), findsOneWidget);

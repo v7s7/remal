@@ -67,6 +67,19 @@ Future<void> tapRow(WidgetTester t, String name) async {
 /// The green button that buys the thing with this name.
 Finder buyButton(String name) => find.byWidgetPredicate((w) => w is PriceButton && w.label == name).last;
 
+/// Taps a picture in the window with all of them, which scrolls.
+Future<void> _touchFace(WidgetTester t, String name) async {
+  final all = find.descendant(of: find.byType(FaceWindow), matching: find.byType(GridView)), one = find.descendant(of: all, matching: find.bySemanticsLabel(name)), scroll = find.descendant(of: all, matching: find.byType(Scrollable));
+  if (one.evaluate().isEmpty) {
+    t.state<ScrollableState>(scroll).position.jumpTo(0);
+    await t.pump();
+    await t.scrollUntilVisible(one, 60, scrollable: scroll);
+  }
+  await t.ensureVisible(one);
+  await t.pump();
+  await t.tap(one);
+}
+
 void main() {
   testWidgets('play, pick a card, pause, go home, continue with a countdown', (t) async {
     final p = await Player.open(t, setup: (p) => p.lang = 'en');
@@ -451,16 +464,16 @@ void main() {
     await p.run(0.5);
     await t.tap(find.text('Pictures').last);
     await p.run(0.4);
-    Finder one(int n) => find.descendant(of: find.byType(FaceWindow), matching: find.bySemanticsLabel(n == 0 ? p.app.s.heroFace : p.app.s.faceName(faceOf(n)!))).last;
-    await t.tap(one(golem));
+    Future<void> touch(int n) => _touchFace(t, n == 0 ? p.app.s.heroFace : p.app.s.faceName(faceOf(n)!));
+    await touch(golem);
     await p.run(0.3);
     expect(q.face, golem, reason: 'he has beaten the giant');
     // one he does not have only says what it costs
-    await t.tap(one(golem - 1));
+    await touch(golem - 1);
     await p.run(0.3);
     expect((q.face, q.gold), (golem, 120));
     expect(find.text('Not enough gold'), findsWidgets);
-    await t.tap(one(0));
+    await touch(0);
     await p.run(0.3);
     expect((q.face, p.app.store.loadProfile()!.face), (0, 0));
     // Back closes the window first, then the page
@@ -745,8 +758,8 @@ void main() {
             expect(find.byType(ProfilePage), findsOneWidget);
             await t.tap(find.text(p.app.s.faces).last);
             await p.run(0.4);
-            for (final f in faces) {
-              await t.tap(find.descendant(of: find.byType(FaceWindow), matching: find.bySemanticsLabel(p.app.s.faceName(f))).last);
+            for (final n in faceOrder) {
+              await _touchFace(t, p.app.s.faceName(faceOf(n)!));
               await p.run(0.05);
             }
             await t.binding.handlePopRoute();

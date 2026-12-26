@@ -84,7 +84,7 @@ void main() {
     });
 
     double harm(int hero, Map<Power, int> powers) {
-      final s = walking(hero: hero, powers: powers), e = foe(s);
+      final s = walking(hero: hero, powers: powers), e = foe(s, at: 200);
       s.helpIn = 0;
       s.aim = aimMax;
       for (var i = 0; i < 120 && e.hp == e.maxHp; i++) {
@@ -94,38 +94,70 @@ void main() {
     }
 
     test('stronger: every step adds to the hit of the falcon and the dog', () {
-      for (final h in [falconer, hunter]) {
+      for (final (h, more) in [(falconer, clawHit), (hunter, leapHit)]) {
         final none = harm(h, {});
         expect(none, greaterThan(0));
-        expect(harm(h, {Power.claw: 1}) / none, closeTo(1 + clawHit, 0.01));
-        expect(harm(h, {Power.claw: 3}) / none, closeTo(1 + 3 * clawHit, 0.01));
+        expect(harm(h, {Power.claw: 1}) / none, closeTo(1 + more, 0.01));
+        expect(harm(h, {Power.claw: 3}) / none, closeTo(1 + 3 * more, 0.01));
       }
     });
 
-    test('stronger: a net and a dog hold on longer', () {
-      double held(int hero, Map<Power, int> powers) {
-        final s = walking(hero: hero, powers: powers), e = foe(s, at: 200);
-        s.helpIn = 0;
-        s.aim = aimMax;
-        var most = 0.0;
-        for (var i = 0; i < 120; i++) {
+    test('each animal gets something else from them: thorns and width for the net, a throw and one more for the dog', () {
+      // the net: without the power it only holds
+      expect(harm(nokhatha, {}), 0);
+      expect(harm(nokhatha, {Power.claw: 1}), greaterThan(0));
+      bool beside(int steps) {
+        final s = walking(hero: nokhatha, powers: {if (steps > 0) Power.call: steps}), a = foe(s, at: 200), b = foe(s, at: 200 + netWide + 30);
+        s
+          ..helpIn = 0
+          ..aim = aimMax;
+        for (var i = 0; i < 60 && a.net <= 0; i++) {
           s.step(1 / 60);
-          if (e.net > most) most = e.net;
         }
-        return most;
+        expect(a.net, greaterThan(0));
+        return b.net > 0;
       }
 
-      for (final h in [nokhatha, hunter]) {
-        expect(held(h, {Power.claw: 2}) / held(h, {}), closeTo(1 + 2 * clawHold, 0.02), reason: 'hero $h');
+      expect([beside(0), beside(1)], [false, true]);
+
+      double thrown(int steps) {
+        final s = walking(hero: hunter, powers: {if (steps > 0) Power.claw: steps}), e = foe(s, at: 180);
+        s
+          ..helpIn = 0
+          ..aim = aimMax;
+        var from = 0.0, far = 0.0;
+        for (var i = 0; i < 90; i++) {
+          s.step(1 / 60);
+          if (e.net > 0 && from == 0) from = e.x;
+          if (from > 0) far = far > e.x - from ? far : e.x - from;
+        }
+        return far;
       }
+
+      expect(thrown(0), greaterThan(houndThrow * 0.8));
+      expect(thrown(2) / thrown(0), closeTo(1 + 2 * leapThrow, 0.15));
+
+      int bitten(int steps) {
+        final s = walking(hero: hunter, powers: {if (steps > 0) Power.call: steps}), all = [for (final x in [150.0, 230.0, 310.0]) foe(s, at: x)];
+        s
+          ..helpIn = 0
+          ..aim = aimMax;
+        for (var i = 0; i < 60 * 4; i++) {
+          s.step(1 / 60);
+          s.helpIn = 9;
+        }
+        return all.where((e) => e.hp < e.maxHp).length;
+      }
+
+      expect([bitten(0), bitten(1), bitten(2)], [1, 2, 3]);
     });
 
-    test('sooner: the time between two visits gets shorter, and he sees it at once', () {
+    test('sooner: the falcon comes back in a shorter time, and he sees every one of them at once', () {
       for (final MapEntry(key: h, value: helper) in animals.entries) {
         final s = walking(hero: h), before = s.helpEvery;
         expect(before, switch (helper) { Helper.net => netEvery, Helper.hound => houndEvery, _ => falconEvery });
         s.powers[Power.call] = 1;
-        expect(s.helpEvery, closeTo(before * callShare, 1e-6));
+        expect(s.helpEvery, closeTo(before * (helper == Helper.falcon ? callShare : 1), 1e-6));
         s
           ..helpIn = 6
           ..phase = Phase.choosing
@@ -134,6 +166,35 @@ void main() {
         expect(s.helpIn, lessThanOrEqualTo(1));
       }
     });
+  });
+
+  test('Twin Shot: the card says exactly how many shots fly, with every weapon', () {
+    for (var arm = 0; arm < weapons.length; arm++) {
+      for (var steps = 0; steps <= Power.twin.max; steps++) {
+        final s = Sim(era: eras[0], loadout: Loadout(arm: arm), seed: 4, endless: true);
+        s.choose(s.offer.first);
+        while (s.phase != Phase.running) {
+          s.step(1 / 60);
+        }
+        s
+          ..powers.clear()
+          ..powers[Power.twin] = steps
+          ..foes.clear()
+          ..shots.clear()
+          ..spawnIn = 999
+          ..aim = 0.3
+          ..reload = 0.9999;
+        final seen = <Shot>{};
+        // one pull of the trigger, with all balls of a double barrel
+        for (var t = 0.0; t < burstGap * 3 + 0.1; t += 1 / 120) {
+          s.step(1 / 120);
+          s.reload = 0;
+          seen.addAll(s.shots);
+        }
+        expect(seen.length, s.volley(), reason: 'weapon $arm with $steps steps');
+        expect(s.volley(1), greaterThan(s.volley()));
+      }
+    }
   });
 
   test('Quick Hands is not offered when his weapon is already at its highest speed', () {

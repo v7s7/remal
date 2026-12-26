@@ -181,7 +181,7 @@ class _ShopPageState extends State<ShopPage> {
   }
 
   Widget _faces(App app) {
-    final list = [for (var n = 1; n <= faces.length; n++) if (!app.profile.ownsFace(n)) n];
+    final list = [for (final n in faceOrder) if (!app.profile.ownsFace(n)) n];
     return list.isEmpty ? _Shelf(onEmpty: widget.onBag, children: const []) : _FaceShelf(list);
   }
 }

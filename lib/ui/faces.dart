@@ -58,7 +58,11 @@ class FaceWindow extends StatefulWidget {
 class _FaceWindowState extends State<FaceWindow> {
   late int _at = AppScope.read(context).profile.face;
 
-  static const _wide = 6;
+  /// The head of his hero, then his own pictures, then the others. It stays like this while the window is open.
+  late final List<int> _all = () {
+    final p = AppScope.read(context).profile;
+    return [0, for (final n in faceOrder) if (p.ownsFace(n)) n, for (final n in faceOrder) if (!p.ownsFace(n)) n];
+  }();
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +73,7 @@ class _FaceWindowState extends State<FaceWindow> {
       onClose: widget.onDone,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         SizedBox(
-          height: 74,
+          height: 64,
           child: Row(children: [
             const SizedBox(width: 14),
             PopIn(key: ValueKey(_at), from: 0.8, child: myAvatar(app, face: _at, size: 48)),
@@ -95,32 +99,33 @@ class _FaceWindowState extends State<FaceWindow> {
             Chunky(width: 44, height: 46, radius: 13, pad: EdgeInsets.zero, colors: Look.teal, label: s.close, onTap: widget.onDone, child: const SignIcon(Sign.close, size: 19)),
           ]),
         ),
-        const SizedBox(height: 9),
-        for (var row = 0; row * _wide <= faces.length; row++) ...[
-          if (row > 0) const SizedBox(height: 9),
-          SizedBox(
-            height: 82,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var i = row * _wide; i < (row + 1) * _wide; i++) ...[
-                if (i > row * _wide) const SizedBox(width: 9),
-                Expanded(
-                  child: i > faces.length
-                      ? const SizedBox()
-                      : _Face(
-                          i,
-                          chosen: _at == i,
-                          onTap: () {
-                            setState(() => _at = i);
-                            if (!p.ownsFace(i) || p.face == i) return;
-                            p.useFace(i);
-                            app.changed();
-                          },
-                        ),
-                ),
-              ],
-            ]),
+        const SizedBox(height: 7),
+        // three rows and a piece of the fourth, so he sees that it goes on; less on a low screen
+        Flexible(
+          child: SizedBox(
+            height: 300,
+            child: ClipRect(
+              child: GridView.builder(
+                padding: const EdgeInsets.fromLTRB(3, 7, 7, 7),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 6, mainAxisSpacing: 9, crossAxisSpacing: 9, mainAxisExtent: 76),
+                itemCount: _all.length,
+                itemBuilder: (context, at) {
+                  final i = _all[at];
+                  return _Face(
+                    i,
+                    chosen: _at == i,
+                    onTap: () {
+                      setState(() => _at = i);
+                      if (!p.ownsFace(i) || p.face == i) return;
+                      p.useFace(i);
+                      app.changed();
+                    },
+                  );
+                },
+              ),
+            ),
           ),
-        ],
+        ),
       ]),
     );
   }
@@ -157,7 +162,7 @@ class _Face extends StatelessWidget {
             border: Border.all(color: chosen ? Look.red[1] : Look.ink, width: chosen ? 3.4 : 2),
           ),
           child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-            Positioned(top: 6, child: myAvatar(app, face: n, frame: 0, size: own ? 68 : 56)),
+            Positioned(top: 5, child: myAvatar(app, face: n, frame: 0, size: own ? 63 : 52)),
             if (!own) Positioned(bottom: 3, child: f!.price > 0 ? Pill(pad: const EdgeInsets.fromLTRB(5, 0, 8, 0), child: GoldText(f.price, size: 14)) : const Pic('ic_lock', width: 25, height: 25)),
             if (p.face == n)
               PositionedDirectional(

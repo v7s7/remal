@@ -24,7 +24,7 @@ void main() {
     final p = await Player.open(t, ratio: _close ? 2 : 1, bot: _set == 'play' || _set == 'lose' ? 0.8 : null, setup: (p) {
       p.wins.fillRange(0, eras.length, 1);
       p.era = _era;
-      p.grant(arm: [1, 4, 6, 8, 10, 11, 12][_era], hero: _set == 'dog' ? hunter : (_hero < 0 ? [0, 2, 4, 5, 6, 5, 0][_era] : _hero));
+      p.grant(arm: [1, 4, 6, 8, 10, 11, 12][_era], hero: _set == 'dog' && _hero < 0 ? hunter : (_hero < 0 ? [0, 2, 4, 5, 6, 5, 0][_era] : _hero));
       p.trained.fillRange(0, heroes.length, _train);
       p.levels[Upgrade.weapon] = 13 + 4 * _era;
       p.levels[Upgrade.rate] = 12;
@@ -59,8 +59,19 @@ void main() {
         if (f == 0) sim.helpIn = 1.5;
         if (now >= next) {
           final d = enemies[[e.weak, e.medium, e.tank][i++ % 3]]!;
-          sim.foes.add(Enemy(d, 640, 0, 60, 60, uid++, 0.2));
+          sim.foes.add(Enemy(d, sim.hounds.isEmpty ? 640 : 700, 0, 60, 60, uid++, 0.2));
           next = now + 1.3;
+          // a stone and a chest for the dog
+          if (sim.hounds.any((h) => h.does == Dog.beside && h.tired <= 0)) {
+            final y = sim.groundAt(heroX) + 60;
+            sim.rocks.add(Rock(heroX + 330, y, -322 / 1.2, -15 / 1.2 + rockGravity * 0.6, small: true));
+          }
+          if (i % 4 == 3 && sim.hounds.isNotEmpty) sim.chests.add(Chest(heroX + 280, 3));
+        }
+        // whom the falcon or the net comes for falls before it is there: it has to turn
+        if (sim.hounds.isEmpty && sim.foes.length > 1 && now > 1.6 && ((now - 1.6) % (sim.helpEvery * 2)) < 1 / 30) {
+          sim.foes.reduce((a, b) => a.front < b.front ? a : b).hp = 0.01;
+          sim.shots.add(Shot(sim.foes.reduce((a, b) => a.front < b.front ? a : b).x - 60, sim.enemyBase(sim.foes.first) + 25, 500, 0, 50));
         }
         // nobody comes too close to the camera
         sim.foes.removeWhere((x) => x.x < heroX + 90);

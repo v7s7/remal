@@ -73,8 +73,8 @@ class _Steps extends StatelessWidget {
       ]);
 }
 
-/// What his falcon, his net or his dog does now, what one step more brings, and
-/// what it costs. A hero who is not his yet can be looked at too.
+/// What his falcon, his net or his dog does by itself, the five things it can
+/// learn, and what the next one costs. A hero who is not his yet can be looked at too.
 class TrainWindow extends StatelessWidget {
   const TrainWindow(this.hero, {super.key, required this.onClose});
 
@@ -84,27 +84,29 @@ class TrainWindow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s, h = helperOf(hero)!, price = p.trainPrice(hero);
-    final now = loadoutWith(p, hero: hero), then = price == null ? null : loadoutWith(p, hero: hero, train: true);
-    Widget line(HelpStat stat) {
-      final a = helpText(s, stat, now), b = then == null ? a : helpText(s, stat, then);
-      Widget number(String t, Color c) => Text(t, style: lalezar(22, color: c));
-      return SizedBox(
+    final done = p.trained[hero];
+    // one line for every step: what it learns there
+    Widget line(Lesson l) {
+      final has = l.step <= done, next = l.step == done + 1;
+      return Container(
         height: 36,
+        color: next ? const Color(0x55FFC94A) : null,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(children: [
-          const SizedBox(width: 14),
-          Expanded(child: Words(helpName(s, stat, h), size: 17, weight: 600)),
-          number(a, Look.ink),
-          if (a != b) ...[
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: SignIcon(s.ar ? Sign.back : Sign.next, size: 14, color: Look.brown)),
-            number(b, Look.green[2]),
-          ],
-          const SizedBox(width: 14),
+          SizedBox(
+            width: 25,
+            child: Center(child: has ? const SignIcon(Sign.check, size: 19, color: Color(0xFF6FA82C)) : Text('${l.step}', style: lalezar(20, color: next ? Look.ink : const Color(0x996B3A1C)))),
+          ),
+          const SizedBox(width: 9),
+          SizedBox(width: 138, child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(s.lessonName(l), size: 17, weight: 700, color: has || next ? Look.ink : Look.brown))),
+          const SizedBox(width: 8),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(s.lessonText(l), size: 14.5, weight: 600, color: has || next ? Look.ink : Look.brown))),
         ]),
       );
     }
 
     return SmallWindow(
-      width: 520,
+      width: 560,
       onClose: onClose,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
@@ -112,15 +114,14 @@ class TrainWindow extends StatelessWidget {
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Words(s.helperName(h), size: 27, big: true),
-              const SizedBox(height: 4),
-              _Steps(p.trained[hero], size: 17),
+              Words(s.helperName(h), size: 26, big: true),
+              Words(s.helperJob(h), size: 14.5, weight: 600, color: Look.brown, lines: 2),
             ]),
           ),
           Chunky(width: 44, height: 46, radius: 13, pad: EdgeInsets.zero, colors: Look.teal, label: s.close, onTap: onClose, child: const SignIcon(Sign.close, size: 19)),
         ]),
         const SizedBox(height: 11),
-        Slab(child: Column(children: [for (final (i, stat) in helpStats(h).indexed) ...[if (i > 0) const Seam(), line(stat)]])),
+        Slab(child: Column(children: [for (final (i, l) in Lesson.of(h).indexed) ...[if (i > 0) const Seam(), line(l)]])),
         const SizedBox(height: 12),
         if (price == null)
           SizedBox(
