@@ -518,7 +518,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                         const SizedBox(width: 8),
                         Flexible(child: Words(s.mission(m.kind, m.target), size: 15.5, weight: 600, lines: 1)),
                         const SizedBox(width: 10),
-                        GoldText(m.reward, size: 17, plus: true),
+                        GoldText(m.reward(AppScope.of(context).profile.worth), size: 17, plus: true),
                       ]),
                     ),
                   if (rival != null && d.lead < 0) ...[const SizedBox(height: 9), Words(s.behind(-d.lead), size: 18, weight: 700, color: const Color(0xFFB02B17))],

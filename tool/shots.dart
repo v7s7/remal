@@ -309,13 +309,13 @@ void main() {
             ..grant(hero: 1, outfit: 1)
             ..grant(arm: 5)
             ..grant(arm: 3);
-          // with --dart-define=TOP=true near the last level of the three upgrades
+          // with --dart-define=TOP=true with very high levels of the three upgrades
           if (!const bool.fromEnvironment('TOP')) return;
           p
-            ..gold = 98765432
-            ..levels[Upgrade.weapon] = maxLevel - 1
-            ..levels[Upgrade.rate] = 640
-            ..levels[Upgrade.income] = maxLevel - 1;
+            ..gold = 987654321098
+            ..levels[Upgrade.weapon] = 123456
+            ..levels[Upgrade.rate] = 98765
+            ..levels[Upgrade.income] = 123456;
         });
         final home = t.state<HomeScreenState>(find.byType(HomeScreen)), s = p.app.s;
         Future<void> look(String what) async {
@@ -1288,12 +1288,12 @@ void main() {
               if (!far) return;
               p
                 ..reach(37, step: 3)
-                ..gold = i == 2 ? 98765432 : 1234567
+                ..gold = i == 2 ? 987654321098 : 1234567
                 ..name = lang == 'ar' ? 'عبدالرحمن ١٢' : 'Abdulrahman1'
                 ..land = 'bh'
-                ..levels[Upgrade.weapon] = i == 2 ? 998 : 22
-                ..levels[Upgrade.rate] = i == 2 ? 640 : 19
-                ..levels[Upgrade.income] = i == 2 ? maxLevel : 14
+                ..levels[Upgrade.weapon] = i == 2 ? 123456 : 22
+                ..levels[Upgrade.rate] = i == 2 ? 98765 : 19
+                ..levels[Upgrade.income] = i == 2 ? 123456 : 14
                 ..grant(arm: i == 2 ? 11 : 9, face: 15);
             });
             if (far) {

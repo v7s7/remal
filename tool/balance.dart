@@ -24,8 +24,10 @@ import 'package:rimal2/core/sim.dart';
 /// dart run tool/balance.dart stars    can the goals of every level be reached, weak or strong?
 /// dart run tool/balance.dart whole    the whole game: how many tries every level takes
 ///                                     (whole free: for players who never buy a gun)
-/// dart run tool/balance.dart endless  the three upgrades up to level 999: what a run on the endless road pays, what a
-///                                     level costs, and the hours of play to come there
+///                                     (whole weapon, whole rate, whole income: for players who never buy that upgrade)
+/// dart run tool/balance.dart endless  the three upgrades far beyond the last level: what a run on the endless road pays,
+///                                     what a level costs, and the hours of play to come there
+/// dart run tool/balance.dart spend    is every upgrade worth its gold? Twenty hours of play with seven ways to spend it
 Future<void> main(List<String> args) async {
   final what = args.isEmpty ? 'all' : args.first;
   if (what == 'duel') {
@@ -74,8 +76,12 @@ Future<void> main(List<String> args) async {
     await _endless();
     return;
   }
+  if (what == 'spend') {
+    await _spend();
+    return;
+  }
   if (what == 'whole') {
-    final lines = await Future.wait([for (final skill in [0.0, 0.3, 0.7, 1.0]) Isolate.run(() => _whole(skill, free: args.contains('free')))]);
+    final lines = await Future.wait([for (final skill in [0.0, 0.3, 0.7, 1.0]) Isolate.run(() => _whole(skill, free: args.contains('free'), without: Upgrade.values.where((u) => args.contains(u.name)).firstOrNull))]);
     lines.forEach(print);
     return;
   }
@@ -135,14 +141,15 @@ double _health(int arm, int world, bool raw) {
 /// Players after the last level, with all three upgrades equally high. Between two
 /// lines the hours are added up with the middle of both.
 Future<void> _endless() async {
-  print('level | metres | seconds | gold of a run | price | runs, minutes for one level | hours so far (three upgrades)');
-  const at = [22, 30, 50, 75, 100, 150, 200, 300, 400, 600, 800, 999];
+  print('level | metres | minutes | gold of a run | price | levels a run buys | hours so far (three upgrades) | gift of day 7, a mission');
+  const at = [22, 35, 50, 75, 100, 200, 400, 1000, 3000, 10000, 100000];
   final rows = await Future.wait([for (final n in at) Isolate.run(() => _roadPay(n))]);
   var hours = 0.0;
   for (final (i, (metres, seconds, gold)) in rows.indexed) {
-    double minutes(int k) => upgradeCost(at[k]) / rows[k].$3 * rows[k].$2 / 60;
-    if (i > 0) hours += 3 * (at[i] - at[i - 1]) * (minutes(i) + minutes(i - 1)) / 2 / 60;
-    print('${'${at[i]}'.padLeft(5)} | ${metres.round()} | ${seconds.round()} | ${gold.round()} | ${upgradeCost(at[i])} | ${(upgradeCost(at[i]) / gold).toStringAsFixed(1)}, ${minutes(i).toStringAsFixed(1)} | ${hours.toStringAsFixed(0)}');
+    double each(int k) => upgradeCost(at[k]) / rows[k].$3 * rows[k].$2 / 3600;
+    if (i > 0) hours += 3 * (at[i] - at[i - 1]) * (each(i) + each(i - 1)) / 2;
+    final worth = levelWorth(at[i], at[i], at[i]);
+    print('${'${at[i]}'.padLeft(6)} | ${metres.round()} | ${(seconds / 60).toStringAsFixed(1)} | ${gold.round()} | ${upgradeCost(at[i])} | ${(gold / upgradeCost(at[i])).toStringAsFixed(1)} | ${hours.toStringAsFixed(0)} | ${giftAmount(7, eras.length, worth)}, ${Mission(MissionKind.kills, 6).reward(worth)}');
   }
 }
 
@@ -151,7 +158,7 @@ Future<void> _endless() async {
   var metres = 0.0, seconds = 0.0, gold = 0.0;
   const runs = 24;
   for (var i = 0; i < runs; i++) {
-    final s = runToEnd(Sim(era: eras[0], loadout: Loadout(weapon: level, rate: level, income: level, arm: [9, 11, 12][i % 3], marks: roadMarks.length, worn: p.worn), seed: i * 17 + 3, endless: true), Bot([0.3, 0.7][i % 2], i * 31 + 5), 6000);
+    final s = runToEnd(Sim(era: eras[0], loadout: Loadout(weapon: level, rate: level, income: level, arm: [9, 11, 12][i % 3], marks: 999, worn: p.worn), seed: i * 17 + 3, endless: true), Bot([0.3, 0.7][i % 2], i * 31 + 5), 6000);
     metres += s.metres / runs;
     // the clock of a run begins again in every world, the way does not
     seconds += s.scroll / walkSpeed / runs;
@@ -160,11 +167,46 @@ Future<void> _endless() async {
   return (metres, seconds, gold);
 }
 
+/// Is every upgrade worth its gold? Players who have finished the last level walk
+/// the Endless Road for twenty hours and spend their gold in different ways. Who buys all
+/// three evenly has to be among the best, and who leaves one out behind him.
+Future<void> _spend() async {
+  const ways = {'all three': [1, 1, 1], 'no weapon': [0, 1, 1], 'no fire rate': [1, 0, 1], 'no income': [1, 1, 0], 'twice the weapon': [2, 1, 1], 'twice the fire rate': [1, 2, 1], 'twice the income': [1, 1, 2]};
+  final lines = await Future.wait([for (final w in ways.entries) Isolate.run(() => _spent(w.key, w.value))]);
+  lines.forEach(print);
+}
+
+String _spent(String name, List<int> way) {
+  final p = Profile()..reach(allLevels.length, step: 8);
+  for (final u in Upgrade.values) {
+    p.levels[u] = steepLevel;
+  }
+  var hours = 0.0, seed = 5;
+  final metres = <int>[], text = StringBuffer(name.padRight(20));
+  final stops = [3, 10, 20];
+  while (stops.isNotEmpty) {
+    seed += 31;
+    final s = runToEnd(Sim(era: eras[0], loadout: p.loadout(0).wearing(arm: 9, hero: 0, outfit: 0), seed: seed, endless: true), Bot([0.3, 0.7][seed % 2], seed * 7 + 13), 6000);
+    p.payRun(s);
+    metres.add(s.metres);
+    hours += s.scroll / walkSpeed / 3600;
+    while (true) {
+      final u = [for (final (i, u) in Upgrade.values.indexed) if (way[i] > 0) (p.level(u) / way[i], u)].reduce((a, b) => a.$1 <= b.$1 ? a : b).$2;
+      if (!p.canBuy(u)) break;
+      p.buy(u);
+    }
+    if (hours < stops.first) continue;
+    final last = metres.sublist(metres.length * 2 ~/ 3);
+    text.write(' | ${stops.removeAt(0)} h: ${[for (final u in Upgrade.values) p.level(u)].join('/')} ${(last.reduce((a, b) => a + b) / last.length).round()} m');
+  }
+  return '$text';
+}
+
 /// New players who spend their gold and material after every run: how many
 /// tries every level takes, and how far they get on the endless road after it.
 /// They take the strongest weapon they own, and buy the next stronger gun as soon
 /// as they have the gold, unless they play [free].
-String _whole(double skill, {bool hard = false, bool free = false}) {
+String _whole(double skill, {bool hard = false, bool free = false, Upgrade? without}) {
   const players = 16, most = 30;
   final tries = [for (final _ in allLevels) <int>[]], near = [for (final _ in allLevels) <double>[]], stars = [for (final _ in allLevels) <int>[]], heads = [for (final _ in allLevels) <int>[]], arms = [for (final _ in allLevels) <int>[]], power = [for (final _ in allLevels) <int>[]];
   final minutes = <double>[], early = <double>[], first = <int>[], tenth = <int>[], weapon = <int>[];
@@ -191,7 +233,7 @@ String _whole(double skill, {bool hard = false, bool free = false}) {
       p.wearBest();
       while (true) {
         final g = [for (final g in p.wears.values) if (p.canImprove(g)) g];
-        final u = [for (final u in Upgrade.values) if (p.canBuy(u)) u]..sort((a, b) => p.cost(a).compareTo(p.cost(b)));
+        final u = [for (final u in Upgrade.values) if (u != without && p.canBuy(u)) u]..sort((a, b) => p.cost(a).compareTo(p.cost(b)));
         final guns = [for (final w in weapons) if (!free && w.price > 0 && w.power > weaponPower(p.bestArm)) w]..sort((a, b) => a.price.compareTo(b.price));
         if (guns.isNotEmpty && p.buyArm(guns.first.id)) continue;
         if (g.isNotEmpty) {

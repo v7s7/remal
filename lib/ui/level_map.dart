@@ -400,7 +400,7 @@ class _DetailsState extends State<_Details> {
             if (hard && fresh) ...[prize('ic_medal', null), const SizedBox(width: 11)],
             prize(stuffPic(l.world), '+${hard ? (fresh ? stuffMedal : stuffHard) : (fresh ? stuffFirst : stuffAgain)}'),
             const SizedBox(width: 11),
-            prize('ic_coin', '+${hard ? (fresh ? medalGold(index) : levelGold(index, first: false) * 2) : levelGold(index, first: fresh)}'),
+            prize('ic_coin', '+${brief(hard ? (fresh ? medalGold(index, p.worth) : levelGold(index, first: false) * 2) : levelGold(index, first: fresh))}'),
           ]),
         ),
       ),

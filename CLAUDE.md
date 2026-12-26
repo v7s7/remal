@@ -64,7 +64,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `npm install` in `tool/art` first.
 - Balance: `dart run tool/balance.dart whole` plays the whole game with four players, from clumsy
   to sharp, and prints the tries for every level (`whole free`: players who never buy a gun). `power` shows how
-  strong every weapon really is, `endless` what a run pays and a level costs up to level 999. Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
+  strong every weapon really is, `endless` what a run pays and a level costs far beyond the last level, `spend` whether every upgrade
+  is worth its gold (`whole rate`, `whole income`, `whole weapon`: players who never buy that one). Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
   `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
@@ -101,13 +102,20 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   of Dhofar, The Black Harrat, The Arab Future. What worlds 4 to 7 brought is in `docs/new-worlds.md`. New enemies
   come one at a time: runners, birds, a giant (level 5), jumpers or shield men, chargers, and the
   boss in level 10. Beating a boss opens the next world.
-- The three upgrades on Home (weapon, fire rate, income) go on to level 999 (the owner's wish: "every level is unlimited"). Up to level 22 a
-  level costs 55% more than the one before it, which goes with the 70 levels. After that the price follows what the Endless Road pays
-  (`upgradeCost`): a good run of about ten minutes buys two or three levels, and all three at the end are about 390 hours of play. Check it with
-  `tool/balance.dart endless`.
+- The three upgrades on Home (weapon, fire rate, income) have **no last level** (the owner's wish: unlimited, "not only 999", and all of it balanced).
+  Up to level 22 a level costs 55% more than the one before it, which goes with the 70 levels. After that the price rises exactly as the
+  income does (`upgradeCost`), so a good run of the Endless Road always buys two levels or more, at level 22 and at level 100,000. All
+  three at level 100 are about 18 hours of road, at 1,000 about 210.
+- The three are worth the same: each level adds about the same share of what he has. Who buys all three evenly comes furthest after 10 and after 30
+  hours, and who leaves one out falls behind (`tool/balance.dart spend`). More shots bring him nearly twice as far as stronger ones, so a level of
+  fire rate adds a little less than one of the weapon. Without the fire rate even the 70 levels are too hard.
 - Fire rate has no end either: his hand stops at the highest speed of the weapon, and all that is above it flies as more shots right behind
-  the first one, at most three for one pull of the trigger, then as more damage of each (`Loadout.swift`). So shots a second times damage is
-  always what really flies. It counts in levels and on his own Endless Road, never in a duel or in the Daily Challenge.
+  the first one, at most three for one pull of the trigger (`Loadout.sent`), then as more damage of each (`Loadout.damage`). The screens show
+  only shots that really fly, so from then on the row of the fire rate on Home shows damage. It counts in levels and on his own Endless Road,
+  never in a duel or in the Daily Challenge.
+- Prizes of every day (gift, stars of the challenge, prize of the week, missions, medals) are fixed gold on the way through the levels. When his three
+  upgrades are past level 22 on average, they become a share of what a level costs him (`levelWorth`, `grownGold`): the seventh gift is a
+  whole level. Else they would be nothing to somebody who pays 100,000 for a level.
 - Three stars for a level: win, enough enemies beaten with a headshot, nobody came too close. Check
   the goals with `tool/balance.dart stars`: weak and very strong players must both reach them. 10, 20 and 30 stars of a
   world bring gold and material.
@@ -128,10 +136,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   power: 0:40, 1:44, 4:48, 5:56, 2:60, 6:66, 3:72, 7:80, 8:86, 10:94, 9:102, 11:112, 12:124. The number is a promise:
   with 80 he beats enemies with twice the health that he beats with 40.
 - Daily Challenge: everybody gets the same hero, weapon and road that day. Three goals in metres
-  with fixed gold, paid once a day. No gold on the way and no treasure, so progress gives no
+  with gold he sees before, paid once a day. No gold on the way and no treasure, so progress gives no
   advantage. The table is in `daily.dart`; goals come from `tool/balance.dart daily`.
 - Marks on the Endless Road: a gold flag at fixed metres (`roadMarks` in `balance.dart`) pays fixed gold
-  the first time he passes it. The gold goes into the run's gold at once, and a run he gives up keeps it.
+  the first time he passes it. After 2000 m there is one more every 250 m, without end, and each pays as much as a level costs him (`roadMark`).
+  The gold goes into the run's gold at once, and a run he gives up keeps it.
 - The week of the Daily Challenge begins on Sunday. Its stars add up to three prizes at 5, 10 and 15
   stars (`weekGoals` and `weekPrize` in `daily.dart`): gold and material of his newest world, paid at
   once. A beginner with a star a day gets the first, a good player all three.
@@ -217,9 +226,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   playing.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
-- The owner finished the old game quickly and asked for a harder one. Now the bots need about 43
-  minutes of pure playing (sharp) to 73 (clumsy) for the first 30 levels, and 115 to 204 for all 70. The first three bosses take a
-  clumsy player about 4, 7 and 6 tries. Who never buys a gun gets through too, but needs 149 to 238 minutes. Run
+- The owner finished the old game quickly and asked for a harder one. Now the bots need about 41
+  minutes of pure playing (sharp) to 70 (clumsy) for the first 30 levels, and 113 to 194 for all 70. The first three bosses take a
+  clumsy player about 4, 6 and 5 tries. Who never buys a gun gets through too, but needs 138 to 231 minutes. Run
   `tool/balance.dart whole` after every change to the numbers.
 - The ladder of the weapons is in `weapons` in `balance.dart`: `power` is the shown number (`weaponPower(id)`), `raw` how strong
   the weapon is without help, measured by `tool/balance.dart power raw`, and `might` follows from both and multiplies
@@ -247,7 +256,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The pages were chosen by the owner from designs on 26 December 2026: Home with a leather bar (shop, gear, weapons, leaders,
   levels), his picture at the top, a world card and one big Play button. The three quick upgrades (weapon, fire rate, income) stand
   on Home itself, on the end side, one tap each: the owner wanted them back there, so they have no page. Who holds a button buys on, faster and
-  faster (`Chunky.hold`). Large prices are short and rounded down (`brief`: "473K", "7.49M"). The gift, the challenge of
+  faster (`Chunky.hold`). Large prices are short and rounded down (`brief`: "473K", "7.49M"), and when a step is too small to be seen in them, it stands beside the number ("1.23M +342"). The gift, the challenge of
   the day and the missions are a row above the world card. What opens from the bar is a full page (`GamePage`), not a
   panel; `SheetKind.page` says which. Pages lie on each other in `HomeScreenState`, and Back goes one step back.
 - Leaders: one list over the whole page from the first to the last, the first three with medals. The owner found the steps with three heroes

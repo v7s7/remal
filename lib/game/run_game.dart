@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show EdgeInsets;
 
 import '../app/app.dart';
+import '../app/strings.dart';
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
 import '../core/bot.dart';
@@ -568,10 +569,10 @@ class RunGame extends Game {
         case Ev.kill:
           _fall(e);
           if (sim.duel) {
-            fx.word('+${e.value.round()}', e.x, e.y + enemies[e.id]!.h * 0.8, size: e.head ? 30 : 24, color: e.head ? const Color(0xFFFFC94A) : const Color(0xFFFFF4DC));
+            fx.word('+${brief(e.value.round())}', e.x, e.y + enemies[e.id]!.h * 0.8, size: e.head ? 30 : 24, color: e.head ? const Color(0xFFFFC94A) : const Color(0xFFFFF4DC));
             if (e.head) app.sfx.play('pick', volume: 0.35);
           } else if (e.value > 0) {
-            fx.word('+${e.value.round()}', e.x, e.y + enemies[e.id]!.h * 0.8);
+            fx.word('+${brief(e.value.round())}', e.x, e.y + enemies[e.id]!.h * 0.8);
             fx.coins(e.x, e.y + enemies[e.id]!.h * 0.4, 1 + e.value ~/ 3);
             app.sfx.play('coin', volume: 0.5);
           }
@@ -587,11 +588,11 @@ class RunGame extends Game {
           fx.dust(e.x, e.y, 0.4);
           if (e.head) fx.specks(e.x, e.y + 30, 14, const Color(0xFFFFD75E), 170);
         case Ev.chestOpen:
-          fx.word('+${e.value.round()}', e.x, e.y + 62, size: e.head ? 34 : 24);
+          fx.word('+${brief(e.value.round())}', e.x, e.y + 62, size: e.head ? 34 : 24);
           fx.coins(e.x, e.y + 24, e.head ? 12 : 6);
           app.sfx.play('coins', volume: 0.8);
           if (e.head) {
-            _say(Shout.treasure, app.s.treasure, '+${e.value.round()}');
+            _say(Shout.treasure, app.s.treasure, '+${brief(e.value.round())}');
             _shake(3);
             app.buzz(3);
           }
@@ -741,7 +742,7 @@ class RunGame extends Game {
             fx.stones(e.x, e.y, 16);
           }
           if (e.value > 0) {
-            fx.word('+${e.value.round()}', e.x, e.y + 18);
+            fx.word('+${brief(e.value.round())}', e.x, e.y + 18);
             fx.coins(e.x, e.y, 3);
           }
           app.sfx.play('rock', volume: 0.8);
@@ -785,7 +786,7 @@ class RunGame extends Game {
           _say(Shout.best, app.s.newBest);
           app.sfx.play('pick', volume: 0.7);
         case Ev.mark:
-          _say(Shout.treasure, app.s.roadMark(roadMarks[sim.marks - 1].$1), '+${e.value.round()}');
+          _say(Shout.treasure, app.s.roadMark(sim.loadout.mark(sim.marks - 1).$1), '+${brief(e.value.round())}');
           app.sfx.play('coins', volume: 0.8);
           app.buzz(2);
           coinPulse = 1;
@@ -1533,8 +1534,10 @@ class RunGame extends Game {
       _flag(c, m, goal: true);
     }
     // the marks that had not paid him when this run began
-    for (var i = daily == null ? sim.loadout.marks : roadMarks.length; i < roadMarks.length; i++) {
-      _flag(c, roadMarks[i].$1, goal: true);
+    for (var i = sim.loadout.marks; daily == null; i++) {
+      final at = sim.loadout.mark(i).$1;
+      if (at * unitsPerMetre > sim.scroll + 2 * stageW) break;
+      _flag(c, at, goal: true);
     }
     if (sim.loadout.bestRoad > 20) _flag(c, sim.loadout.bestRoad, goal: false);
   }

@@ -73,7 +73,7 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
     final level = app.profile.level(goal) + 1, daily = r.daily, stage = sim.stage, prize = r.prize, stars = daily?.stars(sim.metres) ?? prize?.stars ?? 0;
     final closest = (sim.closest / unitsPerMetre).floor();
     // marks of the endless road that this run reached, and their gold (it is in the total)
-    final marksWon = sim.marks - sim.loadout.marks, markGold = [for (var i = sim.loadout.marks; i < sim.marks; i++) roadMarks[i].$2].fold(0, (a, b) => a + b);
+    final marksWon = sim.marks - sim.loadout.marks, markGold = [for (var i = sim.loadout.marks; i < sim.marks; i++) sim.loadout.mark(i).$2].fold(0, (a, b) => a + b);
     // after a won level: the star prize of its world, when it is at most three stars away
     final starGoal = r.won && stage != null ? app.starGoal(stage.world) : null, starHint = starGoal != null && starGoal.$1 <= 3 ? starGoal : null;
     // a hard world ends with its boss
@@ -120,7 +120,7 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
               ),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Words('${daily != null ? s.starGold : (r.won ? (stage == null ? s.winBonus : s.levelBonus) : (sim.endless ? s.roadBonus : s.lossBonus))}: ', size: 15, weight: 600, color: Look.brown),
-                Text('+${r.bonus}', textDirection: TextDirection.ltr, style: rubik(15, weight: 700, color: Look.brown)),
+                Text('+${brief(r.bonus)}', textDirection: TextDirection.ltr, style: rubik(15, weight: 700, color: Look.brown)),
               ]),
               const SizedBox(height: 10),
               Row(children: [
@@ -159,7 +159,7 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
                     const SizedBox(width: 8),
                     Flexible(child: Words(s.mission(m.kind, m.target), size: 15.5, weight: 600, lines: 1)),
                     const SizedBox(width: 10),
-                    GoldText(m.reward, size: 17, plus: true),
+                    GoldText(m.reward(app.profile.worth), size: 17, plus: true),
                   ]),
                 ),
               if (near != null) ...[

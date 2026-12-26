@@ -413,6 +413,14 @@ int roadBonus(int metres) => 2 + metres ~/ 20;
 /// shows how far players come: a new one about 250 m, the strongest about 1200.
 const roadMarks = [(100, 30), (200, 50), (300, 80), (400, 110), (500, 150), (650, 200), (800, 260), (950, 330), (1100, 400), (1250, 500), (1400, 600), (1600, 750), (1800, 900), (2000, 1100)];
 
+/// The mark at place [i], and its gold. After the last one of the list there is one more every
+/// 250 m, for ever, and each pays as much as a level costs him.
+(int metres, int gold) roadMark(int i, int worth) {
+  if (i < roadMarks.length) return roadMarks[i];
+  final more = i - roadMarks.length + 1;
+  return (roadMarks.last.$1 + 250 * more, grownGold(roadMarks.last.$2 + 200 * more, 1, worth));
+}
+
 // ---- bosses ----
 
 /// Giants throw a boulder this often. He raises his arms first, and the boulder
@@ -840,25 +848,28 @@ const double bossXp = 12;
 
 enum Upgrade { weapon, rate, income }
 
-/// The three upgrades on Home go on to this level.
-const int maxLevel = 999;
+/// The three upgrades on Home have no last level (the owner's wish). A saved game
+/// with a higher level than this is broken: nobody can play that long.
+const int brokenLevel = 1000000000;
 
 /// Up to [steepLevel] every level costs 55% more than the one before it, which
-/// goes with the 70 levels of the game. After that the price follows what the
-/// Endless Road pays: at every strength a good run buys two or three levels, and all
-/// three at the end are about 390 hours of play. It has three digits that count, so
-/// "1.23M" is all of it.
-/// `dart run tool/balance.dart endless` plays it.
+/// goes with the 70 levels of the game. After that the price rises exactly as his
+/// income does, level by level, for ever: a good run of the Endless Road always buys two
+/// levels or more. It has three digits that count, so "1.23M" is all of it.
+///
+/// The three belong together. Every level of the weapon, of the fire rate and of the
+/// income adds the same share of what he has, so who buys all three evenly comes
+/// furthest, and leaving one out never pays. After a change of these numbers:
+/// `dart run tool/balance.dart endless` and `spend`.
 const int steepLevel = 22;
-const double priceBend = 1.2;
-int upgradeCost(int level) {
-  if (level <= steepLevel) return (5 * exact.power(1.55, level)).round();
-  final price = 5 * exact.power(1.55, steepLevel) * math.pow(level / steepLevel, priceBend);
+int upgradeCost(int level) => level <= steepLevel ? (5 * exact.power(1.55, level)).round() : _tidy(5 * exact.power(1.55, steepLevel) * level / steepLevel);
+
+int _tidy(double v) {
   var unit = 1;
-  while (price / unit >= 1000) {
+  while (v / unit >= 1000) {
     unit *= 10;
   }
-  return (price / unit).round() * unit;
+  return (v / unit).round() * unit;
 }
 
 double weaponMul(int level) => 1 + 0.35 * level;
@@ -866,17 +877,28 @@ double weaponMul(int level) => 1 + 0.35 * level;
 /// Up to [handLevel] his hand gets faster. After that every level adds
 /// [swiftStep] in more shots, which fly right behind the first one: at most
 /// [swiftShots] for one pull of the trigger, and what is more than that makes each of
-/// them stronger. So shots a second times damage is always what he really does.
+/// them stronger. The screens say it like that too (`Loadout.fireRate` and `damage`).
 const int handLevel = 12, swiftShots = 3;
-const double swiftStep = 0.01;
+const double swiftStep = 0.03;
 double rateMul(int level) => 1 + 1.6 * (1 - exact.power(0.84, math.min(level, handLevel)));
 double swiftMul(int level) => 1 + swiftStep * math.max(0, level - handLevel);
 double incomeMul(int level) => 1 + 0.3 * level;
 
 // ---- rewards ----
 
-const giftDays = [20, 30, 45, 60, 80, 110, 160];
-int giftAmount(int day, int erasUnlocked) => (giftDays[(day - 1) % 7] * (1 + 0.5 * (erasUnlocked - 1))).round();
+/// What one more level costs him, once his three upgrades are past [steepLevel] on
+/// average, and nothing before that. The prizes of every day are a fixed number of gold on
+/// his way through the levels, and later a [share] of this: else a gift of 100 would be
+/// nothing to somebody who pays 100,000 for a level.
+int levelWorth(int weapon, int rate, int income) {
+  final level = (weapon + rate + income) ~/ 3;
+  return level < steepLevel ? 0 : upgradeCost(level);
+}
+
+int grownGold(num fixed, double share, int worth) => math.max(fixed.round(), _tidy(share * worth));
+
+const giftDays = [(20, 0.1), (30, 0.15), (45, 0.2), (60, 0.25), (80, 0.3), (110, 0.4), (160, 1.0)];
+int giftAmount(int day, int erasUnlocked, int worth) => grownGold(giftDays[(day - 1) % 7].$1 * (1 + 0.5 * (erasUnlocked - 1)), giftDays[(day - 1) % 7].$2, worth);
 int winBonus(int era) => 25 + 25 * era;
 int levelGold(int level, {required bool first}) => ((first ? 20 : 6) * (1 + 0.18 * level)).round();
 
@@ -889,7 +911,7 @@ const double hardCrowd = 1.1;
 
 /// The first win brings a medal and this, every other win twice what the
 /// normal level brings.
-int medalGold(int level) => levelGold(level, first: true) * 3;
+int medalGold(int level, int worth) => grownGold(levelGold(level, first: true) * 3, 0.2, worth);
 
 /// Treasure is earned, never left to chance: every tenth enemy drops a chest,
 /// and ten headshots in a row bring a golden one.

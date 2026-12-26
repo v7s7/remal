@@ -66,7 +66,8 @@ class Daily {
 /// gold, and material of his newest world. A beginner with a star a day gets
 /// the first, a good player with two or three a day gets them all.
 const weekGoals = [5, 10, 15];
-(int gold, int stuff) weekPrize(int step, int erasUnlocked) => ((const [80, 160, 320][step] * (1 + 0.5 * (erasUnlocked - 1))).round(), const [3, 6, 10][step]);
+/// [worth] is what a level costs him ([levelWorth]).
+(int gold, int stuff) weekPrize(int step, int erasUnlocked, int worth) => (grownGold(const [80, 160, 320][step] * (1 + 0.5 * (erasUnlocked - 1)), const [0.3, 0.6, 1.2][step], worth), const [3, 6, 10][step]);
 
 /// Gold for the first, second and third star. Each is paid once a day.
-int dailyReward(int star, int erasUnlocked) => (const [30, 60, 120][star - 1] * (1 + 0.5 * (erasUnlocked - 1))).round();
+int dailyReward(int star, int erasUnlocked, int worth) => grownGold(const [30, 60, 120][star - 1] * (1 + 0.5 * (erasUnlocked - 1)), const [0.15, 0.25, 0.5][star - 1], worth);

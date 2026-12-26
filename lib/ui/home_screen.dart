@@ -437,13 +437,14 @@ class _Upgrades extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s, now = p.loadout(p.era);
     // what the row is about, and the hero with one more level of it
+    final quicker = now.having(rate: now.rate + 1);
     (String, Stat, Loadout) of(Upgrade u) => switch (u) {
           Upgrade.weapon => ('ic_weapon', Stat.damage, now.having(weapon: now.weapon + 1)),
-          Upgrade.rate => ('ic_rate', Stat.speed, now.having(rate: now.rate + 1)),
+          // with as many shots as can fly, every one gets stronger instead
+          Upgrade.rate => ('ic_rate', quicker.fireRate() > now.fireRate() + 1e-9 ? Stat.speed : Stat.damage, quicker),
           Upgrade.income => ('ic_gold', Stat.gold, now.having(income: now.income + 1)),
         };
     Widget row(Upgrade u) {
-      final max = p.maxed(u);
       final (pic, stat, then) = of(u);
       return SizedBox(
         height: 59,
@@ -460,11 +461,11 @@ class _Upgrades extends StatelessWidget {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               FittedBox(fit: BoxFit.scaleDown, child: Words(s.upgradeName(u), size: 18.5, big: true)),
               // the number he has now, and the one he gets; it jumps when he buys
-              FittedBox(fit: BoxFit.scaleDown, child: PopIn(key: ValueKey(p.level(u)), from: 1.4, child: Change(stat, now, max ? null : then, size: 17.5))),
+              FittedBox(fit: BoxFit.scaleDown, child: PopIn(key: ValueKey(p.level(u)), from: 1.4, child: Change(stat, now, then, size: 17.5))),
             ]),
           ),
           const SizedBox(width: 6),
-          SizedBox(width: 84, child: max ? Center(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.max, size: 19, color: Look.gold))) : PriceButton(p.cost(u), height: 45, size: 19, label: s.upgradeName(u), hold: true, onTap: () => onBuy(u))),
+          SizedBox(width: 84, child: PriceButton(p.cost(u), height: 45, size: 19, label: s.upgradeName(u), hold: true, onTap: () => onBuy(u))),
         ]),
       );
     }
@@ -571,7 +572,7 @@ class _Place extends StatelessWidget {
     }
 
     final String? closed = open ? null : s.beatToOpen(eras[road ? 0 : page - 1].boss);
-    final mark = road && open && p.marksTaken < roadMarks.length ? roadMarks[p.marksTaken] : null;
+    final mark = road && open ? p.loadout(0).mark(p.marksTaken) : null;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: road || !open ? null : onMap,

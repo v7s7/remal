@@ -993,11 +993,11 @@ void main() {
 
     test('every star is paid once a day, and yesterday is over', () {
       final p = Profile()..gold = 0, d = Daily(100), s = d.start()..scroll = (d.goals[1] + 5) * unitsPerMetre;
-      expect(p.payRun(s), dailyReward(1, 1) + dailyReward(2, 1));
+      expect(p.payRun(s), dailyReward(1, 1, 0) + dailyReward(2, 1, 0));
       expect([p.gold, p.starsOn(100), p.bestOn(100), p.road], [90, 2, d.goals[1] + 5, 0]);
       expect(p.payRun(s), 0);
       s.scroll = (d.goals[2] + 1) * unitsPerMetre;
-      expect(p.payRun(s), dailyReward(3, 1));
+      expect(p.payRun(s), dailyReward(3, 1, 0));
       expect(p.payRun(Daily(99).start()..scroll = 9e4), 0);
       expect([p.starsOn(100), p.starsOn(101), p.bestOn(101), p.allStars], [3, 0, 0, 3]);
       final again = Profile.fromJson((jsonDecode(jsonEncode(p.toJson())) as Map).cast<String, dynamic>());
@@ -1035,25 +1035,61 @@ void main() {
       expect({for (var i = 0; i < 16; i++) if (looks[i] != null) i + 1: looks[i]}, {5: 1, 10: 2, 15: 3});
     });
 
-    test('the three upgrades go on to level 999, for prices that rise and stay within reach', () {
-      final prices = [for (var i = 0; i < maxLevel; i++) upgradeCost(i)];
-      for (var i = 1; i < maxLevel; i++) {
-        // (around a million two in a row can be the same, with three digits that count)
-        expect(prices[i], i <= 100 ? greaterThan(prices[i - 1]) : greaterThanOrEqualTo(prices[i - 1]), reason: 'level $i');
+    test('the three upgrades never end, for prices that rise as his income does', () {
+      var last = 0;
+      for (var i = 0; i < 5000; i++) {
+        final price = upgradeCost(i);
+        // (later two in a row can be the same, with three digits that count)
+        expect(price, i <= 100 ? greaterThan(last) : greaterThanOrEqualTo(last), reason: 'level $i');
         // steep as it always was at first, gentle later
-        expect(prices[i] / prices[i - 1], lessThan(i <= steepLevel ? 1.61 : 1.07), reason: 'level $i');
+        if (i > 0) expect(price / last, lessThan(i <= steepLevel ? 1.61 : 1.05), reason: 'level $i');
+        last = price;
       }
-      expect([prices[steepLevel], prices[100], prices.last], [76960, 474000, 7490000], reason: 'After a change play it: tool/balance.dart endless.');
+      expect([for (final i in [steepLevel, 100, 1000, 100000]) upgradeCost(i)], [76960, 350000, 3500000, 350000000], reason: 'After a change play it: tool/balance.dart endless and spend.');
+      // what a level costs against what one kill pays stays the same for ever
+      double kills(int level) => upgradeCost(level) / incomeMul(level);
+      for (final level in [50, 200, 1000, 50000, 1000000]) {
+        expect(kills(level) / kills(steepLevel), inInclusiveRange(0.99, 1.16), reason: 'level $level');
+      }
       final p = Profile()..gold = 1 << 50;
       for (final u in Upgrade.values) {
-        for (var i = 0; i < maxLevel; i++) {
-          expect(p.canBuy(u), isTrue);
-          p.buy(u);
-        }
-        expect([p.level(u), p.maxed(u), p.canBuy(u)], [maxLevel, true, false]);
+        p.levels[u] = 7654321;
+        expect(p.canBuy(u), isTrue);
+        p.buy(u);
       }
       final again = Profile.fromJson((jsonDecode(jsonEncode(p.toJson())) as Map).cast<String, dynamic>());
-      expect([for (final u in Upgrade.values) again.level(u)], [maxLevel, maxLevel, maxLevel]);
+      expect([for (final u in Upgrade.values) again.level(u)], [7654322, 7654322, 7654322]);
+      expect([again.loadout(0).damage, again.loadout(0).fireRate(), again.loadout(0).goldMul()].every((v) => v.isFinite), isTrue);
+    });
+
+    test('a level of the weapon, the fire rate and the income is worth about the same, at every height', () {
+      double power(Loadout l) => l.damage * l.fireRate();
+      for (final level in [steepLevel, 40, 70, 100, 300, 1000, 20000]) {
+        final now = Loadout(weapon: level, rate: level, income: level);
+        // more shots bring him nearly twice as far as stronger ones (tool/balance.dart spend)
+        final many = now.sent < swiftShots ? 1.8 : 1.0;
+        final weapon = power(now.having(weapon: level + 1)) / power(now) - 1, rate = (power(now.having(rate: level + 1)) / power(now) - 1) * many, income = now.having(income: level + 1).goldMul() / now.goldMul() - 1;
+        for (final v in [rate, income]) {
+          expect(v / weapon, inInclusiveRange(0.75, 1.75), reason: 'level $level: $weapon $rate $income');
+        }
+      }
+    });
+
+    test('the prizes of every day are worth something at every level', () {
+      expect([levelWorth(0, 0, 0), levelWorth(22, 22, 21), levelWorth(66, 0, 0)], [0, 0, 76960]);
+      // on the way through the levels they stay as they were
+      expect([giftAmount(1, 1, 0), giftAmount(7, 7, 0), dailyReward(3, 1, 0), weekPrize(2, 1, 0).$1, medalGold(3, 0), Mission(MissionKind.kills, 0).reward(0)], [20, 640, 120, 320, 93, 15]);
+      for (final level in [steepLevel, 100, 5000]) {
+        final price = upgradeCost(level), worth = levelWorth(level, level, level);
+        double part(int gold) => gold / price;
+        expect(part(giftAmount(7, 7, worth)), closeTo(1, 0.01), reason: 'the seventh gift is a level');
+        expect(part([for (var d = 1; d <= 7; d++) giftAmount(d, 7, worth)].reduce((a, b) => a + b)), closeTo(2.4, 0.02));
+        expect(part([for (var i = 1; i <= 3; i++) dailyReward(i, 7, worth)].reduce((a, b) => a + b)), closeTo(0.9, 0.01));
+        expect(part(weekPrize(2, 7, worth).$1), closeTo(1.2, 0.01));
+        expect(part(Mission(MissionKind.headshots, 5).reward(worth)), closeTo(0.2, 0.01));
+        expect(part(medalGold(69, worth)), closeTo(0.2, 0.01));
+        expect(part(roadMark(20, worth).$2), closeTo(1, 0.01));
+      }
     });
 
     test('no level of the fire rate is paid for nothing, with every weapon and all gear', () {
@@ -1062,19 +1098,20 @@ void main() {
         if (step > 0) p.reach(allLevels.length, step: step);
         final worn = p.worn;
         for (final w in weapons) {
-          var last = 0.0;
-          for (var l = 0; l <= maxLevel; l++) {
-            final r = Loadout(rate: l, arm: w.id, worn: worn).fireRate();
+          var last = 0.0, shots = 0.0;
+          for (var l = 0; l <= 1500; l++) {
+            final now = Loadout(rate: l, arm: w.id, worn: worn), r = now.fireRate() * now.damage;
             expect(r, greaterThan(last * 1.0005), reason: 'weapon ${w.id}, gear $step, level $l');
-            last = r;
+            expect(now.fireRate(), greaterThanOrEqualTo(shots), reason: 'more shots never make fewer');
+            (last, shots) = (r, now.fireRate());
           }
         }
       }
     });
 
-    test('shots a second times damage is what really flies, at every fire rate', () {
+    test('the shots a second and the damage on the screen are what really flies, at every fire rate', () {
       for (final w in weapons.where((w) => w.ray == 0)) {
-        for (final level in [0, 12, 40, 150, 400, maxLevel]) {
+        for (final level in [0, 12, 40, 150, 1000, 100000]) {
           final l = Loadout(rate: level, arm: w.id), s = plain(loadout: l);
           final seen = <Shot>{};
           var most = 0;
@@ -1084,8 +1121,8 @@ void main() {
             seen.addAll(s.shots);
             most = math.max(most, s.shots.length);
           }
-          final sum = seen.fold(0.0, (a, b) => a + b.power) / s.volley();
-          expect(sum / 60, closeTo(l.fireRate(), l.fireRate() * 0.04 + 0.05), reason: 'weapon ${w.id}, level $level');
+          expect(seen.every((x) => x.power == 1), isTrue);
+          expect(seen.length / s.volley() / 60, closeTo(l.fireRate(), l.fireRate() * 0.04 + 0.05), reason: 'weapon ${w.id}, level $level');
           expect(most, lessThan(60), reason: 'slow phones draw all of them');
         }
       }
@@ -1093,8 +1130,9 @@ void main() {
 
     test('the high fire rate counts for him alone, not where everybody gets the same', () {
       expect(const Loadout(rate: 100).swift, closeTo(1 + 88 * swiftStep, 1e-9));
-      expect(const Loadout(rate: 100, fair: true).swift, 1);
-      expect(const Loadout(rate: 100, lent: true).swift, 1);
+      for (final l in const [Loadout(rate: 1000, fair: true), Loadout(rate: 1000, lent: true)]) {
+        expect([l.swift, l.sent, l.damage], [1, 1, weapons[0].damage]);
+      }
     });
 
     test('buying: the price is paid once, and nothing can be used before it is his', () {
@@ -1156,7 +1194,7 @@ void main() {
 
     test('daily gift grows, restarts after a missed day, and pays once a day', () {
       final p = Profile();
-      expect([for (var d = 100; d < 107; d++) p.claimGift(d)], giftDays);
+      expect([for (var d = 100; d < 107; d++) p.claimGift(d)], [for (final (gold, _) in giftDays) gold]);
       expect(p.claimGift(106), 0);
       expect(p.giftMissed(110), isTrue);
       expect(p.claimGift(110), 20);
@@ -1280,7 +1318,7 @@ void main() {
         for (var i = 0; i < 200; i++) {
           for (final k in MissionKind.values) {
             final gold = p.gold, done = p.advance(k, 6);
-            expect(p.gold - gold, done.fold<int>(0, (a, m) => a + m.reward));
+            expect(p.gold - gold, done.fold<int>(0, (a, m) => a + m.reward(p.worth)));
           }
           expect(p.missions.length, 3);
           expect({for (final m in p.missions) m.kind}.length, 3);

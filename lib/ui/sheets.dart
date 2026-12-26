@@ -120,7 +120,7 @@ class _Missions extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             // the same width for all, so that the bars are equally long
-            SizedBox(width: 74, child: FittedBox(fit: BoxFit.scaleDown, child: GoldText(m.reward, size: 20))),
+            SizedBox(width: 74, child: FittedBox(fit: BoxFit.scaleDown, child: GoldText(m.reward(AppScope.of(context).profile.worth), size: 20))),
           ]),
         ),
       const SizedBox(height: 6),
@@ -174,7 +174,7 @@ class _Challenge extends StatelessWidget {
                   for (var k = 0; k < 3; k++) ...[Opacity(opacity: k <= i ? 1 : 0, child: StarMark(i < got, size: 25)), const SizedBox(width: 2)],
                   const SizedBox(width: 8),
                   Expanded(child: Words(s.metres(goal), size: 19, big: true)),
-                  if (i < got) const SignIcon(Sign.check, size: 23, color: Color(0xFF6FA82F)) else GoldText(dailyReward(i + 1, p.erasUnlocked), size: 20, plus: true),
+                  if (i < got) const SignIcon(Sign.check, size: 23, color: Color(0xFF6FA82F)) else GoldText(dailyReward(i + 1, p.erasUnlocked, p.worth), size: 20, plus: true),
                 ]),
               ),
             const SizedBox(height: 9),
@@ -226,7 +226,7 @@ class WeekBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s, stars = p.weekStarsOn(day), taken = p.weekTakenOn(day);
     final done = taken >= weekGoals.length, goal = weekGoals[done ? weekGoals.length - 1 : taken], from = taken == 0 ? 0 : weekGoals[taken - 1];
-    final next = done ? (0, 0) : weekPrize(taken, p.erasUnlocked), shown = won.$1 > 0 ? won : next;
+    final next = done ? (0, 0) : weekPrize(taken, p.erasUnlocked, p.worth), shown = won.$1 > 0 ? won : next;
     return Container(
       padding: const EdgeInsets.fromLTRB(7, 4, 8, 5),
       decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(11)),
@@ -275,7 +275,7 @@ class _Gift extends StatelessWidget {
       Row(children: [
         for (var d = 1; d <= 7; d++) ...[
           if (d > 1) const SizedBox(width: 6),
-          Expanded(child: _GiftDay(day: week + d, amount: giftAmount(d, p.erasUnlocked), state: week + d < next || (week + d == next && !ready) ? 0 : (week + d == next ? 1 : 2))),
+          Expanded(child: _GiftDay(day: week + d, amount: giftAmount(d, p.erasUnlocked, p.worth), state: week + d < next || (week + d == next && !ready) ? 0 : (week + d == next ? 1 : 2))),
         ],
       ]),
       const SizedBox(height: 14),
@@ -299,7 +299,7 @@ class _Gift extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             InkWords(s.claim, size: 25),
             const SizedBox(width: 12),
-            GoldText(giftAmount(next, p.erasUnlocked), size: 24, plus: true),
+            GoldText(giftAmount(next, p.erasUnlocked, p.worth), size: 24, plus: true),
           ]),
         )
       else
@@ -361,7 +361,7 @@ class _GiftDay extends StatelessWidget {
           const SignIcon(Sign.check, size: 34, color: Color(0xFF8CC63F))
         else
           Pic(day % 7 == 0 ? 'ic_chest' : 'ic_gift', width: 46, height: 46),
-        InkWords('$amount', size: 19, color: state == 0 ? const Color(0xFFE9D9B5) : Look.gold),
+        FittedBox(fit: BoxFit.scaleDown, child: InkWords(brief(amount), size: 19, color: state == 0 ? const Color(0xFFE9D9B5) : Look.gold)),
       ]),
     );
   }

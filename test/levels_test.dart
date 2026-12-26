@@ -11,10 +11,10 @@ import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 
 /// Far better armed than anybody comes, so a whole level is always seen.
-const strong = Loadout(weapon: 120, rate: 12, arm: 7);
+const strong = Loadout(weapon: 120, rate: 40, arm: 7);
 
 /// In the later worlds he wears the best set as well.
-final stronger = Loadout(weapon: 120, rate: 12, arm: 7, worn: Worn.of([for (final g in gear) g.world == 6 ? 5 : 0], [for (final g in gear) if (g.world == 6) g.id]));
+final stronger = Loadout(weapon: 120, rate: 40, arm: 7, worn: Worn.of([for (final g in gear) g.world == 6 ? 5 : 0], [for (final g in gear) if (g.world == 6) g.id]));
 
 /// Plays a level to its end.
 Sim play(int level, {Loadout loadout = strong, int seed = 4, double skill = 0.9, void Function(Sim)? watch}) {
@@ -430,7 +430,7 @@ void main() {
     final gold = p.gold, stuff = p.stuff[0], stars = p.stars[3];
     p.payRun(end(3, Phase.won));
     expect([p.prize.medal, p.medalsIn(0), p.ease(3, hard: true)], [true, 1, 1]);
-    expect(p.gold - gold, medalGold(3));
+    expect(p.gold - gold, medalGold(3, 0));
     expect(p.stuff[0] - stuff, stuffMedal + math.max(0, p.stars[3] - stars) * stuffStar);
     expect([p.stage, p.hard], [4, true], reason: 'on to the next hard level');
     p.payRun(end(3, Phase.won));
