@@ -277,6 +277,23 @@ async function pieces() {
   }
 }
 
+// ---------- pictures for the profile ----------
+// three sheets of squares: animals and the four others from ChatGPT, people from Gemini
+async function faces() {
+  const sheets = {
+    animals: [3, ['falcon', 'saluki', 'camel', 'oryx', 'wolf', 'leopard']],
+    others: [2, ['fennec', 'horse', 'golem', 'lion']],
+    people: [3, ['captain', 'diver', 'smith', 'nightwalker', 'incense', 'sentinel']],
+  };
+  for (const [sheet, [cols, names]] of Object.entries(sheets)) {
+    const file = RAW + `avatars/${sheet}.webp`, { width, height } = await sharp(file).metadata(), w = width / cols, h = height / (names.length / cols), side = Math.round(Math.min(w, h) * 0.97);
+    for (const [i, name] of names.entries()) {
+      const left = Math.round((i % cols + 0.5) * w - side / 2), top = Math.round((Math.floor(i / cols) + 0.5) * h - side / 2);
+      await sharp(file).extract({ left, top, width: side, height: side }).resize(256, 256, { kernel: 'lanczos3' }).webp({ quality: 88, effort: 6 }).toFile(OUT + `av_${name}.webp`);
+    }
+  }
+}
+
 // ---------- profiles ----------
 // the head of every hero in every outfit, cut from his large picture, and the
 // owner's frames that go around it
@@ -345,11 +362,11 @@ async function backgrounds() {
 }
 
 (async () => {
-  const only = process.argv[2]?.split(','); // for trying colours: rebuilds the pictures of some heroes only
-  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds }[n]()))); return; }
+  const only = process.argv[2]?.split(','); // rebuilds the pictures of some heroes only, or one group such as 'faces'
+  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces }[n]()))); return; }
   // old pictures that nothing makes any more must not stay in the app
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.webp') && f !== 'logo.webp') fs.unlinkSync(OUT + f);
-  await Promise.all([...HEROES.map(hero), weapons(), enemies(), pieces(), backgrounds()]);
+  await Promise.all([...HEROES.map(hero), weapons(), enemies(), pieces(), backgrounds(), faces()]);
   await profiles();
   const f = (v) => v.map((x) => x.toFixed(2)).join(', ');
   let s = '// Made by tool/art/build.js. Do not edit by hand.\n// Sizes are in game units (the stage is 440 units high).\n\n/// Width and height of each sprite.\nconst Map<String, (double, double)> spriteSize = {\n';

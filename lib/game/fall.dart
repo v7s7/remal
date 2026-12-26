@@ -102,7 +102,7 @@ class Fall {
       case FallKind.beast:
         final g = _go(k), front = smooth((g - 0.08) / 0.5), hind = smooth((g - 0.34) / 0.5), n = rig!.legs.length;
         final hipF = n > 1 ? (rig.hips[0].$2 + rig.hips[1].$2) / 2 : rig.hips[0].$2, hipH = n > 2 ? (rig.hips[2].$2 + rig.hips[3].$2) / 2 : hipF;
-        final kneels = (def.pic ?? def.id) == 'rider';
+        final kneels = (def.pic ?? def.id) == 'rider', folds = _folds.contains(def.pic ?? def.id);
         // how far chest and belly can sink: until the thighs that belong to the
         // body lie on the ground
         double sink(int i) => math.min(-(kneels ? 0.62 : 0.80) * rig.hips[i].$2, -0.92 * (rig.hips[i].$2 + (rig.knees[i].$2 - rig.hips[i].$2) * math.min(1, rig.legs[i].cut)));
@@ -116,9 +116,9 @@ class Fall {
         feet = [
           for (var i = 0; i < n; i++)
             if (n > 1 && i < 2)
-              (-(kneels ? 0.42 + 0.1 * i : 0.62 + 0.12 * i) * long(i) * front, up, 0)
+              ((folds ? 0.06 + 0.1 * i : -0.62 - 0.12 * i) * long(i) * front, up, 0)
             else
-              ((rig.legs[i].cut > 0.5 ? 0.24 : (kneels ? 0.36 : 0.5) + 0.12 * (i % 2)) * long(i) * hind, up, -0.5 * hind),
+              ((folds ? -0.12 : (rig.legs[i].cut > 0.5 ? 0.24 : 0.5) + 0.12 * (i % 2)) * long(i) * hind, up, -0.5 * hind),
         ];
       case FallKind.back:
         // thrown back: his feet leave the ground, he lands flat and lies still
@@ -263,6 +263,9 @@ class Fall {
   static const _necks = {'gazelle': (0.30, 0.56), 'camel': (0.36, 0.46)};
 
   /// Head, tail and wings hang.
+  /// They lie down as camels do: the feet stay under them, and the legs fold.
+  static const _folds = {'rider', 'camel', 'oryx'};
+
   (double, double) Function(double, double) _limp(Creature body, double droop, double tail, double wings) {
     final w = def.w, h = def.h, r = def.headR, neck = _necks[def.pic ?? def.id], nx = ((neck?.$1 ?? def.head.$1) - 0.5) * w + (neck == null ? 1.7 * r : 0), ny = ((neck?.$2 ?? def.head.$2) - 1) * h + (neck == null ? 0.2 * r : 0);
     // the tail hangs on the back end, under its own weight

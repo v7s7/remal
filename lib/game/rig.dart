@@ -184,9 +184,8 @@ typedef Foot = (double x, double up, double turn);
 /// bone it hangs on, and bends the legs so that a foot is where it has to be.
 class Rig {
   Rig(this.def, this.legs)
-      : _bone = Float64List(legs.length * 7),
-        gait = Gait.of(def) {
-    final w = def.w, h = def.h;
+      : _bone = Float64List(legs.length * 7) {
+    final w = def.w, h = def.h, reach = Gait.of(def).reach;
     for (final l in legs) {
       final hip = _at(l.hx, l.hy), knee = _at(l.kx, l.ky), foot = _at(l.ax, l.ay);
       hips.add(hip);
@@ -205,7 +204,7 @@ class Rig {
     for (var i = 0; i < legs.length; i++) {
       rest.add(legs.length == 2 ? middle + (i == 0 ? 0.03 : -0.03) * w : (_insect ? ankles[i].$1 : hips[i].$1 + (legs[i].front ? -0.02 : 0.03) * w));
       final high = floor[i] - drop[i] - hips[i].$2, long = (thigh[i] + shin[i]) * 0.985;
-      span.add(_insect ? 0.12 * w : 2 * math.sqrt(math.max(16.0, long * long - high * high)) * gait.reach);
+      span.add(_insect ? 0.12 * w : 2 * math.sqrt(math.max(16.0, long * long - high * high)) * reach);
     }
   }
 
@@ -216,7 +215,13 @@ class Rig {
 
   final EnemyDef def;
   final List<Leg> legs;
-  final Gait gait;
+
+  /// A galloper with short legs touches the ground for a shorter moment, or his
+  /// feet would slide.
+  late final Gait gait = () {
+    final g = Gait.of(def), v = def.speed * enemySpeedScale - walkSpeed * groundPace;
+    return def.motion == Motion.bound && v * g.duty * g.cycle > most ? Gait(g.cycle, most / (v * g.cycle) * 0.98, g.at, lift: g.lift, more: g.more, off: g.off, reach: g.reach) : g;
+  }();
 
   /// In units of the game, from the middle of his feet: y points down.
   final List<(double, double)> hips = [], knees = [], ankles = [], toes = [];
@@ -374,9 +379,9 @@ class Walk {
 
   EnemyDef get _def => rig.def;
 
-  /// Jumpers, gallopers and insects keep the beat of the rules. Everybody else
-  /// takes the steps his own speed asks for.
-  late final bool free = const {Motion.walk, Motion.run, Motion.trot, Motion.stomp}.contains(_def.motion);
+  /// Jumpers and gallopers keep the beat of the rules. Everybody else takes the
+  /// steps his own speed asks for.
+  late final bool free = const {Motion.walk, Motion.run, Motion.trot, Motion.stomp, Motion.skitter}.contains(_def.motion);
 
   /// He came [far] units further over the ground in [dt] seconds. [step] and
   /// [seed] are the clock of the rules.

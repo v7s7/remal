@@ -195,35 +195,45 @@ class _FaceShelf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final app = AppScope.of(context), s = app.s, rows = math.max(2, (box.maxHeight / 172).floor());
+        final app = AppScope.of(context), s = app.s, rows = math.max(2, (box.maxHeight / 160).floor());
         const gap = 10.0;
-        final seen = (box.maxWidth / 158).floor(), fits = (list.length / rows).ceil() <= seen;
+        // the painting is as high as the card, and beside it stands what it costs
+        final tall = (box.maxHeight - 6 - gap * (rows - 1)) / rows, wide = tall + 122;
+        final seen = math.max(1, (box.maxWidth / (wide + gap)).floor()), fits = (list.length / rows).ceil() <= seen;
         return GridView.builder(
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
           padding: const EdgeInsets.all(3),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: rows, mainAxisSpacing: gap, crossAxisSpacing: gap, mainAxisExtent: (box.maxWidth - 6 - gap * (seen - (fits ? 1 : 0))) / (seen + (fits ? 0 : 0.4))),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: rows, mainAxisSpacing: gap, crossAxisSpacing: gap, mainAxisExtent: fits ? wide : (box.maxWidth - 6 - gap * seen) / (seen + 0.45)),
           itemCount: list.length,
           itemBuilder: (context, at) {
             final n = list[at], f = faceOf(n)!;
             return Slab(
               colors: f.price > 0 ? const [Color(0xFFFFF9EA), Color(0xFFFFF9EA)] : const [Color(0xFFF1E0B8), Color(0xFFF1E0B8)],
-              pad: const EdgeInsets.fromLTRB(9, 6, 9, 8),
-              child: Column(children: [
-                Expanded(child: LayoutBuilder(builder: (context, room) => Center(child: myAvatar(app, face: n, frame: 0, size: math.min(room.maxHeight, 108) - 6)))),
-                SizedBox(height: 22, child: FittedBox(fit: BoxFit.scaleDown, child: Words(s.faceName(f), size: 18, big: true))),
-                const SizedBox(height: 2),
-                if (f.price > 0)
-                  PriceButton(f.price, height: 36, size: 19, label: '${s.buyFor} ${s.faceName(f)}', onTap: () => buyFace(app, n))
-                else
-                  SizedBox(
-                    height: 36,
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Pic('ic_lock', width: 22, height: 22),
-                      const SizedBox(width: 6),
-                      Flexible(child: Words(s.faceHow(f), size: 13, weight: 700, lines: 2, color: Look.brown)),
+              pad: EdgeInsets.zero,
+              child: Row(children: [
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: Container(
+                    decoration: const BoxDecoration(border: BorderDirectional(end: BorderSide(color: Look.ink, width: 2.5))),
+                    child: FacePic(n),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(9, 8, 9, 10),
+                    child: Column(children: [
+                      Expanded(child: Center(child: Words(s.faceName(f), size: 20, big: true, lines: 2, align: TextAlign.center))),
+                      if (f.price > 0)
+                        PriceButton(f.price, height: 42, size: 20, label: '${s.buyFor} ${s.faceName(f)}', onTap: () => buyFace(app, n))
+                      else ...[
+                        const Pic('ic_lock', width: 24, height: 24),
+                        const SizedBox(height: 4),
+                        SizedBox(height: 36, child: Center(child: Words(s.faceHow(f), size: 13, weight: 700, lines: 2, color: Look.brown, align: TextAlign.center))),
+                      ],
                     ]),
                   ),
+                ),
               ]),
             );
           },

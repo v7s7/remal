@@ -26,7 +26,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 | Folder | What it is |
 |---|---|
 | `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
-| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `machines` (the light of the machines in world 7). |
+| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `machines` (the light of the machines in world 7). |
 | `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
@@ -49,6 +49,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
   `motion` saves 24 pictures, 1/30 s apart, around a bow shot and a gun shot.
+- Movement: `flutter test tool/walk.dart --dart-define=SET=walk` (or `fall`, `slope`, `bones`, `parts`; `ONLY=oryx,rider`, `BIG=true`) draws every
+  enemy step by step into `renders/walk`. After a new painting of an enemy: put the numbers of his legs into `legsOf` in `rig.dart` (`bones` and
+  `parts` show them on the picture), then run `SET=measure`, which writes `lib/game/legs.g.dart`.
+  `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose`, `CLOSE=true`) films the real run into `renders/film` (needs ffmpeg).
 - Several pictures on one sheet: `node tool/sheets/shotsheet.js name 3 660 home_ar home_en …`.
   `strip.js` does the same for numbered pictures, `contact.js` for `assets/images`. They need
   `npm install` in `tool/art` first.
@@ -122,7 +126,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Pictures for the profile (`lib/core/faces.dart`): ten for gold in rising steps, six for a clear deed (bosses 1, 2 and 7, trainer 8,
   100 stars, 1000 m), never by chance, and they change nothing in a run. On the wire and in the save a picture is its place in the list,
   counted from 1, and 0 is his hero's head: new ones only go to the end. The art is `assets/images/av_<id>.webp`, 256×256, a bust
-  with its own background, face covered. `Avatar` loads it when it is needed; never draw one with `Pic`.
+  with its own background, face covered, cut by `node build.js faces` from the three sheets in `art/raw/avatars` (animals, sand giant and
+  lion from ChatGPT, the people from Gemini). `Avatar` and `FacePic` load it when it is needed; never draw one with `Pic`.
 - Profile: name (12 letters), his picture (or his hero's head) in a frame, duels won. Frames are earned, never by
   chance: trainer 5, trainer 10, seven gifts in a row. The three cloth frames are the owner's own pictures
   (`art/raw/frames`).
@@ -207,6 +212,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   Daily Challenge (`Loadout.lent`). So old links, the trainers and the daily goals stay good. The enemies climb with
   the weapons only in levels (`_ladder` in `levels.dart`) and on his own Endless Road (`lapHpOwn`).
 - **No music**, by the owner's decision. Short sound effects only.
+- Feet stay where they stand: the legs of every enemy are cut out of his painting (`rig.dart`), and `Walk` takes exactly the steps his speed asks for.
+  He walks over a ground that comes toward the hero, because the hero walks too (`Sim.ground`, `groundPace` in `balance.dart`; slower than the slowest
+  enemy, or that one would walk backwards). In duels and on the friends' road the ground moves as it always did (`Sim.slid`), so old links stay good.
+  `test/motion_test.dart` checks that no standing foot slides.
+- Nobody is flipped over when he is beaten (the owner's wish): `fall.dart` has a fall for each kind (animals sink on their legs, camels kneel, men
+  fall on their back or front, birds tumble down, insects curl up, stone men burst, the sand giant falls into a heap). Then he sinks into the sand.
+  The hero's own fall is one movement through three paintings, without a blend (that showed him twice).
 - Movement has no jumps: hands, aim and feet blend between pictures, and
   `test/motion_test.dart` checks it at the highest fire rate for every hero and weapon. Bows
   faster than 3.3 shots a second skip the reach to the quiver.

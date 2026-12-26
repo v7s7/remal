@@ -7,6 +7,29 @@ import 'kit.dart';
 import 'pages.dart';
 import 'shop.dart';
 
+/// The whole painting of a picture. It is fetched when it is seen for the first
+/// time, and appears the moment it is there.
+class FacePic extends StatelessWidget {
+  const FacePic(this.face, {super.key});
+
+  final int face;
+
+  @override
+  Widget build(BuildContext context) {
+    final art = ArtScope.of(context), pic = faceOf(face)!.pic;
+    return ListenableBuilder(
+      listenable: art,
+      builder: (context, _) {
+        if (!art.has(pic)) {
+          art.need([pic]).ignore();
+          return const ColoredBox(color: Color(0xFFE8C98F), child: SizedBox.expand());
+        }
+        return RawImage(image: art[pic], width: double.infinity, height: double.infinity, fit: BoxFit.cover, filterQuality: FilterQuality.medium);
+      },
+    );
+  }
+}
+
 /// Buys a picture for his profile and shows it at once.
 void buyFace(App app, int n) {
   if (!app.profile.buyFace(n)) return;

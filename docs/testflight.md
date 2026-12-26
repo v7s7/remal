@@ -20,11 +20,11 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
-- الصفحات كلها جديدة: الرئيسية، المتجر، عتادي، التطوير، ملفك، المتصدرون. هل هي واضحة وسهلة؟
-- العب بالصقّار أو النوخذة أو الصيّاد، واختر قوة لصقره أو شبكته أو كلبه. هل تحس أنه صار أقوى؟
-- إذا كانت قوتان تكمل إحداهما الأخرى، ترى على البطاقة لوحة ذهبية. هل فهمت الفكرة؟
-- اسمع القوس والبندقية والصقر والكلب. هل الأصوات طبيعية؟
-- كل سلاح الآن أقوى من الذي قبله. هل تستحق البنادق الغالية ثمنها؟
+- انظر إلى أرجل البطل والأعداء وهم يمشون. هل ترى أحدًا ينزلق على الأرض أو يمشي بشكل غريب؟
+- كل عدو الآن يسقط بطريقته حين تهزمه. هل السقوط طبيعي؟
+- صفحة الأسلحة جديدة: خط للضرر وخط للسرعة، ومقارنة مع سلاحك. هل تعرف الآن أي سلاح تختار ولماذا؟
+- التطويرات الثلاثة رجعت إلى الصفحة الرئيسية. هل مكانها مريح؟
+- في المتجر صور جديدة لملفك تشتريها بالذهب. أي صورة أعجبتك؟
 - هل المراحل سهلة أم مناسبة أم صعبة؟
 - هل تتوقف اللعبة أو تتقطع، خصوصًا حين يكثر الأعداء؟
 - هل بقي تقدمك من النسخة السابقة كما هو؟
@@ -32,12 +32,12 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
-- All pages are new: home, shop, gear, upgrades, your profile, leaders. Are they clear and easy?
-- Play with the Falconer, the Nokhatha or the Hunter, and choose a power for his falcon, net or dog.
-  Does it feel stronger?
-- When two powers go together, the card shows a gold plate. Did you understand it?
-- Listen to the bow, the gun, the falcon and the dog. Do they sound real?
-- Every weapon is now stronger than the one before. Are the dear guns worth their gold?
+- Look at the legs of the hero and the enemies while they walk. Does anybody slide or walk in a strange way?
+- Every enemy now falls in his own way when you beat him. Does it look natural?
+- The weapons page is new: a line for damage, a line for speed, and both against your weapon. Do you know now which
+  weapon to choose, and why?
+- The three upgrades are back on the home screen. Is it a good place?
+- The shop has new pictures for your profile, for gold. Which one do you like?
 - Are the levels easy, good or hard?
 - Does the game stop or stutter, especially with many enemies?
 - Is your progress from the last build still there?
@@ -59,7 +59,8 @@ daily challenge. It works offline and has no ads and no purchases.
 The app is in App Store Connect as «رمال 2» (`com.rimal.rimal2`), since 25 December 2026.
 
 1. Raise the build number in `pubspec.yaml` (`8.0.0+8` was the first one, `8.0.0+9` has seven worlds and the
-   friends' lists, `8.0.0+10` the login, `8.0.0+11` the new pages, stronger guns, powers for the animals and real sounds). Apple takes each number once.
+   friends' lists, `8.0.0+10` the login, `8.0.0+11` the new pages, stronger guns, powers for the animals and real sounds,
+   `8.0.0+12` real steps and falls, the weapons page and the pictures for the profile). Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev`,
    with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`)
 3. Give the archive the permission for Apple's login. It was built without a signature and has lost it, and then the login

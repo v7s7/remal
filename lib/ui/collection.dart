@@ -227,6 +227,7 @@ class _CollectionState extends State<Collection> {
           chosen: _arm == i,
           own: p.ownsArm(i),
           used: p.arm == i,
+          sold: weapons[i].price > 0,
           // a stronger one than all of his, and the gold for it is there
           up: !p.ownsArm(i) && weapons[i].price > 0 && p.gold >= weapons[i].price && weaponPower(i) > best,
           onTap: () => setState(() => _arm = i),
@@ -328,12 +329,12 @@ class _Dot extends StatelessWidget {
 }
 
 /// One of the thirteen weapons: its picture and its power, a tick when it is in
-/// his hand, a lock when it is not his.
+/// his hand. What is not his yet carries a coin when gold buys it, else a lock.
 class _ArmCard extends StatelessWidget {
-  const _ArmCard(this.id, {required this.chosen, required this.own, required this.used, required this.up, required this.onTap});
+  const _ArmCard(this.id, {required this.chosen, required this.own, required this.used, required this.up, required this.sold, required this.onTap});
 
   final int id;
-  final bool chosen, own, used, up;
+  final bool chosen, own, used, up, sold;
   final VoidCallback onTap;
 
   @override
@@ -358,9 +359,9 @@ class _ArmCard extends StatelessWidget {
               boxShadow: [if (chosen) const BoxShadow(color: Color(0xCCFFC94A), blurRadius: 8, spreadRadius: 1.5) else const BoxShadow(color: Color(0x33200C04), offset: Offset(0, 2))],
             ),
             child: Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(child: Padding(padding: const EdgeInsets.fromLTRB(5, 4, 5, 15), child: Opacity(opacity: own || chosen ? 1 : 0.62, child: WeaponPic(id)))),
+              Positioned.fill(child: Padding(padding: const EdgeInsets.fromLTRB(5, 4, 5, 15), child: Opacity(opacity: own || chosen ? 1 : (sold ? 0.8 : 0.55), child: WeaponPic(id)))),
               PositionedDirectional(start: 8, bottom: 1, child: Words('${weaponPower(id)}', size: 21, big: true)),
-              if (!own) const PositionedDirectional(end: 6, bottom: 5, child: Pic('ic_lock', width: 21, height: 21)),
+              if (!own) PositionedDirectional(end: 6, bottom: 5, child: Pic(sold ? 'ic_coin' : 'ic_lock', width: 21, height: 21)),
               if (used)
                 const PositionedDirectional(top: -6, end: -6, child: _Dot(SignIcon(Sign.check, size: 13)))
               else if (up)
