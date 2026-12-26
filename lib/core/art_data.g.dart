@@ -47,6 +47,7 @@ const Map<String, (double, double)> spriteSize = {
   'en_scorpion': (73.33, 50.00),
   'en_sentinel': (61.16, 104.00),
   'en_slinger': (54.50, 104.00),
+  'en_slinger_bare': (54.50, 104.00),
   'en_smith': (95.56, 112.00),
   'en_stork': (63.52, 54.00),
   'en_viper': (80.28, 38.00),

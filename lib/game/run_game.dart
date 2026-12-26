@@ -23,6 +23,7 @@ import 'hound.dart';
 import 'machines.dart';
 import 'rig.dart';
 import 'scenery.dart';
+import 'slinger.dart';
 import 'shapes.dart';
 import 'spring.dart';
 
@@ -91,6 +92,9 @@ class _Feel {
   /// The sand giant: how far his boulder is up, and the seconds since he threw
   /// one and since he got angry.
   double lift = 0, threw = 9, rage = 9, go = 1;
+
+  /// The slinger's sling.
+  Sling? sling;
 
   /// How far the lion's mane is shut in the picture, 0-1.
   double mane = 0;
@@ -242,7 +246,7 @@ class RunGame extends Game {
   Machines get _machines => Machines(art, scenery.air);
   Creature _creature(String id) => _creatures.putIfAbsent(id, () {
         final d = enemies[id] ?? houndDef;
-        return id == 'golem' ? Golem(d, art[d.art], art['fx_boulder'], spriteSize['fx_boulder']!) : Creature(d, art[d.art]);
+        return id == 'golem' ? Golem(d, art[d.art], art['fx_boulder'], spriteSize['fx_boulder']!) : Creature(d, art[d.trick == Trick.sling ? '${d.art}_bare' : d.art]);
       });
 
   double get baseY => h - 92 - (h - stageH) * 0.3;
@@ -430,6 +434,7 @@ class RunGame extends Game {
       f.bar += (e.hp / e.maxHp - f.bar) * (1 - math.exp(-5 * dt));
       if (e.def.id == 'golem') _moveGiant(e, f, dt);
       f.mane = (f.mane + (e.rolled ? dt : -dt) / 0.16).clamp(0, 1);
+      if (e.def.trick == Trick.sling) (f.sling ??= Sling(e.seed)).move(e, dt);
       final body = _creature(e.def.id), rig = body.rig;
       if (body is Golem) body.go = f.go += (((was - e.x + _moved) / dt).clamp(0.0, 18.0) / 10 - f.go) * (1 - math.exp(-6 * dt));
       if (rig == null) continue;
@@ -845,6 +850,11 @@ class RunGame extends Game {
     final f = e.foe!;
     final high = f.def.flies || f.alt > 0 ? math.max(0.0, e.y - sim.groundAt(e.x)) : 0.0;
     _bodies.add(_Body(Fall(f.def, head: e.head, seed: f.seed, step: f.step, high: high), f.x, _inFoe.remove(f.uid) ?? const [], _feel[f.uid]?.lift ?? 0)..push = f.def.isBoss ? 0 : (e.head ? 130 : 70));
+    final sling = _feel[f.uid]?.sling;
+    if (sling != null && Sling.loaded(f) > 0) {
+      final at = sling.at(f.def);
+      fx.drop(f.x + at.dx, e.y - at.dy, stoneW * 0.9 * Sling.loaded(f));
+    }
     _feel.remove(f.uid);
     if (f.def.machine) {
       fx.crumbs(f.x, e.y + f.def.h * 0.5);
@@ -1027,7 +1037,7 @@ class RunGame extends Game {
         _machines.ball(c, sx(r.x), sy(r.y), 1, -r.t * 5);
         continue;
       }
-      _boulder(c, sx(r.x), sy(r.y), r.small ? stoneR * 0.78 / rockR : 1, -r.t * (r.small ? 9 : 5));
+      _boulder(c, sx(r.x), sy(r.y), r.small ? stoneW / spriteSize['fx_boulder']!.$1 : 1, -r.t * (r.small ? 9 : 5));
     }
     for (final f in _flights) {
       _drawFlight(c, f);
@@ -1168,6 +1178,8 @@ class RunGame extends Game {
     if (walk != null) _pose(e, walk, up, ex, turn, wide, tall, flees < 0 ? -1 : 1);
     final boulder = (d.id == 'chief' || d.id == 'volcano') && sim.phase == Phase.running ? _boulderOf(e) : null;
     if (boulder != null) _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
+    final sling = feel?.sling;
+    if (sling != null && !sling.near) sling.draw(c, e, _boulder);
     if (d.trick == Trick.mane) {
       final k = smooth(feel?.mane ?? 0), flash = (e.flash / hitFlash).clamp(0.0, 1.0), tint = e.sticky > 0 ? _resinTint : (e.angry ? _strongTint : null);
       if (k < 1) body.draw(c, e.step, e.seed, flash: flash, tint: tint, posed: walk != null);
@@ -1200,6 +1212,7 @@ class RunGame extends Game {
       if (d.trick == Trick.mend) _machines.lamp(c, d, e.mending, _t);
       if (d.trick == Trick.refill) _machines.shield(c, d, (e.shield / e.maxShield).clamp(0, 1), feel?.shield.at ?? 0, _t);
     }
+    if (sling != null && sling.near) sling.draw(c, e, _boulder);
     if (e.shield > 0 && !_armoured.contains(d.id)) _shield(c, e);
     for (final (ax, ay, a) in _inFoe[e.uid] ?? const <(double, double, double)>[]) {
       _arrow(c, ax, -ay, a, sink: 0.7);
@@ -1215,12 +1228,14 @@ class RunGame extends Game {
       final (lx, ly) = sim.lightAt(e);
       _machines.gather(c, sx(lx), sy(ly), e.gathering, _t);
     }
-    if (e.marked > 0 && !ended) _target(c, sx(ex), sy(base) - d.h - (d.isBoss ? 26 : (e.hp < e.maxHp ? 24 : 15)), math.min(1, e.marked * 3));
+    // the sling turns above his head, and the marks stand over it
+    final top = d.h + (sling == null ? 0 : 20);
+    if (e.marked > 0 && !ended) _target(c, sx(ex), sy(base) - top - (d.isBoss ? 26 : (e.hp < e.maxHp ? 24 : 15)), math.min(1, e.marked * 3));
     if (sim.loadout.hero == tracker && !sim.duel && !e.known && !e.fake && e.x < stageW - 10 && !ended) {
       // the tracker has read its tracks: the next hit is the strong one
-      _footprint(c, sx(ex), sy(base) - d.h - (d.isBoss ? 24 : 13) + 1.5 * math.sin(_t * 4 + e.seed * 6));
+      _footprint(c, sx(ex), sy(base) - top - (d.isBoss ? 24 : 13) + 1.5 * math.sin(_t * 4 + e.seed * 6));
     }
-    if (!d.isBoss && !e.fake && e.hp < e.maxHp) _bar(c, sx(ex), sy(base) - d.h - (d.id == 'ibex' ? 6 : 9), math.max(30, d.w * 0.5), e.hp / e.maxHp, _feel[e.uid]?.bar ?? 0);
+    if (!d.isBoss && !e.fake && e.hp < e.maxHp) _bar(c, sx(ex), sy(base) - top - (d.id == 'ibex' ? 6 : 9), math.max(30, d.w * 0.5), e.hp / e.maxHp, _feel[e.uid]?.bar ?? 0);
   }
 
   /// Puts his feet where they belong: on the ground, also on a slope, or hanging
@@ -1308,11 +1323,13 @@ class RunGame extends Game {
   }
 
   /// Where the chief holds his boulder, from his feet, and its size. He always
-  /// has the next one ready. The sand giant brings his up himself (`Golem`).
+  /// has the next one ready. The sand giant brings his up himself (`Golem`). The
+  /// volcano's lies between his hands and comes forward while he throws.
   (double, double, double)? _boulderOf(Enemy e) {
     final (x, y) = sim.rockAt(e);
     final age = throwEvery - e.act;
-    return age < 1 ? null : (x - e.x, sim.enemyBase(e) - y - 5 * smooth(e.lifting), math.min(1, (age - 1) * 4));
+    final rest = e.def.id == 'volcano' ? 0.08 * e.def.w * (1 - smooth(e.lifting)) : 0.0;
+    return age < 1 ? null : (x - e.x + rest, sim.enemyBase(e) - y - 5 * smooth(e.lifting), math.min(1, (age - 1) * 4));
   }
 
   /// Acacia twigs caught in the fur or the clothes.

@@ -173,6 +173,9 @@ class Effects {
     }
   }
 
+  /// A stone falls out of a sling and rolls away.
+  void drop(double x, double y, double size) => add(Bit(x, y, 26, 40, 1.5, size, pic: 'fx_boulder', gravity: 480, spin: 5));
+
   /// The shot of the ornate musket reaches everyone close by.
   void blast(double x, double y) {
     add(Bit(x, y, 0, 0, 0.26, 40, pic: 'fx_spark', grow: 260, rot: _v(0, 6), alpha: 0.85, grounded: false));

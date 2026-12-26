@@ -1,8 +1,9 @@
 // Films the real run, 30 pictures a second, to judge movement:
-//   flutter test tool/film.dart --dart-define=ERA=0 [--dart-define=SEC=8] [--dart-define=SET=cast|boss|play|lose|dog] [--dart-define=CLOSE=true]
+//   flutter test tool/film.dart --dart-define=ERA=0 [--dart-define=SEC=8] [--dart-define=SET=cast|boss|play|lose|dog|throw] [--dart-define=CLOSE=true]
 // cast: everybody of a world walks in and is beaten, one after the other. boss:
 // the boss walks and falls. play: a computer player walks the road. lose: he is
 // beaten himself. dog: only the hunter's dog works (TRAIN=0 to 5).
+// throw: whoever throws stones in this world throws two, and falls.
 // The film goes to renders/film (needs ffmpeg).
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -63,6 +64,18 @@ void main() {
         }
         // nobody comes too close to the camera
         sim.foes.removeWhere((x) => x.x < heroX + 90);
+      } else if (_set == 'throw') {
+        sim
+          ..spawnIn = 999
+          ..xp = -999
+          ..helpIn = 99
+          ..aim = 1.1;
+        final d = enemies[_era == 4 ? 'slinger' : e.boss]!;
+        if (f == 0) sim.foes.add(Enemy(d, d.isBoss ? 700 : 600, 0, 900, 900, uid, 0.2)..act = 2);
+        if (now > 6.8 && sim.foes.isNotEmpty && !sim.foes.first.dead) {
+          final foe = sim.foes.first..hp = 0.1;
+          sim.shots.add(Shot(foe.x - foe.def.w * 0.3 - 30, sim.enemyBase(foe) + foe.def.h * 0.45, 1400, 0, 50));
+        }
       } else if (_set != 'play' && _set != 'lose') {
         sim
           ..spawnIn = 999
