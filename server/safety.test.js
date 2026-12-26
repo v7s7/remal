@@ -7,19 +7,19 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { copies, copy, daily, restore } from './backup.mjs';
 import { openD1 } from './d1.js';
-import { counters, may, netOf } from './limits.js';
+import { counters, LISTS, may, netOf } from './limits.js';
 import { handle, sweep } from './lists.js';
 import { sha256 } from './login.js';
 import { decide, list } from './names.js';
 
-const DAY = 86400000, MINUTE = 60000, SUNDAY = 20842, toml = fs.readFileSync(new URL('./wrangler.toml', import.meta.url), 'utf8');
+const DAY = 86400000, MINUTE = 60000, SUNDAY = 20842;
 const rsa = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, pair = await crypto.subtle.generateKey({ ...rsa, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ['sign', 'verify']);
 const jwk = { ...await crypto.subtle.exportKey('jwk', pair.publicKey), kid: 'k1' }, b64 = (x) => Buffer.from(JSON.stringify(x)).toString('base64url');
 
 class World {
   constructor() {
     Object.assign(this, { day: SUNDAY, at: 0, n: 0, db: openD1() });
-    this.env = { WORLD: 'on', APPLE_IDS: 'app', GOOGLE_IDS: 'web', keys: async () => ({ keys: [jwk] }), ...counters(toml, () => this.now) };
+    this.env = { WORLD: 'on', APPLE_IDS: 'app', GOOGLE_IDS: 'web', keys: async () => ({ keys: [jwk] }), ...counters(LISTS, () => this.now) };
   }
   get now() { return this.day * DAY + 9 * 3600000 + this.at; }
   person(name = '', stars = 0, ip = '1.2.3.4') { const n = ++this.n; return { name, stars, ip, id: `p${String(n).padStart(11, '0')}`, key: String(n).padStart(4, '0').repeat(6) }; }
@@ -60,6 +60,23 @@ test('a program that makes players is stopped, and his neighbours play on', asyn
   assert.equal((await w.sync(w.person('مريم', 3))).status, 200);
 });
 
+test('new players are counted once for all copies of the server', async () => {
+  const w = new World(), got = [], fresh = () => Object.assign(w.env, counters(LISTS, () => w.now));
+  for (let i = 0; i < 60; i++) { fresh(); got.push((await w.sync(w.person(`x${i}`))).status); }
+  assert.deepEqual([got.filter((s) => s === 200).length, got.at(-1), await w.count('players')], [20, 429, 20]);
+  fresh();
+  assert.equal((await w.sync(w.person('بدر', 3, '5.6.7.8'))).status, 200, 'another address');
+  // no address is written down, and what is there is gone with the next minute
+  const doors = await w.all('SELECT * FROM doors ORDER BY n');
+  assert.deepEqual([doors.map((d) => d.n), doors.every((d) => d.door >= 0 && d.door < 65536)], [[1, 60], true]);
+  w.at += MINUTE;
+  assert.equal((await w.sync(w.person('مريم', 3))).status, 200);
+  assert.deepEqual((await w.all('SELECT n FROM doors')).map((d) => d.n), [1]);
+  // a database without the table lets everybody in
+  await w.db.prepare('DROP TABLE doors').run();
+  assert.equal((await w.sync(w.person('سالم', 3))).status, 200);
+});
+
 test('one phone, and one address, have a limit of their own', async () => {
   const w = new World(), a = w.person('عزيز', 12), b = w.person('بدر', 12);
   for (const p of [a, b]) await w.sync(p);
@@ -92,13 +109,21 @@ test('an address of the new kind counts by its first half', () => {
   assert.deepEqual(['2a02:cb80:1:2:3:4:5:6', '2A02:CB80:0001:2::9', '2a02:cb80::1', '::1', '1.2.3.4', null].map(netOf), ['2a02:cb80:1:2', '2a02:cb80:1:2', '2a02:cb80:0:0', '0:0:0:0', '1.2.3.4', '']);
 });
 
-test('a counter that is missing or broken stops nobody', async () => {
+test('the program that Cloudflare starts counts, and it does not fill its memory', async () => {
+  const w = new World(), p = w.person('عزيز'), got = [], { default: worker } = await import('./worker.js');
+  for (let i = 0; i < 45; i++) got.push((await worker.fetch(new Request('http://x/v1/save?rev=0', { headers: { authorization: `Bearer ${p.id}.${p.key}`, 'cf-connecting-ip': `1.1.1.${i}` } }), { DB: w.db })).status);
+  // a real minute may end in the middle of it
+  assert.ok(got.filter((s) => s === 429).length >= 5 || new Date().getSeconds() < 3, got.join());
+  const { X } = counters({ X: 1 }, () => 0);
+  for (let i = 0; i < 50000; i++) X(`k${i}`);
+  assert.deepEqual([X('k49999'), X('new')], [false, true]);
+});
+
+test('without counters nobody is stopped', async () => {
   const w = new World(), p = w.person('عزيز');
-  assert.deepEqual([await may(undefined, 'x'), await may({ limit: async () => { throw new Error('down'); } }, 'x')], [true, true]);
+  assert.deepEqual([may(undefined, 'x'), may(() => false, ''), may(() => false, 'x')], [true, true, false]);
   w.env = {};
   for (let i = 0; i < 60; i++) assert.equal((await w.sync(p)).status, 200);
-  // worker.js and the tests mean the counters of wrangler.toml
-  assert.deepEqual(Object.keys(counters(toml)), ['DOOR', 'NEW', 'PACE']);
 });
 
 // ---- how much ----

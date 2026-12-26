@@ -4,16 +4,16 @@
 //   node server/dev.js 8787 build/world.db on   the lists of countries and world too ("on" may stand anywhere,
 //                                               and WORLD=on before the command does the same). Players: crowd.js
 // With "limits" it counts like the real one, and then every phone needs an address: the header cf-connecting-ip.
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { dirname } from 'node:path';
 import { handle } from './lists.js';
-import { counters } from './limits.js';
+import { counters, LISTS } from './limits.js';
 import { openD1 } from './d1.js';
 
 const words = process.argv.slice(2), args = words.filter((a) => !['on', 'limits'].includes(a)), env = { ...process.env };
 if (words.includes('on')) env.WORLD = 'on';
-if (words.includes('limits')) Object.assign(env, counters(readFileSync(new URL('./wrangler.toml', import.meta.url), 'utf8')));
+if (words.includes('limits')) Object.assign(env, counters(LISTS));
 if (args[1]) mkdirSync(dirname(args[1]), { recursive: true });
 const port = +args[0] || 8787, db = openD1(args[1]);
 http.createServer(async (q, r) => {

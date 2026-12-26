@@ -80,7 +80,8 @@ No ads and no loot boxes: you see everything and its price in gold before you ta
 - Category: Games → Action, second Adventure. Price: free. No ads. No purchases (change this the day that changes).
 - Age: cartoon or fantasy violence, mild; bows and old guns are shown; no blood. No gambling, no loot boxes, no contests, no web access, no
   chat. Players see nicknames others chose: filtered, and any can be reported.
-- Privacy page: `privacy.html`. Help page (Apple calls it Support URL): `help.html`. Both beside the page for testers.
+- Privacy page: `privacy.html`. Help page (Apple calls it Support URL): `help.html`. Both beside the page for testers,
+  online since 26 December 2026.
 - Apple's privacy questions, the same as in `ios/Runner/PrivacyInfo.xcprivacy`: User ID, Gameplay Content and Other User Content (the
   nickname), linked to the player, only for the function of the app, never for tracking.
 - Encryption: only https (`ITSAppUsesNonExemptEncryption` is false). Rights: all art and sounds are our own or free to use (`assets/sfx/CREDITS.md`).
@@ -92,9 +93,7 @@ No ads and no loot boxes: you see everything and its price in gold before you ta
 | Play the last build on a real iPhone from start to end; also an old one and an Android phone | owner and testers |
 | Try the login: save, delete the game, install it again, come back; then delete an account for real | owner |
 | Decide about purchases: in the first version or later | owner |
-| Put `help.html` online | Claude, after a yes |
 | Exchange `gameLink` in `lib/app/share.dart` for the link of the store | Claude, when the app has its page |
 | Google: 12 testers in a closed test for 14 days without a break. This takes longest, so begin with it | owner invites them |
 | Google Cloud: "Verify branding" for the login window (name and logo) | owner |
 | Apple: fill the page with the texts and pictures above, choose the build, send it for review | Claude fills, owner says yes |
-| Once a week a copy of the live database: `server/backup.mjs`, built and tried; it starts with `install` | Claude, after a yes |
