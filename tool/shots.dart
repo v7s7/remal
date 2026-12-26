@@ -1153,7 +1153,10 @@ void main() {
         p.app.openTogether();
         await p.run(1.2);
         await look('start');
-        p.app.meet();
+        await t.tap(find.text(p.app.s.haveCode).last);
+        await p.run(1);
+        await look('code');
+        await t.tap(find.text(p.app.s.invite).last);
         await p.run(1.2);
         await look('room');
         final f = BotFriend(rooms, code: p.app.meeting!.code, name: ar ? 'عبود' : 'Abood', skill: 0.8);
@@ -1171,6 +1174,13 @@ void main() {
         final sim = p.app.sim!, play = p.app.meeting!.play!;
         await p.run(60, until: () => sim.phase == Phase.running && sim.foes.where((e) => e.x < 640).length > 1 && sim.shots.length > 1);
         await look('run1');
+        await t.tap(find.bySemanticsLabel(p.app.s.teamSigns));
+        await p.run(0.3);
+        await look('signs');
+        await t.tap(find.text(p.app.s.teamSign(1)).last);
+        f.room.play!.sign(3);
+        await p.run(0.4);
+        await look('called');
         await p.run(90, until: () => sim.tick > 22000 && sim.phase == Phase.running && sim.foes.length > 3 && sim.shots.length > 3);
         await look('run2');
         p.screen.pause();

@@ -213,6 +213,7 @@ class _Hud extends StatelessWidget {
           ),
         ]),
       ),
+      if (sim.team && !game.team!.alone && sim.phase != Phase.choosing) Positioned(left: safe.left + 14, top: top + 58, child: TeamSigns(game)),
       if (sim.duel || sim.team)
         Positioned(left: safe.left, right: safe.right, top: top + 3, child: IgnorePointer(child: Center(child: sim.team ? TeamBar(game) : DuelBar(game))))
       else

@@ -67,10 +67,13 @@ void main() {
     await t.tap(find.text('Play together').last);
     await p.run(0.8);
     expect(find.byType(TogetherPage), findsOneWidget);
+    // one tap makes the room and asks whom to send it to
     await t.tap(find.text('Invite').last);
     await p.run(1);
     final code = p.app.meeting!.code!;
     expect(find.text('Waiting for your friend'), findsWidgets);
+    expect(sent, contains('#t=$code'));
+    sent = null;
     await t.tap(find.text('Send the invite').last);
     await p.run(0.6);
     expect(sent, contains('#t=$code'));
@@ -90,6 +93,21 @@ void main() {
     expect([sim.team, sim.seat, sim.paid], [true, 0, false]);
     expect(await p.run(4, until: () => sim.phase == Phase.running), true, reason: 'both have chosen');
     expect(await p.run(200, until: () => sim.fighters.every((f) => f.kills > 0) || p.game.ended), true, reason: 'both hit something');
+    if (!p.game.ended) {
+      // what one calls is heard on both phones, and nobody can call all the time
+      await t.tap(find.bySemanticsLabel('Call to your friend'));
+      await p.run(0.2);
+      await t.tap(find.text("Let's go!").last);
+      await p.run(0.4);
+      expect(find.text("Let's go!"), findsNothing, reason: 'the words are gone again');
+      expect([mine.signIn > 0, f.run!.said], [true, [(0, 1)]]);
+      mine.sign(0);
+      f.run!
+        ..sign(3)
+        ..sign(2);
+      await p.run(0.4);
+      expect([f.run!.said, mine.said], [[(0, 1), (1, 3)], isEmpty], reason: 'one from each');
+    }
     if (!p.game.ended) expect((mine.now.tick - f.run!.now.tick).abs(), lessThan(150), reason: 'the two phones are at the same moment');
     expect(p.app.saved, isNull);
 
@@ -265,6 +283,9 @@ void main() {
         await p.run(0.7);
         expect(t.takeException(), isNull, reason: '$what start');
         // on an upright phone the keyboard takes a bit less than the lower half
+        await t.tap(find.text(p.app.s.haveCode).last);
+        await p.run(0.5);
+        expect(t.takeException(), isNull, reason: '$what code');
         final hint = t.getRect(find.widgetWithText(LineField, p.app.s.codeHint));
         if (upright) expect(lang == 'ar' ? hint.bottom : hint.center.dy, lessThan(size.height * 0.55), reason: '$what $hint');
         final f = await begin(p, rooms);

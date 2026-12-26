@@ -609,6 +609,13 @@ class S {
   String get wrongCode => _t('Six letters and numbers', 'الرمز ستة حروف وأرقام');
   String get enterRoom => _t('Join', 'ادخل');
   String get makeRoom => _t('With a friend', 'مع ربعك');
+  /// What the two can call to each other during a run, see [TeamPlay.signs].
+  String teamSign(int i) => switch (i) { 0 => _t('Well done!', 'كفو!'), 1 => _t("Let's go!", 'يلا!'), 2 => _t('Watch out!', 'انتبه!'), _ => _t('The head!', 'الراس!') };
+  String get teamSigns => _t('Call to your friend', 'كلّم ربعك');
+  String pairHits(int n) => _t('Together: $n', 'مع بعض: $n');
+  String get hitsTogether => _t('Hits together', 'ضربات مع بعض');
+  String get beaten => _t('Beaten', 'هزم');
+  String get headsHit => _t('Headshots', 'في الرأس');
   String get roomCode => _t('Room code', 'رمز الغرفة');
   String get sendInvite => _t('Send the invite', 'أرسل الدعوة');
   String get waitsFriend => _t('Waiting for your friend', 'بانتظار صديقك');

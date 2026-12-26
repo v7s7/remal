@@ -776,8 +776,9 @@ const double teamHp = 2.3;
 const int teamWinds = 1;
 
 /// Two friends who hit the same enemy within [pairTime] seconds of each other: the second hit hurts [pairMore] more.
-/// Then this enemy has peace from it for [pairRest] seconds, so that it stays something to aim for.
-const double pairTime = 1, pairMore = 0.6, pairRest = 2;
+/// Then this enemy has peace from it for [pairRest] seconds: once for a small one, now and then for a boss, so that it stays
+/// something to aim for.
+const double pairTime = 0.35, pairMore = 0.6, pairRest = 6;
 
 /// Health of the enemies in a duel, [p] is 0-1 through it.
 double duelHp(double p) => 1.3 + 2.8 * p * p;

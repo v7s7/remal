@@ -508,6 +508,9 @@ class Effects {
   }
 
   /// A name over somebody's head: its middle is at [at].
+  /// Words as their thick edge and their filling, kept for the next time.
+  (TextPainter, TextPainter) words(String text, double size, Color color) => _painter(text, size, color);
+
   void label(Canvas c, String text, Offset at, double size, Color color, double alpha) {
     final (edge, fill) = _painter(text, size, color);
     final to = at - Offset(edge.width / 2, edge.height / 2);

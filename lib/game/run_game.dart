@@ -216,7 +216,11 @@ class RunGame extends Game {
   double minePulse = 0, theirsPulse = 0;
 
   /// The same for the hits of two friends together.
-  double pairPulse = 0;
+  double pairPulse = 0, _pairSaid = -9;
+
+  /// What each of the two has just called, and for how long already.
+  final List<(int, double)?> _calls = [null, null];
+  static const _callTime = 2.2;
   int _mineSeen = 0, _theirsSeen = 0;
 
   /// Set in a daily challenge, with the stars of this run.
@@ -462,6 +466,17 @@ class RunGame extends Game {
     _headsSeen = sim.headKills;
     headPulse = math.max(0, headPulse - dt * 4);
     pairPulse = math.max(0, pairPulse - dt * 4);
+    if (team case final t?) {
+      for (final (who, i) in t.said) {
+        _calls[who] = (i, 0);
+        app.sfx.play(who == t.seat ? 'tap' : 'pick', volume: 0.8);
+        if (who != t.seat) app.buzz(1);
+      }
+      t.said.clear();
+      for (final (who, call) in _calls.indexed) {
+        if (call != null) _calls[who] = call.$2 + dt > _callTime ? null : (call.$1, call.$2 + dt);
+      }
+    }
     final walking = sim.phase == Phase.running && !held && !lesson && sim.stun <= 0 && (sim.loadout.fair || sim.pace.abs() > 0.5);
     _walk = (_walk + (walking ? dt : -dt) * 6).clamp(0.0, 1.0);
     _legs.toward(sim.fullSpeed, dt);
@@ -855,7 +870,11 @@ class RunGame extends Game {
           app.buzz(2);
         case Ev.pair:
           fx.pair(e.x, e.y);
-          fx.word(app.s.pairHit, e.x, sim.enemyBase(e.foe!) + e.foe!.def.h + 34, size: 25, color: const Color(0xFF7FF0DC));
+          // on the sand below the enemy, where no headshot and no health bar stands, and not every time
+          if (_t - _pairSaid > 4) {
+            _pairSaid = _t;
+            fx.word(app.s.pairHit, e.x, sim.enemyBase(e.foe!) - 34, size: 25, color: const Color(0xFF7FF0DC));
+          }
           app.sfx.play('combo', volume: 0.4);
           app.buzz(1);
           pairPulse = 1;
@@ -2015,11 +2034,33 @@ class RunGame extends Game {
     final p = _partner;
     if (p == null || ended) return;
     void name(Fighter f, String text, Color color, double alpha) {
-      if (alpha > 0) fx.label(c, text, Offset(sx(f.x), sy(sim.groundAt(f.x)) - 116), 15, color, alpha);
+      if (alpha > 0 && _calls[f.who] == null) fx.label(c, text, Offset(sx(f.x), sy(sim.groundAt(f.x)) - 116), 15, color, alpha);
     }
 
     name(p.at, p.play.mate.name.isEmpty ? app.s.friend : p.play.mate.name, const Color(0xFFFFF4DC), 0.5 + 0.5 * p.there);
     name(sim.me, app.s.you, const Color(0xFFFFC94A), 1 - smooth((_known - 5) / 1.2));
+    for (final f in sim.fighters) {
+      if (_calls[f.who] case (final i, final t) when !f.away) _bubble(c, app.s.teamSign(i), Offset(sx(f.x), sy(sim.groundAt(f.x)) - 112), t, mine: f.who == sim.seat, aside: f.who == 0 ? 16 : -16);
+    }
+  }
+
+  /// What one of them calls, over his head, a little [aside] so that both can be read. It jumps up, and goes softly.
+  void _bubble(Canvas c, String text, Offset at, double t, {required bool mine, required double aside}) {
+    final (_, fill) = fx.words(text, 21, _ink);
+    final w = fill.width + 24, h = fill.height + 6;
+    final up = t < 0.12 ? 1.12 * smooth(t / 0.12) : 1 + 0.12 * math.exp(-(t - 0.12) * 14), out = smooth((_callTime - t) / 0.25), k = up * (0.7 + 0.3 * out);
+    final box = RRect.fromRectAndRadius(Rect.fromLTWH(aside - w / 2, -h - 11, w, h), const Radius.circular(13));
+    final shape = Path.combine(PathOperation.union, Path()..addRRect(box), Path()..addPolygon(const [Offset(-7, -13), Offset(1, 0), Offset(8, -13)], true));
+    c.save();
+    c.translate(at.dx, at.dy);
+    c.scale(k);
+    if (out < 1) c.saveLayer(Rect.fromLTRB(-w / 2, -h - 11, w / 2, 0).inflate(24), Paint()..color = Color.fromRGBO(0, 0, 0, out));
+    c
+      ..drawPath(shape, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..strokeJoin = StrokeJoin.round..color = _ink)
+      ..drawPath(shape, Paint()..color = mine ? const Color(0xFFFFE39A) : const Color(0xFFFFFAEC));
+    fill.paint(c, Offset(aside - fill.width / 2, -h - 11 + (h - fill.height) / 2));
+    if (out < 1) c.restore();
+    c.restore();
   }
 
   static const _flashTime = 0.11;

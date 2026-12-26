@@ -311,7 +311,8 @@ class _Walk extends CustomPainter {
   double _ground(double x) => hill(x - _gone);
 
   void _go(double dt) {
-    final moved = speed * dt;
+    // what comes toward him goes to the left
+    final moved = -speed * dt;
     _gone += moved;
     fx.update(dt, moved);
     prints.update(dt, moved);

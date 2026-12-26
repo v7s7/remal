@@ -599,7 +599,7 @@ class _ChunkyState extends State<Chunky> with SingleTickerProviderStateMixin {
   }
 }
 
-enum Sign { pause, gear, lock, check, close, play, next, back, edit, plus, flag }
+enum Sign { pause, gear, lock, check, close, play, next, back, edit, plus, flag, talk }
 
 /// Simple drawn signs, so no icon font is needed.
 class SignIcon extends StatelessWidget {
@@ -675,6 +675,25 @@ class _SignPainter extends CustomPainter {
           ..lineTo(12, 19)
           ..moveTo(5, 12)
           ..lineTo(19, 12);
+      case Sign.talk:
+        p.fillType = PathFillType.evenOdd;
+        p
+          ..moveTo(6, 3.5)
+          ..lineTo(18, 3.5)
+          ..arcToPoint(const Offset(21.5, 7), radius: const Radius.circular(3.5))
+          ..lineTo(21.5, 13)
+          ..arcToPoint(const Offset(18, 16.5), radius: const Radius.circular(3.5))
+          ..lineTo(12, 16.5)
+          ..lineTo(6.6, 21.3)
+          ..lineTo(7.2, 16.5)
+          ..lineTo(6, 16.5)
+          ..arcToPoint(const Offset(2.5, 13), radius: const Radius.circular(3.5))
+          ..lineTo(2.5, 7)
+          ..arcToPoint(const Offset(6, 3.5), radius: const Radius.circular(3.5))
+          ..close();
+        for (final x in const [7.6, 12.0, 16.4]) {
+          p.addOval(Rect.fromCircle(center: Offset(x, 10), radius: 1.5));
+        }
       case Sign.edit:
         p
           ..moveTo(4, 20)
