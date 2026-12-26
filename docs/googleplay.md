@@ -13,6 +13,9 @@ passwords are never written here: this repo is public.
 
 Testers in the internal test do not count for the 14 days.
 
+The internal test is open since 27 December 2026 with build 14. Until Google has reviewed the app, testers see its package name in place of رمال 2.
+The link for joining stands under Internal testing → Testers; it works only for the Gmail addresses on the chosen list.
+
 ## Sending a new build
 
 1. Raise the build number in `pubspec.yaml`. Google takes each number once, as Apple does.

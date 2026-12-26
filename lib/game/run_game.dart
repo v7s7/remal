@@ -30,7 +30,7 @@ import 'shapes.dart';
 import 'spring.dart';
 import 'steps.dart';
 
-enum Shout { combo, boss, streak, best, wind, treasure, mission, head, world, fresh }
+enum Shout { combo, boss, best, wind, treasure, mission, head, world, fresh }
 
 /// Big words over the fight.
 class Banner {
@@ -988,7 +988,8 @@ class RunGame extends Game {
           app.sfx.play('levelup', volume: 0.8);
           _mission(MissionKind.power, e.value.round());
         case Ev.streak:
-          _say(Shout.streak, app.s.streak(e.value.round()));
+          // the count stands at the top; no words over the fight for it (the owner's wish)
+          break;
         case Ev.secondWind || Ev.rescue:
           _say(Shout.wind, e.type == Ev.rescue ? app.s.dogSaved : app.s.secondWind);
           if (e.type == Ev.rescue) app.sfx.oneOf('dog', 2, volume: 0.8);
@@ -1132,14 +1133,14 @@ class RunGame extends Game {
     if (sim.streak > 0) _mission(MissionKind.streak, sim.streak);
   }
 
-  /// The best thing he can do has to feel like it: a star on the head, a word and the number over it, a crack that
+  /// The best thing he can do has to feel like it: a star on the head, the number over it, a crack that
   /// gets heavier with every one in a row, and a knock in his hand. That of a friend is seen and heard, no more.
   void _headshot(SimEvent e, Enemy foe, {required bool his}) {
     final by = sim.fighters[e.who], row = math.max(1, by.streak), kill = foe.dead;
     fx.headshot(e.x, e.y, by.aim, r: foe.def.headR, row: row, kill: kill);
     app.sfx.play(row >= 5 ? 'head3' : (row >= 2 ? 'head2' : 'head1'), volume: his ? 0.3 : 0.85);
     if (his) return;
-    fx.headTag(foe.uid, app.s.headWord(row), e.value, e.x, math.max(e.y + foe.def.headR, sim.enemyBase(foe) + foe.def.h) + 40, row);
+    fx.headTag(foe.uid, e.value, e.x, math.max(e.y + foe.def.headR, sim.enemyBase(foe) + foe.def.h) + 40, row);
     _punch.push(kill ? 1.5 : 0.7);
     _punchAt = Offset(sx(e.x), sy(e.y));
     if (kill) _shake(1.5);

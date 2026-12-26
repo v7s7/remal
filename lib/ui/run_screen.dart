@@ -411,7 +411,7 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
     // the boss's name is never cut short by a small message
     if (_now?.shout == Shout.boss && _c.isAnimating && _c.value < 0.8 && next.shout != Shout.wind) return;
     setState(() => _now = next);
-    _c.duration = Duration(milliseconds: next.shout == Shout.boss ? 3200 : (next.shout == Shout.streak ? 1400 : 2100));
+    _c.duration = Duration(milliseconds: next.shout == Shout.boss ? 3200 : 2100);
     _c.forward(from: 0);
   }
 
@@ -429,7 +429,6 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
     final boss = b.shout == Shout.boss;
     final (double size, List<Color>? paint) = switch (b.shout) {
       Shout.boss => (74.0, const [Color(0xFFFFD968), Color(0xFFE5432B)]),
-      Shout.streak => (38.0, const [Color(0xFFFFF0A0), Color(0xFFFF8A2B)]),
       Shout.best => (42.0, const [Color(0xFFFFF7C2), Color(0xFFF5B93A)]),
       Shout.wind => (48.0, const [Color(0xFFFFFFFF), Color(0xFF7FD7E8)]),
       Shout.world => (54.0, const [Color(0xFFFFF7C2), Color(0xFF7DBB38)]),
