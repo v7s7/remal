@@ -50,7 +50,7 @@ class SwitchList extends StatelessWidget {
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.onBack, required this.onAccount, required this.onLand, required this.onAdmin});
 
-  /// [onAdmin]: the page of the owner. Until he has been there, five taps on the version open it.
+  /// [onAdmin]: the page of the owner. It stands here for him alone; on a phone without a login five taps on the version open it.
   final VoidCallback onBack, onAccount, onLand, onAdmin;
 
   @override
@@ -61,9 +61,21 @@ class _SettingsPageState extends State<SettingsPage> {
   Timer? _sure, _sureLists;
   bool _told = false;
   int _taps = 0;
+  Live? _live;
+
+  @override
+  void initState() {
+    super.initState();
+    final app = AppScope.read(context);
+    _live = app.live?..addListener(_changed);
+    if (app.cloud?.on ?? false) _live?.look();
+  }
+
+  void _changed() => mounted ? setState(() {}) : null;
 
   @override
   void dispose() {
+    _live?.removeListener(_changed);
     _sure?.cancel();
     _sureLists?.cancel();
     super.dispose();

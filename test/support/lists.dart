@@ -67,6 +67,9 @@ class FakeLists {
 
   /// How the owner has set the game, the code for his page, and who has used it.
   String walk = 'ahead';
+
+  /// What the phones said when they asked for it.
+  final List<String> nows = [];
   String? code;
   final Set<String> owners = {};
 
@@ -84,6 +87,10 @@ class FakeLists {
     http.Response say(Object j, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(j)), status);
     if (down) throw http.ClientException('no way');
     final body = q.body.isEmpty ? <String, dynamic>{} : jsonDecode(q.body) as Map<String, dynamic>, path = q.url.path, parts = path.split('/');
+    if (path == '/v1/now') {
+      nows.add(q.url.query);
+      return say({'day': 0, 'now': {'walk': walk}});
+    }
     asked.add((path, body));
     if (refuse case final r?) return say({'error': r}, 409);
     final [who0, secret, ...] = [...?q.headers['Authorization']?.split(' ')[1].split('.'), '', ''];
@@ -107,7 +114,6 @@ class FakeLists {
       if (q.method == 'POST') logins[at.key] = (player: id, rev: rev + 1, save: body['save'] as String);
       return say({'rev': logins[at.key]!.rev});
     }
-    if (path == '/v1/now') return say({'day': 0, 'now': {'walk': walk}});
     if (path == '/v1/admin') {
       if (body['code'] case final String c) {
         if (code == null || c.replaceAll('-', '').toUpperCase() != code) return say({'error': 'code'}, 403);

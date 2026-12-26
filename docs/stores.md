@@ -83,7 +83,8 @@ No ads and no loot boxes: you see everything and its price in gold before you ta
 - Privacy page: `privacy.html`. Help page (Apple calls it Support URL): `help.html`. Both beside the page for testers,
   online since 26 December 2026.
 - Apple's privacy questions, the same as in `ios/Runner/PrivacyInfo.xcprivacy`: User ID, Gameplay Content and Other User Content (the
-  nickname), linked to the player, only for the function of the app, never for tracking.
+  nickname), linked to the player, only for the function of the app, never for tracking. Since build 14 also Product Interaction, not
+  linked to anybody, for analytics: how many phones opened the game on a day. Google asks the same under "App activity".
 - Encryption: only https (`ITSAppUsesNonExemptEncryption` is false). Rights: all art and sounds are our own or free to use (`assets/sfx/CREDITS.md`).
 
 ## Before the release

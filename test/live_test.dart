@@ -12,8 +12,6 @@ import 'package:rimal2/ui/sheets.dart';
 import 'support/harness.dart';
 import 'support/lists.dart';
 
-Iterable<String> asked(FakeLists f) => f.asked.where((a) => a.$1 == '/v1/now').map((a) => a.$1);
-
 void main() {
   test('the number of the build is that of pubspec.yaml', () => expect(File('pubspec.yaml').readAsStringSync(), contains(RegExp('^version: [0-9.]+\\+$buildNumber\$', multiLine: true))));
 
@@ -69,14 +67,21 @@ void main() {
     final fake = FakeLists()..walk = 'back';
     final p = await Player.open(t, online: fake.call);
     final live = p.app.live!;
-    expect(asked(fake).length, 1);
+    expect(fake.nows, ['d&w&m&n&b=android$buildNumber'], reason: 'the first question of a day, a week, a month, and ever');
     await live.ask();
-    expect(asked(fake).length, 1, reason: 'not again at once');
+    expect(fake.nows.length, 1, reason: 'not again at once');
     final again = Live(online: live.online, store: p.app.store, today: () => p.app.today, played: false);
     expect([again.back, again.admin], [true, false], reason: 'it is remembered');
+    await again.ask();
+    expect(fake.nows.last, '', reason: 'it was counted today already');
     fake.down = true;
-    await t.runAsync(again.ask);
-    expect(again.back, true);
+    final third = Live(online: live.online, store: p.app.store, today: () => p.app.today + 1, played: false);
+    await third.ask();
+    expect(third.back, true, reason: 'no connection');
+    fake.down = false;
+    await Live(online: live.online, store: p.app.store, today: () => p.app.today + 1, played: false).ask();
+    expect(fake.nows.last, startsWith('d&'), reason: 'a new day, and no new player');
+    expect(fake.nows.last, isNot(contains('n&')));
     await p.close();
   });
 
@@ -133,6 +138,35 @@ void main() {
       await p.close();
     });
   }
+
+  testWidgets('whose account is that of an owner finds his page in the settings by itself', (t) async {
+    for (final owner in [true, false]) {
+      final fake = FakeLists();
+      final p = await Player.open(t, online: fake.call, cloud: fake.keep, setup: (p) => p.lang = 'en');
+      final home = t.state<HomeScreenState>(find.byType(HomeScreen))..show(SheetKind.account);
+      await p.run(0.6);
+      await t.tap(find.text(p.app.s.signWith(true)).last);
+      await p.run(1);
+      expect(p.app.cloud!.on, true);
+      if (owner) fake.owners.add(p.app.online!.me);
+      home
+        ..back()
+        ..show(SheetKind.settings);
+      await p.run(1);
+      expect(find.text('Control').evaluate().length, owner ? 1 : 0);
+      if (owner) {
+        await t.tap(find.text('Control').last);
+        await p.run(0.8);
+        expect(find.byType(WalkView), findsNWidgets(2), reason: 'without any code');
+      }
+      home.back();
+      home.back();
+      home.show(SheetKind.settings);
+      await p.run(0.5);
+      expect(fake.asked.where((a) => a.$1 == '/v1/admin').length, owner ? 2 : 1, reason: 'others are asked for once');
+      await p.close();
+    }
+  });
 
   testWidgets('the page of the owner fits on every screen', (t) async {
     for (final size in const [Size(568, 320), Size(1024, 768), Size(390, 844), Size(320, 568)]) {

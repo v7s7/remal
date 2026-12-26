@@ -26,12 +26,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 | Folder | What it is |
 |---|---|
 | `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `team.dart` (two friends on one road, live), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
-| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `hound` (the hunter's dog), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `slinger` (his sling), `machines` (the light of the machines in world 7). |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab`, `book_tab` and `training`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `together_page` (the room, the run and the result with a friend), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
-| `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `together.dart` (the room where two friends meet), `cloud.dart` and `sign_in.dart` (login and saved progress). |
+| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `hound` (the hunter's dog), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `steps` (the steps and footprints of the hero), `slinger` (his sling), `machines` (the light of the machines in world 7). |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab`, `book_tab` and `training`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `together_page` (the room, the run and the result with a friend), `share_sheet` (the result as a picture), `admin_page` (the page of the owner). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
+| `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `together.dart` (the room where two friends meet), `live.dart` (what the owner sets for everybody while they play), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
-| `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`). `server/rooms`: a Worker of its own for two friends who walk together, not online yet. See its README. |
+| `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`). `live.js`: the owner's page. `server/rooms`: a Worker of its own for two friends who walk together, online. See its README. |
 | `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. |
 
 ## Commands
@@ -54,6 +54,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   enemy step by step into `renders/walk`. After a new painting of an enemy: put the numbers of his legs into `legsOf` in `rig.dart` (`bones` and
   `parts` show them on the picture), then run `SET=measure`, which writes `lib/game/legs.g.dart`.
   `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog|throw`, `CLOSE=true`; `throw` shows who throws stones; `dog` with `TRAIN=0` to `5`, and `HERO=1` or `2` for the falcon or the net) films the real run into `renders/film` (needs ffmpeg).
+- How he walks, close up, with dust and footprints: `flutter test tool/stroll.dart` (`WAY=ahead|back|turn|duel`, `ERA=0`, `HERO=0`), then `renders/stroll`.
+  The win picture of all heroes and weapons: `flutter test tool/win.dart`, then `renders/win`. A headshot step by step: `tool/head.dart`, then `renders/head`.
 - The way of a shot, large: `flutter test tool/aim.dart` (`HERO=0`, `ARMS=0,4,9`), then `renders/aim`. Weapon, white dots and shot have to lie on
   one line (the thin red one).
 - Every enemy of worlds 4 to 7 with what it does, 24 small pictures of each: `flutter test tool/foes.dart` (`WHO=smith,camel`, `PART=0/2`), then `renders/foes`.
@@ -155,8 +157,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   he pastes it. No server and no account. Friends bring no gold, so nobody has a reason to lose to
   himself. Ten trainers for those who play alone: computer players, and the game says so.
 - Together («مع بعض», `lib/core/team.dart`): two friends walk one endless road, live. The same weapon and strength for both, each with his own hero and powers;
-  no strangers, no chat, no gold, no medals, only their best distance together. It opens from «ربعي» on Home, and it is hidden in a build without the
-  address of the rooms (`ROOMS`). The server for it is not online: the owner decides. How it works: `docs/online.md`, part 6.
+  no strangers, no chat (four fixed signs over the hero's head), no gold, no medals, only their best distance together. When both hit the same enemy
+  within a moment, the hit is stronger. It opens from «ربعي» on Home, and it is hidden in a build without the address of the rooms
+  (`ROOMS=wss://rimal-rooms.rimal2.workers.dev`, online since 27 December 2026, from build 14 on). How it works: `docs/online.md`, part 6.
+- The owner sets for all players at once, while they play, whether the hero walks forward or back (`lib/app/live.dart`, `server/live.js`), and sees how
+  many play. His page stands in his settings; the server decides who is an admin, since 27 December 2026 the two Apple accounts he named (`docs/online.md`, part 7). Both ways of walking
+  have to look right in everything new: `Sim.back`, `groundRun`.
 - Pictures for the profile (`lib/core/faces.dart`): 19 for gold in rising steps (100 to 20000), nine for a clear deed (bosses 1, 2 and 7,
   trainers 8 and 10, 100 and 160 stars, 1000 and 2000 m), never by chance, and they change nothing in a run. On the wire and in the save a picture is its place in the list,
   counted from 1, and 0 is his hero's head: new ones only go to the end, and he sees them in the order of `faceOrder`. The art is `assets/images/av_<id>.webp`, 256×256, a bust
@@ -253,6 +259,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   He walks over a ground that comes toward the hero, because the hero walks too (`Sim.ground`, `groundPace` in `balance.dart`; slower than the slowest
   enemy, or that one would walk backwards). In duels and on the friends' road the ground moves as it always did (`Sim.slid`), so old links stay good.
   `test/motion_test.dart` checks that no standing foot slides.
+- His own steps follow the speed of the ground (`HeroPainter.strideAt`, `Steps`), heel first, with a cloud of dust behind each foot and prints in the sand,
+  in the colour of each world. The dust is drawn behind him (`Bit.under`), so his feet stay to be seen.
+- A headshot: white flash, a star of rays, sparks along the way of the shot, a short jolt, its own sound that gets heavier with every one in a row, and the
+  word with the damage, one for each enemy. No blood, no melody.
+- When he wins, the weapon is held over his head and lies behind his fist (`HeroPainter.win`).
+- The pages of «مع بعض» are the evening desert itself: he stands there, beside him the dark shape of the friend who is missing.
 - Nobody is flipped over when he is beaten (the owner's wish): `fall.dart` has a fall for each kind (animals sink on their legs, camels kneel, men
   fall on their back or front, birds tumble down, insects curl up, stone men burst, the sand giant falls into a heap). Then he sinks into the sand.
   The hero's own fall is one movement through three paintings, without a blend (that showed him twice).

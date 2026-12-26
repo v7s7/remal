@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/ladder.dart';
@@ -97,11 +99,22 @@ class Live extends ChangeNotifier {
 
   // ---- the owner ----
 
+  /// Who has signed in may be the owner on a new phone: the settings ask once, and then his page stands there by itself.
+  Future<void> look() async {
+    if (admin || _looked) return;
+    _looked = true;
+    await manage();
+    trouble = null;
+  }
+
+  bool _looked = false;
+
   /// Brings the numbers; with a [code] he becomes the owner, with [walkBack] he changes it for everybody. True when it worked.
   Future<bool> manage({String? code, bool? walkBack}) async {
     if (busy) return false;
     busy = true;
-    notifyListeners();
+    // a page asks for it while it is being built
+    scheduleMicrotask(notifyListeners);
     final (j, why) = await online.ask('/v1/admin', {'code': ?code, if (walkBack != null) 'set': {'walk': walkBack ? 'back' : 'ahead'}});
     busy = false;
     trouble = why;

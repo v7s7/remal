@@ -7,49 +7,32 @@ owner and never written here: this repo is public.
 
 **Arabic**
 
-رمال 2 لعبة رماية بإصبع واحد. تمشي مع رامٍ في الصحراء، وتحرّك إصبعك لتصوّب. فيها 70 مرحلة في سبعة
-عوالم، وعتاد تجمعه وتطوّره، وطريق بلا نهاية، وتحدٍّ يومي. تعمل بدون إنترنت، ولا إعلانات فيها ولا شراء.
-
-**English**
-
-Rimal 2 is a one-finger archery game. You walk through the desert with an archer and slide your
-finger to aim. It has 70 levels in seven worlds, gear to collect and improve, an endless road and a
-daily challenge. It works offline and has no ads and no purchases.
-
-## What to Test
-
-**Arabic**
-
-- صفحة المتصدرين صارت قائمة واحدة من الأول إلى الأخير: اختر دولتك وشاهد مكانك في دولتك وفي العالم. هل رقم نجومك صحيح؟
-- اعمل مجموعة مع ربعك وأرسل لهم الرابط. هل ظهرت نقاطهم عندك؟
-- كل مساعد له عمل مختلف الآن: الصقر ينقضّ، والشبكة تمسك، والكلب يحرس ويرمي من يقترب. درّبهم من صفحة الأبطال: كل خطوة تعلّمهم شيئًا جديدًا. أيهم أعجبك؟
-- إذا مات العدو قبل أن يصل الصقر أو الشبكة أو الكلب، يذهب لأقرب عدو حي. هل رأيت أحدًا يرجع بلا سبب؟
-- السهام والطلقات تصيب العدو من أول ما يظهر في طرف الشاشة، والنقاط البيضاء على خط السلاح تمامًا. جرّبها مع أكثر من سلاح.
-- بطاقة الرمية المزدوجة تقول كم سهمًا ترمي الآن وكم بعدها.
-- في المتجر 12 صورة جديدة، منها البشت. هل كلها واضحة وبنفس الحجم؟
-- في العوالم 4 إلى 7: هل شكل كل عدو يناسب ما يفعله؟ الدرع المكسور يبقى مكسورًا، والحجر المرمي بحجم الحجر الذي في اليد.
+- جديد: «مع بعض». من زر «ربعي» في الشاشة الرئيسية ادعُ صديقك، وامشوا على طريق واحد في نفس اللحظة. هل كانت اللعبة سلسة عندكما؟
+- أثناء اللعب مع ربعك: زر الكلام على اليسار فيه «كفو!» و«يلا!» و«انتبه!» و«الراس!». وإذا أصبتما العدو نفسه معًا، تكون الضربة أقوى.
+- إصابة الرأس صار لها شكل وصوت جديدان. هل تحس بها؟
+- حركة البطل جديدة: يمشي، والغبار يطلع من قدميه، وتبقى آثاره في الرمل. هل ترى قدمًا تنزلق؟
+- عند الفوز يرفع سلاحه فوق رأسه ويمسكه بيده.
+- السلاح والسرعة والدخل في الشاشة الرئيسية بلا حد أعلى الآن. اضغط مطولًا حتى تشتري أكثر. هل الأسعار عادلة؟
+- صفحة المتصدرين قائمة واحدة من الأول إلى الأخير. هل رقم نجومك صحيح؟
+- كل مساعد له عمل مختلف: الصقر ينقضّ، والشبكة تمسك، والكلب يحرس. درّبهم من صفحة الأبطال.
 - سجّل الدخول من صفحة ملفك، ثم افتح اللعبة على جهاز آخر. هل رجع تقدمك؟
-- هل المراحل سهلة أم مناسبة أم صعبة؟
-- هل تتوقف اللعبة أو تتقطع، خصوصًا حين يكثر الأعداء؟
+- هل المراحل سهلة أم مناسبة أم صعبة؟ وهل تتوقف اللعبة أو تتقطع؟
 - هل بقي تقدمك من النسخة السابقة كما هو؟
 - إذا رأيت خطأ، خذ لقطة شاشة وأرسلها من TestFlight.
 
 **English**
 
-- Leaders is one list now, from the first to the last: choose your country and look at your place there and in the world. Is the number of your stars right?
-- Make a group with your friends and send them the link. Do you see their points?
-- Every helper has a job of its own now: the falcon strikes, the net holds, the dog guards him and throws back whoever comes
-  close. Train them on the heroes page: every step teaches something new. Which one do you like best?
-- When an enemy falls before the falcon, the net or the dog is there, it takes the closest one alive. Did one ever leave for nothing?
-- Arrows and bullets hit an enemy as soon as he is seen at the edge, and the white dots lie exactly on the line of the weapon. Try
-  a few weapons.
-- The card of Twin Shot says how many arrows fly now and then.
-- 12 new pictures in the shop, two of them with a bisht. Are all of them clear and of the same size?
-- Worlds 4 to 7: does every enemy look like what it does? A broken shield stays broken, and a stone in the air is as big
-  as the one in the hand.
+- New: «Together». Tap "My friends" on Home, invite a friend, and walk one road at the same moment. Was it smooth on both phones?
+- With your friend: the button on the left calls "Well done!", "Let's go!", "Watch out!" or "The head!". When you both hit the
+  same enemy, the hit is stronger.
+- A headshot has a new look and sound. Do you feel it?
+- The hero walks in a new way, with dust at his feet and footprints in the sand. Do you ever see a foot slide?
+- When he wins, he lifts his weapon over his head.
+- Weapon, fire rate and income on Home have no highest level any more. Hold a button to buy more. Are the prices fair?
+- Leaders is one list, from the first to the last. Is the number of your stars right?
+- Every helper has a job of its own: the falcon strikes, the net holds, the dog guards. Train them on the heroes page.
 - Sign in on your profile page, then open the game on another device. Is your progress there?
-- Are the levels easy, good or hard?
-- Does the game stop or stutter, especially with many enemies?
+- Are the levels easy, good or hard? Does the game stop or stutter?
 - Is your progress from the last build still there?
 - If something looks wrong, take a screenshot and send it from TestFlight.
 
@@ -72,9 +55,11 @@ The app is in App Store Connect as «رمال 2» (`com.rimal.rimal2`), since 25
 1. Raise the build number in `pubspec.yaml` (`8.0.0+8` was the first one, `8.0.0+9` has seven worlds and the
    friends' lists, `8.0.0+10` the login, `8.0.0+11` the new pages, stronger guns, powers for the animals and real sounds,
    `8.0.0+12` real steps and falls, the weapons page and the pictures for the profile, `8.0.0+13` three different helpers with lessons,
-   12 more pictures, the leaders as one list, shots up to the edge of the screen). Apple takes each number once.
-2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev`,
-   with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`)
+   12 more pictures, the leaders as one list, shots up to the edge of the screen, `8.0.0+14` two friends on one road, upgrades
+   without an end, the new headshot and walk, the page of the owner). The same number stands in `buildNumber`
+   (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
+2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
+   --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`)
 3. Give the archive the permission for Apple's login. It was built without a signature and has lost it, and then the login
    fails on every phone: `codesign -f -s - --entitlements ios/Runner/Runner.entitlements
    build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app`. Check the finished app with
