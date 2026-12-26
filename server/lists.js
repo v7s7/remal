@@ -1,7 +1,7 @@
 // The friends' lists: groups, weeks, months and medals. `worker.js` runs this on
 // Cloudflare, `dev.js` on this computer. The rules are written down in
 // docs/online.md.
-import { may, netOf } from './limits.js';
+import { may, netOf, newcomer } from './limits.js';
 import { sha256, tellApple, whoIs } from './login.js';
 import { forgetWorld, hidden, isOn, look, report, rowOf, standing, together, world } from './world.js';
 
@@ -63,6 +63,7 @@ async function route(request, url, db, today, env, now, net) {
   if (path === '/v1/run' && !post) return run(db, me, url.searchParams);
   if (path === '/v1/save' && !post) return saved(db, me, whole(+url.searchParams.get('rev'), 0, 1e9));
   if (!post) refuse(404, 'path');
+  if (!me.row && env.NEW && !await newcomer(db, net, now)) busy();
   const body = await read(request);
   if (path === '/v1/delete') {
     if (body.apple) await tellApple(body.apple, env, now);

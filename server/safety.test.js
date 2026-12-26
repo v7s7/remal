@@ -60,6 +60,23 @@ test('a program that makes players is stopped, and his neighbours play on', asyn
   assert.equal((await w.sync(w.person('مريم', 3))).status, 200);
 });
 
+test('new players are counted once for all copies of the server', async () => {
+  const w = new World(), got = [], fresh = () => Object.assign(w.env, counters(LISTS, () => w.now));
+  for (let i = 0; i < 60; i++) { fresh(); got.push((await w.sync(w.person(`x${i}`))).status); }
+  assert.deepEqual([got.filter((s) => s === 200).length, got.at(-1), await w.count('players')], [20, 429, 20]);
+  fresh();
+  assert.equal((await w.sync(w.person('بدر', 3, '5.6.7.8'))).status, 200, 'another address');
+  // no address is written down, and what is there is gone with the next minute
+  const doors = await w.all('SELECT * FROM doors ORDER BY n');
+  assert.deepEqual([doors.map((d) => d.n), doors.every((d) => d.door >= 0 && d.door < 65536)], [[1, 60], true]);
+  w.at += MINUTE;
+  assert.equal((await w.sync(w.person('مريم', 3))).status, 200);
+  assert.deepEqual((await w.all('SELECT n FROM doors')).map((d) => d.n), [1]);
+  // a database without the table lets everybody in
+  await w.db.prepare('DROP TABLE doors').run();
+  assert.equal((await w.sync(w.person('سالم', 3))).status, 200);
+});
+
 test('one phone, and one address, have a limit of their own', async () => {
   const w = new World(), a = w.person('عزيز', 12), b = w.person('بدر', 12);
   for (const p of [a, b]) await w.sync(p);

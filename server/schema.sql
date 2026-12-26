@@ -121,3 +121,11 @@ CREATE TABLE IF NOT EXISTS reports (
   day INTEGER NOT NULL,
   PRIMARY KEY (who, reporter)
 ) WITHOUT ROWID;
+
+-- How many new players came from one address in this minute (limits.js). [door] is 16 bits of a hash of the address, and
+-- the lines of the last minute go with the next new player.
+CREATE TABLE IF NOT EXISTS doors (
+  door INTEGER PRIMARY KEY,
+  turn INTEGER NOT NULL,
+  n INTEGER NOT NULL
+);

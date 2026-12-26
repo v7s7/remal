@@ -199,7 +199,8 @@ Every answer that brings the groups brings `world` too, because the app reads th
 ## Limits
 
 - In a minute: 40 questions from a phone, 300 from an address, 20 new players from an address (`limits.js`). More hear 429 `busy`
-  with `Retry-After: 60`. Every running copy of the server counts for itself, in its memory. `node server/dev.js 8787 limits` counts too.
+  with `Retry-After: 60`. New players are counted exactly (the table `doors`), the other two for
+  each running copy of the server, about twelve of them on 26 December 2026. `node server/dev.js 8787 limits` counts too.
 - A secret that is not known (any more) gets 401 `login`: the game then signs itself out.
 - 30 people in a group, 5 groups a player, 3 better runs a day. A save has at most 12,000 letters.
 - Free plan: 100,000 requests and 5 million rows read a day, 10 ms for one request. Then it answers with

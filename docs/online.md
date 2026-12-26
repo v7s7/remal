@@ -130,11 +130,11 @@ The address players see is a Google Group of the game. Its mail goes to the owne
 
 ### Before many players come
 
-- **Limits** (`server/limits.js`): in a minute 40 questions from a phone, 300 from an
-  address, 20 new players from an address. The server counts in its memory, and nothing is written down. Many phones of a
-  mobile network share an address, so the last two are far above what they need. Who comes too often hears "Many players right
-  now. Try again in a minute" and loses nothing. Cloudflare's own counters for Workers were tried first on the live server and refused
-  nobody.
+- **Limits** (`server/limits.js`): in a minute 20 new players from an address, 40 questions from a phone, 300 from an address. Many
+  phones of a mobile network share an address, so its two numbers are far above what they need. Who comes too often hears "Many
+  players right now. Try again in a minute" and loses nothing. New players are counted exactly, in the database, without their
+  address. The other two are rough: Cloudflare runs many copies of the server and each counts alone, so about ten times as much
+  gets through. Cloudflare's own counters for Workers were tried first on the live server and refused nobody.
 - **What that does not stop:** a refused question still counts for the 100,000 of the day, because our program has to start to
   refuse it. Somebody with a small program can still use them up; then lists and saves stop until 00:00 UTC (3:00 in Bahrain),
   and the game itself goes on. Only a web address of our own stops him earlier, with a rate limiting rule in front of the server (the free
