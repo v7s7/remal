@@ -11,6 +11,7 @@ import 'package:rimal2/app/online.dart';
 import 'package:rimal2/app/sfx.dart';
 import 'package:rimal2/app/share.dart';
 import 'package:rimal2/app/store.dart';
+import 'package:rimal2/core/faces.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
@@ -48,6 +49,7 @@ class Player {
         await (FontLoader(family)..addFont(rootBundle.load('assets/fonts/$file'))).load();
       }
       _art = await Art.load(everything: true);
+      await _art!.need([for (final f in faces) f.pic]);
     });
     final store = Store(await SharedPreferences.getInstance()), profile = Profile(seed: 3);
     profile.tutorialDone = true;

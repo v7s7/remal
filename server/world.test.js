@@ -28,7 +28,7 @@ class World {
     const r = await handle(new Request(`http://x${path}`, { method: body ? 'POST' : 'GET', headers: who ? { authorization: `Bearer ${who.id}.${who.key}` } : {}, body: body ? JSON.stringify(body) : undefined }), this.db, noon(this.day) + this.at, this.env);
     return { status: r.status, cache: r.headers.get('cache-control'), ...(await r.json()) };
   }
-  sync(p, more) { return this.ask(p, '/v1/sync', { rules: 1, day: this.day, me: { name: p.name, hero: 1, outfit: 2, frame: 3, road: 700, wins: 4, stars: p.stars, land: p.land, ...more } }); }
+  sync(p, more) { return this.ask(p, '/v1/sync', { rules: 1, day: this.day, me: { name: p.name, hero: 1, outfit: 2, frame: 3, face: 5, road: 700, wins: 4, stars: p.stars, land: p.land, ...more } }); }
   look(land = '') { return this.ask(null, `/v1/world?land=${land}`); }
   report(by, who, why = 'name') { return this.ask(by, '/v1/report', { who: who.id, why }); }
   /** So many players of a country who have been here for a week. */
@@ -49,12 +49,13 @@ class World {
 
 // ---- the switch, and the live database ----
 
-/** A few days of three players. The hash is that of the answers of the server as it was online before this part. */
+/** A few days of three players. The hash is that of the answers of the server as it was online before this part. Only
+ *  `face`, the picture in the frame, came later: it is taken out of the answers again. */
 async function story(db, env) {
   const run = 'A'.repeat(300), out = [], codes = [];
   const ask = async (n, day, path, body) => {
     const r = await handle(new Request(`http://x${path.replace(/#(\d)/, (_, i) => codes[i])}`, { method: body ? 'POST' : 'GET', headers: n ? { authorization: `Bearer player00000${n}.${String(n).repeat(22)}` } : {}, body: body && JSON.stringify(body) }), db, noon(day), env);
-    let text = await r.text();
+    let text = (await r.text()).replaceAll(',"face":0', '');
     const made = JSON.parse(text).groups?.at(-1)?.code;
     if (path === '/v1/groups' && made) codes.push(made);
     codes.forEach((c, i) => { text = text.replaceAll(c, `#${i}`); });
@@ -104,6 +105,19 @@ test('the commands of the README make the live database ready while the old serv
   assert.equal(hash(await story(db, {})), OLD);
   const w = new World({ WORLD: 'on' }, db);
   assert.equal((await w.sync(p)).world.all.at, 1);
+});
+
+test('the column for the picture comes first, and the old server goes on meanwhile', async () => {
+  const live = before.replace(/  face .*\n/, ''), db = openD1(':memory:', live), command = /^ +npx wrangler .*--command "(ALTER TABLE players ADD COLUMN face .*)"$/m.exec(readme)[1];
+  assert.ok(!live.includes('face') && before.includes('face'));
+  // a player from before, as the server that is online wrote him down
+  await db.prepare("INSERT INTO players (id, key, made, name, hero, frame) VALUES ('p00000000009', 'x', 20812, 'بدر', 2, 1)").run();
+  await db.prepare(command).run();
+  assert.deepEqual(await columns(db), await columns(openD1(':memory:', before)));
+  assert.equal((await db.prepare("SELECT face FROM players WHERE id = 'p00000000009'").first()).face, 0);
+  const w = new World({}, db), p = w.person('عزيز'), look = async (face) => (await w.ask(p, '/v1/groups', { rules: 1, day: w.day, name: 'ربع', me: { name: 'عزيز', hero: 1, face } })).groups.at(-1).members[0].face;
+  // an older game sends none, and nonsense counts as none
+  assert.deepEqual([await look(7), await look(undefined), await look(16), await look(-1), await look('lion')], [7, 0, 16, 0, 0]);
 });
 
 test('who wants to be gone is gone from the new tables too when the switch is off again', async () => {
@@ -184,7 +198,7 @@ test('places come from the stars, equal stars share one, and the next is named',
   assert.deepEqual([world.stars, world.mine.at, world.mine.count, world.mine.next], [60, 2, 4, { name: 'بدر 0', need: 21 }]);
   assert.deepEqual([world.all.at, world.all.count, world.all.next], [3, 6, { name: 'فهد 0', need: 11 }]);
   assert.deepEqual(world.mine.top.map((r) => r.stars), [80, 60, 60, 60]);
-  assert.deepEqual(world.mine.top.find((r) => r.id === p.id), { id: p.id, name: 'عزيز 0', hero: 1, outfit: 2, frame: 3, stars: 60, road: 700, wins: 4, land: 'bh', medals: [0, 0, 0] });
+  assert.deepEqual(world.mine.top.find((r) => r.id === p.id), { id: p.id, name: 'عزيز 0', hero: 1, outfit: 2, frame: 3, face: 5, stars: 60, road: 700, wins: 4, land: 'bh', medals: [0, 0, 0] });
   assert.deepEqual([(await w.sync(low)).world.all.at, (await w.sync(low)).world.mine.at], [6, 2]);
   // his new stars count at once, although the lists are the stored ones
   p.stars = 81;

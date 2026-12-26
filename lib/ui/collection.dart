@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
@@ -216,55 +218,45 @@ class _CollectionState extends State<Collection> {
 
   static final List<int> _byPower = [for (final w in weapons) w.id]..sort((a, b) => weaponPower(a) - weaponPower(b));
 
-  /// All weapons as rising steps, the weakest first: a dearer one is always a
-  /// stronger one. Below them the one he looks at.
+  /// All weapons as small cards, the weakest first, and beside them the one he
+  /// looks at with everything it does.
   Widget _weapons(App app) {
-    final p = app.profile, s = app.s, now = weaponPower(p.arm);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final p = app.profile, s = app.s, best = weaponPower(p.bestArm);
+    Widget card(int i) => _ArmCard(
+          i,
+          chosen: _arm == i,
+          own: p.ownsArm(i),
+          used: p.arm == i,
+          sold: weapons[i].price > 0,
+          // a stronger one than all of his, and the gold for it is there
+          up: !p.ownsArm(i) && weapons[i].price > 0 && p.gold >= weapons[i].price && weaponPower(i) > best,
+          onTap: () => setState(() => _arm = i),
+        );
+    // what he paid for on the home screen counts for all of them: it stands in the
+    // places that are free in the last row
+    final note = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Center(child: Words(s.everyWeapon(p.level(Upgrade.weapon), p.level(Upgrade.rate)), size: 14, weight: 600, lines: 3, color: Look.brown, align: TextAlign.center)),
+    );
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
-        child: LayoutBuilder(builder: (context, box) {
-          final most = box.maxHeight - 80, least = most * 0.27, low = weaponPower(_byPower.first);
-          return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (final (n, i) in _byPower.indexed) ...[
-              if (n > 0) const SizedBox(width: 9),
+        flex: 47,
+        child: LayoutBuilder(
+          builder: (context, box) => Column(children: [
+            for (var row = 0; row * 4 < _byPower.length; row++) ...[
+              if (row > 0) const SizedBox(height: 9),
               Expanded(
-                child: _Step(
-                  i,
-                  height: least + (most - least) * (weaponPower(i) - low) / (mostPower - low),
-                  chosen: _arm == i,
-                  own: p.ownsArm(i),
-                  used: p.arm == i,
-                  onTap: () => setState(() => _arm = i),
-                ),
-              ),
-            ],
-          ]);
-        }),
-      ),
-      const SizedBox(height: 2.4, child: ColoredBox(color: Look.ink)),
-      const SizedBox(height: 9),
-      SizedBox(
-        height: 66,
-        child: Row(children: [
-          SizedBox(width: 118, height: 58, child: WeaponPic(_arm)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(children: [
-                  Words(s.weaponName(_arm), size: 23, big: true),
-                  if (weaponPower(_arm) > now) ...[const SizedBox(width: 10), Stronger(weaponPower(_arm) / now - 1)],
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (var i = row * 4; i < math.min(row * 4 + 4, _byPower.length); i++) ...[if (i > row * 4) const SizedBox(width: 9), SizedBox(width: (box.maxWidth - 27) / 4, child: card(_byPower[i]))],
+                  if (row * 4 + 4 > _byPower.length) Expanded(child: note),
                 ]),
               ),
-              FittedBox(fit: BoxFit.scaleDown, child: Words(s.weaponText(_arm), size: 15.5, weight: 600, color: Look.brown)),
-              FittedBox(fit: BoxFit.scaleDown, child: Words(s.everyWeapon(p.level(Upgrade.weapon), p.level(Upgrade.rate)), size: 12.5, weight: 500, color: Look.brown)),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(width: 220, child: _action(app)),
-        ]),
+            ],
+          ]),
+        ),
       ),
+      const SizedBox(width: 18),
+      Expanded(flex: 51, child: _ArmLook(_arm, action: _action(app))),
     ]);
   }
 
@@ -319,14 +311,30 @@ class _CollectionState extends State<Collection> {
   }
 }
 
-/// One weapon on the stairs: the picture, and under it a step as high as its
-/// power.
-class _Step extends StatelessWidget {
-  const _Step(this.id, {required this.height, required this.chosen, required this.own, required this.used, required this.onTap});
+/// A small round sign on the corner of a card.
+class _Dot extends StatelessWidget {
+  const _Dot(this.child, {this.size = 23});
+
+  final Widget child;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: Look.green[1], shape: BoxShape.circle, border: Border.all(color: Look.ink, width: 2)),
+        child: child,
+      );
+}
+
+/// One of the thirteen weapons: its picture and its power, a tick when it is in
+/// his hand. What is not his yet carries a coin when gold buys it, else a lock.
+class _ArmCard extends StatelessWidget {
+  const _ArmCard(this.id, {required this.chosen, required this.own, required this.used, required this.up, required this.sold, required this.onTap});
 
   final int id;
-  final double height;
-  final bool chosen, own, used;
+  final bool chosen, own, used, up, sold;
   final VoidCallback onTap;
 
   @override
@@ -343,23 +351,136 @@ class _Step extends StatelessWidget {
             AppScope.of(context).tap();
             onTap();
           },
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(height: 76, child: TallWeapon(id, dim: !own && !chosen)),
-            Container(
-              height: height,
-              padding: const EdgeInsets.only(top: 3),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: chosen ? [Look.green[0], Look.green[1]] : (own ? const [Color(0xFFFFD766), Color(0xFFF3A835)] : const [Color(0xFFEFD7A3), Color(0xFFCFA968)])),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
-                border: Border.all(color: chosen ? Look.red[1] : Look.ink, width: chosen ? 3 : 2.2),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: chosen ? const [Color(0xFFFFEDB0), Color(0xFFF6BE55)] : (own ? const [Color(0xFFFFF9E8), Color(0xFFF0D8A6)] : const [Color(0xFFE2CFA6), Color(0xFFCDB588)])),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: chosen ? Look.red[1] : Look.ink, width: chosen ? 3.6 : 2.2),
+              boxShadow: [if (chosen) const BoxShadow(color: Color(0xCCFFC94A), blurRadius: 8, spreadRadius: 1.5) else const BoxShadow(color: Color(0x33200C04), offset: Offset(0, 2))],
+            ),
+            child: Stack(clipBehavior: Clip.none, children: [
+              Positioned.fill(child: Padding(padding: const EdgeInsets.fromLTRB(5, 4, 5, 15), child: Opacity(opacity: own || chosen ? 1 : (sold ? 0.8 : 0.55), child: WeaponPic(id)))),
+              PositionedDirectional(start: 8, bottom: 1, child: Words('${weaponPower(id)}', size: 21, big: true)),
+              if (!own) PositionedDirectional(end: 6, bottom: 5, child: Pic(sold ? 'ic_coin' : 'ic_lock', width: 21, height: 21)),
+              if (used)
+                const PositionedDirectional(top: -6, end: -6, child: _Dot(SignIcon(Sign.check, size: 13)))
+              else if (up)
+                const PositionedDirectional(top: -6, end: -6, child: _Dot(CustomPaint(size: Size(11, 11), painter: ArrowPainter()))),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// The weapon he looks at: large, with damage and speed against the one in his
+/// hand, what is special about it and whom it is made for.
+class _ArmLook extends StatelessWidget {
+  const _ArmLook(this.id, {required this.action});
+
+  final int id;
+
+  /// Use it, buy it, or how to get it.
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), s = app.s, w = weapons[id], now = weaponPower(app.profile.arm), more = weaponPower(id) / now - 1;
+    return Slab(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Look.ink, width: 2.4))),
+            child: Stack(fit: StackFit.expand, children: [
+              const Pic('bg_home', fit: BoxFit.cover, align: Alignment(0.45, 0.1)),
+              // light behind the weapon, and a darker side for the words
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: s.ar ? Alignment.centerRight : Alignment.centerLeft, end: s.ar ? Alignment.centerLeft : Alignment.centerRight, colors: const [Color(0xCC4A1A0C), Color(0x8C4A1A0C), Color(0x004A1A0C)], stops: const [0, 0.42, 0.85]),
+                ),
               ),
-              child: Column(children: [
-                FittedBox(fit: BoxFit.scaleDown, child: Words('${weaponPower(id)}', size: 21, big: true)),
-                if (own) Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: SignIcon(Sign.check, size: used ? 21 : 16, color: used ? const Color(0xFFC8F08A) : Look.cream))),
+              LayoutBuilder(builder: (context, box) {
+                final words = Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.weaponName(id), size: 27))),
+                  const SizedBox(height: 5),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(children: [
+                        _Chip(w.isBow ? s.bowKind : s.gunKind, dark: true),
+                        const SizedBox(width: 7),
+                        _Chip('${s.power} ${weaponPower(id)}', dark: true),
+                        if (more > 0) ...[const SizedBox(width: 7), Stronger(more, size: 14.5)],
+                      ]),
+                    ),
+                  ),
+                ]);
+                final pic = PopIn(key: ValueKey(id), from: 0.8, child: WeaponPic(id));
+                // beside each other, or on a tablet the weapon large under its name
+                return box.maxHeight > 170
+                    ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Padding(padding: const EdgeInsets.fromLTRB(15, 12, 15, 0), child: SizedBox(height: 68, child: words)),
+                        Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 14), child: pic)),
+                      ])
+                    : Row(children: [
+                        Expanded(flex: 10, child: Padding(padding: const EdgeInsetsDirectional.only(start: 15, top: 4, bottom: 6), child: words)),
+                        Expanded(flex: 9, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8), child: pic)),
+                      ]);
+              }),
+            ]),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 3, 14, 10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            StatLines(id),
+            const SizedBox(height: 7),
+            const Seam(),
+            const SizedBox(height: 5),
+            SizedBox(
+              height: 24,
+              child: Row(children: [
+                const Pic('ic_star', width: 22, height: 22),
+                const SizedBox(width: 9),
+                Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(s.weaponText(id), size: 16, weight: 700))),
               ]),
             ),
+            const SizedBox(height: 2),
+            SizedBox(
+              height: 26,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Row(children: [
+                  const Pic('ic_marksman', width: 22, height: 22),
+                  const SizedBox(width: 9),
+                  Words(s.goodAgainst, size: 15, weight: 600, color: Look.brown),
+                  for (final f in goodAgainst(w)) ...[const SizedBox(width: 7), _Chip(s.foes(f))],
+                ]),
+              ),
+            ),
+            const SizedBox(height: 7),
+            action,
           ]),
         ),
+      ]),
+    );
+  }
+}
+
+/// A few words in a small frame.
+class _Chip extends StatelessWidget {
+  const _Chip(this.text, {this.dark = false});
+
+  final String text;
+
+  /// On a painting.
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        decoration: BoxDecoration(color: dark ? const Color(0xB3260E06) : const Color(0xFFF3DFB2), borderRadius: BorderRadius.circular(12), border: dark ? null : Border.all(color: const Color(0xFFC79A55), width: 1.5)),
+        child: Words(text, size: 14.5, weight: 700, color: dark ? Look.cream : Look.ink),
       );
 }
 
@@ -411,17 +532,7 @@ class _Tile extends StatelessWidget {
               else if (locked)
                 const Positioned(left: 0, right: 0, bottom: 4, child: Center(child: SignIcon(Sign.lock, size: 24))),
               if (used)
-                PositionedDirectional(
-                  top: -5,
-                  end: -5,
-                  child: Container(
-                    width: 25,
-                    height: 25,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Look.green[1], shape: BoxShape.circle, border: Border.all(color: Look.ink, width: 2)),
-                    child: const SignIcon(Sign.check, size: 14),
-                  ),
-                ),
+                const PositionedDirectional(top: -5, end: -5, child: _Dot(SignIcon(Sign.check, size: 14), size: 25)),
             ]),
           ),
         ),

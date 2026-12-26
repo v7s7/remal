@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rimal2/app/strings.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/daily.dart';
 import 'package:rimal2/core/duel.dart';
+import 'package:rimal2/core/faces.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
@@ -340,7 +342,7 @@ void main() {
         final s = plain(loadout: shown), e = put(s, 'marine', 420, hp: 1e6);
         final hit = shootAt(s, e.x, s.groundAt(e.x) + 25).firstWhere((v) => v.type == Ev.hit);
         expect(hit.head, isFalse);
-        expect(hit.value * w.pellets * 10, closeTo(shown.stat(Stat.damage), 1e-6), reason: 'weapon ${w.id}');
+        expect(hit.value * weaponShots(w.id) * 10, closeTo(shown.stat(Stat.damage), 1e-6), reason: 'weapon ${w.id}');
       }
       expect(loadoutWith(p, arm: 9).stat(Stat.damage), closeTo(loadoutWith(p, arm: 0).stat(Stat.damage) * 0.95 * weapons[9].might, 1e-6));
     });
@@ -881,7 +883,7 @@ void main() {
 
     test('it is still the same challenge that its goals were made for', () {
       final metres = [for (final k in [1, 3, 9, 14, 17]) runToEnd(Daily(Daily.futureFrom + k).start(), Bot(0.8, 9), 1500).metres];
-      expect(metres, [361, 349, 527, 965, 792], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
+      expect(metres, [233, 378, 526, 344, 889], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
     });
 
     test('the goals rise, and good players can reach them', () {
@@ -901,7 +903,6 @@ void main() {
       expect([for (var i = 0; i < 4; i++) upgradeCost(i)], [5, 8, 12, 19]);
       final looks = [for (var i = 0; i < 16; i++) p.buy(Upgrade.weapon)];
       expect({for (var i = 0; i < 16; i++) if (looks[i] != null) i + 1: looks[i]}, {5: 1, 10: 2, 15: 3});
-      expect([nextBowLevel(0), nextBowLevel(9), nextBowLevel(15)], [5, 10, null]);
       for (var i = 0; i < 20; i++) {
         p.buy(Upgrade.rate);
       }
@@ -924,9 +925,9 @@ void main() {
       expect(p.arm, 0);
       expect(p.buyArm(3) || p.buyArm(firstGun) || p.buyHero(guard), isFalse, reason: 'these are earned, not bought');
       p.gold = 600;
-      expect(p.canCollect, isTrue);
+      expect(p.armWaits, isTrue);
       expect(p.buyArm(5), isTrue);
-      expect([p.gold, p.canCollect], [0, false]);
+      expect([p.gold, p.armWaits, p.canCollect], [0, false, false]);
     });
 
     test('progress from the first version is kept', () {
@@ -1011,6 +1012,73 @@ void main() {
       expect([q.name, q.frame, q.trainer, q.duelsWon, q.duelsPlayed, q.frames.length], ['أبو فهد', shalFrame, trainers, 22, 32, 3]);
       final old = p.toJson()..removeWhere((k, _) => const ['rest', 'name', 'frame', 'frames', 'duels'].contains(k));
       expect(Profile.fromJson(jsonDecode(jsonEncode(old)) as Map<String, dynamic>).rest, maxRest, reason: 'saves from before still load');
+    });
+
+    test('pictures: ten for gold in rising steps, six for a deed, all with their own name', () {
+      expect({for (final f in faces) f.id}.length, faces.length);
+      final sold = [for (final f in faces) if (f.price > 0) f.price];
+      expect((sold.length, faces.length), (10, 16));
+      expect(sold, [...sold]..sort());
+      for (final f in faces) {
+        expect((f.price > 0) != (f.deed != null), isTrue, reason: '${f.id}: gold or a deed, never both and never nothing');
+        for (final ar in [true, false]) {
+          expect(S(ar).faceName(f), isNotEmpty);
+          if (f.deed != null) expect(S(ar).faceHow(f), isNotEmpty);
+        }
+      }
+      for (final ar in [true, false]) {
+        expect({for (final f in faces) S(ar).faceName(f)}.length, faces.length);
+      }
+    });
+
+    test('pictures: buy, earn, use, and keep them', () {
+      final p = Profile(seed: 2)..gold = 450;
+      int at(String id) => faces.indexWhere((f) => f.id == id) + 1;
+      expect([p.face, p.ownsFace(0), p.ownsFace(at('fennec'))], [0, true, false]);
+      p.useFace(at('fennec'));
+      expect(p.face, 0, reason: 'not his yet');
+      expect(p.buyFace(at('saluki')) && !p.buyFace(at('saluki')), isTrue);
+      expect((p.gold, p.buyFace(at('camel'))), (100, false), reason: 'too dear now');
+      for (final id in ['golem', 'captain', 'wolf', 'sentinel', 'nightwalker', 'lion']) {
+        expect(p.ownsFace(at(id)) || p.buyFace(at(id)), isFalse, reason: '$id is earned, not bought');
+      }
+      expect([p.buyFace(0), p.buyFace(faces.length + 1), p.buyFace(-1), p.gold], [false, false, false, 100]);
+      p.wins[0] = 1;
+      p.trainer = 8;
+      p.road = 1000;
+      expect([for (final f in faces.indexed) if (p.ownsFace(f.$1 + 1)) f.$2.id], ['saluki', 'golem', 'wolf', 'nightwalker']);
+      p.useFace(at('wolf'));
+      final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>, q = Profile.fromJson(j);
+      expect([q.face, q.ownsFace(at('saluki')), q.ownsFace(at('fennec'))], [at('wolf'), true, false]);
+      // a save from before the pictures, one from a newer game, and one that somebody wrote himself
+      expect(Profile.fromJson({...j}..remove('face')..remove('faces')).face, 0);
+      final newer = Profile.fromJson({...j, 'face': 40, 'faces': [40, at('saluki')]});
+      expect([newer.face, newer.ownsFace(40), newer.toJson()['faces']], [0, false, [40, at('saluki')]]);
+      expect(Profile.fromJson({...j, 'face': at('lion')}).face, 0);
+      p.reset();
+      expect([p.face, p.ownsFace(at('saluki')), p.ownsFace(at('wolf'))], [0, false, false]);
+    });
+
+    test('whom a weapon is good against follows from its numbers', () {
+      for (final w in weapons) {
+        expect(goodAgainst(w), isNotEmpty);
+        expect(goodAgainst(w).length, lessThan(4), reason: 'weapon ${w.id}: the words stay in one line');
+      }
+      expect(goodAgainst(weapons[0]), [Foes.all]);
+      expect(goodAgainst(weapons[3]), contains(Foes.groups), reason: 'its arrow goes through one');
+      expect(goodAgainst(weapons[6]), containsAll([Foes.big, Foes.near]), reason: 'three balls that fly apart');
+      expect([for (final w in weapons) weaponShots(w.id)], [for (final w in weapons) w.pellets * w.burst]);
+    });
+
+    test('the sign on the weapons: only when gold buys a stronger one than all of his', () {
+      final p = Profile()..gold = 100;
+      expect(p.armWaits, isFalse);
+      p.gold = 1000000;
+      expect(p.armWaits, isTrue);
+      for (final w in weapons) {
+        p.buyArm(w.id);
+      }
+      expect(p.armWaits, isFalse, reason: 'he has all that gold can buy');
     });
 
     test('missions pay, get harder, and never show the same kind twice', () {

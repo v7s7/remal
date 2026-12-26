@@ -5,6 +5,7 @@ import '../core/balance.dart';
 import '../core/gear.dart';
 import 'kit.dart';
 import 'level_map.dart';
+import 'numbers.dart';
 import 'pages.dart';
 
 String gearPic(int id) => 'ic_gear$id';
@@ -55,7 +56,7 @@ class GearTile extends StatelessWidget {
         if (fresh)
           PositionedDirectional(top: -5, end: -5, child: dot(Text('!', style: lalezar(15, color: Look.cream).copyWith(height: 1)), Look.red[1]))
         else if (up)
-          PositionedDirectional(bottom: -4, end: -4, child: dot(const CustomPaint(size: Size(10, 10), painter: _UpPainter()), Look.green[1])),
+          PositionedDirectional(bottom: -4, end: -4, child: dot(const CustomPaint(size: Size(10, 10), painter: ArrowPainter()), Look.green[1])),
       ]),
     );
     if (onTap == null) return tile;
@@ -75,28 +76,6 @@ class GearTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// An arrow that points up: this can be improved now.
-class _UpPainter extends CustomPainter {
-  const _UpPainter();
-
-  @override
-  void paint(Canvas c, Size s) {
-    final p = Path()
-      ..moveTo(s.width / 2, 0)
-      ..lineTo(s.width, s.height * 0.55)
-      ..lineTo(s.width * 0.68, s.height * 0.55)
-      ..lineTo(s.width * 0.68, s.height)
-      ..lineTo(s.width * 0.32, s.height)
-      ..lineTo(s.width * 0.32, s.height * 0.55)
-      ..lineTo(0, s.height * 0.55)
-      ..close();
-    c.drawPath(p, Paint()..color = Look.cream);
-  }
-
-  @override
-  bool shouldRepaint(_UpPainter old) => false;
 }
 
 /// The six places around the hero.

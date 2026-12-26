@@ -8,37 +8,54 @@ import '../app/app.dart';
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
 import '../core/duel.dart';
+import '../core/faces.dart';
 import '../core/sim.dart';
 import '../game/art.dart';
 import '../game/run_game.dart';
+import 'faces.dart';
 import 'kit.dart';
 
 // ---- a player's picture ----
 
-/// The head of a hero in a round picture, with the frame he wears. [size] is the
-/// round picture; a cloth frame reaches over it by about a third on every side.
+/// The picture a player chose, or the head of his hero, round and with the frame
+/// he wears. [size] is the round picture; a cloth frame reaches over it by about a
+/// third on every side.
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, required this.hero, required this.outfit, this.frame = 0, required this.size, this.dim = false});
+  const Avatar({super.key, required this.hero, required this.outfit, this.frame = 0, this.face = 0, required this.size, this.dim = false});
 
   Avatar.of(DuelRun r, {super.key, required this.size})
       : hero = r.hero,
         outfit = r.outfit,
         frame = r.frame,
+        face = 0,
         dim = false;
 
-  final int hero, outfit, frame;
+  /// [face]: a number in [faces], 0 for the head of the hero.
+  final int hero, outfit, frame, face;
   final double size;
   final bool dim;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _AvatarPainter(ArtScope.of(context), hero, outfit, frame, dim));
+  Widget build(BuildContext context) {
+    final art = ArtScope.of(context), head = 'av_${heroes[hero].id}_$outfit', pic = faceOf(face)?.pic;
+    if (pic == null) return CustomPaint(size: Size.square(size), painter: _AvatarPainter(art, head, frame, dim));
+    // it comes when somebody has it; until then the head of the hero is there
+    return ListenableBuilder(
+      listenable: art,
+      builder: (context, _) {
+        if (!art.has(pic)) art.need([pic]).ignore();
+        return CustomPaint(size: Size.square(size), painter: _AvatarPainter(art, art.has(pic) ? pic : head, frame, dim));
+      },
+    );
+  }
 }
 
 class _AvatarPainter extends CustomPainter {
-  const _AvatarPainter(this.art, this.hero, this.outfit, this.frame, this.dim);
+  const _AvatarPainter(this.art, this.pic, this.frame, this.dim);
 
   final Art art;
-  final int hero, outfit, frame;
+  final String pic;
+  final int frame;
   final bool dim;
 
   @override
@@ -54,7 +71,7 @@ class _AvatarPainter extends CustomPainter {
     c.save();
     c.clipPath(Path()..addOval(box));
     if (dim) p.color = const Color(0x66FFFFFF);
-    draw('av_${heroes[hero].id}_$outfit', box);
+    draw(pic, box);
     c.restore();
     if (frame == 0) {
       c.drawCircle(m, r, Paint()..style = PaintingStyle.stroke..strokeWidth = math.max(3, r * 0.17)..color = Look.ink);
@@ -67,7 +84,7 @@ class _AvatarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_AvatarPainter old) => old.hero != hero || old.outfit != outfit || old.frame != frame || old.dim != dim;
+  bool shouldRepaint(_AvatarPainter old) => old.pic != pic || old.frame != frame || old.dim != dim;
 }
 
 /// What the other player is called.
@@ -84,9 +101,9 @@ class DuelBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sim = game.sim, app = game.app, r = game.rival, p = app.profile, left = math.max(0, (duelTime - sim.time).ceil()), mine = sim.points, theirs = r?.sim.points ?? 0;
+    final sim = game.sim, app = game.app, r = game.rival, left = math.max(0, (duelTime - sim.time).ceil()), mine = sim.points, theirs = r?.sim.points ?? 0;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      _Side(picture: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 36), name: myName(app), points: mine, pulse: game.minePulse, leads: r != null && mine > theirs, end: true),
+      _Side(picture: myAvatar(app, size: 36), name: myName(app), points: mine, pulse: game.minePulse, leads: r != null && mine > theirs, end: true),
       const SizedBox(width: 9),
       Pill(
         pad: const EdgeInsets.fromLTRB(11, 1, 11, 2),
@@ -162,7 +179,7 @@ class _DuelMenuState extends State<DuelMenu> {
           Expanded(
             child: _Choice(
               picture: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 54),
+                myAvatar(app, size: 54),
                 const Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: Pic('ic_crit', width: 34, height: 34)),
                 Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 1) % heroes.length, outfit: 0, size: 54)),
               ]),
@@ -448,7 +465,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s, r = widget.result, d = r.duel!, rival = d.rival, run = rival?.run, p = app.profile, won = rival != null && d.lead > 0, trainer = d.step > 0;
+    final app = AppScope.of(context), s = app.s, r = widget.result, d = r.duel!, rival = d.rival, run = rival?.run, won = rival != null && d.lead > 0, trainer = d.step > 0;
     final next = trainer && won && d.step < trainers;
     Widget send(List<Color> colors, String text, {bool main = false}) => Chunky(key: _button, height: 56, colors: colors, pulse: main && !_sent, onTap: _send, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: main ? 25 : 20)));
     Widget button(String text, VoidCallback tap, {List<Color> colors = Look.red, bool main = false}) => Chunky(height: 56, colors: colors, pulse: main, onTap: tap, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: main ? 25 : 20)));
@@ -471,7 +488,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                     builder: (context, _) {
                       final k = Curves.easeOut.transform(_count.value);
                       return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Expanded(child: _Player(Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 68), myName(app), (d.mine * k).round(), best: d.lead >= 0)),
+                        Expanded(child: _Player(myAvatar(app, size: 68), myName(app), (d.mine * k).round(), best: d.lead >= 0)),
                         if (run != null) ...[
                           Column(children: [
                             const Pic('ic_crit', width: 46, height: 46),

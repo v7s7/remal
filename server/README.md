@@ -36,6 +36,15 @@ beside it (`[placement]`); one answer takes about a third of a second from Bahra
 the tests, `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`, `npx wrangler whoami`, `npx wrangler deploy`. A new column
 or table comes first, with `npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE …"`.
 
+### Before the next deploy: the picture in the frame
+
+`face` is the picture a player chose for his profile (its number in `lib/core/faces.dart`, 0 for the head of his hero). The
+server that is online does not know it: it ignores what a phone sends, and the game then shows the head of the hero. The new
+code needs the column, so it comes **before** the deploy. It is safe while the old code runs, and a second time it only says
+"duplicate column name":
+
+       npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE players ADD COLUMN face INTEGER NOT NULL DEFAULT 0"
+
 ## The login
 
 Without these settings the server lets nobody sign in, and everything else works.
@@ -67,7 +76,7 @@ runs, and nothing that players have is changed:
 
        npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE players ADD COLUMN land TEXT NOT NULL DEFAULT ''"
 
-4. Look: `npx wrangler d1 execute rimal-lists --remote --command "PRAGMA table_info(players)"` shows 18 columns, `land` last.
+4. Look: `npx wrangler d1 execute rimal-lists --remote --command "PRAGMA table_info(players)"` shows 19 columns: `face`, those of step 2, and `land`.
 5. Take the `#` away before `WORLD = "on"`, run the tests, `npx wrangler deploy`. Back again: put the `#` there and deploy.
    What was stored stays, and deleting an account still takes it away.
 

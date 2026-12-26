@@ -1,4 +1,5 @@
 import '../core/balance.dart';
+import '../core/faces.dart';
 import '../core/gear.dart';
 import '../core/lands.dart';
 import '../core/profile.dart';
@@ -40,7 +41,6 @@ class S {
   String get missions => _t('Missions', 'المهام');
   String get gift => _t('Daily gift', 'هدية اليوم');
   String get settings => _t('Settings', 'الإعدادات');
-  String get upgrades => _t('Upgrades', 'التطوير');
   String get level => _t('Lv', 'مستوى');
   String get max => _t('MAX', 'الأقصى');
 
@@ -99,7 +99,7 @@ class S {
   String get strength => _t('Your strength', 'قوتك');
 
   /// Under the weapons: what he paid for on the home screen is not lost.
-  String everyWeapon(int weapon, int rate) => _t('Weapon Lv $weapon and Fire rate Lv $rate count for every weapon', 'مستوى السلاح $weapon وسرعة الرمي $rate يُحسبان لكل سلاح');
+  String everyWeapon(int weapon, int rate) => _t('Weapon Lv $weapon and Fire rate Lv $rate\ncount for every weapon', 'مستوى السلاح $weapon وسرعة الرمي $rate\nيُحسبان لكل سلاح');
 
   String weaponName(int i) => [
         _t('Hunting bow', 'قوس الصيد'),
@@ -132,6 +132,22 @@ class S {
         _t('Pushes enemies back, and goes through two', 'تدفع الأعداء للوراء، وتخترق عدوّين'),
         _t('Every fifth arrow is light: very strong, and goes through all', 'كل خامس سهم من ضوء: قوي جدًّا ويخترق الجميع'),
       ][i];
+
+  String get bowKind => _t('Bow', 'قوس');
+  String get gunKind => _t('Gun', 'بندقية');
+  String get everySecond => _t('shots a second', 'رمية في الثانية');
+  String get thanYours => _t('vs yours', 'عن سلاحك');
+  String get likeYours => _t('Same as yours', 'مثل سلاحك');
+  String get goodAgainst => _t('Good against', 'الأفضل ضد');
+  String foes(Foes f) => switch (f) {
+        Foes.groups => _t('Groups', 'المجموعات'),
+        Foes.big => _t('Big ones', 'الكبار'),
+        Foes.near => _t('Close ones', 'القريبين'),
+        Foes.far => _t('Far ones', 'البعيدين'),
+        Foes.fast => _t('Fast ones', 'السريعين'),
+        Foes.shields => _t('Shield men', 'أصحاب التروس'),
+        Foes.all => _t('All the same', 'الجميع بالتساوي'),
+      };
 
   String get newWeapon => _t('NEW WEAPON!', 'سلاح جديد!');
   String get useIt => _t('Use it', 'استخدمه');
@@ -549,6 +565,38 @@ class S {
   String get frames => _t('Frames', 'الإطارات');
   String frameName(int f) => _t(const ['No frame', 'Royal shemagh', 'Rose silk', 'Arabic shal'][f], const ['بلا إطار', 'الشماغ الملكي', 'الحرير الوردي', 'الشال العربي'][f]);
   String frameHow(int f) => switch (f) { 1 => _t('Beat trainer 5', 'اغلب المدرب 5'), 2 => _t('7 gifts in a row', '7 هدايا متتالية'), 3 => _t('Beat trainer 10', 'اغلب المدرب 10'), _ => '' };
+  String get faces => _t('Pictures', 'الصور');
+  String get myFace => _t('Your picture', 'صورتك');
+  String get tryFace => _t('How you would look', 'هكذا تظهر');
+  String get heroFace => _t('Your hero', 'بطلك');
+  String faceName(FaceDef f) => switch (f.id) {
+        'fennec' => _t('Fennec', 'الفنك'),
+        'camel' => _t('Camel', 'الجمل'),
+        'saluki' => _t('Saluki', 'السلوقي'),
+        'falcon' => _t('Falcon', 'الصقر'),
+        'oryx' => _t('Oryx', 'المها'),
+        'diver' => _t('Pearl diver', 'الغوّاص'),
+        'incense' => _t('Incense trader', 'تاجر اللبان'),
+        'smith' => _t('Smith', 'الحدّاد'),
+        'horse' => _t('Arabian horse', 'الحصان العربي'),
+        'leopard' => _t('Leopard', 'النمر العربي'),
+        'golem' => _t('Sand giant', 'عملاق الرمال'),
+        'captain' => _t('Captain', 'القبطان'),
+        'wolf' => _t('Wolf', 'الذيب'),
+        'sentinel' => _t('Shield guard', 'حارس الدرع'),
+        'nightwalker' => _t('Night walker', 'ساري الليل'),
+        _ => _t('Lion', 'الأسد'),
+      };
+
+  /// What brings a picture that gold cannot buy.
+  String faceHow(FaceDef f) => switch (f.deed) {
+        null => '',
+        Deed.boss => afterBoss(eras[f.need].boss),
+        Deed.trainer => _t('Beat trainer ${f.need}', 'اغلب المدرب ${f.need}'),
+        Deed.stars => _t('Collect ${f.need} stars', 'اجمع ${count(f.need, 'نجمة واحدة', 'نجمتين', 'نجوم', 'نجمة', 'نجمة')}'),
+        Deed.road => _t('Walk ${metres(f.need)} on the Endless Road', 'اقطع ${metres(f.need)} في الطريق بلا نهاية'),
+      };
+  String get facesHow => _t('A picture for your profile. The power stays the same.', 'صورة لملفك، والقوة تبقى كما هي.');
   String get duelsWon => _t('Duels won', 'تحديات فزت بها');
   String get medals => _t('Medals', 'الميداليات');
   String get challenge => _t('Challenge', 'تحدي');
@@ -689,7 +737,7 @@ class S {
   String get shop => _t('Shop', 'المتجر');
   String get power => _t('Power', 'القوة');
   String stronger(int percent) => _t('+$percent% stronger', 'أقوى +$percent%');
-  String armNow(int i, int power) => _t('Your weapon now: ${weaponName(i)}, power $power', 'سلاحك الآن: ${weaponName(i)}، قوته $power');
+  String armNow(int i) => _t('The mark on the bar is your weapon now: ${weaponName(i)}', 'العلامة على الخط هي سلاحك الآن: ${weaponName(i)}');
   String heroNow(int i) => _t('Your hero now: ${heroName(i)}', 'بطلك الآن: ${heroName(i)}');
   String get outfitsHow => _t('A new look. The power stays the same.', 'شكل جديد، والقوة تبقى كما هي.');
   String outfitNo(int n) => _t('Outfit $n', 'الزي $n');

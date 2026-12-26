@@ -8,7 +8,10 @@ import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
 import 'package:rimal2/game/creature.dart';
+import 'package:rimal2/game/fall.dart';
+import 'package:rimal2/game/golem.dart';
 import 'package:rimal2/game/hero.dart';
+import 'package:rimal2/game/rig.dart';
 import 'package:rimal2/game/spring.dart';
 
 double _far((double, double) a, (double, double) b) => math.sqrt(math.pow(a.$1 - b.$1, 2) + math.pow(a.$2 - b.$2, 2));
@@ -133,6 +136,60 @@ void main() {
         press = Creature.press(e);
         rock = r;
         lift = l;
+      }
+    }
+  });
+
+  test('a foot of an enemy stands still on the sand while his body goes on', () {
+    for (final d in enemies.values) {
+      final rig = Rig.of(d);
+      if (rig == null || d.motion == Motion.hop) continue;
+      final v = d.speed * enemySpeedScale - walkSpeed * groundPace, walk = Walk(rig, 0, 0.37);
+      expect(v, greaterThan(0), reason: '${d.id} would walk backwards');
+      for (var t = 0.0; t < 2; t += 1 / 60) {
+        walk.go(v / 60, 1 / 60, t, 0.37);
+      }
+      for (var i = 0; i < 240; i++) {
+        final before = [for (var k = 0; k < rig.legs.length; k++) walk.foot(k)];
+        walk.go(v / 60, 1 / 60, 2 + (i + 1) / 60, 0.37);
+        var stands = 0;
+        for (var k = 0; k < rig.legs.length; k++) {
+          final now = walk.foot(k), was = before[k];
+          if (now.$2 != 0 || was.$2 != 0) continue;
+          stands++;
+          expect(now.$1 - was.$1, closeTo(v / 60, 0.03), reason: '${d.id} slides on leg $k');
+        }
+        if (d.motion == Motion.walk || d.motion == Motion.stomp) expect(stands, greaterThan(0), reason: '${d.id} floats');
+      }
+    }
+  });
+
+  test('whoever is held in a net stands on all his feet', () {
+    final d = enemies['marine']!, walk = Walk(Rig.of(d)!, 0, 0.2);
+    for (var i = 0; i < 60; i++) {
+      walk.go(28 / 60, 1 / 60, i / 60, 0.2);
+    }
+    for (var i = 0; i < 90; i++) {
+      walk.go(0, 1 / 60, 1 + i / 400, 0.2);
+    }
+    for (final i in [0, 1]) {
+      final (x, up, _) = walk.foot(i);
+      expect(x.abs() + up, lessThan(0.4));
+    }
+  });
+
+  test('everybody has a fall, and all of it is over before the sand covers him', () async {
+    for (final d in enemies.values) {
+      for (final head in [false, true]) {
+        final fall = Fall(d, head: head, seed: 0.4, high: d.flies ? 90 : 0), body = d.id == 'golem' ? Golem(d, art[d.art], art['fx_boulder'], (40, 40)) : Creature(d, art[d.art]);
+        for (final (at, _) in fall.knocks) {
+          expect(at, inInclusiveRange(0, fall.time), reason: d.id);
+        }
+        final rec = PictureRecorder(), c = Canvas(rec);
+        for (var t = 0.0; t < 2.4; t += 0.2) {
+          fall.paint(c, body, t, up: math.max(0, fall.high - 200 * t), slope: 0.1);
+        }
+        rec.endRecording().dispose();
       }
     }
   });

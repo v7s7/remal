@@ -27,7 +27,6 @@ enum SheetKind {
   match(page: true),
   land(page: true),
   shop(page: true),
-  upgrades(page: true),
   bag(page: true),
   account(page: true);
 

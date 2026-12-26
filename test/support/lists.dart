@@ -26,8 +26,8 @@ class FakeLists {
   int enough = 3;
   Map<String, dynamic>? match;
 
-  static Map<String, dynamic> citizen(String id, String name, String land, int stars, {int hero = 0, int outfit = 0, int frame = 0, int road = 0, int wins = 0, List<int> medals = const [0, 0, 0]}) =>
-      {'id': id, 'name': name, 'land': land, 'stars': stars, 'hero': hero, 'outfit': outfit, 'frame': frame, 'road': road, 'wins': wins, 'medals': medals};
+  static Map<String, dynamic> citizen(String id, String name, String land, int stars, {int hero = 0, int outfit = 0, int frame = 0, int? face, int road = 0, int wins = 0, List<int> medals = const [0, 0, 0]}) =>
+      {'face': ?face, 'id': id, 'name': name, 'land': land, 'stars': stars, 'hero': hero, 'outfit': outfit, 'frame': frame, 'road': road, 'wins': wins, 'medals': medals};
 
   Map<String, dynamic>? _world(String me, [String? land]) {
     final all = people;
@@ -58,8 +58,8 @@ class FakeLists {
 
   Online call(App app) => Online(profile: app.profile, store: app.store, today: () => app.today, address: 'http://lists', client: MockClient(_answer));
 
-  static Map<String, dynamic> friend(String id, String name, {int hero = 0, int outfit = 0, int frame = 0, int today = 0, int week = 0, int metres = 0, List<int> medals = const [0, 0, 0], List<int> last = const [0, 0], int road = 0, int stars = 0, int wins = 0}) =>
-      {'id': id, 'name': name, 'hero': hero, 'outfit': outfit, 'frame': frame, 'week': week, 'played': 1, 'today': today, 'metres': metres, 'medals': medals, 'last': last, 'road': road, 'stars': stars, 'wins': wins};
+  static Map<String, dynamic> friend(String id, String name, {int hero = 0, int outfit = 0, int frame = 0, int? face, int today = 0, int week = 0, int metres = 0, List<int> medals = const [0, 0, 0], List<int> last = const [0, 0], int road = 0, int stars = 0, int wins = 0}) =>
+      {'face': ?face, 'id': id, 'name': name, 'hero': hero, 'outfit': outfit, 'frame': frame, 'week': week, 'played': 1, 'today': today, 'metres': metres, 'medals': medals, 'last': last, 'road': road, 'stars': stars, 'wins': wins};
 
   void group(String code, String name, List<Map<String, dynamic>> friends) => groups[code] = {'code': code, 'name': name, 'owner': friends.isEmpty ? 'me' : friends.first['id'], 'members': [...friends]};
 

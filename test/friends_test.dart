@@ -11,6 +11,7 @@ import 'package:rimal2/core/duel.dart';
 import 'package:rimal2/core/ladder.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
+import 'package:rimal2/ui/duel.dart';
 import 'package:rimal2/ui/friends.dart';
 import 'package:rimal2/ui/home_screen.dart';
 import 'package:rimal2/ui/medal.dart';
@@ -85,7 +86,7 @@ void main() {
   });
 
   testWidgets('a link to a group: who asks, join, and the list is there', (t) async {
-    final lists = FakeLists()..group('ABCD23', 'Friday', [FakeLists.friend('a', 'Abood', today: 900, week: 2400, metres: 500, medals: [2, 1, 0], road: 2310, stars: 58, wins: 7), FakeLists.friend('b', 'Saud', week: 1100)]);
+    final lists = FakeLists()..group('ABCD23', 'Friday', [FakeLists.friend('a', 'Abood', face: 5, today: 900, week: 2400, metres: 500, medals: [2, 1, 0], road: 2310, stars: 58, wins: 7), FakeLists.friend('b', 'Saud', week: 1100)]);
     final p = await Player.open(t, online: lists.call, setup: (p) {
       p.lang = 'en';
       p.wins[0] = 1;
@@ -114,6 +115,9 @@ void main() {
     expect(find.text('2310 m'), findsWidgets);
     expect(find.text('58'), findsWidgets);
     expect([for (final m in t.widgetList<Medal>(find.descendant(of: find.byType(OtherPage), matching: find.byType(Medal)))) m.count], [2, 1, 0]);
+    expect(t.widgetList<Avatar>(find.descendant(of: find.byType(OtherPage), matching: find.byType(Avatar))).first.face, 5, reason: 'the picture he chose');
+    // a server from before the pictures says nothing about them, and a newer game may have more
+    expect([for (final n in [null, -1, 7, 40]) Ranked(FakeLists.friend('x', 'X', face: n)).face], [0, 0, 7, 0]);
     await t.tap(find.bySemanticsLabel('Back').last);
     await p.run(0.4);
     expect(find.text('+ Invite').hitTestable(), findsWidgets);

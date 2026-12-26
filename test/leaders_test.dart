@@ -28,7 +28,8 @@ void main() {
     final lists = world(), p = await Player.open(t, online: lists.call, setup: (p) => p
       ..lang = 'en'
       ..name = 'Aziz'
-      ..reach(12, step: 1));
+      ..reach(12, step: 1)
+      ..grant(face: 3));
     Future<void> tap(String text) async {
       await t.tap(find.text(text).last);
       await p.run(0.5);
@@ -49,7 +50,7 @@ void main() {
     await p.run(0.5);
     expect((p.app.profile.land, find.byType(LandPage).evaluate().length), ('om', 0));
     final me = p.app.online!.me, sent = lists.asked.last.$2['me'] as Map;
-    expect((sent['land'], sent['stars']), ('om', p.app.profile.starTotal));
+    expect((sent['land'], sent['stars'], sent['face']), ('om', p.app.profile.starTotal, p.app.profile.face));
     // he and the two others from Oman stand on the steps
     expect(find.text('Aziz'), findsWidgets);
     expect(find.text('Player9'), findsWidgets);

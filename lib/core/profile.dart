@@ -4,6 +4,7 @@ import 'balance.dart';
 import 'book.dart';
 import 'daily.dart';
 import 'duel.dart';
+import 'faces.dart';
 import 'gear.dart';
 import 'ladder.dart';
 import 'lands.dart';
@@ -123,6 +124,11 @@ class Profile {
   /// What goes around his picture: a place in [frameNames], and those he earned.
   int frame = 0;
   final Set<int> frames = {0};
+
+  /// The picture in that frame: a number in [faces], or 0 for the head of his
+  /// hero. And those he bought.
+  int face = 0;
+  final Set<int> _boughtFaces = {};
 
   /// Trainers he has beaten (he meets them in order), and his duels.
   int trainer = 0, duelsWon = 0, duelsPlayed = 0;
@@ -368,6 +374,23 @@ class Profile {
   bool buyHero(int i) => !ownsHero(i) && _pay(heroes[i].price) && _boughtHeroes.add(i);
   bool buyOutfit(int hero, int outfit) => ownsHero(hero) && !ownsOutfit(hero, outfit) && _pay(outfitPrices[outfit]) && _boughtOutfits.add(hero * 10 + outfit);
 
+  /// The pictures for his profile. What he earns follows from what he has done,
+  /// so nobody has to come back for it.
+  bool ownsFace(int n) => switch (faceOf(n)) {
+        null => n == 0,
+        FaceDef(deed: null) => _boughtFaces.contains(n),
+        FaceDef(:final deed?, :final need) => switch (deed) {
+            Deed.boss => wins[need] > 0,
+            Deed.trainer => trainer >= need,
+            Deed.stars => starTotal >= need,
+            Deed.road => road >= need,
+          },
+      };
+  bool buyFace(int n) => !ownsFace(n) && _pay(faceOf(n)?.price ?? 0) && _boughtFaces.add(n);
+  void useFace(int n) {
+    if (ownsFace(n)) face = n;
+  }
+
   /// The strongest weapon he owns, by [weaponPower].
   int get bestArm => [for (final w in weapons) if (ownsArm(w.id)) w.id].reduce((a, b) => weaponPower(b) > weaponPower(a) ? b : a);
 
@@ -382,7 +405,11 @@ class Profile {
   }
 
   /// For the developer switch and the tests: gives and wears it at once.
-  void grant({int? arm, int? hero, int outfit = 0}) {
+  void grant({int? arm, int? hero, int outfit = 0, int? face}) {
+    if (face != null) {
+      if (faceOf(face)?.price case final int price when price > 0) _boughtFaces.add(face);
+      useFace(face);
+    }
     if (arm != null) {
       if (weapons[arm].price > 0) _boughtArms.add(arm);
       if (weapons[arm].atLevel > level(Upgrade.weapon)) levels[Upgrade.weapon] = weapons[arm].atLevel;
@@ -402,12 +429,20 @@ class Profile {
     }
   }
 
-  /// Something new that his gold could buy now, for the mark on the button.
+  /// His gold could buy a stronger weapon than all of his, for the mark on the
+  /// button of the weapons.
+  bool get armWaits {
+    final best = weaponPower(bestArm);
+    return weapons.any((w) => w.price > 0 && w.power > best && gold >= w.price && !ownsArm(w.id));
+  }
+
+  /// Something for him in the bag, for the mark on its button: new gear, a prize,
+  /// or what his gold could buy there. Weapons have their own mark, [armWaits].
   bool get canCollect =>
       newGear.isNotEmpty ||
       bookWaits ||
       wears.values.any(canImprove) ||
-      [for (var i = 0; i < weapons.length; i++) if (!ownsArm(i) && weapons[i].price > 0) weapons[i].price, for (var i = 0; i < heroes.length; i++) if (!ownsHero(i) && heroes[i].price > 0) heroes[i].price].any((p) => gold >= p);
+      [for (var i = 0; i < heroes.length; i++) if (!ownsHero(i) && heroes[i].price > 0) heroes[i].price].any((p) => gold >= p);
 
   Loadout loadout(int era) => Loadout(
         weapon: level(Upgrade.weapon),
@@ -671,7 +706,8 @@ class Profile {
     frames
       ..clear()
       ..add(0);
-    frame = trainer = duelsWon = duelsPlayed = 0;
+    _boughtFaces.clear();
+    face = frame = trainer = duelsWon = duelsPlayed = 0;
     rest = maxRest;
     weekWon = (0, 0);
     outfits.fillRange(0, outfits.length, 0);
@@ -694,7 +730,7 @@ class Profile {
         'arms': [..._boughtArms], 'heroes': [..._boughtHeroes], 'clothes': [..._boughtOutfits],
         'missions': [for (final m in missions) m.toJson()],
         'giftStreak': giftStreak, 'giftDay': giftDay, 'rest': rest,
-        'name': name, 'frame': frame, 'frames': [...frames], 'duels': [trainer, duelsWon, duelsPlayed],
+        'name': name, 'frame': frame, 'frames': [...frames], 'face': face, 'faces': [..._boughtFaces], 'duels': [trainer, duelsWon, duelsPlayed],
         'daily': [dailyDay, dailyBest, dailyStars],
         'ladder': ladder.toJson(), 'land': [land, landDay], 'hidden': hidden,
         'week': [weekId, weekStars, weekTaken],
@@ -837,6 +873,9 @@ class Profile {
     }
     p.useArm(j['arm'] as int);
     p.useHero(j['hero'] as int);
+    // a picture of a newer game stays his, even when this one cannot show it
+    if (j['faces'] case final List all) p._boughtFaces.addAll(all.whereType<int>().where((n) => n > 0));
+    if (j['face'] case final int n) p.useFace(n);
     return p;
   }
 }

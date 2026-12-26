@@ -4,17 +4,15 @@ import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
 import '../core/balance.dart';
-import '../core/sim.dart';
+import '../core/faces.dart';
 import '../game/art.dart';
+import 'faces.dart';
 import 'figures.dart';
 import 'kit.dart';
 import 'numbers.dart';
 import 'pages.dart';
 
-enum ShopTab { weapons, heroes, outfits }
-
-/// The most power a weapon of the game has.
-final int mostPower = [for (final w in weapons) weaponPower(w.id)].reduce(math.max);
+enum ShopTab { weapons, heroes, outfits, faces }
 
 /// How to get a weapon that gold cannot buy.
 String weaponHow(App app, int i) {
@@ -58,7 +56,7 @@ class _ShopPageState extends State<ShopPage> {
       title: s.shop,
       onBack: widget.onBack,
       end: const GoldSign(),
-      middle: PageTabs<ShopTab>(now: _tab, onTap: (t) => setState(() => _tab = t), all: [(ShopTab.weapons, s.weaponsTab, null), (ShopTab.heroes, s.heroesTab, null), (ShopTab.outfits, s.outfits, null)]),
+      middle: PageTabs<ShopTab>(now: _tab, onTap: (t) => setState(() => _tab = t), all: [(ShopTab.weapons, s.weaponsTab, null), (ShopTab.heroes, s.heroesTab, null), (ShopTab.outfits, s.outfits, null), (ShopTab.faces, s.faces, null)], width: 100),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         PopIn(
           key: ValueKey((_tab, p.arm, p.hero)),
@@ -66,9 +64,9 @@ class _ShopPageState extends State<ShopPage> {
           child: SizedBox(
             height: 26,
             child: Row(children: [
-              Container(width: 17, height: 17, decoration: BoxDecoration(color: Look.gold, borderRadius: BorderRadius.circular(5), border: Border.all(color: Look.ink, width: 2))),
+              _tab == ShopTab.weapons ? const CustomPaint(size: Size(17, 15), painter: PinPainter()) : Container(width: 17, height: 17, decoration: BoxDecoration(color: Look.gold, borderRadius: BorderRadius.circular(5), border: Border.all(color: Look.ink, width: 2))),
               const SizedBox(width: 9),
-              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Words(_tab == ShopTab.weapons ? s.armNow(p.arm, weaponPower(p.arm)) : (_tab == ShopTab.heroes ? s.heroNow(p.hero) : s.outfitsHow), size: 17, weight: 700, color: Look.brown))),
+              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Words(switch (_tab) { ShopTab.weapons => s.armNow(p.arm), ShopTab.heroes => s.heroNow(p.hero), ShopTab.outfits => s.outfitsHow, ShopTab.faces => s.facesHow }, size: 17, weight: 700, color: Look.brown))),
             ]),
           ),
         ),
@@ -78,6 +76,7 @@ class _ShopPageState extends State<ShopPage> {
             ShopTab.weapons => _weapons(app),
             ShopTab.heroes => _heroes(app),
             ShopTab.outfits => _outfits(app),
+            ShopTab.faces => _faces(app),
           },
         ),
       ]),
@@ -100,25 +99,17 @@ class _ShopPageState extends State<ShopPage> {
         for (final i in list)
           _Card(
             glow: i == best,
-            picture: Padding(padding: const EdgeInsets.all(8), child: WeaponPic(i)),
+            picture: Stack(fit: StackFit.expand, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(8, 12, 8, 6), child: WeaponPic(i)),
+              // a weapon points up to the right, so this corner is free in both languages
+              if (weaponPower(i) > now) Positioned(top: 6, left: 7, child: Stronger(weaponPower(i) / now - 1, size: 14)),
+            ]),
             name: s.weaponName(i),
+            text: 13,
             under: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                height: 27,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Row(children: [
-                    Words(s.power, size: 15.5, weight: 600, color: Look.brown),
-                    const SizedBox(width: 8),
-                    Words('${weaponPower(i)}', size: 26, big: true),
-                    if (weaponPower(i) > now) ...[const SizedBox(width: 9), Stronger(weaponPower(i) / now - 1)],
-                  ]),
-                ),
-              ),
-              const SizedBox(height: 5),
-              PowerBar(mine: now / mostPower, then: weaponPower(i) / mostPower),
-              const SizedBox(height: 5),
+              const SizedBox(height: 3),
+              StatLines(i, small: true),
+              const SizedBox(height: 4),
               Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: Words(s.weaponText(i), size: 14.5, weight: 600, lines: 2, color: Look.brown))),
             ]),
             foot: weapons[i].price > 0
@@ -188,6 +179,66 @@ class _ShopPageState extends State<ShopPage> {
       ],
     );
   }
+
+  Widget _faces(App app) {
+    final list = [for (var n = 1; n <= faces.length; n++) if (!app.profile.ownsFace(n)) n];
+    return list.isEmpty ? _Shelf(onEmpty: widget.onBag, children: const []) : _FaceShelf(list);
+  }
+}
+
+/// Pictures for his profile in two rows: what gold buys first, then what he can
+/// earn.
+class _FaceShelf extends StatelessWidget {
+  const _FaceShelf(this.list);
+
+  final List<int> list;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final app = AppScope.of(context), s = app.s, rows = math.max(2, (box.maxHeight / 160).floor());
+        const gap = 10.0;
+        // the painting is as high as the card, and beside it stands what it costs
+        final tall = (box.maxHeight - 6 - gap * (rows - 1)) / rows, wide = tall + 122;
+        final seen = math.max(1, (box.maxWidth / (wide + gap)).floor()), fits = (list.length / rows).ceil() <= seen;
+        return GridView.builder(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.all(3),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: rows, mainAxisSpacing: gap, crossAxisSpacing: gap, mainAxisExtent: fits ? wide : (box.maxWidth - 6 - gap * seen) / (seen + 0.45)),
+          itemCount: list.length,
+          itemBuilder: (context, at) {
+            final n = list[at], f = faceOf(n)!;
+            return Slab(
+              colors: f.price > 0 ? const [Color(0xFFFFF9EA), Color(0xFFFFF9EA)] : const [Color(0xFFF1E0B8), Color(0xFFF1E0B8)],
+              pad: EdgeInsets.zero,
+              child: Row(children: [
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: Container(
+                    decoration: const BoxDecoration(border: BorderDirectional(end: BorderSide(color: Look.ink, width: 2.5))),
+                    child: FacePic(n),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(9, 8, 9, 10),
+                    child: Column(children: [
+                      Expanded(child: Center(child: Words(s.faceName(f), size: 20, big: true, lines: 2, align: TextAlign.center))),
+                      if (f.price > 0)
+                        PriceButton(f.price, height: 42, size: 20, label: '${s.buyFor} ${s.faceName(f)}', onTap: () => buyFace(app, n))
+                      else ...[
+                        const Pic('ic_lock', width: 24, height: 24),
+                        const SizedBox(height: 4),
+                        SizedBox(height: 36, child: Center(child: Words(s.faceHow(f), size: 13, weight: 700, lines: 2, color: Look.brown, align: TextAlign.center))),
+                      ],
+                    ]),
+                  ),
+                ),
+              ]),
+            );
+          },
+        );
+      });
 }
 
 /// Cards side by side, about four at a time. More of them can be pushed in.
@@ -260,95 +311,4 @@ class _Card extends StatelessWidget {
           Padding(padding: const EdgeInsets.fromLTRB(12, 5, 12, 12), child: foot),
         ]),
       );
-}
-
-// ---- the three upgrades ----
-
-/// Weapon, fire rate and gold: what they are now, what one more level makes of
-/// them, and what it costs.
-class UpgradePage extends StatelessWidget {
-  const UpgradePage({super.key, required this.onBack, required this.onBuy});
-
-  final VoidCallback onBack;
-  final void Function(Upgrade) onBuy;
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context), p = app.profile, s = app.s, now = p.loadout(p.era);
-    // what the card is about, and the hero with one more level of it
-    (Stat, Loadout) next(Upgrade u) => switch (u) {
-          Upgrade.weapon => (Stat.damage, now.having(weapon: now.weapon + 1)),
-          Upgrade.rate => (Stat.speed, now.having(rate: now.rate + 1)),
-          Upgrade.income => (Stat.gold, now.having(income: now.income + 1)),
-        };
-    Widget card(Upgrade u) {
-      final max = p.maxed(u);
-      final (stat, then) = next(u);
-      return Expanded(
-        child: Slab(
-          glow: p.canBuy(u),
-          pad: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-          child: Column(children: [
-            Expanded(child: Center(child: Pic(switch (u) { Upgrade.weapon => 'ic_weapon', Upgrade.rate => 'ic_rate', Upgrade.income => 'ic_gold' }, height: 108))),
-            FittedBox(fit: BoxFit.scaleDown, child: Words(s.upgradeName(u), size: 27, big: true)),
-            const SizedBox(height: 2),
-            SizedBox(
-              height: 21,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(children: [Words('${s.level} ${p.level(u)}', size: 16, weight: 600, color: Look.brown), if (u == Upgrade.weapon) ...[const SizedBox(width: 9), FiveBars(p.level(u))]]),
-              ),
-            ),
-            const SizedBox(height: 7),
-            // the number he has now, and the one he gets
-            SizedBox(
-              height: 32,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(children: [
-                  Words(statName(s, stat), size: 16.5, weight: 600, color: Look.brown),
-                  const SizedBox(width: 9),
-                  PopIn(key: ValueKey(p.level(u)), from: 1.5, child: Change(stat, now, max ? null : then, size: 27)),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (max) SizedBox(height: 56, child: Center(child: InkWords(s.max, size: 26, color: Look.gold))) else PriceButton(p.cost(u), height: 56, size: 25, label: s.upgradeName(u), onTap: () => onBuy(u)),
-          ]),
-        ),
-      );
-    }
-
-    return GamePage(
-      title: s.upgrades,
-      onBack: onBack,
-      end: const GoldSign(),
-      child: Row(children: [for (final (i, u) in Upgrade.values.indexed) ...[if (i > 0) const SizedBox(width: 16), card(u)]]),
-    );
-  }
-}
-
-/// Five small bars that fill up toward the next bow.
-class FiveBars extends StatelessWidget {
-  const FiveBars(this.level, {super.key});
-
-  final int level;
-
-  @override
-  Widget build(BuildContext context) {
-    final full = nextBowLevel(level) == null ? 5 : level % 5;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < 5; i++)
-        Container(
-          width: 15,
-          height: 10,
-          margin: const EdgeInsetsDirectional.only(end: 3),
-          decoration: BoxDecoration(
-            color: i < full ? const Color(0xFFF2A32B) : const Color(0xFFD9BE8F),
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(color: Look.ink, width: 1.6),
-          ),
-        ),
-    ]);
-  }
 }
