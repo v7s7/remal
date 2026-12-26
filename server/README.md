@@ -60,8 +60,10 @@ what is not there yet: `npx wrangler d1 execute rimal-lists --remote --file sche
 
 ## The countries and the world
 
-The switch is `WORLD = "on"` in `[vars]` of `wrangler.toml`. Without it the server asks and answers as before, also when
-the tables below are not there. The order for the live database, from this folder. Every step is safe while the old code
+On since 26 December 2026, after the owner's yes. The switch is `WORLD = "on"` in `[vars]` of `wrangler.toml`. Without it the
+server asks and answers as before, also when the tables below are not there. This is how it was done.
+Try the live lists only with players of your own, and delete them afterwards with `/v1/delete`. A test page on this computer
+that was built with the live address becomes a player too as soon as it has a country: delete it in its settings. The order for the live database, from this folder. Every step is safe while the old code
 runs, and nothing that players have is changed:
 
 1. The new tables:

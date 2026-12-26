@@ -169,7 +169,7 @@ without the address of the server shows nothing of it. The frame of the month co
 - As soon as strangers see each other's names, Apple's rule 1.2 asks for a word filter, a way to report and
   to block, and a contact address.
 
-### Countries and the world (the server is built, switched off)
+### Countries and the world (online since 26 December 2026)
 
 The owner chose it on 26 December 2026: four tabs (friends, my country, the world, the countries) and a match of two countries
 every week. The score is the number of stars. Code: `server/world.js`, switch: `WORLD` in `server/wrangler.toml`.

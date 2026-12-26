@@ -13,6 +13,7 @@ import '../core/ladder.dart';
 import '../core/sim.dart';
 import '../game/run_game.dart';
 import 'duel.dart';
+import 'figures.dart' show helperPic;
 import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
@@ -448,7 +449,7 @@ class _BannerViewState extends State<_BannerView> with SingleTickerProviderState
 
 // ---- power cards ----
 
-String powerPic(Power p, [Helper? h]) => p.helps ? switch (h) { Helper.net => 'ic_net', Helper.hound => 'fx_hound1', _ => 'fx_falcon0' } : 'ic_${p.name}';
+String powerPic(Power p, [Helper? h]) => p.helps ? helperPic(h) : 'ic_${p.name}';
 
 /// The picture of a power. Those for his falcon, net or dog show the animal itself,
 /// with a sign of what gets better: an arrow up for strength, two for speed.

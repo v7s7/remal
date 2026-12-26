@@ -14,6 +14,7 @@ import 'kit.dart';
 import 'numbers.dart';
 import 'pages.dart';
 import 'shop.dart';
+import 'training.dart';
 
 /// The pages of the collection.
 enum BagPage { gear, heroes, weapons, foes }
@@ -21,13 +22,18 @@ enum BagPage { gear, heroes, weapons, foes }
 /// His bag: gear, heroes with their outfits, and weapons. What they do, what
 /// they cost, and how to get them.
 class Collection extends StatefulWidget {
-  const Collection({super.key, required this.onClose, required this.onLevel, this.page = BagPage.gear});
+  const Collection({super.key, required this.onClose, required this.onLevel, required this.onTraining, this.training = false, this.page = BagPage.gear});
 
   final VoidCallback onClose;
 
   /// Shows a level on the map.
   final void Function(int) onLevel;
   final BagPage page;
+
+  /// The window where he trains the falcon, the net or the dog of the hero he
+  /// looks at. Back closes it, so the screen under this page knows of it.
+  final bool training;
+  final VoidCallback onTraining;
 
   @override
   State<Collection> createState() => _CollectionState();
@@ -119,7 +125,7 @@ class _CollectionState extends State<Collection> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s;
-    return GamePage(
+    final page = GamePage(
       title: s.collection,
       onBack: widget.onClose,
       end: const GoldSign(),
@@ -136,6 +142,7 @@ class _CollectionState extends State<Collection> {
         BagPage.foes => _halves(28, Column(children: [Expanded(child: SceneCard(hero: _hero, outfit: _outfit, arm: _arm, instead: BookLook(_foe))), const SizedBox(height: 11), _action(app)]), BookTab(chosen: _foe, onChoose: (id) => setState(() => _foe = id), onTake: () => _takeBook(app))),
       },
     );
+    return Stack(fit: StackFit.expand, children: [page, Shown(widget.training && helperOf(_hero) != null ? TrainWindow(_hero, onClose: widget.onClose) : null)]);
   }
 
   Widget _halves(int part, Widget a, Widget b) => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(flex: part, child: a), const SizedBox(width: 18), Expanded(flex: 98 - part, child: b)]);
@@ -179,8 +186,20 @@ class _CollectionState extends State<Collection> {
         ]),
       ),
       const SizedBox(height: 7),
-      Words(s.heroName(_hero), size: 25, big: true),
-      SizedBox(height: 40, child: Align(alignment: AlignmentDirectional.centerStart, child: Words(s.heroText(_hero), size: 15, weight: 600, lines: 2, color: Look.brown))),
+      if (helperOf(_hero) == null) ...[
+        Words(s.heroName(_hero), size: 25, big: true),
+        SizedBox(height: 40, child: Align(alignment: AlignmentDirectional.centerStart, child: Words(s.heroText(_hero), size: 15, weight: 600, lines: 2, color: Look.brown))),
+      ] else
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Words(s.heroName(_hero), size: 25, big: true),
+              SizedBox(height: 40, child: Align(alignment: AlignmentDirectional.centerStart, child: Words(s.heroText(_hero), size: 15, weight: 600, lines: 2, color: Look.brown))),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          TrainButton(_hero, onTap: widget.onTraining),
+        ]),
       const SizedBox(height: 7),
       Expanded(
         flex: 11,

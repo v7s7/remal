@@ -104,6 +104,9 @@ class Profile {
   /// Outfits he owns, as hero * 10 + outfit.
   final Set<int> _boughtOutfits = {};
 
+  /// The steps of his falcon, his net and his dog, by the hero they belong to.
+  final List<int> trained = List.filled(heroes.length, 0);
+
   /// Longest way on the endless road, in metres.
   int road = 0;
 
@@ -404,6 +407,18 @@ class Profile {
     if (outfit != null && ownsOutfit(i, outfit)) outfits[i] = outfit;
   }
 
+  // ---- training his falcon, his net and his dog ----
+
+  /// What the next step costs, or null when there is none (or nobody to train).
+  int? trainPrice(int hero) => trainPrices[hero]?.elementAtOrNull(trained[hero]);
+  bool canTrain(int hero) => ownsHero(hero) && (trainPrice(hero) ?? gold + 1) <= gold;
+  bool train(int hero) {
+    if (!canTrain(hero)) return false;
+    gold -= trainPrice(hero)!;
+    trained[hero]++;
+    return true;
+  }
+
   /// For the developer switch and the tests: gives and wears it at once.
   void grant({int? arm, int? hero, int outfit = 0, int? face}) {
     if (face != null) {
@@ -442,6 +457,7 @@ class Profile {
       newGear.isNotEmpty ||
       bookWaits ||
       wears.values.any(canImprove) ||
+      canTrain(hero) ||
       [for (var i = 0; i < heroes.length; i++) if (!ownsHero(i) && heroes[i].price > 0) heroes[i].price].any((p) => gold >= p);
 
   Loadout loadout(int era) => Loadout(
@@ -457,6 +473,7 @@ class Profile {
         hero: hero,
         outfit: outfits[hero],
         worn: worn,
+        trained: trained,
       );
 
   // ---- upgrades ----
@@ -711,6 +728,7 @@ class Profile {
     rest = maxRest;
     weekWon = (0, 0);
     outfits.fillRange(0, outfits.length, 0);
+    trained.fillRange(0, trained.length, 0);
     _boughtArms.clear();
     _boughtHeroes.clear();
     _boughtOutfits.clear();
@@ -726,7 +744,7 @@ class Profile {
         'stars': stars, 'stage': stage, 'medals': medals, 'hard': hard, 'losses': {for (final e in losses.entries) '${e.key}': e.value}, 'gear': gearStep, 'wears': [...wears.values], 'stuff': stuff, 'newGear': [...newGear],
         'starTaken': starTaken, 'felled': felled, 'bookTaken': bookTaken,
         'best': best, 'wins': wins, 'era': era, 'road': road, 'marks': marksTaken, 'endless': endless,
-        'arm': arm, 'hero': hero, 'outfits': outfits,
+        'arm': arm, 'hero': hero, 'outfits': outfits, 'trained': trained,
         'arms': [..._boughtArms], 'heroes': [..._boughtHeroes], 'clothes': [..._boughtOutfits],
         'missions': [for (final m in missions) m.toJson()],
         'giftStreak': giftStreak, 'giftDay': giftDay, 'rest': rest,
@@ -870,6 +888,11 @@ class Profile {
     p._boughtOutfits.addAll((j['clothes'] as List).cast<int>());
     for (final (i, o) in (j['outfits'] as List).cast<int>().indexed) {
       if (i < heroes.length && p.ownsOutfit(i, o)) p.outfits[i] = o;
+    }
+    if (j['trained'] case final List all) {
+      for (final (i, n) in all.cast<int>().indexed) {
+        if (i < heroes.length && trainPrices.containsKey(i)) p.trained[i] = n.clamp(0, trainSteps);
+      }
     }
     p.useArm(j['arm'] as int);
     p.useHero(j['hero'] as int);

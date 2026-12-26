@@ -39,6 +39,11 @@ const Map<String, List<Leg>> legsOf = {
   'basalt': [Leg(62, 61, 76, 77, 72, 89, 98, cut: 0.1, r: 13), Leg(52, 56, 37, 73, 28, 85, 98, cut: 0.1, r: 14, flat: -0.5, near: true)],
   'volcano': [Leg(65, 68, 74, 79, 79, 90, 99, cut: 0.4, r: 15), Leg(34, 68, 25, 79, 19, 90, 99, cut: 0.4, r: 15)],
   // ---- on four legs ----
+  // the hunter's dog, turned round like everybody else
+  'hound': [
+    Leg(29.5, 58, 24.8, 78, 19.8, 90, 96.5, cut: 0.35, r: 8), Leg(39, 57, 34.8, 78, 30.6, 90, 98, cut: 0.42, r: 9, near: true), //
+    Leg(56.5, 60, 63, 79, 55.5, 90.5, 96.5, cut: 0.2, r: 9, front: false), Leg(67, 56, 79.3, 76, 81.8, 90, 98, cut: 0.6, r: 9, front: false, near: true),
+  ],
   'hyena': [
     Leg(34, 56, 26, 74, 19, 89, 97, cut: 0.2), Leg(49, 56, 40, 78, 46, 88, 94, cut: 0.2, flat: 0.2, near: true), //
     Leg(64, 60, 66, 78, 59, 90, 97.5, cut: 0.15, front: false), Leg(76, 50, 87, 72, 92, 86, 96, cut: 0.5, r: 9, flat: 0.4, front: false, near: true),
@@ -137,7 +142,7 @@ const Map<String, List<Leg>> legsOf = {
 
 /// Under this height (in hundredths of the painting) there is nothing but legs.
 /// Without a number it is 88.
-const Map<String, double> bareOf = {'dhabb': 100, 'scorpion': 100, 'jerboa': 100, 'chief': 100, 'volcano': 100, 'sentinel': 91, 'mongoose': 78, 'jackal': 80, 'gazelle': 82, 'baboon': 84, 'caracal': 86};
+const Map<String, double> bareOf = {'hound': 81, 'dhabb': 100, 'scorpion': 100, 'jerboa': 100, 'chief': 100, 'volcano': 100, 'sentinel': 91, 'mongoose': 78, 'jackal': 80, 'gazelle': 82, 'baboon': 84, 'caracal': 86};
 
 /// Loose threads that would hang under a coat when the leg is gone, in
 /// hundredths: left, top, right, bottom.
@@ -183,7 +188,7 @@ typedef Foot = (double x, double up, double turn);
 /// The skeleton of one painting. It says for every point of the picture which
 /// bone it hangs on, and bends the legs so that a foot is where it has to be.
 class Rig {
-  Rig(this.def, this.legs)
+  Rig(this.def, this.legs, [this._own])
       : _bone = Float64List(legs.length * 7) {
     final w = def.w, h = def.h, reach = Gait.of(def).reach;
     for (final l in legs) {
@@ -216,9 +221,12 @@ class Rig {
   final EnemyDef def;
   final List<Leg> legs;
 
+  /// Another way to go than the usual one of his kind.
+  final Gait? _own;
+
   /// A galloper with short legs touches the ground for a shorter moment, or his
   /// feet would slide.
-  late final Gait gait = () {
+  late final Gait gait = _own ?? () {
     final g = Gait.of(def), v = def.speed * enemySpeedScale - walkSpeed * groundPace;
     return def.motion == Motion.bound && v * g.duty * g.cycle > most ? Gait(g.cycle, most / (v * g.cycle) * 0.98, g.at, lift: g.lift, more: g.more, off: g.off, reach: g.reach) : g;
   }();

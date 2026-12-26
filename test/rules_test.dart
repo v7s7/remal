@@ -322,7 +322,7 @@ void main() {
       for (var day = Daily.futureFrom; day < Daily.futureFrom + Daily.kinds; day++) {
         final d = Daily(day), l = d.start().loadout;
         expect(l.damage, weapons[d.arm].damage * weaponMul(l.weapon), reason: 'day $day');
-        expect(l.helpDamage(1), weaponMul(l.weapon), reason: 'day $day');
+        expect(l.helpDamage, closeTo(switch (l.helper) { Helper.falcon => falconHit, Helper.hound => houndHit, _ => 0 } * weaponMul(l.weapon), 1e-9), reason: 'day $day');
         // also after a break, and with something else in his hands
         final again = Sim.fromJson((jsonDecode(jsonEncode(d.start().toJson())) as Map).cast<String, dynamic>(), d.loadout(best: 0, aimLine: true));
         expect([again.damage, again.loadout.having().lent], [l.damage, true]);
@@ -619,6 +619,95 @@ void main() {
       expect(d1.shove, greaterThan(e1.shove * 5));
     });
 
+    test('the net also catches everybody beside the first one', () {
+      final s = plain(loadout: const Loadout(hero: nokhatha)), near = put(s, 'marine', 330), beside = put(s, 'marine', 330 + netWide - 20), far = put(s, 'marine', 330 + netWide + 60);
+      s.helpIn = 0.01;
+      wait(s, 2, until: () => near.net > 0);
+      expect([near.net > 1, beside.net > 1, far.net], [true, true, 0]);
+    });
+
+    test('the dog is always there: beside him, out, and home again', () {
+      final s = plain(loadout: const Loadout(hero: hunter)), dog = s.hounds.single, e = put(s, 'raider', 520);
+      expect([dog.x, dog.does], [dog.place, Dog.beside]);
+      s.helpIn = 0.3;
+      wait(s, 3, until: () => dog.does == Dog.holds);
+      expect([dog.does, e.net > 0, dog.x > heroX + 100], [Dog.holds, true, true]);
+      // it never jumps from one place to another
+      var x = dog.x, far = 0.0;
+      s.helpIn = 99;
+      wait(s, 6, until: () {
+        far = math.max(far, (dog.x - x).abs());
+        x = dog.x;
+        return dog.does == Dog.beside;
+      });
+      expect([dog.does, dog.x], [Dog.beside, dog.place]);
+      expect(far, lessThan(houndSpeed / 30));
+      for (final h in [0, falconer, nokhatha, tracker]) {
+        expect(plain(loadout: Loadout(hero: h)).hounds, isEmpty);
+      }
+    });
+
+    test('a trained dog bites harder, holds longer, comes sooner and takes the next one too', () {
+      Loadout at(int step) => Loadout(hero: hunter, trained: [for (var i = 0; i < heroes.length; i++) i == hunter ? step : 0]);
+      for (var i = 0; i < trainSteps; i++) {
+        final a = at(i), b = at(i + 1);
+        expect([b.helpDamage > a.helpDamage, b.helpHold() > a.helpHold(), b.helpEvery < a.helpEvery, b.hunts >= a.hunts], everyElement(isTrue), reason: 'step $i');
+      }
+      expect([at(0).hunts, at(trainSteps).hunts], [1, 3]);
+
+      int bitten(int step) {
+        final s = plain(loadout: at(step)), all = [for (final x in [480.0, 560.0, 640.0, 720.0]) put(s, 'raider', x)], seen = <int>{};
+        s.helpIn = 0.01;
+        wait(s, 0.1);
+        s.helpIn = 99;
+        wait(s, 12, until: () {
+          seen.addAll([for (final e in all) if (e.hound) e.uid]);
+          return s.hounds.single.does == Dog.beside;
+        });
+        return seen.length;
+      }
+
+      expect([bitten(0), bitten(2), bitten(trainSteps)], [1, 2, 3]);
+    });
+
+    test('training costs gold, only for a hero who is his, and is never lost', () {
+      final p = Profile()..gold = 100000;
+      expect([p.canTrain(hunter), p.train(hunter), p.trained[hunter]], [false, false, 0]);
+      expect([p.trainPrice(0), p.canTrain(0)], [null, false], reason: 'the archer has nobody to train');
+      p.grant(hero: hunter);
+      for (final price in trainPrices[hunter]!) {
+        final before = p.gold;
+        expect(p.trainPrice(hunter), price);
+        expect(p.train(hunter), isTrue);
+        expect(before - p.gold, price);
+      }
+      expect([p.trained[hunter], p.trainPrice(hunter), p.canTrain(hunter), p.train(hunter)], [trainSteps, null, false, false]);
+      expect(p.loadout(0).training, trainSteps);
+      final back = Profile.fromJson((jsonDecode(jsonEncode(p.toJson())) as Map).cast<String, dynamic>());
+      expect(back.trained, p.trained);
+      // a save from before there was training
+      final old = p.toJson()..remove('trained');
+      expect(Profile.fromJson((jsonDecode(jsonEncode(old)) as Map).cast<String, dynamic>()).trained, everyElement(0));
+      p.gold = trainPrices[falconer]!.first - 1;
+      p.grant(hero: falconer);
+      expect(p.canTrain(falconer), isFalse, reason: 'too little gold');
+      p.reset();
+      expect(p.trained, everyElement(0));
+    });
+
+    test('training does not count in a duel and in the Daily Challenge', () {
+      final all = List.filled(heroes.length, trainSteps);
+      for (final h in [falconer, nokhatha, hunter]) {
+        final free = Loadout(hero: h, trained: all), lent = Loadout(hero: h, trained: all, lent: true), base = Loadout(hero: h, lent: true);
+        expect(free.training, trainSteps);
+        expect([lent.training, lent.helpDamage, lent.helpEvery, lent.hunts], [0, base.helpDamage, base.helpEvery, 1]);
+        expect(Loadout(hero: h, trained: all, fair: true).helper, isNull);
+      }
+      for (var day = Daily.futureFrom; day < Daily.futureFrom + Daily.kinds; day++) {
+        expect(Daily(day).start().loadout.training, 0);
+      }
+    });
+
     test("the hunter's dog holds the closest, and the tracker's first hit is harder", () {
       final s = plain(loadout: const Loadout(hero: hunter)), e = put(s, 'raider', 500);
       put(s, 'raider', 700);
@@ -883,7 +972,7 @@ void main() {
 
     test('it is still the same challenge that its goals were made for', () {
       final metres = [for (final k in [1, 3, 9, 14, 17]) runToEnd(Daily(Daily.futureFrom + k).start(), Bot(0.8, 9), 1500).metres];
-      expect(metres, [233, 378, 526, 344, 889], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
+      expect(metres, [233, 378, 526, 616, 889], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
     });
 
     test('the goals rise, and good players can reach them', () {

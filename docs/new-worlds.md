@@ -44,7 +44,7 @@ in the first worlds.
 
 | | How he gets it | What it does |
 |---|---|---|
-| The Hunter | 3,500 gold | his Saluki holds the closest enemy every 8 seconds |
+| The Hunter | 3,500 gold | his Saluki walks beside him and holds the closest enemy every 6 seconds |
 | The Tracker | beat world 5 | his first hit on every enemy is 1.8 times as strong |
 | Meteorite bow | beat world 4 | an arrow jumps on to two more enemies, 70% each time |
 | Frankincense bow | 5,000 gold | resin: whoever it hits goes at half speed for 1.8 seconds |

@@ -59,6 +59,9 @@ class HomeScreenState extends State<HomeScreen> {
   /// The part of the bag that opens.
   late BagPage _bag = widget.page;
 
+  /// The window in his bag where he trains his falcon, his net or his dog.
+  bool _training = false;
+
   /// Somebody from a list, with his place in his country.
   (Ranked, int)? _who;
 
@@ -95,6 +98,8 @@ class HomeScreenState extends State<HomeScreen> {
         _who = null;
       } else if (_map) {
         _map = false;
+      } else if (_training) {
+        _training = false;
       } else {
         if (_open.removeLast() == SheetKind.leaders) _side = null;
       }
@@ -133,6 +138,7 @@ class HomeScreenState extends State<HomeScreen> {
   void _openMap([int? level]) => setState(() {
         _level = level;
         _open.clear();
+        _training = false;
         _map = true;
       });
 
@@ -144,7 +150,7 @@ class HomeScreenState extends State<HomeScreen> {
               _bag = BagPage.gear;
               _open.last = SheetKind.bag;
             })),
-        SheetKind.bag => Collection(key: ValueKey(_bag), page: _bag, onLevel: _openMap, onClose: back),
+        SheetKind.bag => Collection(key: ValueKey(_bag), page: _bag, training: _training, onTraining: () => setState(() => _training = true), onLevel: _openMap, onClose: back),
         SheetKind.profile => ProfilePage(key: _profile, onBack: back, onLand: () => show(SheetKind.land), onKeep: () => show(SheetKind.account)),
         SheetKind.settings => SettingsPage(onBack: back, onLand: () => show(SheetKind.land), onAccount: () => show(SheetKind.account)),
         SheetKind.account when app.cloud != null => AccountPage(app.cloud!, onBack: back),
@@ -192,7 +198,7 @@ class HomeScreenState extends State<HomeScreen> {
               child: Semantics(
                 button: true,
                 label: s.collection,
-                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _openBag(BagPage.gear), child: HeroView(hero: p.hero, outfit: p.outfits[p.hero], arm: p.arm, height: tall)),
+                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _openBag(BagPage.gear), child: HeroView(hero: p.hero, outfit: p.outfits[p.hero], arm: p.arm, dog: true, height: tall)),
               ),
             ),
             PositionedDirectional(

@@ -257,7 +257,7 @@ class SceneCard extends StatelessWidget {
                 LayoutBuilder(
                   builder: (context, box) => Align(
                     alignment: const Alignment(0, 0.9),
-                    child: HeroView(hero: hero, outfit: outfit, arm: arm, height: math.min(box.maxHeight * 0.78, box.maxWidth * (over == null ? 1.12 : 0.74))),
+                    child: HeroView(hero: hero, outfit: outfit, arm: arm, dog: over == null, height: math.min(box.maxHeight * 0.78, box.maxWidth * (over == null ? 1.12 : 0.74))),
                   ),
                 ),
                 ?over,

@@ -167,13 +167,34 @@ class S {
 
   String heroText(int i) => [
         _t('Calm and balanced', 'هادئ ومتوازن'),
-        _t('His falcon strikes an enemy every 7 seconds', 'صقره ينقضّ على عدو كل 7 ثوانٍ'),
-        _t('His net holds a near enemy every 9 seconds, and he earns +15% gold', 'شبكته تمسك عدوًّا قريبًا كل 9 ثوانٍ، ويكسب +15% ذهبًا'),
+        _t('His falcon strikes an enemy every ${falconEvery.round()} seconds', 'صقره ينقضّ على عدو كل ${falconEvery.round()} ثوانٍ'),
+        _t('His net holds the near enemies every ${netEvery.round()} seconds, and he earns +15% gold', 'شبكته تمسك الأعداء القريبين كل ${netEvery.round()} ثوانٍ، ويكسب +15% ذهبًا'),
         _t('Starts with one Second Wind, but shoots 8% slower', 'يبدأ بنَفَس ثانٍ، لكن رميه أبطأ بنسبة 8%'),
         _t('His headshots do +0.6× damage', 'إصابته للرأس أقوى بمقدار 0.6×'),
-        _t('His Saluki holds an enemy every 8 seconds', 'كلبه السلوقي يمسك عدوًّا كل 8 ثوانٍ'),
+        _t('His Saluki walks beside him and holds an enemy every ${houndEvery.round()} seconds', 'كلبه السلوقي يمشي معه ويمسك عدوًّا كل ${houndEvery.round()} ثوانٍ'),
         _t('His first hit on every enemy is 1.8× as strong', 'أول إصابة له لكل عدو أقوى 1.8×'),
       ][i];
+
+  // ---- training his falcon, his net and his dog ----
+
+  String helperName(Helper h) => switch (h) {
+        Helper.falcon => _t('His falcon', 'صقره'),
+        Helper.net => _t('His net', 'شبكته'),
+        Helper.hound => _t('His Saluki', 'كلبه السلوقي'),
+      };
+  String trainHelper(Helper h) => switch (h) {
+        Helper.falcon => _t('Train the falcon', 'درّب الصقر'),
+        Helper.net => _t('Better net', 'طوّر الشبكة'),
+        Helper.hound => _t('Train the dog', 'درّب السلوقي'),
+      };
+  String get trainNow => _t('Train', 'درّب');
+  String helpHit(Helper h) => h == Helper.falcon ? _t('Strike', 'قوة الانقضاض') : _t('Bite', 'قوة العضّة');
+  String helpHold(Helper h) => h == Helper.net ? _t('Holds for', 'تمسك العدو') : _t('Holds for', 'يمسك العدو');
+  String helpEvery(Helper h) => h == Helper.net ? _t('Thrown every', 'يرميها كل') : _t('Hunts every', 'يهجم كل');
+  String get helpHunts => _t('Enemies in one hunt', 'أعداء في كل هجمة');
+  String seconds(double v) => _t('${v.toStringAsFixed(1)} s', '${v.toStringAsFixed(1)} ث');
+  String get fullyTrained => _t('Fully trained', 'وصل أقصى تدريب');
+  String get trainNotThere => _t('Does not count in duels and the Daily Challenge: there everybody is equal', 'لا يُحسب في المبارزات وتحدي اليوم: هناك الكل سواء');
 
   String get opened => _t('Now open', 'فُتح لك');
 

@@ -191,11 +191,28 @@ const int falconer = 1, nokhatha = 2, guard = 3, knight = 4, hunter = 5, tracker
 const outfitPrices = [0, 150, 350];
 
 const double falconEvery = 7, falconFlight = 0.45, falconHit = 1.6;
-const double netEvery = 9, netFlight = 0.3, netRange = 260, netHold = 2.2, netHoldBoss = 0.8;
+/// The net of the Nokhatha falls on the closest one, and on whoever stands within [netWide] of him.
+const double netEvery = 6, netFlight = 0.3, netRange = 380, netWide = 90, netHold = 2.8, netHoldBoss = 1;
 
-/// The hunter's Saluki runs to the closest enemy on the ground and holds him
-/// back. The tracker has read the tracks: his first hit on everybody is harder.
-const double houndEvery = 8, houndSpeed = 620, houndRange = 560, houndHold = 1.9, houndHoldBoss = 0.7, houndHit = 0.7;
+/// The hunter's Saluki walks beside him. It runs to the closest enemy on the ground, bites and holds
+/// him back, and comes home, or goes on to the next one when it is trained ([houndHunts]). The tracker
+/// has read the tracks: his first hit on everybody is harder.
+const double houndEvery = 6, houndSpeed = 640, houndHome = 460, houndRange = 560, houndHold = 1.9, houndHoldBoss = 0.7, houndHit = 1.1;
+
+/// How far behind the hunter the dog walks, a second one behind the first, and how far its nose is
+/// from the one it holds.
+const double houndBehind = 56, houndApart = 50, houndNose = 14;
+
+/// The dog as something that walks: only for drawing it.
+const houndDef = EnemyDef('hound', Rank.medium, Motion.trot, hp: 1, speed: 40, gold: 0, head: (0.14, 0.2), headR: 8, box: (0.1, 0.1, 0.8, 0.96));
+
+/// His falcon, net or dog can be trained for gold: five steps, and every one makes it hit harder or hold
+/// longer, and come again sooner. The dog also takes more enemies in one hunt.
+const int trainSteps = 5;
+const double trainHit = 0.12, trainHold = 0.12, trainShare = 0.95;
+const houndHunts = [1, 1, 2, 2, 2, 3];
+const trainPrices = {falconer: [150, 300, 600, 1000, 1600], nokhatha: [250, 500, 900, 1500, 2300], hunter: [600, 1200, 2000, 3000, 4500]};
+
 const double trackerFirst = 1.8;
 const double nokhathaGold = 0.15, guardRate = 0.92, knightHead = 0.6;
 

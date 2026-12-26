@@ -5,16 +5,24 @@ import 'package:flutter/widgets.dart';
 
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
+import '../core/sim.dart' show Helper;
 import '../game/art.dart';
+import '../game/creature.dart';
 import '../game/hero.dart';
 import 'kit.dart';
+
+/// His falcon, his net or his dog.
+String helperPic(Helper? h) => switch (h) { Helper.net => 'ic_net', Helper.hound => 'fx_hound1', _ => 'fx_falcon0' };
 
 /// A hero with his weapon, standing. It loads his pictures itself and keeps
 /// showing the last one until they are there.
 class HeroView extends StatefulWidget {
-  const HeroView({super.key, required this.hero, required this.outfit, required this.arm, required this.height});
+  const HeroView({super.key, required this.hero, required this.outfit, required this.arm, required this.height, this.dog = false});
 
   final int hero, outfit, arm;
+
+  /// The hunter's dog stands beside him.
+  final bool dog;
 
   /// From his feet to the top of his head.
   final double height;
@@ -29,6 +37,7 @@ class _HeroViewState extends State<HeroView> with SingleTickerProviderStateMixin
   late final Ticker _ticker = createTicker((d) => _t.value = d.inMicroseconds / 1e6);
   Art? _art;
   HeroPainter? _painter;
+  Creature? _dog;
 
   @override
   void initState() {
@@ -37,6 +46,13 @@ class _HeroViewState extends State<HeroView> with SingleTickerProviderStateMixin
   }
 
   void _refresh() {
+    if (!widget.dog || widget.hero != hunter) {
+      _dog = null;
+    } else if (_dog == null && _art!.has(houndDef.art)) {
+      _dog = Creature(houndDef, _art![houndDef.art]);
+    } else if (_dog == null) {
+      _art!.need([houndDef.art]);
+    }
     final now = _painter;
     if (now != null && now.art == _art && now.hero == widget.hero && now.outfit == widget.outfit && now.arm == weapons[widget.arm]) return;
     final pics = Art.show(widget.hero, widget.outfit);
@@ -76,19 +92,21 @@ class _HeroViewState extends State<HeroView> with SingleTickerProviderStateMixin
 
   @override
   // its own layer: it moves all the time, the screen around it does not
-  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(size: Size(widget.height * 0.72, widget.height), painter: _painter == null ? null : _HeroPaint(_painter!, _t)));
+  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(size: Size(widget.height * 0.72, widget.height), painter: _painter == null ? null : _HeroPaint(_painter!, _t, _dog)));
 }
 
 class _HeroPaint extends CustomPainter {
-  _HeroPaint(this.hero, this.time) : super(repaint: time);
+  _HeroPaint(this.hero, this.time, this.dog) : super(repaint: time);
 
   final HeroPainter hero;
+  final Creature? dog;
   final ValueNotifier<double> time;
 
   @override
   void paint(Canvas c, Size s) {
     final k = s.height / 101;
-    c.translate(s.width / 2 - 11 * k, s.height);
+    // the two of them stand in the middle together
+    c.translate(s.width / 2 + (dog == null ? -11 : 8) * k, s.height);
     c.scale(k);
     c.drawOval(
       const Rect.fromLTWH(-28, -5, 60, 9),
@@ -97,10 +115,25 @@ class _HeroPaint extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
     );
     hero.stand(c, t: time.value);
+    if (dog case final Creature d) {
+      c.save();
+      // a little before him, so that its head is not behind his thobe
+      c.translate(-35, 3);
+      c.drawOval(
+        const Rect.fromLTWH(-27, -4, 52, 7),
+        Paint()
+          ..color = const Color(0x73200A06)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+      );
+      // painted looking to the left, like everybody who comes toward him
+      c.scale(-1, 1);
+      d.draw(c, time.value * 1.6, 0, bend: 0.35);
+      c.restore();
+    }
   }
 
   @override
-  bool shouldRepaint(_HeroPaint old) => old.hero != hero;
+  bool shouldRepaint(_HeroPaint old) => old.hero != hero || old.dog != dog;
 }
 
 /// Head and shoulders, for the cards.

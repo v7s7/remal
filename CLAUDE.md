@@ -26,12 +26,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 | Folder | What it is |
 |---|---|
 | `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
-| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `machines` (the light of the machines in world 7). |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab` and `book_tab`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
+| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `hound` (the hunter's dog), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `machines` (the light of the machines in world 7). |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab`, `book_tab` and `training`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
-| `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`, switched off). See its README. |
+| `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`). See its README. |
 | `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. |
 
 ## Commands
@@ -39,10 +39,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `pause`, `friends`, `login`, `pages`, `quick`), then look in `renders/shots`.
+  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `pause`, `friends`, `login`, `pages`, `quick`, `train`), then look in `renders/shots`.
   `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
   `pages` shows every full page; `--dart-define=ONLY=ar` (or `en`, `tab`, `up` for an upright phone) takes one part of it.
+  `train` shows the dog on Home and in the bag, and the window where he trains it, the net and the falcon.
   `quick` shows Home on six kinds of screens: a new player without gold, and one with everything high and a run he left halfway.
   `door` shows the star door half open and the three power cards. `cards` shows the cards for the falcon, the dog and the net, pairs of
   powers, and what they do.
@@ -52,7 +53,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Movement: `flutter test tool/walk.dart --dart-define=SET=walk` (or `fall`, `slope`, `bones`, `parts`; `ONLY=oryx,rider`, `BIG=true`) draws every
   enemy step by step into `renders/walk`. After a new painting of an enemy: put the numbers of his legs into `legsOf` in `rig.dart` (`bones` and
   `parts` show them on the picture), then run `SET=measure`, which writes `lib/game/legs.g.dart`.
-  `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose`, `CLOSE=true`) films the real run into `renders/film` (needs ffmpeg).
+  `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog`, `CLOSE=true`; `dog` with `TRAIN=0` to `5`) films the real run into `renders/film` (needs ffmpeg).
 - Several pictures on one sheet: `node tool/sheets/shotsheet.js name 3 660 home_ar home_en …`.
   `strip.js` does the same for numbered pictures, `contact.js` for `assets/images`. They need
   `npm install` in `tool/art` first.
@@ -144,7 +145,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   Google for everybody who opens the page.
 - The server is online since 25 December 2026, on the free plan of an account that only the game uses. The plan for many
   players is in `docs/online.md`.
-- Lists of countries and world: by stars, off until the owner says yes (`WORLD` in `server/wrangler.toml`; the database first, see
+- Lists of countries and world: by stars, online since 26 December 2026 (`WORLD` in `server/wrangler.toml`, see
   `server/README.md`). Stars are not checked, so these lists never bring gold or medals. A new level or another way to win stars
   changes `mostStars` in `server/world.js`.
 - Countries are shown with their flag (the owner's wish). Saudi Arabia and Iraq get a palm tree in place of the holy words.
@@ -280,6 +281,14 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `StarDoor` holds the old screen still as one picture while the next opens over it (`_Still`).
 - Powers for his falcon, net or dog (`Power.claw`, `Power.call`): only a hero who has one is offered them, at least one in every second
   offer, and the card shows the animal itself. New powers go to the end of the enum, because a duel link stores their number.
+- The hunter's dog is always there (the owner's wish): it walks beside him, gallops to the closest enemy, holds him and comes home
+  (`Hound` in `sim.dart`, painted by `hound.dart` from one picture with real legs, `node build.js hound`). It stands beside him on Home
+  and in the bag too (`HeroView.dog`). The net holds everybody close to the one it hits (`netWide`).
+- Falcon, net and dog are trained for gold in five steps (`trainPrices`, `trainHit`, `houndHunts` in `balance.dart`; window in `training.dart`,
+  opened beside the hero's name in the bag). A trained dog takes two, then three enemies in one hunt. Training counts in levels and on his own
+  Endless Road, never in a duel and never in the Daily Challenge (`Loadout.training`), and the window says so. After a change of
+  these numbers: `tool/balance.dart heroes`, and measure the goals of the Daily Challenge again (`daily`), where the
+  untrained animal does count.
 - Two powers that go together (`Combo` in `balance.dart`): both from the first step are enough. The card shows it before he chooses
   (gold plate with the other power), a banner says it once, and the pause screen keeps the pairs. A pair makes a run 4 to 18% longer, a card for the animal about as much as Weak Spot or Thorn Tips.
   Never in a duel. No card is offered that would do nothing (Quick Hands at the highest speed of the weapon).
