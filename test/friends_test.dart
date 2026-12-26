@@ -252,6 +252,17 @@ void main() {
     expect([me.today, me.metres, later.profile.ladder.unsent, later.online!.trouble], [700, 420, false, null]);
   });
 
+  test('a group is made once, also when the answer was lost', () async {
+    final lists = FakeLists(), app = await open(lists), o = app.online!;
+    lists.mute = true;
+    expect([await o.make('Friday'), o.trouble], [false, Trouble.offline]);
+    expect([await o.make('Friday'), lists.groups.length], [false, 1], reason: 'he presses again, still in the lift');
+    lists.mute = false;
+    expect([await o.make('Friday'), lists.groups.length, o.group!.name], [true, 1, 'Friday']);
+    // another one is another one
+    expect([await o.make('Family'), lists.groups.length, o.group!.name], [true, 2, 'Family']);
+  });
+
   test('a better run while the letter is on its way is sent too', () async {
     final lists = FakeLists()..group('ABCD23', 'Friday', []), app = await open(lists), l = app.profile.ladder;
     await app.online!.join('ABCD23');

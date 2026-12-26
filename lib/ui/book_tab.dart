@@ -6,6 +6,7 @@ import '../app/app.dart';
 import '../core/balance.dart';
 import '../core/book.dart';
 import '../game/art.dart';
+import 'figures.dart' show FoePic;
 import 'kit.dart';
 
 /// One enemy on a painting of his world, big.
@@ -30,7 +31,7 @@ class BookLook extends StatelessWidget {
             child: SizedBox(
               width: isGiant(id) ? 200 : (d.w * 1.7).clamp(90, 170),
               height: isGiant(id) ? 230 : (d.h * 1.7).clamp(90, 190),
-              child: Pic(d.art, tint: p.met(id) ? null : const Color(0xE63A1D0E)),
+              child: FoePic(id, tint: p.met(id) ? null : const Color(0xE63A1D0E)),
             ),
           ),
         ),
@@ -97,7 +98,7 @@ class _Face extends StatelessWidget {
             boxShadow: [if (chosen) const BoxShadow(color: Color(0xAAFFC94A), blurRadius: 7, spreadRadius: 1)],
           ),
           child: Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(child: Padding(padding: const EdgeInsets.fromLTRB(5, 5, 5, 15), child: Pic(enemies[id]!.art, tint: met ? null : const Color(0xCC5A3A20)))),
+            Positioned.fill(child: Padding(padding: const EdgeInsets.fromLTRB(5, 5, 5, 15), child: FoePic(id, tint: met ? null : const Color(0xCC5A3A20)))),
             Positioned(
               left: 0,
               right: 0,

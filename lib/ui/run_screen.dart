@@ -13,7 +13,7 @@ import '../core/ladder.dart';
 import '../core/sim.dart';
 import '../game/run_game.dart';
 import 'duel.dart';
-import 'figures.dart' show helperPic;
+import 'figures.dart' show FoePic, helperPic;
 import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
@@ -224,7 +224,7 @@ class _Hud extends StatelessWidget {
                 child: Stack(clipBehavior: Clip.none, children: [
                   InkBar(value: sim.progress, height: 16, colors: Look.amber, fromRight: s.ar, mark: sim.endless || level != null ? null : sim.loadout.best),
                   if (waits != null)
-                    Positioned(left: s.ar ? -20 : null, right: s.ar ? null : -20, top: -10, child: Pic(enemies[waits]!.art, height: 35))
+                    Positioned(left: s.ar ? -20 : null, right: s.ar ? null : -20, top: -10, child: FoePic(waits, height: 35))
                   else
                     Positioned(left: s.ar ? -17 : null, right: s.ar ? null : -17, top: -9, child: const Pic('ic_star', width: 34, height: 34)),
                 ]),

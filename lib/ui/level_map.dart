@@ -8,6 +8,7 @@ import '../core/book.dart';
 import '../core/gear.dart';
 import '../core/levels.dart';
 import '../game/art.dart';
+import 'figures.dart' show FoePic;
 import 'kit.dart';
 
 /// Pictures of the materials, one for every world.
@@ -290,7 +291,7 @@ class _Node extends StatelessWidget {
                 ? ClipOval(
                     child: Padding(
                       padding: const EdgeInsets.all(3),
-                      child: Pic(enemies[l.boss ?? l.giant]!.art, width: size, height: size, tint: open ? null : const Color(0xD93A1D0E)),
+                      child: FoePic((l.boss ?? l.giant)!, width: size, height: size, tint: open ? null : const Color(0xD93A1D0E)),
                     ),
                   )
                 : (open ? InkWords('${l.n + 1}', size: 25) : const SignIcon(Sign.lock, size: 22)),
@@ -368,7 +369,7 @@ class _DetailsState extends State<_Details> {
                 for (final (i, id) in who.take(6).indexed) ...[
                   if (i > 0) const SizedBox(width: 4),
                   // the special one is bigger than the others
-                  Expanded(flex: id == special ? 8 : 5, child: Pic(enemies[id]!.art, tint: open ? null : const Color(0xB33A1D0E))),
+                  Expanded(flex: id == special ? 8 : 5, child: FoePic(id, tint: open ? null : const Color(0xB33A1D0E))),
                 ],
               ]),
             ),

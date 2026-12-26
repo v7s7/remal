@@ -14,6 +14,38 @@ import 'kit.dart';
 /// His falcon, his net or his dog.
 String helperPic(Helper? h) => switch (h) { Helper.net => 'ic_net', Helper.hound => 'fx_hound1', _ => 'fx_falcon0' };
 
+/// An enemy as a picture. Who throws boulders lifts one, as in the run:
+/// without it he would stand there with empty hands in the air.
+class FoePic extends StatelessWidget {
+  const FoePic(this.id, {super.key, this.width, this.height, this.tint});
+
+  final String id;
+  final double? width, height;
+  final Color? tint;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = enemies[id]!;
+    if (id != 'chief' && id != 'volcano') return Pic(d.art, width: width, height: height, tint: tint);
+    final (w, h) = spriteSize['fx_boulder']!;
+    final x = d.w * (id == 'volcano' ? 0.06 : -0.02), over = h * 0.5 - d.h * 0.05;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: FittedBox(
+        child: SizedBox(
+          width: d.w,
+          height: d.h + over,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned(left: d.w / 2 + x - w / 2, top: 0, child: Pic('fx_boulder', width: w, height: h, tint: tint)),
+            Positioned(left: 0, bottom: 0, child: Pic(d.art, width: d.w, height: d.h, tint: tint)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// A hero with his weapon, standing. It loads his pictures itself and keeps
 /// showing the last one until they are there.
 class HeroView extends StatefulWidget {

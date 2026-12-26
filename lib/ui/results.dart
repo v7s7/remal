@@ -7,6 +7,7 @@ import '../core/balance.dart';
 import '../core/levels.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
+import 'figures.dart' show FoePic;
 import 'gear_tab.dart';
 import 'kit.dart';
 import 'level_map.dart';
@@ -248,7 +249,7 @@ class _Near extends StatelessWidget {
     return Row(mainAxisAlignment: MainAxisAlignment.center, textDirection: ar ? TextDirection.ltr : TextDirection.rtl, children: [
       SizedBox(width: 250, child: boss != null ? InkBar(value: boss.hp / boss.maxHp, height: 15, colors: Look.red) : InkBar(value: sim.endless ? sim.metres / math.max(1, sim.loadout.bestRoad) : sim.distance, height: 15, colors: Look.amber, fromRight: ar)),
       const SizedBox(width: 7),
-      if (boss != null) Pic(boss.def.art, height: 32) else const StarMark(true, size: 24),
+      if (boss != null) FoePic(boss.def.id, height: 32) else const StarMark(true, size: 24),
     ]);
   }
 }

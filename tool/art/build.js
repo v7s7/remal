@@ -313,6 +313,52 @@ async function slinger() {
   return data.sprites;
 }
 
+// What is left when armour breaks: `en_<id>_broken`, on the same canvas, painted over the originals. The eagle loses his helmet for
+// good, because his head is where he is weak. Places are measured on the paintings as they are in the game.
+async function armour() {
+  const INK = '#1C110D', svg = (t, W, H, body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${t.w}" height="${t.h}" viewBox="0 0 ${W} ${H}" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`);
+  const lay = async (t, layers) => ({ ...t, data: await img(t).composite(layers).raw().toBuffer() });
+  const path = (d, fill, stroke = 'none', w = 0) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
+  const add = async (t, name, units) => { const o = await save(t, name, units); data.sprites[name] = [+(units * o.w / o.h).toFixed(2), units]; };
+
+  const riders = await key(RAW + 'foes/riders.webp', { warm: 0.93 }), smith = take(riders, [objects(riders, 2)[1].id], 3);
+  { // the middle of the shield stays on his arm
+    const top = '10 203 30 196 38 176 50 187 62 158 75 178 90 160 99 184 113 170 122 194 137 180 146 200 157 196', low = '153 250 139 268 129 248 113 276 100 257 86 290 71 264 59 298 46 270 33 286 25 262 6 268';
+    const edge = (line, end) => (line === top ? line.replace(/^\S+ \S+/, end) : line.replace(/\S+ \S+$/, end));
+    const gone = `M100 58 60 66 32 92 18 130 8 206 ${top} 163 150 168 96 152 74Z M4 268 ${low.split(' ').reduce((a, v, i, l) => (i % 2 ? a : [`${v} ${l[i + 1]}`, ...a]), []).join(' ')} 148 300 142 333 92 377 80 400 38 396 0 372 0 350Z`;
+    const under = path('M178 82C152 82 137 100 127 130L98 186 86 220 134 238 160 196 174 130Z', '#3B3A39', INK, 5) + path('M146 106C134 122 130 140 122 158M160 120C150 140 146 160 136 176M168 92C158 92 150 98 146 106', 'none', '#262423', 3) + path('M152 98C140 110 136 124 130 140', 'none', '#565453', 2.5)
+      + path('M156 326 124 346 96 380 108 396 152 384Z', '#3A3837', INK, 4);
+    const t = await lay(await lay(smith, [{ input: svg(smith, 401, 470, path(gone, '#000')), blend: 'dest-out' }]), [{ input: svg(smith, 401, 470, under), blend: 'dest-over' }]);
+    await add(await lay(t, [{ input: svg(smith, 401, 470, path(`M${edge(top, '15 202')}`, 'none', INK, 6) + path(`M${edge(low, '16 263')}`, 'none', INK, 6) + path(`M${edge(top, '15 202')}`, 'none', '#A79C8D', 1.6) + path('M75 178 80 186M99 184 104 196M71 264 74 254M129 248 124 240', 'none', INK, 3)) }]), 'en_smith_broken', 112);
+  }
+
+  const animals = await key(RAW + 'foes/animals3.webp', { warm: 0.93 }), beetle = take(animals, [animals.comps.find((c) => Math.floor((c.y0 + c.y1) / 2 / animals.H * 2) * 3 + Math.floor((c.x0 + c.x1) / 2 / animals.W * 3) === 3).id], 3);
+  { // two holes in the shell, and under them the soft back
+    const holes = ['M172 14 188 27 205 20 214 37 233 39 227 54 240 67 219 69 208 58 192 67 186 49 168 47 178 32Z', 'M94 33 107 41 121 36 123 52 112 60 104 50 91 54 98 43Z'], cracks = 'M168 47 157 54 149 50 139 60M219 69 223 82M233 39 247 45 255 61M172 14 163 24 150 22M91 54 83 58 81 68M121 36 128 30M192 67 188 80';
+    await add(await lay(beetle, [{ input: svg(beetle, 298, 193, holes.map((h) => path(h, '#7F6448', INK, 3.6)).join('') + path('M187 33C196 40 210 42 222 45M192 43C202 50 214 54 226 60M199 28C202 32 206 35 210 37M103 44C107 48 112 50 118 47', 'none', '#A88A63', 2) + path('M190 38C200 46 212 48 224 52', 'none', '#4F3B2A', 1.8) + path(cracks, 'none', INK, 3.4) + path(cracks, 'none', '#6D625C', 0.9)) }]), 'en_beetle_broken', 46);
+  }
+
+  const lava = await key(RAW + 'foes/lava.webp', { warm: 0.93 }), eagle = take(lava, [lava.comps.slice(1, 3).sort((a, b) => a.y0 - b.y0)[0].id], 3);
+  // feathers come from his own thigh and wing
+  const patch = async (id, x, y, w, h, grow, turn = 0, dark = 1) => {
+    const k = eagle.w / 246, buf = await img(eagle).extract({ left: Math.round(x * k), top: Math.round(y * k), width: Math.round(w * k), height: Math.round(h * k) }).modulate({ brightness: dark }).flatten({ background: '#4B2C1E' }).png().toBuffer();
+    const at = (X, Y, a, c) => `<image href="data:image/png;base64,${buf.toString('base64')}" width="${w}" height="${h}" transform="translate(${X} ${Y}) scale(${a} ${c})"/>`;
+    // mirrored tiles, so that no seam shows
+    return `<pattern id="${id}" width="${2 * w}" height="${2 * h}" patternUnits="userSpaceOnUse" patternTransform="rotate(${turn}) scale(${grow})">${at(0, 0, 1, 1)}${at(2 * w, 0, -1, 1)}${at(0, 2 * h, 1, -1)}${at(2 * w, 2 * h, -1, -1)}</pattern>`;
+  };
+  const defs = `<defs>${await patch('soft', 111, 207, 27, 25, 1, 12)}${await patch('wing', 128, 146, 30, 30, 0.9, -8, 0.9)}</defs>`;
+  const hood = 'M23 152C32 152 46 156 58 160', studs = [[29, 152.5], [37, 154], [45, 156.2], [53, 158.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#E8B54A" stroke="${INK}" stroke-width="0.6"/>`).join('');
+  const head = path('M47 126 53 143 72 160 90 152 86 140 76 128 60 121Z', 'url(#wing)') + path('M47 125 53 143', 'none', INK, 3) + path('M24 151C33 143 44 137 56 137 70 137 79 147 79 163L62 170 52 160Z', 'url(#soft)', INK, 3) + path(hood, 'none', INK, 6.4) + path(hood, 'none', '#74391F', 4) + studs;
+  const bare = await lay(await lay(eagle, [{ input: svg(eagle, 246, 260, path('M18 150 34 124 47 125 53 143 40 148 24 156Z', '#000')), blend: 'dest-out' }]), [{ input: svg(eagle, 246, 260, defs + head) }]);
+  await add(bare, 'en_eagle', 62);
+  // the round clasp stays, with a torn piece of the plate
+  const hole = '<mask id="keep"><rect width="246" height="260" fill="#fff"/><circle cx="105.5" cy="173.5" r="10.6" fill="#000"/><path d="M95 181 109 184 107 203 101 194 96 201 91 190Z" fill="#000"/></mask>';
+  const torn = `<g mask="url(#keep)">${path('M58 186 62 202 80 213 95 221 106 208 109 184 110 152 104 146 86 150 80 160 88 176C83 190 72 197 58 186Z', 'url(#soft)', INK, 2.6)}</g>` + path('M95 181 91 190 96 201 101 194 107 203 109 184', 'none', INK, 2.4)
+    + path('M131 176 137 186 131 194 141 199 153 205 148 186Z', 'url(#wing)') + path('M131 177 137 186 131 195', 'none', INK, 3) + path('M99 167 104 174 101 181M104 174 112 171', 'none', INK, 1.8);
+  await add(await lay(bare, [{ input: svg(eagle, 246, 260, defs + hole + torn) }]), 'en_eagle_broken', 62);
+  return data.sprites;
+}
+
 // ---------- pictures for the profile ----------
 // three sheets of squares: animals and the four others from ChatGPT, people from Gemini
 async function faces() {
@@ -399,11 +445,11 @@ async function backgrounds() {
 
 (async () => {
   const only = process.argv[2]?.split(','); // rebuilds the pictures of some heroes only, or one group such as 'faces'
-  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, hound, slinger }[n]()))); return; }
+  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, hound, slinger, armour }[n]()))); return; }
   // old pictures that nothing makes any more must not stay in the app
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.webp') && f !== 'logo.webp') fs.unlinkSync(OUT + f);
   await Promise.all([...HEROES.map(hero), weapons(), enemies(), pieces(), backgrounds(), faces()]);
-  await profiles(); await slinger();
+  await profiles(); await slinger(); await armour();
   const f = (v) => v.map((x) => x.toFixed(2)).join(', ');
   let s = '// Made by tool/art/build.js. Do not edit by hand.\n// Sizes are in game units (the stage is 440 units high).\n\n/// Width and height of each sprite.\nconst Map<String, (double, double)> spriteSize = {\n';
   for (const [k, v] of Object.entries(data.sprites).sort()) s += `  '${k}': (${f(v)}),\n`;
