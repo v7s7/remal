@@ -58,7 +58,7 @@ async function hero(name) {
     const t = crop(im, x0, y0, x1, y1), s = Math.min(1, PX * f.unit * k), w = Math.round(t.w * s), h = Math.round(t.h * s);
     if (id === 'bow') heroTall[name] = t.h * f.unit;
     data.part[name + '_' + id] = [x0 - f.cx, y0 - f.cy, t.w, t.h].map((v) => fix(v * f.unit));
-    for (let o = 0; o < 3; o++) jobs.push(() => img(dress(t, name, o, { x: f.cx - x0, y: f.cy - y0, unit: f.unit, wrap: WRAP_TIP[{ bow: 'draw4', gun: 'musket1' }[id] ?? id], hands: [f.front, f.back].filter(Boolean).map((b) => b.box.map((v, i) => (v - (i % 2 ? f.cy : f.cx)) * f.unit)) })).resize(w, h, { kernel: 'lanczos3' }).webp({ quality: k > 1 ? 90 : 91, alphaQuality: 95, effort: 5 }).toFile(OUT + `h_${name}_${o}_${id}.webp`));
+    for (let o = 0; o < 3; o++) jobs.push(() => img(dress(t, name, o, { x: f.cx - x0, y: f.cy - y0, unit: f.unit, pose: id, gun: /gun|musket/.test(id), wrap: WRAP_TIP[{ bow: 'draw4', gun: 'musket1' }[id] ?? id], hands: [f.front, f.back].filter(Boolean).map((b) => b.box.map((v, i) => (v - (i % 2 ? f.cy : f.cx)) * f.unit)) })).resize(w, h, { kernel: 'lanczos3' }).webp({ quality: k > 1 ? 90 : 91, alphaQuality: 95, effort: 5 }).toFile(OUT + `h_${name}_${o}_${id}.webp`));
   };
   for (const id of ['low1']) {
     const f = cut[id], im = f.im, k = RAW_UNIT / f.unit, m = bodyMask(im, f.cx, f.cy, k), d = Buffer.from(im.data);
@@ -85,7 +85,7 @@ async function hero(name) {
     // the soft shadow under him is drawn by the game
     if (id === 'down') for (let i = 0; i < im.w * im.h; i++) { const p = i * 4, y = (i / im.w) | 0; if (y > im.h * 0.72 && im.data[p + 3] < 235 && lum(im.data[p], im.data[p + 1], im.data[p + 2]) < 60) im.data[p + 3] = Math.min(im.data[p + 3], 60); }
     data.sprites[`h_${name}_${id}`] = [fix(im.w * f.unit), fix(units)];
-    const s = Math.min(1, PX * f.unit); for (let o = 0; o < 3; o++) jobs.push(() => img(dress(im, name, o, { skip: { hit: (x, y) => y > 0.86, fall: (x, y) => x > 0.79 || (y < 0.17 && x > 0.36), down: (x) => x > 0.87 }[id] })).resize(Math.round(im.w * s), Math.round(im.h * s), { kernel: 'lanczos3' }).webp({ quality: 90, alphaQuality: 95, effort: 5 }).toFile(OUT + `h_${name}_${o}_${id}.webp`));
+    const s = Math.min(1, PX * f.unit); for (let o = 0; o < 3; o++) jobs.push(() => img(dress(im, name, o, { size: f.unit, pose: id, skip: { hit: (x, y) => y > 0.86, fall: (x, y) => x > 0.79 || (y < 0.17 && x > 0.36), down: (x) => x > 0.87 }[id] })).resize(Math.round(im.w * s), Math.round(im.h * s), { kernel: 'lanczos3' }).webp({ quality: 90, alphaQuality: 95, effort: 5 }).toFile(OUT + `h_${name}_${o}_${id}.webp`));
   }
   await Promise.all(jobs.map((j) => j()));
 }
