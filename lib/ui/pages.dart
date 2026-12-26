@@ -317,45 +317,6 @@ class Stronger extends StatelessWidget {
       );
 }
 
-/// His own power, and what the thing he looks at adds to it.
-class PowerBar extends StatelessWidget {
-  const PowerBar({super.key, required this.mine, required this.then, this.height = 14});
-
-  /// Shares of the most there is.
-  final double mine, then, height;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(size: Size(double.infinity, height), painter: _PowerPainter(mine, then, AppScope.of(context).s.ar));
-}
-
-class _PowerPainter extends CustomPainter {
-  const _PowerPainter(this.mine, this.then, this.fromRight);
-
-  final double mine, then;
-  final bool fromRight;
-
-  @override
-  void paint(Canvas c, Size s) {
-    final all = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(s.height / 2)), inner = all.deflate(2.2);
-    c.drawRRect(all, Paint()..color = Look.ink);
-    c.drawRRect(inner, Paint()..color = const Color(0xFF6E4327));
-    c.save();
-    c.clipRRect(inner);
-    void part(double from, double to, Color color) {
-      final a = inner.width * from, b = inner.width * to;
-      c.drawRect(Rect.fromLTRB(fromRight ? inner.right - b : inner.left + a, inner.top, fromRight ? inner.right - a : inner.left + b, inner.bottom), Paint()..color = color);
-    }
-
-    part(0, math.min(mine, then), Look.gold);
-    if (then > mine) part(mine, then, const Color(0xFF8DC63F));
-    if (then < mine) part(then, mine, const Color(0xFFC9562F));
-    c.restore();
-  }
-
-  @override
-  bool shouldRepaint(_PowerPainter old) => old.mine != mine || old.then != then || old.fromRight != fromRight;
-}
-
 /// Buys something. Grey when his gold does not reach.
 class PriceButton extends StatelessWidget {
   const PriceButton(this.price, {super.key, required this.onTap, this.text, this.height = 46, this.size = 21, this.label});

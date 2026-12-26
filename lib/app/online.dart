@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/balance.dart';
 import '../core/duel.dart';
+import '../core/faces.dart';
 import '../core/ladder.dart';
 import '../core/lands.dart';
 import '../core/profile.dart';
@@ -30,6 +31,8 @@ class Ranked {
         hero = _within(j['hero'], heroes.length),
         outfit = _within(j['outfit'], outfitPrices.length),
         frame = _within(j['frame'], frameNames.length),
+        // an older server sends none: the head of his hero
+        face = _within(j['face'], faces.length + 1),
         road = j['road'] as int? ?? 0,
         stars = j['stars'] as int? ?? 0,
         wins = j['wins'] as int? ?? 0,
@@ -41,7 +44,7 @@ class Ranked {
   static String _land(Object? v) => v is String && landOf.containsKey(v) ? v : '';
 
   final String id, name, land;
-  final int hero, outfit, frame;
+  final int hero, outfit, frame, face;
 
   /// Furthest metres ever on the Endless Road, stars, and duels won.
   final int road, stars, wins;
@@ -230,7 +233,7 @@ class Online extends ChangeNotifier {
     store.saveProfile(profile);
   }
 
-  Map<String, dynamic> get _me => {'name': profile.name, 'hero': profile.hero, 'outfit': profile.outfits[profile.hero], 'frame': profile.frame, 'road': profile.road, 'stars': profile.starTotal, 'wins': profile.duelsWon, 'land': profile.land};
+  Map<String, dynamic> get _me => {'name': profile.name, 'hero': profile.hero, 'outfit': profile.outfits[profile.hero], 'frame': profile.frame, 'face': profile.face, 'road': profile.road, 'stars': profile.starTotal, 'wins': profile.duelsWon, 'land': profile.land};
 
   Map<String, dynamic> _news() => {
         'rules': duelRules,

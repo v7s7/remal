@@ -51,7 +51,7 @@ class _LeadersPageState extends State<LeadersPage> {
   /// Himself, as he stands in the lists of the server.
   Ranked _me(App app) {
     final p = app.profile;
-    return Ranked({'id': app.online!.me, 'name': p.name, 'hero': p.hero, 'outfit': p.outfits[p.hero], 'frame': p.frame, 'road': p.road, 'stars': app.online!.world?.stars ?? p.starTotal, 'wins': p.duelsWon, 'land': p.land, 'medals': app.online!.medals});
+    return Ranked({'id': app.online!.me, 'name': p.name, 'hero': p.hero, 'outfit': p.outfits[p.hero], 'frame': p.frame, 'face': p.face, 'road': p.road, 'stars': app.online!.world?.stars ?? p.starTotal, 'wins': p.duelsWon, 'land': p.land, 'medals': app.online!.medals});
   }
 
   @override
@@ -431,7 +431,7 @@ class _Row extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 13),
       child: Row(children: [
         SizedBox(width: 46, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Words(place > 0 ? thousands(place) : '-', size: 20, big: true, color: me ? Look.ink : Look.brown)))),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 17), child: Avatar(hero: f.hero, outfit: f.outfit, frame: f.frame, size: 26)),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 17), child: Avatar(hero: f.hero, outfit: f.outfit, frame: f.frame, face: f.face, size: 26)),
         Expanded(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -516,7 +516,7 @@ class MatchPage extends StatelessWidget {
                       width: 94,
                       pad: const EdgeInsets.fromLTRB(5, 11, 5, 5),
                       child: Column(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                        Avatar(hero: f.hero, outfit: f.outfit, frame: f.frame, size: 32),
+                        Avatar(hero: f.hero, outfit: f.outfit, frame: f.frame, face: f.face, size: 32),
                         FittedBox(fit: BoxFit.scaleDown, child: Words(app.online!.nameOf(f).isEmpty ? s.player : app.online!.nameOf(f), size: 15.5, weight: 700)),
                         Stars(f.stars, size: 16),
                       ]),

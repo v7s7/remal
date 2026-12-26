@@ -180,24 +180,3 @@ class WeaponPic extends StatelessWidget {
         return Center(child: Transform.rotate(angle: -0.22, child: Pic('wp_$id', width: long, height: long / shape, tint: tint)));
       });
 }
-
-/// A weapon standing upright, for the stairs.
-class TallWeapon extends StatelessWidget {
-  const TallWeapon(this.id, {super.key, this.dim = false});
-
-  final int id;
-  final bool dim;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final bow = weapons[id].isBow, shape = weaponShape[id][0], h = box.maxHeight * (bow ? 0.98 : 1.06);
-        return Opacity(
-          opacity: dim ? 0.78 : 1,
-          child: OverflowBox(
-            maxWidth: double.infinity,
-            maxHeight: double.infinity,
-            child: Transform.rotate(angle: bow ? 0.16 : -0.98, child: Pic('wp_$id', width: bow ? h * shape : h, height: bow ? h : h / shape)),
-          ),
-        );
-      });
-}

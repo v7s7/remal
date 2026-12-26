@@ -13,8 +13,9 @@ import 'app.dart';
 /// `level=14` has won every level before it; `gear=6` owns all their gear at
 /// that step; `page=heroes` opens his bag there and `screen=map` the levels.
 /// `screen` can also be a page or a sheet (`SheetKind`: `daily`, `missions`, `gift`,
-/// `settings`, `duel`, `profile`, `shop`, `upgrades`, `leaders`, `land`, `account`), `today`, which starts the daily challenge, or `fight`, a duel
-/// against `trainer=3`. `name`, `frame` and `trainers` set his profile. A page with any of these keeps
+/// `settings`, `duel`, `profile`, `shop`, `leaders`, `land`, `account`), `today`, which starts the daily challenge, or `fight`, a duel
+/// against `trainer=3`. `name`, `frame`, `face` and
+/// `trainers` set his profile. A page with any of these keeps
 /// its own save, so a test never touches real progress.
 const hookOn = bool.fromEnvironment('HOOK');
 
@@ -58,6 +59,8 @@ void applyHook(App app) {
     p.earnFrame(frame);
     p.frame = frame;
   }
+  final face = number('face');
+  if (face != null) p.grant(face: face);
   if (h['screen'] == 'today') app.newDaily();
   if (h['screen'] == 'fight') app.playDuel(step: number('trainer') ?? 1);
   if (h['screen'] == 'run') app.newRun(seed: number('seed') ?? 1);

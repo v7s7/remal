@@ -6,6 +6,7 @@ import '../app/strings.dart';
 import '../core/duel.dart';
 import '../core/lands.dart';
 import 'duel.dart';
+import 'faces.dart';
 import 'kit.dart';
 import 'medal.dart';
 import 'pages.dart';
@@ -13,11 +14,14 @@ import 'pages.dart';
 /// The page of one player: the hero as he wears him, his name with his flag,
 /// and four numbers. The same for himself and for anybody he looks at.
 class _PlayerPage extends StatelessWidget {
-  const _PlayerPage({required this.title, required this.onBack, this.end, required this.hero, required this.outfit, required this.arm, required this.frame, required this.name, this.beside, required this.under, required this.stars, required this.road, required this.wins, required this.medals, required this.foot});
+  const _PlayerPage({required this.title, required this.onBack, this.end, required this.hero, required this.outfit, required this.arm, required this.frame, required this.face, this.onFace, required this.name, this.beside, required this.under, required this.stars, required this.road, required this.wins, required this.medals, required this.foot});
 
   final String title, name;
   final VoidCallback onBack;
-  final int hero, outfit, arm, frame, stars, road, wins;
+
+  /// Chooses another picture. Null for somebody else.
+  final VoidCallback? onFace;
+  final int hero, outfit, arm, frame, face, stars, road, wins;
   final List<int>? medals;
   final Widget? end, beside;
   final Widget under, foot;
@@ -55,7 +59,7 @@ class _PlayerPage extends StatelessWidget {
             SizedBox(
               height: 92,
               child: Row(children: [
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Avatar(hero: hero, outfit: outfit, frame: frame, size: 56)),
+                _Picture(Avatar(hero: hero, outfit: outfit, frame: frame, face: face, size: 60), onTap: onFace),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -87,6 +91,47 @@ class _PlayerPage extends StatelessWidget {
   }
 }
 
+/// The picture of a player. His own has a pencil on it: a tap chooses another one.
+class _Picture extends StatelessWidget {
+  const _Picture(this.avatar, {this.onTap});
+
+  final Widget avatar;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), pic = Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: avatar);
+    if (onTap == null) return pic;
+    return Semantics(
+      container: true,
+      button: true,
+      label: app.s.myFace,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          app.tap();
+          onTap!();
+        },
+        child: Stack(alignment: Alignment.center, children: [
+          pic,
+          PositionedDirectional(
+            end: 6,
+            bottom: 2,
+            child: Container(
+              width: 29,
+              height: 29,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: Look.teal[1], shape: BoxShape.circle, border: Border.all(color: Look.ink, width: 2.2)),
+              child: const SignIcon(Sign.edit, size: 14),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// "Place 12 in Bahrain", with the flag.
 Widget landLine(S s, String land, int at) => Row(mainAxisSize: MainAxisSize.min, children: [
       Flag(land, size: 25),
@@ -105,13 +150,13 @@ class ProfilePage extends StatefulWidget {
 }
 
 class ProfilePageState extends State<ProfilePage> {
-  bool _naming = false, _framing = false;
+  bool _naming = false, _framing = false, _facing = false;
 
-  void _close() => setState(() => _naming = _framing = false);
+  void _close() => setState(() => _naming = _framing = _facing = false);
 
   /// Back closes a small window first. Returns false when none was open.
   bool back() {
-    if (!_naming && !_framing) return false;
+    if (!_naming && !_framing && !_facing) return false;
     _close();
     return true;
   }
@@ -127,6 +172,8 @@ class ProfilePageState extends State<ProfilePage> {
         outfit: p.outfits[p.hero],
         arm: p.arm,
         frame: p.frame,
+        face: p.face,
+        onFace: () => setState(() => _facing = true),
         name: p.name.isEmpty ? s.yourName : p.name,
         beside: Chunky(width: 44, height: 44, radius: 12, pad: EdgeInsets.zero, colors: Look.amber, label: s.yourName, onTap: () => setState(() => _naming = true), child: const SignIcon(Sign.edit, size: 20)),
         under: p.land.isNotEmpty
@@ -167,10 +214,13 @@ class ProfilePageState extends State<ProfilePage> {
             ),
             const SizedBox(width: 12),
           ],
-          SizedBox(width: 160, child: Chunky(height: 52, width: double.infinity, colors: Look.teal, onTap: () => setState(() => _framing = true), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.frames, size: 21)))),
+          for (final (i, (text, open)) in [(s.faces, () => setState(() => _facing = true)), (s.frames, () => setState(() => _framing = true))].indexed) ...[
+            if (i > 0) const SizedBox(width: 12),
+            SizedBox(width: 132, child: Chunky(height: 52, width: double.infinity, colors: Look.teal, onTap: open, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: 21)))),
+          ],
         ]),
       ),
-      Shown(_naming ? _NameWindow(onDone: _close) : (_framing ? _Frames(onDone: _close) : null)),
+      Shown(_naming ? _NameWindow(onDone: _close) : (_framing ? _Frames(onDone: _close) : (_facing ? FaceWindow(onDone: _close) : null))),
     ]);
   }
 }
@@ -235,7 +285,7 @@ class _Frames extends StatelessWidget {
               colors: on ? Slab.gold : (own ? const [Color(0xFFFFF9EA), Color(0xFFFFF9EA)] : const [Color(0xFFEAD8AE), Color(0xFFEAD8AE)]),
               pad: const EdgeInsets.fromLTRB(5, 8, 5, 6),
               child: Column(children: [
-                SizedBox(height: 86, child: Center(child: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: f, size: 50, dim: !own))),
+                SizedBox(height: 86, child: Center(child: myAvatar(app, frame: f, size: 50, dim: !own))),
                 FittedBox(fit: BoxFit.scaleDown, child: Words(s.frameName(f), size: 16, weight: 700)),
                 const SizedBox(height: 3),
                 if (own)
@@ -323,6 +373,7 @@ class _OtherPageState extends State<OtherPage> {
       outfit: f.outfit,
       arm: 0,
       frame: f.frame,
+      face: f.face,
       name: name,
       under: f.land.isEmpty ? const SizedBox() : landLine(s, f.land, widget.place),
       stars: f.stars,

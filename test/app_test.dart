@@ -13,6 +13,7 @@ import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/gear.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/daily.dart';
+import 'package:rimal2/core/faces.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
 import 'package:rimal2/game/art.dart';
@@ -20,10 +21,13 @@ import 'package:rimal2/game/run_game.dart';
 import 'package:rimal2/main.dart';
 import 'package:rimal2/ui/profile_page.dart';
 import 'package:rimal2/ui/collection.dart';
+import 'package:rimal2/ui/duel.dart';
+import 'package:rimal2/ui/faces.dart';
 import 'package:rimal2/ui/gear_tab.dart';
 import 'package:rimal2/ui/home_screen.dart';
 import 'package:rimal2/ui/kit.dart';
-import 'package:rimal2/ui/shop.dart';
+import 'package:rimal2/ui/numbers.dart';
+import 'package:rimal2/ui/pages.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart';
@@ -58,6 +62,9 @@ Future<void> tapRow(WidgetTester t, String name) async {
     await t.pump();
   }
 }
+
+/// The green button that buys the thing with this name.
+Finder buyButton(String name) => find.byWidgetPredicate((w) => w is PriceButton && w.label == name).last;
 
 void main() {
   testWidgets('play, pick a card, pause, go home, continue with a countdown', (t) async {
@@ -253,8 +260,6 @@ void main() {
       ..lang = 'en'
       ..gold = 100
       ..levels[Upgrade.weapon] = 4);
-    await t.tap(find.text('Upgrades').last);
-    await p.run(0.5);
     await t.tap(find.text('29').last);
     await p.run(1);
     expect(p.app.profile.level(Upgrade.weapon), 5);
@@ -264,10 +269,6 @@ void main() {
     await p.run(0.3);
     expect(find.text('Recurve bow'), findsNothing);
     expect(p.app.profile.arm, 0, reason: 'Back keeps his old weapon');
-    // and once more, out of the upgrades
-    await t.binding.handlePopRoute();
-    await p.run(0.3);
-    expect(find.byType(UpgradePage), findsNothing);
     await t.tap(find.text('Daily gift').last);
     await p.run(0.5);
     await t.tap(find.text('Claim').last);
@@ -285,8 +286,6 @@ void main() {
       ..lang = 'en'
       ..gold = 100
       ..levels[Upgrade.weapon] = 4);
-    await t.tap(find.text('Upgrades').last);
-    await p.run(0.5);
     await t.tap(find.text('29').last);
     await p.run(1);
     await t.tap(find.text('Use it').last);
@@ -361,6 +360,75 @@ void main() {
     p.app.continueRun();
     await p.run(0.5);
     expect([p.app.sim!.loadout.hero, p.app.sim!.loadout.outfit], [falconer, 1]);
+    await p.close();
+  });
+
+  testWidgets('the three quick upgrades: one tap buys, too dear does nothing, the last level has no button', (t) async {
+    final p = await Player.open(t, setup: (p) => p
+      ..lang = 'en'
+      ..gold = 12
+      ..levels[Upgrade.rate] = maxRateLevel);
+    final q = p.app.profile;
+    expect(find.text('MAX'), findsWidgets);
+    await t.tap(buyButton('Income'));
+    await p.run(0.3);
+    expect((q.level(Upgrade.income), q.gold), (1, 12 - 5));
+    expect(p.app.store.loadProfile()!.level(Upgrade.income), 1, reason: 'kept at once');
+    q.gold = 1;
+    p.app.changed();
+    await p.run(0.2);
+    await t.tap(buyButton('Weapon'));
+    await p.run(0.3);
+    expect((q.level(Upgrade.weapon), q.gold), (0, 1));
+    // the button in the bar goes to the page with all weapons, not to the gear
+    await t.tap(find.text('Weapons').last);
+    await p.run(0.5);
+    expect(find.byType(StatLines), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await p.run(0.4);
+    await t.tap(find.text('My gear').last);
+    await p.run(0.5);
+    expect(find.byType(GearTab), findsOneWidget);
+    await p.close();
+  });
+
+  testWidgets('a picture: bought in the shop, worn at once, changed on his profile', (t) async {
+    final p = await Player.open(t, setup: (p) => p
+      ..lang = 'en'
+      ..gold = 320
+      ..wins[0] = 1);
+    final q = p.app.profile, camel = faces.indexWhere((f) => f.id == 'camel') + 1, golem = faces.indexWhere((f) => f.id == 'golem') + 1;
+    await t.tap(find.text('Shop').last);
+    await p.run(0.5);
+    await t.tap(find.text('Pictures').last);
+    await p.run(0.4);
+    await t.tap(find.text('200').last);
+    await p.run(0.4);
+    expect((q.gold, q.ownsFace(camel), q.face), (120, true, camel));
+    expect(p.app.store.loadProfile()!.face, camel, reason: 'kept at once');
+    await t.binding.handlePopRoute();
+    await p.run(0.4);
+    expect(t.widgetList<Avatar>(find.byType(Avatar)).map((a) => a.face), contains(camel), reason: 'on Home');
+    await t.tap(find.bySemanticsLabel(p.app.s.profile).last);
+    await p.run(0.5);
+    await t.tap(find.text('Pictures').last);
+    await p.run(0.4);
+    Finder one(int n) => find.descendant(of: find.byType(FaceWindow), matching: find.bySemanticsLabel(n == 0 ? p.app.s.heroFace : p.app.s.faceName(faceOf(n)!))).last;
+    await t.tap(one(golem));
+    await p.run(0.3);
+    expect(q.face, golem, reason: 'he has beaten the giant');
+    // one he does not have only says what it costs
+    await t.tap(one(golem - 1));
+    await p.run(0.3);
+    expect((q.face, q.gold), (golem, 120));
+    expect(find.text('Not enough gold'), findsWidgets);
+    await t.tap(one(0));
+    await p.run(0.3);
+    expect((q.face, p.app.store.loadProfile()!.face), (0, 0));
+    // Back closes the window first, then the page
+    await t.binding.handlePopRoute();
+    await p.run(0.4);
+    expect((find.byType(FaceWindow).evaluate().length, find.byType(ProfilePage).evaluate().length), (0, 1));
     await p.close();
   });
 
@@ -553,19 +621,43 @@ void main() {
           p.levels[Upgrade.weapon] = 22;
           p.missions = [Mission(MissionKind.streak, 4), Mission(MissionKind.kills, 5), Mission(MissionKind.bosses, 4)];
         });
-        // the logo, his picture, the gift and the way into the game stay clear of each other
-        final places = [t.getRect(find.byType(Logo)), for (final f in [find.text(p.app.s.gift), find.text(p.app.s.play), find.bySemanticsLabel(p.app.s.profile), find.bySemanticsLabel(p.app.s.settings), find.text(p.app.s.collection)]) t.getRect(f.last)];
-        for (final (i, a) in places.indexed) {
-          expect((Offset.zero & size).contains(a.topLeft) && (Offset.zero & size).contains(a.bottomRight), isTrue, reason: '$size $lang $i');
-          for (final b in places.skip(i + 1)) {
-            expect(a.overlaps(b), isFalse, reason: '$size $lang $i');
+        // the logo, his picture, the three buttons, the quick upgrades, the way into the game and the bar stay clear of
+        // each other, also with a run he left halfway
+        for (final halfway in [false, true]) {
+          if (halfway) {
+            p.app
+              ..saved = Sim.level(allLevels[7], loadout: p.app.profile.loadout(0), seed: 3)
+              ..changed();
+            await p.run(0.3);
+          }
+          final s = p.app.s;
+          final places = [
+            t.getRect(find.byType(Logo)),
+            for (final f in [
+              find.bySemanticsLabel(s.profile), find.bySemanticsLabel(s.settings), //
+              for (final name in [s.gift, s.daily, s.missions]) find.bySemanticsLabel(name),
+              for (final u in Upgrade.values) ...[find.text(s.upgradeName(u)), buyButton(s.upgradeName(u))],
+              if (halfway) ...[find.text(s.continueLevel(7)), find.text(s.newRun)] else find.text(s.play),
+              for (final name in [s.shop, s.collection, s.weaponsTab, s.map]) find.text(name),
+            ])
+              t.getRect(f.last),
+          ];
+          for (final (i, a) in places.indexed) {
+            expect((Offset.zero & size).contains(a.topLeft) && (Offset.zero & size).contains(a.bottomRight), isTrue, reason: '$size $lang $i');
+            for (final (k, b) in places.indexed.skip(i + 1)) {
+              // the three tiles share their edges
+              expect(a.deflate(0.5).overlaps(b), isFalse, reason: '$size $lang $halfway $i $k');
+            }
           }
         }
-        for (final name in [p.app.s.missions, p.app.s.gift, p.app.s.upgrades, p.app.s.shop, p.app.s.collection]) {
+        p.app
+          ..saved = null
+          ..changed();
+        for (final name in [p.app.s.missions, p.app.s.gift, p.app.s.shop, p.app.s.weaponsTab, p.app.s.collection]) {
           await t.tap(find.text(name).last);
           await p.run(0.4);
           if (name == p.app.s.shop) {
-            for (final tab in [p.app.s.heroesTab, p.app.s.outfits]) {
+            for (final tab in [p.app.s.heroesTab, p.app.s.outfits, p.app.s.faces]) {
               await t.tap(find.text(tab).last);
               await p.run(0.4);
             }
@@ -600,7 +692,8 @@ void main() {
             }
           }
           await t.binding.handlePopRoute();
-          await p.run(0.1);
+          // a page on its way out still has its words, and the shop has "weapons" too
+          await p.run(0.5);
         }
         for (final name in [p.app.s.settings, p.app.s.profile]) {
           await t.tap(find.bySemanticsLabel(name).last);
@@ -612,6 +705,15 @@ void main() {
             await t.binding.handlePopRoute();
             await p.run(0.4);
             expect(find.byType(ProfilePage), findsOneWidget);
+            await t.tap(find.text(p.app.s.faces).last);
+            await p.run(0.4);
+            for (final f in faces) {
+              await t.tap(find.descendant(of: find.byType(FaceWindow), matching: find.bySemanticsLabel(p.app.s.faceName(f))).last);
+              await p.run(0.05);
+            }
+            await t.binding.handlePopRoute();
+            await p.run(0.4);
+            expect(find.byType(FaceWindow), findsNothing);
           }
           await t.binding.handlePopRoute();
           await p.run(0.3);

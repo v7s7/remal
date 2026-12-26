@@ -12,6 +12,7 @@ import '../core/balance.dart';
 import '../core/ladder.dart';
 import '../game/art.dart';
 import 'duel.dart';
+import 'faces.dart';
 import 'kit.dart';
 import 'medal.dart';
 
@@ -48,7 +49,7 @@ class _Row extends StatelessWidget {
             gold: me,
             child: Row(children: [
               SizedBox(width: 28, height: 28, child: score > 0 && place <= 3 ? Medal(place) : Center(child: FittedBox(child: Words(score > 0 ? '$place' : '-', size: 18, big: true, color: Look.brown)))),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Avatar(hero: f.hero, outfit: f.outfit, frame: f.frame, size: 26)),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Avatar(hero: f.hero, outfit: f.outfit, frame: f.frame, face: f.face, size: 26)),
               Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(name, size: 18, weight: 700))),
               const SizedBox(width: 8),
               if (onRemove == null)
@@ -603,7 +604,7 @@ class _DayResultState extends State<DayResult> with SingleTickerProviderStateMix
                   Row(children: [
                     Expanded(
                       child: Column(children: [
-                        Padding(padding: const EdgeInsets.fromLTRB(0, 10, 0, 20), child: Avatar(hero: p.hero, outfit: p.outfits[p.hero], frame: p.frame, size: 58)),
+                        Padding(padding: const EdgeInsets.fromLTRB(0, 10, 0, 20), child: myAvatar(app, size: 58)),
                         AnimatedBuilder(animation: _count, builder: (context, _) => InkWords('${(d.mine * Curves.easeOut.transform(_count.value)).round()}', size: 44, color: Look.gold)),
                         if (!best) Words(s.todayBest(p.ladder.pointsOn(d.day!)), size: 15, weight: 600, color: Look.brown),
                         if (rival != null) Words(d.lead > 0 ? s.passed(name) : s.pass(s.points(1 - d.lead), name), size: 16, weight: 700, color: d.lead > 0 ? const Color(0xFF4E7F1E) : _red),

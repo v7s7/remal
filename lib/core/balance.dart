@@ -101,6 +101,30 @@ class WeaponDef {
 /// How strong a weapon is, as the number on the screens: 40 for the first bow.
 int weaponPower(int id) => weapons[id].power;
 
+/// Balls or arrows that leave it with one pull of the trigger, each with the full
+/// damage of the weapon.
+int weaponShots(int id) => weapons[id].pellets * weapons[id].burst;
+
+/// Whom a weapon is made for. It follows from the numbers of the weapon, so the
+/// words on its card stay true when somebody changes them.
+enum Foes { groups, big, near, far, fast, shields, all }
+
+List<Foes> goodAgainst(WeaponDef w) {
+  final list = [
+    // one shot reaches more than one of them
+    if (w.pierce > 0 || w.splash > 0 || w.bounce > 0 || w.ray > 0) Foes.groups,
+    // much at once: nothing of it is wasted on somebody with much health
+    if (w.damage * w.pellets * w.burst >= 1.6) Foes.big,
+    // the balls fly apart on their way, or the shot throws him back
+    if (w.pellets > 1 || w.push > 4) Foes.near,
+    if (w.speed >= 2800) Foes.far,
+    if (w.sticky > 0 || w.rate >= 1.4) Foes.fast,
+    // a shield does not cover the head
+    if (w.head > 0) Foes.shields,
+  ];
+  return list.isEmpty ? const [Foes.all] : list;
+}
+
 // The first caps (1.5 and 0.9) were reached at fire-rate level 3, which made
 // levels 4-12 and Quick Hands worthless. These caps keep every level useful.
 const weapons = [
@@ -779,14 +803,6 @@ int upgradeCost(int level) => (5 * exact.power(1.55, level)).round();
 double weaponMul(int level) => 1 + 0.35 * level;
 double rateMul(int level) => 1 + 1.6 * (1 - exact.power(0.84, level));
 double incomeMul(int level) => 1 + 0.3 * level;
-
-/// The weapon level that brings the next bow, or null when he has them all.
-int? nextBowLevel(int level) {
-  for (final w in weapons) {
-    if (w.atLevel > level) return w.atLevel;
-  }
-  return null;
-}
 
 // ---- rewards ----
 

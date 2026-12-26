@@ -8,6 +8,7 @@ import 'app/app.dart';
 import 'app/hook.dart';
 import 'app/sfx.dart';
 import 'app/store.dart';
+import 'core/faces.dart';
 import 'core/profile.dart';
 import 'game/art.dart';
 import 'ui/collection.dart';
@@ -110,7 +111,7 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
 
   Future<void> _load() async {
     try {
-      final art = await Art.load(extra: _wanted, onProgress: (v) => mounted ? setState(() => _loaded = v) : null);
+      final art = await Art.load(extra: {..._wanted, ?faceOf(_app.profile.face)?.pic}, onProgress: (v) => mounted ? setState(() => _loaded = v) : null);
       if (mounted) setState(() => _art = art);
     } catch (_) {
       _fail();
