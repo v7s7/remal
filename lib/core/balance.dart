@@ -8,6 +8,9 @@ import 'exact.dart' as exact;
 const double stageW = 880, stageH = 440;
 const double heroX = 110;
 
+/// Where the second of two friends walks, a step behind the first.
+const double mateX = 46;
+
 /// An enemy this close to the hero has overrun him.
 const double reach = 30;
 
@@ -762,6 +765,11 @@ const double easeStep = 0.06, easeLeast = 0.4;
 /// same, so a run comes out the same on a slow phone, a fast one and a page.
 /// 1/360 fits the screens of 60, 90 and 120 pictures a second without a rest.
 const double duelTime = 90, duelStep = 1 / 360;
+
+/// How much more the enemies take when two friends walk one road, and how often the two get up again at
+/// the start. Measured with `tool/team.dart alone`.
+const double teamHp = 2.3;
+const int teamWinds = 1;
 
 /// Health of the enemies in a duel, [p] is 0-1 through it.
 double duelHp(double p) => 1.3 + 2.8 * p * p;

@@ -28,6 +28,9 @@ String duelLink(String code) => '$gameLink#d=$code';
 /// A link that opens the invitation to a group of friends.
 String groupLink(String code) => '$gameLink#g=$code';
 
+/// A link that opens the room of a friend, to walk with him.
+String roomLink(String code) => '$gameLink#t=$code';
+
 /// The group in a link or a message, or null.
 String? groupIn(String text) => RegExp(r'#g=([2-9A-HJKMNP-Z]{6})(?![A-Za-z0-9])').firstMatch(text)?.group(1);
 

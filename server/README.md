@@ -46,6 +46,33 @@ the order of the next one (the column first, then the deploy):
 
        npx wrangler d1 execute rimal-lists --remote --command "ALTER TABLE players ADD COLUMN face INTEGER NOT NULL DEFAULT 0"
 
+## The rooms (`server/rooms`, not online yet)
+
+Where two friends meet to walk one road together (`docs/online.md`, part 6). A Worker of its own, without a database: every room is
+one Durable Object that passes words from one phone to the other and sleeps while nobody talks. It knows who sits where
+(a secret key for each seat), nothing about the game, and forgets a room after three hours.
+
+| File | What it is |
+|---|---|
+| `room.js` | The rules of a room, plain JavaScript. |
+| `worker.js` | What Cloudflare starts. |
+| `room.test.js` | Its tests. |
+| `measure.mjs` | Asks a running server whether all of it works, and how long a word takes. |
+| `../../tool/slow.js` | A slow or broken connection for tests on this computer. |
+
+    node --test server/rooms/room.test.js
+    cd server/rooms && npx wrangler dev --local --port 8790
+    node server/rooms/measure.mjs ws://localhost:8790
+    node tool/slow.js 8791 8790 60
+    flutter build web --dart-define=HOOK=true --dart-define=ROOMS=ws://localhost:8790
+
+Then two pages play without a hand on them: `http://localhost:8321/?rooms=ws://localhost:8791&room=new&bot=0.6&tutorial=0`, and with
+the code from its console `…&room=CODE&bot=0.5`. When a run ends, both consoles tell the same number behind `print`.
+
+To put it online, only after the owner says yes: `cd server/rooms`, `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`, `npx
+wrangler whoami`, `npx wrangler deploy`, then `measure.mjs` with the new `wss://` address, and
+`--dart-define=ROOMS=wss://…` in the build commands of the apps and in `tool/site.js`.
+
 ## The login
 
 Without these settings the server lets nobody sign in, and everything else works.

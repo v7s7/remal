@@ -25,13 +25,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `team.dart` (two friends on one road, live), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
 | `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `hound` (the hunter's dog), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `slinger` (his sling), `machines` (the light of the machines in world 7). |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab`, `book_tab` and `training`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
-| `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `cloud.dart` and `sign_in.dart` (login and saved progress). |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab`, `book_tab` and `training`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `together_page` (the room, the run and the result with a friend), `share_sheet` (the result as a picture). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
+| `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `together.dart` (the room where two friends meet), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
-| `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`). See its README. |
+| `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`). `server/rooms`: a Worker of its own for two friends who walk together, not online yet. See its README. |
 | `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. |
 
 ## Commands
@@ -39,7 +39,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `pause`, `friends`, `login`, `pages`, `quick`, `train`), then look in `renders/shots`.
+  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `team`, `pause`, `friends`, `login`, `pages`, `quick`, `train`), then look in `renders/shots`.
   `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
   `pages` shows every full page; `--dart-define=ONLY=ar` (or `en`, `tab`, `up` for an upright phone) takes one part of it.
@@ -69,10 +69,16 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
+- Two friends on one road: `dart run tool/team.dart net 20 60,120` plays two phones with a slow connection against each other and says whether both saw
+  the same, `alone 40` how far two come and one, `weapons 10` whether all weapons of `teamKits` come about equally far. `SET=team` of the shots shows
+  every screen of it. With real pages and the real server: `server/README.md`, "The rooms".
+- A change of `sim.dart` that should change nothing: `dart run tool/finger.dart` before and after it. It plays 52 runs of every kind and prints a number for
+  each; both lists have to be the same.
+- After a change of the rules `test/team_test.dart` may say that they are not those of `teamRules`: then raise it and write the new number there.
 - Many phones at once: `flutter test tool/many.dart` (`SEED=2`) starts the server on this computer and lets about 180 made-up players with the real
   code of the app play twelve days on a bad connection. Every evening it compares all lists with a count of its own. Run it after every change of
   `online.dart`, `ladder.dart` or `server/`.
-- The server: `node --test server/lists.test.js server/login.test.js server/world.test.js`; how to play against the server on this computer is in
+- The server: `node --test server/lists.test.js server/login.test.js server/world.test.js server/rooms/room.test.js`; how to play against the server on this computer is in
   `server/README.md`. `tool/site.js` builds the page for testers with the real server
   (`https://rimal-lists.rimal2.workers.dev`); an app for phones needs
   `--dart-define=API=https://rimal-lists.rimal2.workers.dev` in its build command, or it has no lists. Never test with
@@ -148,6 +154,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   plays, and his run goes to a friend inside a link (`#d=…`), which opens in the browser at once; in the app
   he pastes it. No server and no account. Friends bring no gold, so nobody has a reason to lose to
   himself. Ten trainers for those who play alone: computer players, and the game says so.
+- Together («مع بعض», `lib/core/team.dart`): two friends walk one endless road, live. The same weapon and strength for both, each with his own hero and powers;
+  no strangers, no chat, no gold, no medals, only their best distance together. It opens from «ربعي» on Home, and it is hidden in a build without the
+  address of the rooms (`ROOMS`). The server for it is not online: the owner decides. How it works: `docs/online.md`, part 6.
 - Pictures for the profile (`lib/core/faces.dart`): 19 for gold in rising steps (100 to 20000), nine for a clear deed (bosses 1, 2 and 7,
   trainers 8 and 10, 100 and 160 stars, 1000 and 2000 m), never by chance, and they change nothing in a run. On the wire and in the save a picture is its place in the list,
   counted from 1, and 0 is his hero's head: new ones only go to the end, and he sees them in the order of `faceOrder`. The art is `assets/images/av_<id>.webp`, 256×256, a bust
@@ -281,6 +290,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   between phones and browsers, and a duel would come out differently.
 - A duel goes in steps of exactly `duelStep`, without slow motion. A run is the aim of every shot and the
   powers he chose; the points are counted by playing it again, never read from the link.
+- With a friend only the aim of every shot and the chosen powers go over the line. Each phone plays the whole run and corrects itself when a shot of the
+  friend comes late, so his own shot never waits. Therefore nothing in the rules may depend on which of the two this phone is (`Sim.seat` is for
+  the screen only), a new field of `Sim`, `Fighter` or `Enemy` has to be copied in `take` and counted in `print`, and a run with a friend is never
+  slowed down or saved.
+- A friend whose line breaks: 10 seconds, then the other goes on alone against enemies for one, and he can come back into the same run.
 - On an upright phone the keyboard covers the right half of the stage (`Stage.upright`): put text fields on
   the left there.
 - Every number a screen shows about strength comes from `Loadout` (`damage`, `fireRate`, `headMul`,

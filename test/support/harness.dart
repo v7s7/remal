@@ -11,6 +11,7 @@ import 'package:rimal2/app/online.dart';
 import 'package:rimal2/app/sfx.dart';
 import 'package:rimal2/app/share.dart';
 import 'package:rimal2/app/store.dart';
+import 'package:rimal2/app/together.dart' show Dial;
 import 'package:rimal2/core/faces.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
@@ -19,6 +20,7 @@ import 'package:rimal2/game/art.dart';
 import 'package:rimal2/game/run_game.dart';
 import 'package:rimal2/main.dart';
 import 'package:rimal2/ui/kit.dart';
+import 'package:rimal2/ui/run_screen.dart';
 import 'package:flame/game.dart' show GameWidget;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -35,7 +37,7 @@ class Player {
   /// Kinds of events since the last clear, see [listen].
   final Set<Ev> heard = {};
 
-  static Future<Player> open(WidgetTester t, {Size size = const Size(844, 390), double ratio = 1.5, EdgeInsets safe = EdgeInsets.zero, void Function(Profile)? setup, double? bot, DateTime? now, bool loading = false, Sharer? share, Online Function(App)? online, Cloud Function(App)? cloud}) async {
+  static Future<Player> open(WidgetTester t, {Size size = const Size(844, 390), double ratio = 1.5, EdgeInsets safe = EdgeInsets.zero, void Function(Profile)? setup, double? bot, DateTime? now, bool loading = false, Sharer? share, Online Function(App)? online, Cloud Function(App)? cloud, Dial? dial}) async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
     t.view
@@ -56,7 +58,7 @@ class Player {
     setup?.call(profile);
     // a test that begins in a later world has won the levels before it
     if (profile.stage ~/ levelsPerWorld != profile.era) profile.reach(profile.era * levelsPerWorld);
-    App make(Profile p) => App(store: store, profile: p, sfx: Sfx(available: false), clock: () => now ?? DateTime(2026, 12, 24), botSkill: bot, share: share ?? (_, _, _) async {}, online: online, cloud: cloud, renew: make);
+    App make(Profile p) => App(store: store, profile: p, sfx: Sfx(available: false), clock: () => now ?? DateTime(2026, 12, 24), botSkill: bot, share: share ?? (_, _, _) async {}, dial: dial, online: online, cloud: cloud, renew: make);
     final app = make(profile);
     await t.pumpWidget(RepaintBoundary(key: key, child: RimalApp(app: app, art: loading ? null : _art)));
     await t.runAsync(() => precacheImage(Logo.picture, key.currentContext!));
@@ -66,6 +68,8 @@ class Player {
   }
 
   RunGame get game => (t.widget(find.byWidgetPredicate((w) => w is GameWidget)) as GameWidget).game! as RunGame;
+
+  RunScreenState get screen => t.state<RunScreenState>(find.byType(RunScreen));
 
   /// Lets time pass at 60 frames a second, until [until] is true.
   Future<bool> run(double seconds, {bool Function()? until}) async {

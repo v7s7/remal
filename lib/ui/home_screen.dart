@@ -26,6 +26,7 @@ import 'profile_page.dart';
 import 'settings.dart';
 import 'sheets.dart';
 import 'shop.dart';
+import 'together_page.dart';
 
 /// The place after the last world: the endless road.
 final int roadPage = eras.length;
@@ -87,6 +88,10 @@ class HomeScreenState extends State<HomeScreen> {
     final app = AppScope.of(context);
     if (app.invite != null || app.oldInvite || app.groupInvite != null) {
       app.closeInvite();
+      return true;
+    }
+    if (app.together) {
+      app.closeTogether();
       return true;
     }
     if (_reveal == null && _who == null && !_map && _open.isEmpty) return false;
@@ -178,8 +183,8 @@ class HomeScreenState extends State<HomeScreen> {
     final left = math.max(18.0, safe.left + 6), right = math.max(18.0, safe.right + 6), foot = _Bar.height + safe.bottom * 0.6;
     final logo = (size.height * 0.2).clamp(80.0, 130.0), tall = math.min(size.height - foot - safe.top - logo - 34, 330.0);
     // a page covers everything, a sheet only lies on what is there
-    final shown = _open.reversed.where((k) => k.page).map((k) => _pageOf(app, k)).nonNulls.firstOrNull, sheet = _open.isEmpty || _open.last.page ? null : _open.last, covered = shown != null || _who != null;
-    final invited = app.invite != null || app.oldInvite || app.groupInvite != null, idle = !invited && _open.isEmpty && _reveal == null && _who == null && !_map;
+    final shown = _open.reversed.where((k) => k.page).map((k) => _pageOf(app, k)).nonNulls.firstOrNull, sheet = _open.isEmpty || _open.last.page ? null : _open.last, covered = shown != null || _who != null || app.together;
+    final invited = app.invite != null || app.oldInvite || app.groupInvite != null, idle = !invited && !app.together && _open.isEmpty && _reveal == null && _who == null && !_map;
     // expand: what opens on top must never decide how big the screen is
     return PopScope(
       canPop: idle,
@@ -236,6 +241,7 @@ class HomeScreenState extends State<HomeScreen> {
                             // a new road every day: the sign stays until he has walked today's
                             _Round('ic_flag', s.daily, bang: p.dailyDay != app.today, onTap: () => show(SheetKind.daily)),
                             _Round('ic_scroll', s.missions, onTap: () => show(SheetKind.missions)),
+                            if (app.canMeet) _Round('ic_twin', s.friends, onTap: () => show(SheetKind.duel)),
                           ]),
                         ),
                       ),
@@ -267,6 +273,7 @@ class HomeScreenState extends State<HomeScreen> {
         Shown(_who == null ? null : OtherPage(_who!.$1, place: _who!.$2, onBack: back)),
         Shown(!_map ? null : LevelMap(level: _level, onClose: back)),
         Shown(app.cloud != null && idle && app.cloud!.asks ? KeepWindow(app.cloud!) : null),
+        Shown(!app.together ? null : TogetherPage(onBack: back)),
         Shown(app.invite == null && !app.oldInvite ? null : const DuelInvite()),
         Shown(app.groupInvite == null ? null : GroupInvite(onJoined: () => show(SheetKind.friends))),
         Shown(_reveal == null

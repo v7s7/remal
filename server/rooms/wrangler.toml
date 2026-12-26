@@ -1,0 +1,17 @@
+# The rooms where two friends meet to walk one road together. A Worker of its own beside the lists: it has no
+# database, and when it reaches a limit of the free plan the lists go on. See ../README.md.
+name = "rimal-rooms"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# where new rooms are made (Durable Objects, "location hint"): the players are in the Gulf
+HINT = "me"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "TeamRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TeamRoom"]
