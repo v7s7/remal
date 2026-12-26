@@ -410,6 +410,10 @@ class Sim {
   Phase phase = Phase.choosing;
   double time = 0, scroll = 0, aim = 0, countdown = 0;
 
+  /// How far the ground has gone by under him, and how fast he walks, 0-1: in a
+  /// level he stands still while a boss is there.
+  double ground = 0, pace = 1;
+
   /// 0-1: how far the current draw or reload has got.
   double reload = 0;
   double sinceShot = 9;
@@ -474,19 +478,26 @@ class Sim {
     return null;
   }
 
-  double groundAt(double x) => hill(x - scroll);
+  /// Height of the ground. He walks to the right, so it comes toward him. Where
+  /// everybody has to meet exactly the same (duels, the friends' road) it stays as
+  /// it was in the first version, so that old links are still good.
+  double groundAt(double x) => hill(x - slid);
+
+  /// How far the ground has gone to the right since the start. It is below 0 when
+  /// he walks forward.
+  double get slid => loadout.fair ? scroll : -ground;
   double enemyBase(Enemy e) => groundAt(e.x) + e.alt + lift(e);
 
   /// How high a leap, bob or wing beat carries an enemy right now. The drawing
   /// uses the same number, so the head is always exactly where it looks.
   static double lift(Enemy e) {
-    var up = _stepLift(e);
+    var up = stepLift(e);
     if (e.def.trick == Trick.dig) up -= e.deep * e.def.h * 1.02;
     if (e.def.trick == Trick.pounce && e.rush > 0 && !e.warning) up += pounceLeap * 4 * (e.rush / pounceRun) * (1 - e.rush / pounceRun);
     return up;
   }
 
-  static double _stepLift(Enemy e) => switch (e.def.motion) {
+  static double stepLift(Enemy e) => switch (e.def.motion) {
         Motion.bound => 15 * exact.sin(math.pi * ((e.step / 0.62 + e.seed) % 1)),
         Motion.trot => 3.5 * exact.sin(math.pi * ((e.step / 0.42 + e.seed) % 1)),
         Motion.run => 6 * exact.sin(math.pi * ((e.step / 0.36 + e.seed) % 1)),
@@ -589,6 +600,9 @@ class Sim {
       return;
     }
     scroll += walkSpeed * dt;
+    final stands = stage != null && foes.any((e) => e.def.isBoss && e.x < stageW);
+    pace += ((stands ? 0 : 1) - pace) * math.min(1, 3 * dt);
+    ground += walkSpeed * groundPace * pace * dt;
     _reload(dt);
     _spawn(dt);
     _moveShots(dt);
@@ -874,7 +888,7 @@ class Sim {
       e.step += dt * (e.net > 0 ? 0.15 : (e.slow > 0 ? 0.3 : 1));
       if (e.def.motion == Motion.hop && (stepBefore / hopEvery + e.seed).floor() != (e.step / hopEvery + e.seed).floor()) events.add(SimEvent(Ev.land, x: e.x, id: e.def.id, foe: e));
       if (e.def.motion == Motion.stomp && (stepBefore / stompEvery(e)).floor() != (e.step / stompEvery(e)).floor()) {
-        events.add(SimEvent(Ev.stomp, x: e.x, y: groundAt(e.x), value: e.def.isBoss ? 1 : 0.45));
+        events.add(SimEvent(Ev.stomp, x: e.x, y: groundAt(e.x), value: e.def.isBoss ? 1 : 0.45, id: 'step'));
       }
       e.x -= v * dt;
       if (e.shove > 0) {
@@ -1450,7 +1464,7 @@ class Sim {
 
   void _moveChests(double dt) {
     for (final c in chests) {
-      c.x += walkSpeed * dt;
+      c.x -= walkSpeed * groundPace * pace * dt;
       c.t -= dt;
       if (c.t <= 0) _open(c);
     }
@@ -1466,7 +1480,7 @@ class Sim {
   // ---- saving ----
 
   Map<String, dynamic> toJson() => {
-        'v': 1, 'era': era.id, 'rng': rng.state, 'seed': seed, 'cards': cardRng.state, 'hits': hitRng.state, 'time': time, 'scroll': scroll, 'aim': aim, 'reload': reload,
+        'v': 1, 'era': era.id, 'rng': rng.state, 'seed': seed, 'cards': cardRng.state, 'hits': hitRng.state, 'time': time, 'scroll': scroll, 'ground': ground, 'aim': aim, 'reload': reload,
         'spawn': spawnIn, 'gold': gold, 'xp': xp, 'need': xpNeed, 'level': level, 'kills': kills, 'heads': headshots, 'headKills': headKills,
         'streak': streak, 'bestStreak': bestStreak, 'bossOut': bossOut, 'passedBest': passedBest, 'marks': marks, 'winds': secondWinds, 'uid': _uid,
         'choosing': phase == Phase.choosing,
@@ -1492,6 +1506,7 @@ class Sim {
     s
       ..time = _d(j['time'])
       ..scroll = _d(j['scroll'])
+      ..ground = j['ground'] == null ? _d(j['scroll']) * groundPace : _d(j['ground'])
       ..aim = _d(j['aim'])
       ..reload = _d(j['reload'])
       ..spawnIn = _d(j['spawn'])
