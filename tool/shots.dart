@@ -10,6 +10,7 @@ import 'package:rimal2/app/share.dart';
 import 'package:rimal2/core/balance.dart';
 import 'package:rimal2/core/bot.dart';
 import 'package:rimal2/core/duel.dart';
+import 'package:rimal2/core/faces.dart';
 import 'package:rimal2/core/gear.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/ladder.dart';
@@ -337,13 +338,18 @@ void main() {
         await look('shop_heroes');
         await tap(s.outfits);
         await look('shop_outfits');
-        await show(SheetKind.upgrades);
+        await tap(s.faces);
+        await look('shop_faces');
         await show(SheetKind.bag);
         await tap(s.heroesTab);
         await look('bag_heroes');
         await tap(s.weaponsTab);
-        await t.tap(find.bySemanticsLabel(s.weaponName(8)).last);
-        await look('bag_weapons');
+        // the one in his hand, a weaker one of his, some that gold buys, one that is too dear, and one behind a boss
+        await look('arm_mine');
+        for (final (what, i) in const [('weaker', 1), ('buy', 7), ('three', 6), ('two', 10), ('dear', 9), ('locked', 8), ('best', 12)]) {
+          await t.tap(find.bySemanticsLabel(s.weaponName(i)).last);
+          await look('arm_$what');
+        }
         await tap(s.enemiesHere);
         await look('bag_foes');
         await show(SheetKind.settings);
@@ -372,9 +378,9 @@ void main() {
           ..land = ''
           ..landDay = 0;
         fake.group('ABCD23', 'ربع الجمعة', [
-          FakeLists.friend('a', 'عبود', hero: 2, frame: 2, today: 1510, week: 5230, metres: 1240, medals: [2, 1, 0], road: 2310, stars: 101, wins: 7),
+          FakeLists.friend('a', 'عبود', hero: 2, frame: 2, face: 4, today: 1510, week: 5230, metres: 1240, medals: [2, 1, 0], road: 2310, stars: 101, wins: 7),
           FakeLists.friend('b', 'سعود', hero: 3, outfit: 1, week: 3100, metres: 830, stars: 77),
-          FakeLists.friend('c', 'بو يوسف', hero: 4, frame: 3, week: 2790, metres: 610, stars: 41),
+          FakeLists.friend('c', 'بو يوسف', hero: 4, frame: 3, face: 13, week: 2790, metres: 610, stars: 41),
           FakeLists.friend('d', '', hero: 0, outfit: 2, today: 300, week: 900, metres: 200, stars: 12),
         ]);
         fake.match = {'a': 'bh', 'b': 'sa', 'x': 412, 'y': 388, 'days': 3, 'best': [_people().where((p) => p['land'] == 'bh').take(3).toList(), _people().where((p) => p['land'] == 'sa').take(3).toList()]};
@@ -399,6 +405,16 @@ void main() {
         await show(SheetKind.profile);
         await tap(s.frames);
         await look('profile_frames');
+        home.back();
+        await p.run(0.4);
+        await tap(s.faces);
+        await look('profile_faces');
+        for (final (what, n) in const [('wear', 11), ('buy', 4), ('locked', 16)]) {
+          await t.tap(find.bySemanticsLabel(s.faceName(faceOf(n)!)).last);
+          await look('profile_faces_$what');
+        }
+        home.back();
+        await look('profile_face');
         while (home.back()) {}
         await look('home_land');
         await p.close();
@@ -706,8 +722,6 @@ void main() {
         while (t.state<HomeScreenState>(find.byType(HomeScreen)).back()) {}
         await p.run(0.4);
         // buying weapon level 10 shows the new bow
-        await t.tap(find.text(p.app.s.upgrades).last);
-        await p.run(0.5);
         await t.tap(find.byWidgetPredicate((w) => w is Chunky && w.colors == Look.green).first);
         await p.run(1.2);
         await p.shot('reveal_$lang');
@@ -1208,6 +1222,43 @@ void main() {
     }
   }
 
+  // Home with the three quick upgrades: a new player who cannot pay yet, and one with large numbers, everything at the
+  // top and a run he left halfway
+  if (_set == 'quick') {
+    for (final (name, size, safe) in const [
+      ('tiny', Size(568, 320), EdgeInsets.zero), ('small', Size(667, 375), EdgeInsets.zero), ('notch', Size(932, 430), EdgeInsets.fromLTRB(59, 0, 59, 21)), //
+      ('wide', Size(1000, 400), EdgeInsets.zero), ('tablet', Size(1024, 768), EdgeInsets.zero), ('up', Size(390, 844), EdgeInsets.fromLTRB(0, 47, 0, 34)),
+    ]) {
+      for (final lang in ['ar', 'en']) {
+        testWidgets('quick $name $lang', (t) async {
+          for (final far in [false, true]) {
+            final p = await Player.open(t, size: size, safe: safe, setup: (p) {
+              p.lang = lang;
+              if (!far) return;
+              p
+                ..reach(37, step: 3)
+                ..gold = 1234567
+                ..name = lang == 'ar' ? 'عبدالرحمن ١٢' : 'Abdulrahman1'
+                ..land = 'bh'
+                ..levels[Upgrade.weapon] = 22
+                ..levels[Upgrade.rate] = maxRateLevel
+                ..levels[Upgrade.income] = 14
+                ..grant(arm: 9, face: 15);
+            });
+            if (far) {
+              p.app
+                ..saved = Sim.level(allLevels[37], loadout: p.app.profile.loadout(3), seed: 3)
+                ..changed();
+              await p.run(0.3);
+            }
+            await p.shot('quick_${name}_${far ? 'far' : 'new'}_$lang');
+            await p.close();
+          }
+        });
+      }
+    }
+  }
+
   // what calls him back: the flag at his best, the headshots in a row, the
   // sign on today's challenge and the star prize on the result
   if (_set == 'back') {
@@ -1491,5 +1542,5 @@ List<Map<String, dynamic>> _people() => [
         ('سالم', 'om', 171), ('Yousif', 'bh', 168), ('عبود', 'bh', 160), ('ماجد', 'sa', 158), ('مشعل', 'kw', 151), ('راشد', 'ae', 149), ('خالد', 'bh', 142), ('تميم', 'qa', 140), //
         ('عمر', 'eg', 133), ('ليث', 'jo', 131), ('بدر', 'kw', 126), ('جاسم', 'bh', 118), ('حمزة', 'eg', 110), ('زيد', 'ae', 104), ('أنس', 'jo', 99), ('ناصر', 'qa', 95), ('علي', 'eg', 90), ('كرم', 'jo', 71),
       ].indexed)
-        FakeLists.citizen('w$i', name, land, stars, hero: i % 7, outfit: i % 3, frame: const [0, 1, 0, 2, 3][i % 5], road: stars * 11, wins: i, medals: [i % 3, 1, 0]),
+        FakeLists.citizen('w$i', name, land, stars, hero: i % 7, outfit: i % 3, frame: const [0, 1, 0, 2, 3][i % 5], face: const [4, 0, 10, 0, 16, 7, 0][i % 7], road: stars * 11, wins: i, medals: [i % 3, 1, 0]),
     ];
