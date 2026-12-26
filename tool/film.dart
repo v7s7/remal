@@ -1,0 +1,90 @@
+// Films the real run, 30 pictures a second, to judge movement:
+//   flutter test tool/film.dart --dart-define=ERA=0 [--dart-define=SEC=8] [--dart-define=SET=cast|boss|play|lose] [--dart-define=CLOSE=true]
+// cast: everybody of a world walks in and is beaten, one after the other. boss:
+// the boss walks and falls. play: a computer player walks the road. lose: he is
+// beaten himself.
+// The film goes to renders/film (needs ffmpeg).
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rimal2/core/balance.dart';
+import 'package:rimal2/core/levels.dart';
+import 'package:rimal2/core/sim.dart';
+
+import '../test/support/harness.dart';
+
+const _set = String.fromEnvironment('SET', defaultValue: 'cast'), _era = int.fromEnvironment('ERA'), _sec = int.fromEnvironment('SEC'), _hero = int.fromEnvironment('HERO', defaultValue: -1);
+const _close = bool.fromEnvironment('CLOSE');
+
+void main() {
+  testWidgets('film $_set $_era', (t) async {
+    final p = await Player.open(t, ratio: _close ? 2 : 1, bot: _set == 'play' || _set == 'lose' ? 0.8 : null, setup: (p) {
+      p.wins.fillRange(0, eras.length, 1);
+      p.era = _era;
+      p.grant(arm: [1, 4, 6, 8, 10, 11, 12][_era], hero: _hero < 0 ? [0, 2, 4, 5, 6, 5, 0][_era] : _hero);
+      p.levels[Upgrade.weapon] = 13 + 4 * _era;
+      p.levels[Upgrade.rate] = 12;
+      p.reach(_era * levelsPerWorld + 9, step: 4);
+    });
+    p.app.newRun(seed: 21);
+    await p.run(0.2);
+    final sim = p.app.sim!;
+    while (sim.phase == Phase.choosing) {
+      sim.choose(sim.offer.first);
+    }
+    await p.run(4, until: () => sim.phase == Phase.running);
+    Directory('renders/film').createSync(recursive: true);
+    const name = '${_set}_$_era';
+    final raw = File('renders/film/$name.raw').openSync(mode: FileMode.write), box = Player.key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final e = eras[_era], cast = _set == 'boss' ? [e.boss] : {e.weak, e.medium, e.tank, e.flyer, e.jumper, e.shielded}.nonNulls.toList();
+    if (_set == 'play') await p.run(14);
+    var w = 0, h = 0, uid = 900, next = 0.0, i = 0;
+    final marked = <(Enemy, double, bool)>[];
+    final seconds = _sec > 0 ? _sec : (_set == 'boss' ? 9 : (_set == 'cast' ? cast.length * 1.6 + 2.5 : 8));
+    for (var f = 0; f < seconds * 30; f++) {
+      final now = f / 30;
+      if (_set == 'lose' && f == 12) {
+        sim.secondWinds = 0;
+        sim.foes.add(Enemy(enemies[e.weak]!, heroX + 90, 0, 900, 900, uid++, 0.2));
+      }
+      if (_set != 'play' && _set != 'lose') {
+        sim
+          ..spawnIn = 999
+          ..xp = -999
+          ..helpIn = 99
+          ..aim = 1.1;
+        if (now >= next && i < cast.length) {
+          final d = enemies[cast[i]]!, foe = Enemy(d, _set == 'boss' ? 760 : 660, d.flies ? 170 : 0, 900, 900, uid++, 0.2);
+          sim.foes.add(foe);
+          marked.add((foe, now + (_set == 'boss' ? 4.5 : 2.4), i.isOdd));
+          i++;
+          next = now + 1.6;
+        }
+        for (final (foe, at, head) in marked) {
+          if (now < at || foe.dead) continue;
+          foe.hp = 0.1;
+          final (hx, hy) = sim.headOf(foe);
+          sim.shots.add(Shot(head ? hx - 40 : foe.x - foe.def.w * 0.3 - 30, head ? hy : sim.enemyBase(foe) + foe.def.h * 0.45, 1400, 0, 50));
+        }
+      }
+      await p.run(1 / 30);
+      await t.runAsync(() async {
+        final img = await box.toImage(pixelRatio: _close ? 2 : 1), data = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        w = img.width;
+        h = img.height;
+        raw.writeFromSync(data.buffer.asUint8List());
+        img.dispose();
+      });
+    }
+    raw.closeSync();
+    await t.runAsync(() async {
+      final r = await Process.run('/opt/homebrew/bin/ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '${w}x$h', '-r', '30', '-i', 'renders/film/$name.raw', '-pix_fmt', 'yuv420p', '-crf', '20', 'renders/film/$name.mp4']);
+      // ignore: avoid_print
+      print('${r.exitCode} ${r.stderr} renders/film/$name.mp4 ${w}x$h');
+    });
+    File('renders/film/$name.raw').deleteSync();
+    await p.close();
+  });
+}

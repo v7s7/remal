@@ -31,7 +31,8 @@ class Place {
 /// tests can check them without a picture. He stands on the point (0, 0), up
 /// is less than 0, and the hero is on his left.
 class GolemPose {
-  GolemPose(this.def, double step, double seed, {double lift = 0, double threw = 9, double rage = 9, double bend = 1}) {
+  /// [go]: how fast he walks over the ground, 1 is 10 units a second.
+  GolemPose(this.def, double step, double seed, {double go = 1, double lift = 0, double threw = 9, double rage = 9, double bend = 1}) {
     final w = def.w, h = def.h;
     double px(double u) => (u - 0.5) * w;
     double py(double v) => (v - 1) * h;
@@ -40,8 +41,8 @@ class GolemPose {
     final p = step / stride + seed / 2;
     final hit = _hit((2 * p - (2 * p).floorToDouble()) * stride / 2) * bend;
     final sway = math.cos(2 * math.pi * (p + _swing / 2)) * bend;
-    final (turnL, upL) = _leg(p, _reachL);
-    final (turnR, upR) = _leg(p + 0.5, _reachR);
+    final (turnL, upL) = _leg(p, _reachL * go);
+    final (turnR, upR) = _leg(p + 0.5, _reachR * go);
     legL = _stand(turnL * bend, upL * bend, px(_hipL.$1), py(_hipL.$2), px(0.14), px(0.415), py(0.977));
     legR = _stand(turnR * bend, upR * bend, px(_hipR.$1), py(_hipR.$2), px(0.66), px(0.895), py(0.98));
 
@@ -153,6 +154,10 @@ class _Part {
   _Part(this.image, Rect box, EnemyDef def, Image whole) {
     double x(double px) => (px / whole.width - 0.5) * def.w;
     double y(double py) => (py / whole.height - 1) * def.h;
+    left = x(box.left);
+    right = x(box.right);
+    top = y(box.top);
+    bottom = y(box.bottom);
     mesh = Vertices.raw(
       VertexMode.triangles,
       Float32List.fromList([x(box.left), y(box.top), x(box.right), y(box.top), x(box.left), y(box.bottom), x(box.right), y(box.bottom)]),
@@ -163,6 +168,9 @@ class _Part {
   }
 
   final Image image;
+
+  /// Where it is in the painting, in units of the game.
+  late final double left, top, right, bottom;
   late final Vertices mesh;
   final Paint paint = Paint(), light = Paint()..blendMode = BlendMode.plus;
 }
@@ -246,7 +254,10 @@ class Golem extends Creature {
 
   /// 0-1 while he lifts the boulder, the seconds since he threw it, and the
   /// seconds since he got angry.
-  double lift = 0, threw = 9, rage = 9;
+  double lift = 0, threw = 9, rage = 9, go = 1;
+
+  /// Seconds since he was beaten: then he goes to pieces.
+  double? fallen;
 
   static Rect _headBox(double iw, double ih) => Rect.fromCenter(center: Offset(0.4175 * iw, 0.1655 * ih), width: 0.214 * iw, height: 0.198 * ih);
 
@@ -279,12 +290,15 @@ class Golem extends Creature {
   static const _sand = [(4, 0.04, 0.685, 12.0, 2.6), (4, 0.117, 0.706, 18.0, 3.4), (4, 0.225, 0.558, 13.0, 3.0), (4, 0.303, 0.436, 14.0, 2.2), (2, 0.437, 0.704, 13.0, 2.6), (3, 0.722, 0.404, 16.0, 3.0), (3, 0.884, 0.712, 22.0, 3.6)];
 
   @override
-  void draw(Canvas c, double step, double seed, {double flash = 0, double bend = 1, double alpha = 1, ColorFilter? tint}) {
-    final pose = GolemPose(def, step, seed, lift: lift, threw: threw, rage: rage, bend: bend);
+  void draw(Canvas c, double step, double seed,
+      {double flash = 0, double bend = 1, double alpha = 1, ColorFilter? tint, bool posed = false, (double, double) Function(double x, double y)? more, int? only}) {
+    final pose = GolemPose(def, step, seed, go: go, lift: lift, threw: threw, rage: rage, bend: bend);
     final places = [pose.body, pose.legR, pose.legL, pose.armR, pose.armL, pose.body, pose.head];
     for (var i = 0; i < _parts.length; i++) {
       final part = _parts[i];
       c.save();
+      final since = fallen;
+      if (since != null) _tumble(c, i, part, places[i], since);
       c.transform(places[i].matrix);
       c.drawVertices(part.mesh, BlendMode.srcOver, part.paint..colorFilter = tint);
       if (flash > 0) {
@@ -296,6 +310,12 @@ class Golem extends Creature {
             ..colorFilter = const ColorFilter.mode(Color(0x59FFE3B0), BlendMode.srcATop),
         );
       }
+      // where his head was the stone is broken, not black
+      if (since != null && i == 5) {
+        final at = _headBox(def.w, def.h).shift(Offset(-def.w / 2, -def.h));
+        c.drawOval(at.deflate(0.5), Paint()..color = const Color(0xFF9A6A3C));
+        c.drawOval(at.deflate(4).translate(1, 2), Paint()..color = const Color(0xFF7C5230));
+      }
       c.restore();
       // the boulder comes up behind him, in front of the arch
       final b = pose.boulder;
@@ -304,6 +324,34 @@ class Golem extends Creature {
       }
     }
     if (bend > 0) _pour(c, places, step, bend, pose.raised);
+  }
+
+  /// How every part of him comes to rest: when it lets go, how far it turns and
+  /// rolls (the arch, the legs, the arms, the body, the head).
+  static const _pieces = [(0.34, 0.16, 10.0), (0.52, 0.34, 16.0), (0.44, -0.30, -14.0), (0.12, 0.9, 30.0), (0.0, -1.2, -34.0), (0.50, -0.10, -4.0), (0.22, -2.1, -58.0)];
+
+  /// He is only sand and stone, held together: when he is beaten his arms drop,
+  /// his head rolls down, and the rest falls in a heap.
+  void _tumble(Canvas c, int i, _Part part, Place place, double since) {
+    final (start, far, slide) = _pieces[i];
+    final t = math.max(0.0, since - start);
+    // he sways once before he lets go
+    final sway = 0.035 * math.sin(math.min(since, 0.5) * 11) * (1 - smooth((since - 0.3) / 0.3));
+    c.rotate(sway);
+    if (t <= 0) return;
+    // his body is cut out of the whole painting: only its middle is seen
+    final whole = i == 5;
+    final (x0, y0) = place.at(whole ? -0.21 * def.w : part.left, whole ? -0.88 * def.h : part.top);
+    final (x1, y1) = place.at(whole ? 0.25 * def.w : part.right, whole ? -0.34 * def.h : part.bottom);
+    final mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    final hw = (x1 - x0).abs() / 2 * 0.86, hh = (y1 - y0).abs() / 2 * 0.86;
+    double low(double a) => math.sin(a).abs() * hw + math.cos(a).abs() * hh;
+    // the way down to the sand, and one small bounce
+    final deep = math.max(0.0, -low(far) - my), down = math.sqrt(2 * deep / 900), k = down < 0.01 ? 1.0 : math.min(1.0, t / down), after = t - down;
+    final bounce = after > 0 && deep > 12 ? 7 * math.max(0, math.sin(math.pi * after / 0.2)) * (after < 0.2 ? 1 : 0) : 0.0, turn = far * (0.75 * k * k + 0.25 * smooth(after / 0.3));
+    c.translate(mx + slide * (0.6 * k + 0.4 * smooth(after / 0.35)), math.min(my + deep * k * k, -low(turn) + 4) - bounce);
+    c.rotate(turn);
+    c.translate(-mx, -my);
   }
 
   /// Threads of sand that get thinner on the way down.

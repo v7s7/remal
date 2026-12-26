@@ -17,6 +17,11 @@ const double spawnX = 960;
 /// The hero's sash (the point his upper body turns around) above the ground.
 const double waistY = 55;
 const double walkSpeed = 30;
+
+/// He takes his time: under his feet the ground goes by at this part of
+/// [walkSpeed]. It must stay slower than the slowest enemy, or they would seem to
+/// walk backwards.
+const double groundPace = 0.4;
 const double enemySpeedScale = 1.6;
 const double aimMin = -30 * math.pi / 180, aimMax = 40 * math.pi / 180;
 

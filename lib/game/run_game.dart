@@ -16,9 +16,11 @@ import '../core/sim.dart';
 import 'art.dart';
 import 'creature.dart';
 import 'effects.dart';
+import 'fall.dart';
 import 'golem.dart';
 import 'hero.dart';
 import 'machines.dart';
+import 'rig.dart';
 import 'scenery.dart';
 import 'shapes.dart';
 import 'spring.dart';
@@ -33,16 +35,25 @@ class Banner {
   final String text, under;
 }
 
+/// Somebody who was beaten: he falls, lies there for a moment, and the sand
+/// covers him.
 class _Body {
-  _Body(this.def, this.x, this.up, this.step, this.seed, this.arrows, [this.lift = 0]);
+  _Body(this.fall, this.x, this.arrows, [this.lift = 0]) : up = fall.high;
 
-  final EnemyDef def;
+  final Fall fall;
+  EnemyDef get def => fall.def;
 
-  /// [lift]: how far the giant had his boulder up when he fell.
-  final double step, seed, lift;
+  /// How far the giant had his boulder up when he fell.
+  final double lift;
   final List<(double, double, double)> arrows;
   double x, up, t = 0;
-  bool thud = false;
+
+  /// How many of his knocks on the ground were already heard.
+  int knocks = 0;
+
+  /// Seconds he lies there before the sand covers him, and how long that takes.
+  double get lies => fall.time + (def.isBoss ? 6 : 1.7);
+  static const sinks = 0.9;
 
   /// The last hit still carries him on for a moment.
   double push = 0;
@@ -67,6 +78,9 @@ class _Feel {
   double bar = 1;
   int foot = 0;
 
+  /// His legs, when he has some.
+  Walk? walk;
+
   /// Where he was a moment ago, and how far from his real place he is drawn. A
   /// Second Wind throws everybody back at once; the picture follows quickly.
   double? x;
@@ -74,7 +88,7 @@ class _Feel {
 
   /// The sand giant: how far his boulder is up, and the seconds since he threw
   /// one and since he got angry.
-  double lift = 0, threw = 9, rage = 9;
+  double lift = 0, threw = 9, rage = 9, go = 1;
 
   /// How far the lion's mane is shut in the picture, 0-1.
   double mane = 0;
@@ -109,11 +123,12 @@ const _ink = Color(0xFF3A1D0E);
 class RunGame extends Game {
   RunGame({required this.app, required this.art, required this.sim, required this.onEnd})
       : scenery = Scenery(art, sim.era.id, from: _began(sim)),
+        _slid = sim.slid,
         fx = Effects(art, sim.groundAt),
         hero = HeroPainter(art, hero: sim.loadout.hero, outfit: sim.loadout.outfit, arm: sim.loadout.arm, small: true),
         _bot = app.newBot() {
     _turned = hero.turn(_arms, sim.aim);
-    _phase = sim.scroll / (2 * HeroPainter.stride);
+    _phase = sim.slid / (2 * HeroPainter.stride);
     _nextWorld();
   }
 
@@ -193,11 +208,14 @@ class RunGame extends Game {
   /// Double steps he has taken, and 0-1 how much he walks.
   double _phase = 0, _walk = 0;
 
+  /// How far the ground had gone one step ago, and since then.
+  double _slid, _moved = 0;
+
   /// Less shaking and zooming, for people who switched off animations.
   bool calm = false;
   final Map<int, _Feel> _feel = {};
 
-  double _t = 0, _turned = 0, _saveIn = 3, _endT = 0, _lastScroll = 0, _pour = 0, _spill = 0;
+  double _t = 0, _turned = 0, _saveIn = 3, _endT = 0, _pour = 0, _spill = 0;
   int _hash = 0;
 
   /// A boulder makes him let go of the string. His arms go back in a moment, not
@@ -279,15 +297,18 @@ class RunGame extends Game {
         if (lesson) _turn(0.02);
       }
       _checkLesson();
+      // how far the ground goes in this picture
+      var gone = 0.0;
       if (!lesson) {
         _slow = math.max(0, _slow - dt);
         var left = dt * (!calm && (_slow > 0 || (ended && _endT < 1.3)) ? 0.4 : 1);
         if (sim.duel && !ended) left = _duelSteps(left);
         while (left > 1e-6) {
-          final step = math.min(left, 1 / 60);
-          if (!sim.duel) {
-            sim.step(step);
-          }
+          final step = sim.duel ? left : math.min(left, 1 / 60);
+          if (!sim.duel) sim.step(step);
+          _moved = sim.slid - _slid;
+          _slid = sim.slid;
+          gone += _moved;
           _hear();
           _moveBodies(step);
           _moveFlights(step);
@@ -312,13 +333,11 @@ class RunGame extends Game {
         _fade += dt / (light ? 0.7 : 1.6);
         if (_fade >= 1) _left = null;
       }
-      final scrolled = sim.scroll - _lastScroll;
-      _lastScroll = sim.scroll;
       for (final s in _stuck) {
-        s.x += scrolled;
+        s.x += gone;
       }
-      _stuck.removeWhere((s) => s.x > stageW + 40);
-      if (fx.update(dt, scrolled) > 0) coinPulse = 1;
+      _stuck.removeWhere((s) => s.x > stageW + 40 || s.x < -_ox - 40);
+      if (fx.update(dt, gone) > 0) coinPulse = 1;
     }
     _tremble = math.max(0, _tremble - dt * 1.7);
     _camera.move(dt);
@@ -329,9 +348,9 @@ class RunGame extends Game {
     if (sim.streak > _streakSeen) streakPulse = 1;
     _streakSeen = sim.streak;
     streakPulse = math.max(0, streakPulse - dt * 5);
-    final walking = sim.phase == Phase.running && !held && !lesson && sim.stun <= 0;
+    final walking = sim.phase == Phase.running && !held && !lesson && sim.stun <= 0 && (sim.loadout.fair || sim.pace > 0.5);
     _walk = (_walk + (walking ? dt : -dt) * 6).clamp(0.0, 1.0);
-    _phase = sim.scroll / (2 * HeroPainter.stride);
+    _phase = sim.slid / (2 * HeroPainter.stride);
     _turned += (hero.turn(_arms, sim.aim) - _turned) * (1 - math.exp(-60 * dt));
     if (_wisps > 0) {
       final before = (_wisps / 0.09).floor();
@@ -403,6 +422,7 @@ class RunGame extends Game {
     if (sim.freeze > 0) return;
     for (final e in sim.foes) {
       final f = _feel.putIfAbsent(e.uid, () => _Feel()..bar = e.hp / e.maxHp);
+      final was = f.x ?? e.x;
       f.x = e.x;
       f.away *= math.exp(-9 * dt);
       f.lean.move(dt);
@@ -410,14 +430,31 @@ class RunGame extends Game {
       f.bar += (e.hp / e.maxHp - f.bar) * (1 - math.exp(-5 * dt));
       if (e.def.id == 'golem') _moveGiant(e, f, dt);
       f.mane = (f.mane + (e.rolled ? dt : -dt) / 0.16).clamp(0, 1);
-      final every = switch (e.def.motion) { Motion.bound => 0.62, Motion.trot => 0.42, Motion.run => 0.36, _ => 0.0 };
-      if (every == 0) continue;
-      final foot = (e.step / every + e.seed).floor();
-      if (foot != f.foot && f.foot != 0 && e.x < stageW + 20) fx.step(e.x + e.def.w * 0.12, sim.groundAt(e.x), e.def.h / 90);
-      f.foot = foot;
+      final body = _creature(e.def.id), rig = body.rig;
+      if (body is Golem) body.go = f.go += (((was - e.x + _moved) / dt).clamp(0.0, 18.0) / 10 - f.go) * (1 - math.exp(-6 * dt));
+      if (rig == null) continue;
+      final walk = f.walk ??= Walk(rig, e.step, e.seed);
+      // his way over the ground: his own, and what the ground came toward him.
+      // Whoever is thrown back drags his feet
+      walk.go(was - e.x + _moved, dt, e.step, e.seed);
+      if (walk.landed.isEmpty || e.x > stageW + 20 || e.deep > 0 || e.alt > 0 || _quiet.contains(e.def.motion)) continue;
+      for (final i in walk.landed) {
+        // only the legs on this side raise dust
+        if (!rig.legs[i].near && rig.legs.length > 2) continue;
+        final x = e.x + rig.rest[i] - 0.2 * rig.most, g = sim.groundAt(x), size = e.def.h / (e.def.motion == Motion.stomp ? 60 : 90);
+        fx.step(x, g, e.def.motion == Motion.walk ? 0.7 * size : size);
+        if (e.def.motion != Motion.stomp) continue;
+        _shake(e.def.isBoss ? 2.2 : 0.5);
+        if (!e.def.isBoss) continue;
+        fx.dust(x, g, 0.6);
+        app.sfx.play('land', volume: 0.34);
+      }
     }
     if (_feel.length > sim.foes.length + 12) _feel.removeWhere((uid, _) => !sim.foes.any((e) => e.uid == uid));
   }
+
+  /// These make no dust with every step: they jump, or are too light.
+  static const _quiet = {Motion.hop, Motion.skitter};
 
   /// The sand giant: every foot that comes down is heard and felt, and his
   /// arms never jump when a throw is called off.
@@ -513,6 +550,8 @@ class RunGame extends Game {
           app.buzz(e.head ? 2 : 1);
           _mission(MissionKind.kills, 1);
         case Ev.stomp:
+          // his steps are heard when a foot comes down in the picture
+          if (e.id == 'step') break;
           fx.dust(e.x, e.y, e.value * 0.8);
           _shake(e.value > 0.9 ? 2.6 : 0.5);
           if (e.value > 0.9) app.buzz(1);
@@ -664,7 +703,7 @@ class RunGame extends Game {
           _shake(big ? 8 : 2.5);
         case Ev.call:
           // an animal does not talk
-          if (_human(enemies[e.id]!)) {
+          if (enemies[e.id]!.motion == Motion.stomp) {
             fx.word(app.s.callMen, e.x, sim.groundAt(e.x) + enemies[e.id]!.h + 14, size: 22, color: const Color(0xFFFFF4DC));
           } else {
             fx.dust(e.x, sim.groundAt(e.x), 1.2);
@@ -738,7 +777,7 @@ class RunGame extends Game {
   }
 
   /// The old world fades into the new one, as soon as its pictures are there.
-  static double _began(Sim sim) => sim.scroll - sim.time * walkSpeed;
+  static double _began(Sim sim) => sim.slid - sim.time * (sim.loadout.fair ? walkSpeed : -walkSpeed * groundPace);
 
   void _enter(int era) {
     final pics = Art.world(era);
@@ -802,7 +841,8 @@ class RunGame extends Game {
 
   void _fall(SimEvent e) {
     final f = e.foe!;
-    _bodies.add(_Body(f.def, f.x, e.y - sim.groundAt(e.x), f.step, f.seed, _inFoe.remove(f.uid) ?? const [], _feel[f.uid]?.lift ?? 0)..push = f.def.isBoss ? 0 : (e.head ? 150 : 90));
+    final high = f.def.flies || f.alt > 0 ? math.max(0.0, e.y - sim.groundAt(e.x)) : 0.0;
+    _bodies.add(_Body(Fall(f.def, head: e.head, seed: f.seed, step: f.step, high: high), f.x, _inFoe.remove(f.uid) ?? const [], _feel[f.uid]?.lift ?? 0)..push = f.def.isBoss ? 0 : (e.head ? 130 : 70));
     _feel.remove(f.uid);
     if (f.def.machine) {
       fx.crumbs(f.x, e.y + f.def.h * 0.5);
@@ -810,11 +850,8 @@ class RunGame extends Game {
     } else if (f.def.flies) {
       fx.feathers(f.x, e.y + f.def.h * 0.5, 9);
     }
-    // a stone man goes to pieces, and the pieces walk on
-    if (f.def.leaves.contains('basalt') || f.def.leaves.contains('basalt_s')) {
-      fx.stones(f.x, e.y + f.def.h * 0.5, f.def.scale > 1 ? 22 : 12);
-      _bodies.removeLast();
-    }
+    // a stone man goes to pieces, and some of the pieces walk on
+    if (_bodies.last.fall.kind == FallKind.pieces) fx.stones(f.x, e.y + f.def.h * 0.5, f.def.scale > 1 ? 18 : 9);
     if (_bodies.length > 30) _bodies.removeAt(0);
   }
 
@@ -846,34 +883,46 @@ class RunGame extends Game {
   (double, double) _middle(Enemy e) => (e.x, sim.enemyBase(e) + e.def.h * 0.6);
 
   void _moveBodies(double dt) {
-    final walking = sim.phase == Phase.running && sim.freeze <= 0;
+    if (sim.freeze > 0 && sim.phase == Phase.running) return;
     for (final b in _bodies) {
       b.t += dt;
-      if (walking) b.x += walkSpeed * dt;
-      b.x += b.push * dt;
+      b.x += _moved + b.push * dt;
       b.push *= math.exp(-6 * dt);
-      final fallTime = b.def.isBoss ? 0.9 : 0.42;
-      final high = b.up > 0;
-      if (high) {
+      if (b.up > 0) {
         b.up = math.max(0, b.up - (60 + b.t * 520) * dt);
-        if (b.def.flies && b.up == 0) fx.dust(b.x, sim.groundAt(b.x), 0.4);
-      }
-      if (!(b.def.flies && high) && !b.thud && b.t >= fallTime * 0.85) {
-        b.thud = true;
-        final x = b.x + (_human(b.def) ? b.def.h * 0.4 : 0);
-        fx.dust(x, sim.groundAt(x), b.def.isBoss ? 2.2 : 0.7);
-        if (b.def.isBoss) {
-          if (b.def.id == 'golem' || b.def.id == 'volcano') fx.crumble(x, sim.groundAt(x));
-          fx.dust(x + 50, sim.groundAt(x), 1.8);
-          _shake(10);
-          app.buzz(3);
+        if (b.up == 0) {
+          fx.dust(b.x, sim.groundAt(b.x), 0.4 + b.def.h / 200);
+          if (b.def.flies && !b.def.machine) fx.feathers(b.x, sim.groundAt(b.x) + 10, 4);
+          app.sfx.play('land', volume: 0.35);
         }
       }
+      final knocks = b.fall.knocks;
+      while (b.knocks < knocks.length && b.t >= knocks[b.knocks].$1) {
+        _knock(b, knocks[b.knocks++].$2);
+      }
     }
-    _bodies.removeWhere((b) => b.x > stageW + b.def.h + 40);
-    if (_spill <= 0 || !walking) return;
+    _bodies.removeWhere((b) => b.t > b.lies + _Body.sinks || b.x > stageW + b.def.h + 40);
+    if (_spill <= 0 || sim.phase != Phase.running) return;
     _spill -= dt;
     _pourCoins(dt);
+  }
+
+  /// A part of him meets the sand.
+  void _knock(_Body b, double power) {
+    final d = b.def, boss = d.isBoss;
+    // on his knees first, and then his whole length
+    final x = b.x + switch (b.fall.kind) { FallKind.back => 0.4 * d.h, FallKind.front when b.knocks > 1 => -0.45 * d.h, _ => 0.0 }, g = sim.groundAt(x);
+    fx.dust(x, g, power * math.min(1.4, 0.4 + d.h / 130));
+    if (!boss) {
+      if (power >= 0.6) app.sfx.play('land', volume: 0.3);
+      return;
+    }
+    _shake(power * 4);
+    app.sfx.play('knock', volume: 0.4 + 0.2 * power);
+    if (power < 1.8) return;
+    if (d.id == 'golem' || d.id == 'volcano') fx.crumble(x, g);
+    fx.dust(x + 50, g, 1.8);
+    app.buzz(3);
   }
 
   /// Coins roll out of the beaten boss.
@@ -888,6 +937,13 @@ class RunGame extends Game {
   }
 
   void _afterEnd(double dt) {
+    if (_endT == 0) {
+      // nothing hangs in the air when time stops for a boulder
+      for (final r in sim.rocks) {
+        fx.stones(r.x, r.y, 8);
+      }
+      sim.rocks.clear();
+    }
     _endT += dt;
     if (_endT > 1.9) _look(1);
     if (sim.phase == Phase.won && _endT > 0.5 && _endT < 2.2) _pourCoins(dt);
@@ -957,7 +1013,7 @@ class RunGame extends Game {
     }
     // the counter keeps its place while the camera moves
     fx.render(c, sx, sy, _zoomAt + (counter - Offset(dx, dy) - _zoomAt) / _zoom);
-    if (!light) (_left != null && _fade < 0.5 ? _left! : scenery).inFront(c, w, h, sim.scroll, alpha: _left == null ? 1 : (2 * _fade - 1).abs());
+    if (!light) (_left != null && _fade < 0.5 ? _left! : scenery).inFront(c, w, h, sim.slid, alpha: _left == null ? 1 : (2 * _fade - 1).abs());
     if (_left != null && _fade < 0.5) {
       _left!.air.near(c, w, h, baseY, _t, 1 - 2 * _fade, light: light);
     } else {
@@ -971,8 +1027,8 @@ class RunGame extends Game {
 
   void _drawWorld(Canvas c, Scenery s) {
     // the rain in the mountains hides the sun, and the mist of Dhofar half of it
-    s.behind(c, w, h, baseY, sim.scroll, _t, sun: s.air.world == 2 ? 1 - 0.75 * smooth(((s == _left ? _leftAt : sim.progress) - 0.3) / 0.25) : (s.air.world == 4 ? 0.7 : 1));
-    s.ground(c, w, h, baseY, sim.scroll, _ox);
+    s.behind(c, w, h, baseY, sim.slid, _t, sun: s.air.world == 2 ? 1 - 0.75 * smooth(((s == _left ? _leftAt : sim.progress) - 0.3) / 0.25) : (s.air.world == 4 ? 0.7 : 1));
+    s.ground(c, w, h, baseY, sim.slid, _ox);
   }
 
   void _image(Canvas c, String name, Rect to, {double alpha = 1}) {
@@ -1055,7 +1111,9 @@ class RunGame extends Game {
   }
 
   void _drawFoe(Canvas c, Enemy e) {
-    final d = e.def, ex = e.x + (_feel[e.uid]?.away ?? 0), up = sim.enemyBase(e) - sim.groundAt(e.x), base = sim.groundAt(ex) + up;
+    final d = e.def, feel = _feel[e.uid], ex = e.x + (feel?.away ?? 0), walk = feel?.walk;
+    // whoever takes his own steps also goes up and down with them
+    final up = sim.enemyBase(e) - sim.groundAt(e.x) + (walk != null && walk.free ? walk.bob - Sim.stepLift(e) : 0), base = sim.groundAt(ex) + up;
     final deep = e.deep, ground = sy(sim.groundAt(ex));
     // an image of light throws no shadow: that is how he tells them apart
     if (deep < 1 && !e.fake) _shadow(c, ex, d.w * (d.flies ? 0.5 : 0.8) * (1 - (up / 400).clamp(0, 0.6)), (d.flies ? 0.18 : 0.28) * (1 - deep));
@@ -1072,7 +1130,7 @@ class RunGame extends Game {
     // under the sand nothing of him is seen
     if (deep > 0) c.clipRect(Rect.fromLTRB(0, 0, w, ground + 3));
     c.translate(sx(ex), sy(base) + (d.flies ? 0 : 2));
-    final feel = _feel[e.uid], lean = feel?.lean.at ?? 0, body = _creature(d.id);
+    final lean = feel?.lean.at ?? 0, body = _creature(d.id);
     // the sand giant moves his own arms and legs, and holds his boulder himself
     if (body is Golem) {
       body
@@ -1080,16 +1138,24 @@ class RunGame extends Game {
         ..threw = feel?.threw ?? 9
         ..rage = feel?.rage ?? 9;
     }
-    c.rotate((body is Golem ? 0 : Creature.rock(e) + 0.05 * e.lifting) + 0.62 * lean);
-    final press = Creature.press(e);
-    c.scale(1 - 0.9 * lean + 0.6 * press, 1 + 0.55 * lean - press);
+    // when the others have won the road he turns round and runs
+    final flees = sim.phase == Phase.won && !sim.duel ? math.cos(math.pi * smooth(_endT / 0.22)) : 1.0;
+    if (flees < 1) c.scale(flees.abs() < 0.12 ? 0.12 * (flees < 0 ? -1 : 1) : flees, 1);
+    final turn = (body is Golem ? 0 : Creature.rock(e, walk) + 0.05 * e.lifting) + 0.62 * lean, press = Creature.press(e), wide = 1 - 0.9 * lean + 0.6 * press, tall = 1 + 0.55 * lean - press;
+    c.rotate(turn);
+    c.scale(wide, tall);
+    if (walk != null) _pose(e, walk, up, ex, turn, wide, tall, flees < 0 ? -1 : 1);
     final boulder = (d.id == 'chief' || d.id == 'volcano') && sim.phase == Phase.running ? _boulderOf(e) : null;
     if (boulder != null) _boulder(c, boulder.$1, boulder.$2, boulder.$3, 0);
     if (d.trick == Trick.mane) {
       final k = smooth(feel?.mane ?? 0), flash = (e.flash / hitFlash).clamp(0.0, 1.0), tint = e.sticky > 0 ? _resinTint : (e.angry ? _strongTint : null);
-      if (k < 1) body.draw(c, e.step, e.seed, flash: flash, tint: tint);
+      if (k < 1) body.draw(c, e.step, e.seed, flash: flash, tint: tint, posed: walk != null);
       // the same lion with his mane shut lies exactly over it
-      if (k > 0) _creatures.putIfAbsent('lion_shut', () => Creature(d, art['en_lion_shut'])).draw(c, e.step, e.seed, flash: k < 1 ? 0 : flash, alpha: k, tint: tint);
+      if (k > 0) {
+        final shut = _creatures.putIfAbsent('lion_shut', () => Creature(d, art['en_lion_shut']));
+        if (walk != null) _pose(e, walk, up, ex, turn, wide, tall, flees < 0 ? -1 : 1, shut.rig);
+        shut.draw(c, e.step, e.seed, flash: k < 1 ? 0 : flash, alpha: k, tint: tint, posed: walk != null);
+      }
     } else if (e.rolled) {
       // it rolls over the ground, one turn for every length of its rim
       final (bw, bh) = spriteSize['en_porcupine_ball']!;
@@ -1108,7 +1174,7 @@ class RunGame extends Game {
         c.restore();
       }
       body.draw(c, e.step, e.seed,
-          flash: (e.flash / hitFlash).clamp(0, 1), alpha: e.fake ? Machines.imageAlpha(_t, e.of + e.x * 0.01) : 1, tint: e.fake ? Machines.imageTint : (e.sticky > 0 ? _resinTint : (e.strong || e.angry ? _strongTint : null)));
+          posed: walk != null, flash: (e.flash / hitFlash).clamp(0, 1), alpha: e.fake ? Machines.imageAlpha(_t, e.of + e.x * 0.01) : 1, tint: e.fake ? Machines.imageTint : (e.sticky > 0 ? _resinTint : (e.strong || e.angry ? _strongTint : null)));
       if (d.trick == Trick.carry) _machines.rotors(c, d, _t);
       if (d.trick == Trick.mend) _machines.lamp(c, d, e.mending, _t);
       if (d.trick == Trick.refill) _machines.shield(c, d, (e.shield / e.maxShield).clamp(0, 1), feel?.shield.at ?? 0, _t);
@@ -1134,6 +1200,32 @@ class RunGame extends Game {
       _footprint(c, sx(ex), sy(base) - d.h - (d.isBoss ? 24 : 13) + 1.5 * math.sin(_t * 4 + e.seed * 6));
     }
     if (!d.isBoss && !e.fake && e.hp < e.maxHp) _bar(c, sx(ex), sy(base) - d.h - (d.id == 'ibex' ? 6 : 9), math.max(30, d.w * 0.5), e.hp / e.maxHp, _feel[e.uid]?.bar ?? 0);
+  }
+
+  /// Puts his feet where they belong: on the ground, also on a slope, or hanging
+  /// when he is in the air.
+  void _pose(Enemy e, Walk walk, double up, double ex, double turn, double wide, double tall, double way, [Rig? other]) {
+    final rig = other ?? walk.rig, d = e.def, here = sim.groundAt(ex), n = rig.legs.length;
+    var under = up;
+    if (e.deep > 0) under += e.deep * d.h * 1.02;
+    // still falling from the claws of a lantern
+    if (e.alt > 0) under -= e.alt;
+    final feet = [for (var i = 0; i < n; i++) walk.foot(i)];
+    if (d.trick == Trick.pounce && e.rush > 0 && !e.warning) {
+      // in the leap the front legs reach out and the hind legs stay behind
+      final k = math.sin(math.pi * (1 - e.rush / pounceRun).clamp(0, 1));
+      under -= pounceLeap * 4 * (e.rush / pounceRun) * (1 - e.rush / pounceRun);
+      for (var i = 0; i < n; i++) {
+        final long = rig.thigh[i] + rig.shin[i];
+        final (x, y, a) = feet[i];
+        feet[i] = (x * (1 - k) + (rig.legs[i].front ? -0.62 : 0.55) * long * k, y * (1 - k) + (rig.legs[i].front ? 0.34 : 0.12) * long * k, a * (1 - k) - 0.6 * k);
+      }
+    } else if (e.warning && d.charges && n > 1) {
+      // before the charge it scrapes the sand with one foot
+      final t = (e.rush * 2.6) % 1, long = rig.thigh[1] + rig.shin[1], back = t < 0.55 ? 1 - t / 0.55 : smooth((t - 0.55) / 0.45);
+      feet[1] = ((0.22 - 0.44 * back) * long, t < 0.55 ? 0 : 0.16 * long * math.sin(math.pi * (t - 0.55) / 0.45), 0.2);
+    }
+    rig.pose(feet, under: under, rise: (x) => sim.groundAt(ex + way * x) - here, turn: turn, wide: wide, tall: tall);
   }
 
   /// Over somebody his falcon, net or dog has marked: his shots hurt it more.
@@ -1287,47 +1379,44 @@ class RunGame extends Game {
     c.drawRRect(RRect.fromRectAndRadius(fill, const Radius.circular(1.8)), Paint()..color = Color.lerp(const Color(0xFFE5432B), const Color(0xFFF7B733), part)!);
   }
 
-  static bool _human(EnemyDef d) => d.isBoss && d.motion != Motion.trot || d.motion == Motion.run || d.motion == Motion.walk || d.motion == Motion.stomp;
-
   void _drawBody(Canvas c, _Body b) {
-    final d = b.def, time = d.isBoss ? 0.9 : 0.42, t = (b.t / time).clamp(0.0, 1.0);
-    // down, up a little once more, and still
-    final after = ((b.t - time) / 0.22).clamp(0.0, 1.0), e = t * t * (1.9 - 0.9 * t) - (d.isBoss ? 0.03 : 0.055) * math.sin(math.pi * after);
-    final g = sim.groundAt(b.x);
+    final d = b.def, g = sim.groundAt(b.x), gone = smooth((b.t - b.lies) / _Body.sinks), body = _creature(d.id), slope = (sim.groundAt(b.x + 10) - sim.groundAt(b.x - 10)) / 20;
+    final long = switch (b.fall.kind) { FallKind.back || FallKind.front => d.w * 0.7 + (d.h - d.w * 0.4) * smooth(b.t / b.fall.time), _ => d.w * 0.8 };
+    _shadow(c, b.x + switch (b.fall.kind) { FallKind.back => 0.4, FallKind.front => -0.4, _ => 0.0 } * d.h * smooth(b.t / b.fall.time), long, 0.26 * (1 - gone) * (b.up > 0 ? 1 - math.min(0.6, b.up / 400) : 1));
+    // lights up once, then slowly turns darker
+    final dim = (d.machine ? 0.42 : 0.26) * smooth((b.t - 0.3) / 0.6);
     c.save();
-    if (_human(d)) {
-      _shadow(c, b.x + d.h * 0.4 * e, d.w * 0.7 + d.h * 0.4 * e);
-      // falls on his back, away from the hero
-      c.translate(sx(b.x) + d.w * 0.2 * e, sy(g + b.up) - ((d.box.$3 - 0.5) * d.w - 2) * e - (d.isBoss ? 0 : 13 * math.sin(math.pi * t)));
-      c.rotate(e * 1.5);
-    } else {
-      _shadow(c, b.x, d.w * 0.8);
-      // rears up and falls over on its back, legs in the air. Turned on the spot,
-      // its middle is as high as its lowest corner needs
-      final a = (math.pi + (d.flies ? -0.25 : 0.05)) * e, half = math.cos(a).abs() * d.h / 2 + math.sin(a).abs() * d.w * 0.42;
-      c.translate(sx(b.x), sy(g + b.up) - half - 6 * math.sin(math.pi * t) + 5 * e);
-      c.rotate(a);
-      c.translate(0, d.h / 2);
+    if (gone > 0) {
+      // the sand takes him: he sinks behind the line of the ground
+      final path = Path()..moveTo(-20, -20);
+      for (var x = -20.0; x <= w + 40; x += 20) {
+        path.lineTo(x, sy(sim.groundAt(x - _ox)) + 3);
+      }
+      c.clipPath(path
+        ..lineTo(w + 40, -20)
+        ..close());
     }
-    // lights up once, then slowly turns darker while the limbs come to rest
-    final dim = 0.3 * smooth((b.t - 0.08) / 0.32), body = _creature(d.id);
+    c.translate(sx(b.x), sy(g) + (d.flies ? 0 : 2) + gone * d.h * 0.6);
     if (body is Golem) {
       body
         ..lift = b.lift
         ..threw = 9
         ..rage = 9;
     }
-    body.draw(
+    b.fall.paint(
       c,
-      b.step,
-      b.seed,
+      body,
+      b.t,
+      up: b.up,
+      slope: slope,
       flash: (1 - b.t / hitFlash).clamp(0, 1),
-      bend: 1 - smooth(b.t / 0.3),
       tint: dim > 0 ? ColorFilter.mode(const Color(0xFF5A3520).withValues(alpha: dim), BlendMode.srcATop) : null,
+      after: () {
+        for (final (ax, ay, a) in b.arrows) {
+          _arrow(c, ax, -ay, a, sink: 0.7);
+        }
+      },
     );
-    for (final (ax, ay, a) in b.arrows) {
-      _arrow(c, ax, -ay, a, sink: 0.7);
-    }
     c.restore();
   }
 
@@ -1535,28 +1624,30 @@ class RunGame extends Game {
   }
 
   void _drawLoss(Canvas c, double x, double y) {
-    final t = _endT * 0.8;
+    // he is thrown back on his heels, falls backwards, and lies on his back: one
+    // movement through three paintings, which change while he moves fastest
+    const hitFor = 0.26, fallFor = 0.44;
+    final t = _endT * 0.8, id = heroes[sim.loadout.hero].id;
+    final (_, fallH) = spriteSize['h_${id}_fall']!;
     final String pose;
-    String? before;
-    var dx = 0.0, up = 0.0, turn = 0.0, mix = 1.0;
-    if (t < 0.32) {
+    var dx = 0.0, high = 0.0, turn = 0.0;
+    if (t < hitFor) {
       pose = 'hit';
-      dx = -26 * smooth(t / 0.32);
-      turn = -0.10 * smooth(t / 0.32);
-    } else if (t < 0.85) {
+      final k = smooth(t / hitFor);
+      dx = -24 * k;
+      turn = -0.16 * k;
+    } else if (t < hitFor + fallFor) {
       pose = 'fall';
-      before = 'hit';
-      mix = (t - 0.32) / 0.12;
-      final k = (t - 0.32) / 0.53;
-      dx = -26 - 34 * k;
-      up = 20 * math.sin(math.pi * k) + 8 * (1 - k);
-      turn = 0.14 * (1 - k) - 0.16 * k;
+      final k = (t - hitFor) / fallFor;
+      dx = -24 - 40 * k;
+      // from almost upright to flat, his middle on one curve down to the sand
+      turn = 0.42 - 0.98 * k * (1.4 - 0.4 * k);
+      high = fallH * (0.56 + (0.24 - 0.56) * k * k + 0.13 * math.sin(math.pi * k));
     } else {
       pose = 'down';
-      before = 'fall';
-      mix = (t - 0.85) / 0.07;
-      dx = -62;
-      up = 5 * math.sin(math.pi * math.min(1, (t - 0.85) / 0.18));
+      final after = t - hitFor - fallFor;
+      dx = -64 - 6 * smooth(after / 0.3);
+      high = 5 * math.max(0, math.sin(math.pi * math.min(1, after / 0.16)));
       if (!_down) {
         _down = true;
         fx.dust(heroX + dx, sim.groundAt(heroX), 1);
@@ -1570,18 +1661,19 @@ class RunGame extends Game {
     c.rotate(lie * k + 2 * math.pi * k);
     hero.loose(c);
     c.restore();
-    final id = heroes[sim.loadout.hero].id;
-    _shadow(c, heroX + dx, spriteSize['h_${id}_$pose']!.$1 * 0.8);
-    void figure(String pose, double alpha) {
-      final (hw, hh) = spriteSize['h_${id}_$pose']!;
-      _image(c, hero.pic(pose), Rect.fromLTWH(-hw / 2, -hh - up + (pose == 'down' ? 4 : 0), hw, hh), alpha: alpha);
-    }
-
+    final (hw, hh) = spriteSize['h_${id}_$pose']!;
+    final ground = sy(sim.groundAt(heroX + dx)) + 2;
+    _shadow(c, heroX + dx, hw * 0.8);
     c.save();
-    c.translate(x + dx, y);
-    c.rotate(turn);
-    if (before != null && mix < 1) figure(before, 1 - mix);
-    figure(pose, before == null ? 1 : math.min(1, 0.35 + mix));
+    if (pose == 'fall') {
+      c.translate(x + dx, ground - high);
+      c.rotate(turn);
+      _image(c, hero.pic(pose), Rect.fromCenter(center: Offset.zero, width: hw, height: hh));
+    } else {
+      c.translate(x + dx, ground - high);
+      c.rotate(turn);
+      _image(c, hero.pic(pose), Rect.fromLTWH(-hw / 2, -hh + (pose == 'down' ? 4 : 0), hw, hh));
+    }
     c.restore();
   }
 
