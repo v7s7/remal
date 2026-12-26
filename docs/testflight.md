@@ -20,23 +20,27 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
-- العب المراحل من 1 إلى 5. هل هي سهلة أم مناسبة أم صعبة؟
+- الصفحات كلها جديدة: الرئيسية، المتجر، عتادي، التطوير، ملفك، المتصدرون. هل هي واضحة وسهلة؟
+- العب بالصقّار أو النوخذة أو الصيّاد، واختر قوة لصقره أو شبكته أو كلبه. هل تحس أنه صار أقوى؟
+- إذا كانت قوتان تكمل إحداهما الأخرى، ترى على البطاقة لوحة ذهبية. هل فهمت الفكرة؟
+- اسمع القوس والبندقية والصقر والكلب. هل الأصوات طبيعية؟
+- كل سلاح الآن أقوى من الذي قبله. هل تستحق البنادق الغالية ثمنها؟
+- هل المراحل سهلة أم مناسبة أم صعبة؟
 - هل تتوقف اللعبة أو تتقطع، خصوصًا حين يكثر الأعداء؟
-- هل يتبع التصويب إصبعك جيدًا؟
-- اخرج في وسط المرحلة ثم ارجع. هل تكمل من مكانك؟
-- هل تسمع الأصوات؟ وهل يسخن الهاتف؟
-- جديد: اضغط على صورتك في الشاشة الرئيسية، ثم «احفظ تقدمك»، وادخل بحساب Apple أو Google. هل ينجح الدخول؟
+- هل بقي تقدمك من النسخة السابقة كما هو؟
 - إذا رأيت خطأ، خذ لقطة شاشة وأرسلها من TestFlight.
 
 **English**
 
-- Play levels 1 to 5. Are they easy, good or hard?
+- All pages are new: home, shop, gear, upgrades, your profile, leaders. Are they clear and easy?
+- Play with the Falconer, the Nokhatha or the Hunter, and choose a power for his falcon, net or dog.
+  Does it feel stronger?
+- When two powers go together, the card shows a gold plate. Did you understand it?
+- Listen to the bow, the gun, the falcon and the dog. Do they sound real?
+- Every weapon is now stronger than the one before. Are the dear guns worth their gold?
+- Are the levels easy, good or hard?
 - Does the game stop or stutter, especially with many enemies?
-- Does the aim follow your finger well?
-- Leave in the middle of a level and come back. Does it go on where you were?
-- Do you hear the sounds? Does the phone get hot?
-- New: tap your picture on the home screen, then "Save my progress", and sign in with Apple or Google.
-  Does it work?
+- Is your progress from the last build still there?
 - If something looks wrong, take a screenshot and send it from TestFlight.
 
 ## Beta App Review
@@ -55,7 +59,7 @@ daily challenge. It works offline and has no ads and no purchases.
 The app is in App Store Connect as «رمال 2» (`com.rimal.rimal2`), since 25 December 2026.
 
 1. Raise the build number in `pubspec.yaml` (`8.0.0+8` was the first one, `8.0.0+9` has seven worlds and the
-   friends' lists, `8.0.0+10` the login). Apple takes each number once.
+   friends' lists, `8.0.0+10` the login, `8.0.0+11` the new pages, stronger guns, powers for the animals and real sounds). Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev`,
    with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`)
 3. Give the archive the permission for Apple's login. It was built without a signature and has lost it, and then the login
