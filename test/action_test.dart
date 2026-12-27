@@ -10,6 +10,7 @@ import 'package:rimal2/core/duel.dart';
 import 'package:rimal2/core/levels.dart';
 import 'package:rimal2/core/profile.dart';
 import 'package:rimal2/core/sim.dart';
+import 'package:rimal2/game/hero.dart';
 import 'package:rimal2/game/run_game.dart';
 import 'package:rimal2/ui/strike_button.dart';
 
@@ -298,11 +299,11 @@ void main() {
   });
 
   group('in the app', () {
-    Future<Player> start(WidgetTester t, {int stage = 5, int told = 255, int hero = 0, Size size = const Size(844, 390)}) async {
+    Future<Player> start(WidgetTester t, {int stage = 5, int told = 255, int hero = 0, int arm = 0, Size size = const Size(844, 390)}) async {
       final p = await Player.open(t, size: size, setup: (p) {
         p
           ..reach(stage)
-          ..grant(arm: 0, hero: hero)
+          ..grant(arm: arm, hero: hero)
           ..told = told;
       });
       p.app.newRun(seed: 5);
@@ -351,6 +352,52 @@ void main() {
         expect([s.strikesDone, s.blow, p.game.strikesSeen], [1, null, 1]);
         await p.close();
       });
+    }
+
+    // the owner saw arrows come down while his own were still going up: "please dont make these mistakes"
+    for (final (name, size) in const [('a phone', Size(844, 390)), ('a tablet', Size(1180, 820)), ('an upright phone', Size(390, 844))]) {
+      for (final arm in const [0, 4]) {
+        testWidgets('rain, weapon $arm, $name: up and out of the picture, nothing for a moment, and only then down', (t) async {
+          final p = await start(t, size: size, arm: arm), s = p.app.sim!..charge = 1;
+          s.foes.clear();
+          for (final (i, x) in const [430.0, 560.0, 700.0, 860.0].indexed) {
+            s.foes.add(Enemy(enemies[i == 2 ? 'vulture' : 'hyena']!, x, i == 2 ? 170 : 0, 4000, 4000, 700 + i, 0.3)..act = 9);
+          }
+          await p.run(0.1);
+          final g = p.game..strike();
+          // the tip and the end of an arrow in the picture
+          bool seen((double, double, double, double) a) => g.baseY - a.$2 > 0 || g.baseY - (a.$2 - HeroPainter.arrowLong * math.sin(a.$3)) > 0 && a.$3 > 0;
+          var lastUp = -1.0, firstDown = -1.0, ups = 0, hits = 0;
+          var tips = <(double, double, double, double)>[];
+          for (var f = 0; f < 170 && s.blow != null; f++) {
+            final at = s.blow!.t, before = {for (final e in s.foes) e.uid: e.hp};
+            await p.run(1 / 60);
+            final now = s.blow?.t ?? at + 1 / 60, up = g.rising, down = g.falling;
+            if (up.any(seen)) {
+              lastUp = now;
+              ups++;
+            }
+            if (down.any(seen) && firstDown < 0) firstDown = now;
+            expect(up.any(seen) && down.isNotEmpty, isFalse, reason: 'at $now some go up and some come down');
+            // an arrow begins above the picture, and never in the middle of the sky
+            if (firstDown == now) expect(down.every((a) => g.baseY - a.$2 < 60), isTrue, reason: '$down');
+            for (final e in s.foes) {
+              if (s.time > 0 && e.hp < before[e.uid]! - s.loadout.strength * rainHit * 0.9) {
+                hits++;
+                // the moment before, the tip of one of them was just over the place where it goes in
+                final base = s.enemyBase(e), w = e.def.w * 0.5 + 14;
+                expect(tips.any((a) => (a.$1 - e.x).abs() < w && a.$2 > base && a.$2 < base + e.def.h + 40), isTrue, reason: 'at $now ${e.def.id} is hit, and nothing came down on him: $tips');
+              }
+            }
+            tips = down;
+          }
+          expect(ups, greaterThan(5), reason: 'they have to be seen going up');
+          expect(lastUp, lessThan(rainGo + rainRise + 0.02));
+          expect(firstDown - lastUp, greaterThan(rainPause - 0.04), reason: 'last up $lastUp, first down $firstDown');
+          expect(hits, greaterThan(12));
+          await p.close();
+        });
+      }
     }
 
     testWidgets('on a computer the space bar strikes', (t) async {

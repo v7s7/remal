@@ -224,6 +224,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - An arrow stays where his enemy is painted, not where the rules count the hit (`Outline`, made by `flutter test tool/outlines.dart`: run it after a new painting of an
   enemy). It goes in, trembles, keeps its own angle and moves with the wing or the tail. From shields, stones and jars it glances off and falls.
 - No ring when the string is let go, and the white dots lie behind him.
+- First the cause, then what follows from it. Nothing comes down that has not gone up and out of the picture before, nobody is hit before something is at him, and what
+  comes down is what went up (with a gun it rains balls, `ic_strike_rain_gun`). The owner saw the rain fall while his arrows were still rising (27 December 2026). So the
+  rain has one timetable in `balance.dart`: `rainGo`, `rainRise`, `rainPause`, `rainFall`, and the arrows are as fast as the height of the screen asks for. An arrow that
+  falls follows its enemy as he walks and stays in him. `test/action_test.dart` plays it on a phone, a tablet and an upright phone. Ask this of every new effect.
 - A strike begins once for the eye and the ear, also when its picture is over before the strike is (`strikesSeen`, `test/action_test.dart`). After a change of the times in
   `Strike` film all of it to its end: the rings and sounds of the net once began again 21 times.
 - Shadows turn and grow slowly, also while one world becomes the next (`test/shade_test.dart`).

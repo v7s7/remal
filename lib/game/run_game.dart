@@ -1174,7 +1174,8 @@ class RunGame extends Game {
     final foe = e.foe;
     if (e.id == 'strike' && foe != null) {
       // many at once: one number for each that grows, and not a rattle of sounds
-      fx.hit(e.x, e.y, crit: true);
+      final (x, y) = _rainOn(foe) ?? (e.x, e.y);
+      fx.hit(x, y, crit: true);
       fx.headTag(foe.uid, e.value, e.x, sim.enemyBase(foe) + foe.def.h + 30, 1);
       _feel.putIfAbsent(foe.uid, _Feel.new).lean.push(3.4 * (foe.def.isBoss ? 0.4 : 60 / math.max(60, foe.def.h)));
       if (_t - _struckAt > 0.06) app.sfx.play('hit', volume: 0.7);

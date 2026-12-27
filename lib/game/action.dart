@@ -1,16 +1,27 @@
 part of 'run_game.dart';
 
-/// An arrow of the rain. It is on its way until [lands], and then it stands in the sand for a while.
+/// An arrow of the rain. It is on its way until [lands], and then it stands in the sand for a while, or stays in whom it hit.
 class _Drop {
-  _Drop(this.x, this.y, this.angle, this.lands, {this.uid = -1});
+  _Drop(this.x, this.y, this.angle, this.lands, this.speed, {this.uid = -1, this.ox = 0, this.oy = 0, this.holds = false});
 
-  /// Where it comes down.
-  double x;
-  final double y, angle, lands;
+  /// Where it comes down, and when. For one that goes up: where it left the string, and when.
+  double x, y, lands;
+  final double angle, speed;
 
-  /// Whom it is meant for. That one keeps no arrow.
-  final int uid;
-  static const speed = 1250.0, stays = 1.5;
+  /// Whom it is meant for, where on him it goes in, and whether it finds a hold there.
+  int uid;
+  final double ox, oy;
+  final bool holds;
+  static const stays = 1.5;
+
+  /// Whom it was meant for is gone: it flies on, on the same line, down to the sand.
+  void goOn(double Function(double x) ground) {
+    uid = -1;
+    final far = math.max(0.0, (y - ground(x)) / math.sin(-angle));
+    x += far * math.cos(angle);
+    y -= far * math.sin(-angle);
+    lands += far / speed;
+  }
 }
 
 /// What is seen of his big strike. It stays a moment longer than the strike itself.
@@ -184,14 +195,17 @@ extension ActionShow on RunGame {
         if (_bow) {
           // every arrow of the bundle leaves from where it lay on the string
           final long = HeroPainter.arrowLong, x = mx - long * math.cos(rainUp), y = my - long * math.sin(rainUp);
+          // all equally fast, and so fast that the last one is out of the picture in time
+          final fast = [for (final by in Throw.bundle) _leavesIn(y + long * math.sin(rainUp + by), rainUp + by)].reduce(math.max);
           for (final by in Throw.bundle) {
-            v.up.add(_Drop(x + long * math.cos(rainUp + by), y + long * math.sin(rainUp + by), rainUp + by, rainGo));
+            v.up.add(_Drop(x + long * math.cos(rainUp + by), y + long * math.sin(rainUp + by), rainUp + by, rainGo, fast));
           }
           app.sfx.oneOf('bow_release', 3, volume: 0.9);
           fx.release(mx, my, rainUp);
           _recoil.push(50);
           _camera.push(26);
         } else {
+          v.up.add(_Drop(mx, my, rainUp, rainGo, _leavesIn(my, rainUp)));
           app.sfx.oneOf('musket_shot', 2, volume: 0.9);
           fx.muzzle(mx, my, rainUp);
           _flashSeed = (_flashSeed + 0.618) % 1;
@@ -240,14 +254,25 @@ extension ActionShow on RunGame {
     if (was < go && v.t >= go) _letGoOf(v);
     switch (b.kind) {
       case Strike.rain:
-        while (v.waves < rainWaves && v.t > rainFirst + rainEvery * v.waves - 0.34) {
+        while (v.waves < rainWaves && v.t > rainFirst + rainEvery * v.waves - rainFall) {
           _pourArrows(v, rainFirst + rainEvery * v.waves++);
         }
         for (final d in v.down) {
-          if (was < d.lands && v.t >= d.lands && d.uid < 0) fx.specks(d.x, d.y, 2, const Color(0xFFE2B47E), 60);
+          if (d.uid >= 0 && v.t < d.lands) {
+            // he walks on while it falls, and it finds him
+            final foe = sim.foes.where((e) => e.uid == d.uid).firstOrNull;
+            if (foe == null || foe.dead || foe.hidden) {
+              d.goOn(sim.groundAt);
+            } else {
+              d
+                ..x = foe.x + d.ox
+                ..y = sim.enemyBase(foe) + d.oy;
+            }
+          }
+          if (was < d.lands && v.t >= d.lands && d.uid < 0) fx.specks(d.x, d.y, _bow ? 2 : 5, const Color(0xFFE2B47E), _bow ? 60 : 110);
           if (v.t > d.lands) d.x += _moved;
         }
-        v.down.removeWhere((d) => v.t > d.lands + (d.uid < 0 ? _Drop.stays : 0));
+        v.down.removeWhere((d) => v.t > d.lands + (d.uid < 0 && _bow ? _Drop.stays : 0));
       case Strike.falcons:
         for (var i = 0; i < swarm; i++) {
           final x = b.bird(i);
@@ -287,21 +312,56 @@ extension ActionShow on RunGame {
     }
   }
 
-  /// One wave of arrows: one for everybody who can be seen, and more that land beside them.
+  /// How fast an arrow from the height [y] has to go up to be out of the picture in time, on every screen.
+  double _leavesIn(double y, double angle) => math.max(1500, (baseY + HeroPainter.arrowLong + 40 - y) / math.sin(angle) / rainRise);
+
+  /// One wave of arrows: one for everybody who can be seen or comes just now, and more that land beside them.
   void _pourArrows(_Show v, double lands) {
     double some(int i) => (math.sin((v.waves * 37 + i) * 12.9898) * 43758.5453).abs() % 1;
+    // it comes in at the upper edge, never in the middle of the sky
+    double speed(double y, double angle) => math.max(1250, (baseY + 30 - y) / math.sin(-angle) / rainFall);
     final steep = -1.16 - 0.06 * some(99);
     for (final e in sim.foes) {
-      if (e.dead || e.hidden || e.front > stageW) continue;
-      final (x, y) = _middle(e);
-      v.down.add(_Drop(x, y, steep, lands, uid: e.uid));
+      if (e.dead || e.hidden || e.front > stageW + 70) continue;
+      final d = e.def, side = (some(e.uid) - 0.5) * 0.45 * d.w, back = 0.5 * math.min(d.w, d.h);
+      final p = Outline.of(d).meets(side - back * math.cos(steep), d.h * 0.6 - back * math.sin(steep), steep);
+      final (ox, oy) = p ?? (0.0, d.h * 0.6);
+      final y = sim.enemyBase(e) + oy;
+      v.down.add(_Drop(e.x + ox, y, steep, lands, speed(y, steep), uid: e.uid, ox: ox, oy: oy, holds: p != null));
     }
     final n = light ? 5 : 11;
     for (var i = 0; i < n; i++) {
-      final x = 250 + (stageW - 260) * (i + some(i)) / n;
-      v.down.add(_Drop(x, sim.groundAt(x) + 4, steep + 0.1 * (some(i + 40) - 0.5), lands + 0.16 * (some(i + 20) - 0.5)));
+      final x = 250 + (stageW - 260) * (i + some(i)) / n, y = sim.groundAt(x) + 4, angle = steep + 0.1 * (some(i + 40) - 0.5);
+      v.down.add(_Drop(x, y, angle, lands + 0.16 * some(i + 20), speed(y, angle)));
     }
   }
+
+  /// The arrow of the rain that has just come down on this one. It stays in him.
+  (double, double)? _rainOn(Enemy foe) {
+    final v = _show;
+    if (v == null || v.blow.kind != Strike.rain) return null;
+    final d = v.down.where((d) => d.uid == foe.uid).firstOrNull;
+    if (d == null) return null;
+    v.down.remove(d);
+    if (_bow && d.holds) {
+      final list = _inFoe.putIfAbsent(foe.uid, () => []);
+      if (list.length > 3) list.removeAt(0);
+      list.add(_Stuck(d.ox, d.oy, d.angle, _t, speed: d.speed));
+    }
+    return (foe.x + d.ox, sim.enemyBase(foe) + d.oy);
+  }
+
+  /// The arrows of the rain that are in the air now: where the tip of each is, how it is turned, and the way it has come.
+  List<(double, double, double, double)> get rising => [
+        if (_show case final v?)
+          for (final d in v.up)
+            if (v.t >= d.lands && v.t < d.lands + rainRise) (d.x + d.speed * (v.t - d.lands) * math.cos(d.angle), d.y + d.speed * (v.t - d.lands) * math.sin(d.angle), d.angle, d.speed * (v.t - d.lands))
+      ];
+  List<(double, double, double, double)> get falling => [
+        if (_show case final v?)
+          for (final d in v.down)
+            if (v.t < d.lands) (d.x - d.speed * (d.lands - v.t) * math.cos(d.angle), d.y - d.speed * (d.lands - v.t) * math.sin(d.angle), d.angle, 90)
+      ];
 
   /// The middle of the flying spear: from his hand it comes onto the line on which he aimed.
   (double, double) _spearAt(_Show v) {
@@ -373,7 +433,7 @@ extension ActionShow on RunGame {
     final b = v.blow, t = v.t;
     if (behind) {
       for (final d in v.down) {
-        if (t < d.lands) continue;
+        if (t < d.lands || d.uid >= 0) continue;
         // it sinks slowly into the sand
         final old = (t - d.lands) / _Drop.stays;
         _arrow(c, sx(d.x), sy(d.y) + 26 * math.max(0, old - 0.5), d.angle, sink: 0.72);
@@ -392,15 +452,8 @@ extension ActionShow on RunGame {
       ..color = _air.withValues(alpha: alpha.clamp(0, 1));
     switch (b.kind) {
       case Strike.rain:
-        for (final d in v.up) {
-          final on = t - d.lands, ca = math.cos(d.angle), sa = math.sin(d.angle);
-          if (on < 0 || on > 0.5) continue;
-          _streak(c, d.x + 1100 * on * ca, d.y + 1100 * on * sa, d.angle, math.min(80, 26 + 1100 * on));
-        }
-        for (final d in v.down) {
-          final left = d.lands - t;
-          if (left <= 0) continue;
-          _streak(c, d.x - math.cos(d.angle) * left * _Drop.speed, d.y - math.sin(d.angle) * left * _Drop.speed, d.angle, 90);
+        for (final (x, y, angle, come) in rising.followedBy(falling)) {
+          _streak(c, x, y, angle, math.min(90, 26 + come));
         }
       case Strike.falcons:
         for (var i = 0; i < swarm; i++) {
@@ -485,10 +538,20 @@ extension ActionShow on RunGame {
   }
 
   /// A quick arrow with its tail.
+  /// An arrow of the rain, or with a gun a ball: [x], [y] is its tip.
   void _streak(Canvas c, double x, double y, double angle, double long) {
     if (sy(y) < -120) return;
     final at = Offset(sx(x), sy(y)), back = Offset(-math.cos(angle), math.sin(angle));
-    c.drawLine(at + back * 26, at + back * long, Paint()..strokeWidth = 3..strokeCap = StrokeCap.round..color = const Color(0x8CFFF6DC));
-    _arrow(c, at.dx, at.dy, angle);
+    if (_bow) {
+      c.drawLine(at + back * 26, at + back * long, Paint()..strokeWidth = 3..strokeCap = StrokeCap.round..color = const Color(0x8CFFF6DC));
+      return _arrow(c, at.dx, at.dy, angle);
+    }
+    final (bw, bh) = spriteSize['fx_ball']!;
+    c.drawLine(at + back * 14, at + back * long, Paint()..strokeWidth = 4..strokeCap = StrokeCap.round..color = const Color(0x99FFC05A));
+    c.save();
+    c.translate(at.dx, at.dy);
+    c.rotate(-angle);
+    _image(c, 'fx_ball', Rect.fromLTWH(-bw * 0.8, -bh * 0.4, bw * 0.8, bh * 0.8));
+    c.restore();
   }
 }

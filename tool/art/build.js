@@ -506,6 +506,10 @@ async function action() {
   // small strokes beside a sign belong to it
   const cell = (c) => (low(c) ? 4 + Math.min(2, Math.floor((c.x0 + c.x1) / 2 / s.W * 3)) : Math.min(3, Math.floor((c.x0 + c.x1) / 2 / s.W * 4)));
   for (const [i, name] of names.entries()) await square(take(s, s.comps.filter((c) => c.n > 60 && cell(c) === i).map((c) => c.id), 3), 'strike_' + name);
+  // with a gun the rain is one of balls, on the same lines as the arrows of its sign
+  const ball = await sharp(OUT + 'fx_ball.webp').resize({ width: 168 }).rotate(57, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(), m = await sharp(ball).metadata();
+  const rain = [[88, 78], [190, 66], [78, 196], [182, 190]].map(([x, y]) => ({ input: ball, left: Math.round(x + 8 - m.width / 2), top: Math.round(y + 12 - m.height / 2) }));
+  await sharp({ create: { width: 288, height: 288, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(rain).webp({ quality: 88, alphaQuality: 92, effort: 5 }).toFile(OUT + 'ic_strike_rain_gun.webp');
 }
 
 (async () => {
