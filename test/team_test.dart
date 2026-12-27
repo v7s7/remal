@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/duel.dart' show duelSim;
-import 'package:rimal2/core/sim.dart';
-import 'package:rimal2/core/team.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/duel.dart' show duelSim;
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/core/team.dart';
 
 import '../tool/team_lab.dart';
 

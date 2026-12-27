@@ -1,10 +1,10 @@
 // ignore_for_file: avoid_print
 import 'dart:math' as math;
 
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/sim.dart';
-import 'package:rimal2/core/team.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/core/team.dart';
 
 import 'team_lab.dart';
 

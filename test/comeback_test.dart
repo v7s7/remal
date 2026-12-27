@@ -1,14 +1,14 @@
 // What calls a player back: the star prize on the result, the sign on today's
 // challenge, and the count of headshots in a row.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/app/strings.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/book.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/daily.dart';
-import 'package:rimal2/core/ladder.dart';
-import 'package:rimal2/core/profile.dart';
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/app/strings.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/book.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/daily.dart';
+import 'package:rimal/core/ladder.dart';
+import 'package:rimal/core/profile.dart';
+import 'package:rimal/core/sim.dart';
 
 import 'support/harness.dart';
 

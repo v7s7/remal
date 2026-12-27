@@ -79,7 +79,7 @@ export class TeamRoom extends DurableObject {
 export default {
   async fetch(request, env) {
     const code = new URL(request.url).pathname.match(/^\/v1\/room\/(\w+)$/)?.[1];
-    if (!code || !CODE.test(code)) return new Response('Rimal 2', { status: code ? 404 : 200 });
+    if (!code || !CODE.test(code)) return new Response('Rimal', { status: code ? 404 : 200 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('websocket', { status: 426 });
     // every room costs something: nobody opens them by the hundred
     if (!may(DOOR, netOf(request.headers.get('cf-connecting-ip')))) return new Response('busy', { status: 429 });

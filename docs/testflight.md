@@ -7,12 +7,12 @@ owner and never written here: this repo is public.
 
 **Arabic**
 
-رمال 2 لعبة رماية بإصبع واحد. تمشي مع رامٍ في الصحراء، وتحرّك إصبعك لتصوّب. فيها 70 مرحلة في سبعة
+رمال لعبة رماية بإصبع واحد. تمشي مع رامٍ في الصحراء، وتحرّك إصبعك لتصوّب. فيها 70 مرحلة في سبعة
 عوالم، وعتاد تجمعه وتطوّره، وطريق بلا نهاية، وتحدٍّ يومي. تعمل بدون إنترنت، ولا إعلانات فيها ولا شراء.
 
 **English**
 
-Rimal 2 is a one-finger archery game. You walk through the desert with an archer and slide your
+Rimal is a one-finger archery game. You walk through the desert with an archer and slide your
 finger to aim. It has 70 levels in seven worlds, gear to collect and improve, an endless road and a
 daily challenge. It works offline and has no ads and no purchases.
 
@@ -65,7 +65,8 @@ daily challenge. It works offline and has no ads and no purchases.
 
 ## Sending a new build (Mac only)
 
-The app is in App Store Connect as «رمال 2» (`com.rimal.rimal2`), since 25 December 2026.
+The app is in App Store Connect since 25 December 2026 (`com.rimal.rimal2`). It was made there as «رمال 2»: the name in both stores
+changes with the owner's yes, see "The name" in `stores.md`.
 
 1. Raise the build number in `pubspec.yaml` (`8.0.0+8` was the first one, `8.0.0+9` has seven worlds and the
    friends' lists, `8.0.0+10` the login, `8.0.0+11` the new pages, stronger guns, powers for the animals and real sounds,

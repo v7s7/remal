@@ -2,16 +2,16 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/app/strings.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/daily.dart';
-import 'package:rimal2/core/duel.dart';
-import 'package:rimal2/core/faces.dart';
-import 'package:rimal2/core/levels.dart';
-import 'package:rimal2/core/profile.dart';
-import 'package:rimal2/core/sim.dart';
-import 'package:rimal2/ui/numbers.dart';
+import 'package:rimal/app/strings.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/daily.dart';
+import 'package:rimal/core/duel.dart';
+import 'package:rimal/core/faces.dart';
+import 'package:rimal/core/levels.dart';
+import 'package:rimal/core/profile.dart';
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/ui/numbers.dart';
 
 Sim started({int era = 0, int seed = 1, Loadout loadout = const Loadout()}) {
   final s = Sim(era: eras[era], loadout: loadout, seed: seed);

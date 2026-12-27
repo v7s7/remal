@@ -1,4 +1,4 @@
-# رمال 2 / Rimal 2
+# رمال / Rimal
 
 A desert archery game for phones and tablets, in Arabic and English, made with
 [Flutter](https://flutter.dev) 3.50.4 and [Flame](https://flame-engine.org).
@@ -45,7 +45,7 @@ flutter test
 
 ## Before the app stores
 
-- Choose the final app ID. It is `com.rimal.rimal2` now and cannot change after publishing.
+- The app ID is `com.rimal.rimal2`, from when the game was called Rimal 2. Nobody sees it, and it stays: another ID would be another app.
 - Android needs its own signing key. Never commit it.
 - Hide "Dev mode" in Settings (`lib/ui/sheets.dart`). It gives free gold and no losing.
 - Replace the temporary sounds (see `assets/sfx/CREDITS.md`).

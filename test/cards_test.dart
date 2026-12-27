@@ -1,9 +1,9 @@
 // The three power cards: a tap in a hurry counts, the thumb that aims does not,
 // and no card is offered when the round is over.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/levels.dart';
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/levels.dart';
+import 'package:rimal/core/sim.dart';
 
 import 'support/harness.dart';
 

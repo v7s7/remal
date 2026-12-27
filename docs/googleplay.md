@@ -13,7 +13,7 @@ passwords are never written here: this repo is public.
 
 Testers in the internal test do not count for the 14 days.
 
-The internal test is open since 27 December 2026 with build 14. Until Google has reviewed the app, testers see its package name in place of رمال 2.
+The internal test is open since 27 December 2026 with build 14. Until Google has reviewed the app, testers see its package name in place of رمال.
 The link for joining stands under Internal testing → Testers; it works only for the Gmail addresses on the chosen list.
 
 ## Sending a new build
@@ -32,7 +32,7 @@ On a computer set to Arabic, Java writes `classes٢.dex` with an Arabic digit an
 
 ## Texts
 
-- Name: رمال 2 (Arabic), Rimal 2 (English). A game, free, no ads, no purchases.
+- Name: رمال (Arabic), Rimal (English). A game, free, no ads, no purchases.
 - Texts, pictures and the wide banner: `stores.md`.
 - Data safety: the lists are optional. Only a player who makes or joins a group, or chooses a country for the lists of
   countries and world, sends his chosen nickname, his character and picture, his scores and stars, and the country he chose

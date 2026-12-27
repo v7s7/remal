@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/app/live.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/sim.dart';
-import 'package:rimal2/ui/admin_page.dart';
-import 'package:rimal2/ui/home_screen.dart';
-import 'package:rimal2/ui/sheets.dart';
+import 'package:rimal/app/live.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/ui/admin_page.dart';
+import 'package:rimal/ui/home_screen.dart';
+import 'package:rimal/ui/sheets.dart';
 
 import 'support/harness.dart';
 import 'support/lists.dart';
@@ -21,7 +21,7 @@ void main() {
     t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.settings);
     await p.run(0.6);
     for (var i = 0; i < 6; i++) {
-      await t.tap(find.textContaining('Rimal 2 v8').last);
+      await t.tap(find.textContaining('Rimal v8').last);
       await p.run(0.1);
     }
     expect(find.byType(AdminPage), findsNothing);

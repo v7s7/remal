@@ -5,9 +5,9 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/game/art.dart';
-import 'package:rimal2/game/hero.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/game/art.dart';
+import 'package:rimal/game/hero.dart';
 
 const _heroes = String.fromEnvironment('HERO', defaultValue: '0'), _arm = int.fromEnvironment('ARM'), _rate = String.fromEnvironment('RATE', defaultValue: '1');
 const _outfit = int.fromEnvironment('OUTFIT'), _fan = int.fromEnvironment('FAN', defaultValue: 1), _from = String.fromEnvironment('FROM', defaultValue: '0'), _to = String.fromEnvironment('TO', defaultValue: '1');

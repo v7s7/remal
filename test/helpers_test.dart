@@ -2,9 +2,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/app/strings.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/app/strings.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/sim.dart';
 
 const heroOf = {Helper.falcon: falconer, Helper.net: nokhatha, Helper.hound: hunter};
 

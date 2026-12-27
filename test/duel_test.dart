@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/daily.dart';
-import 'package:rimal2/core/duel.dart';
-import 'package:rimal2/core/exact.dart' as exact;
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/daily.dart';
+import 'package:rimal/core/duel.dart';
+import 'package:rimal/core/exact.dart' as exact;
+import 'package:rimal/core/sim.dart';
 
 /// Plays and writes down who came, world by world.
 ///

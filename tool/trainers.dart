@@ -3,10 +3,10 @@
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/duel.dart';
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/duel.dart';
+import 'package:rimal/core/sim.dart';
 
 /// Points of each trainer. The first ones fall early, the last ones are a
 /// lot of work for somebody good.

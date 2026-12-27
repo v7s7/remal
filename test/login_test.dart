@@ -2,11 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/app/cloud.dart';
-import 'package:rimal2/app/sign_in.dart';
-import 'package:rimal2/core/levels.dart';
-import 'package:rimal2/core/profile.dart';
-import 'package:rimal2/ui/keep_page.dart';
+import 'package:rimal/app/cloud.dart';
+import 'package:rimal/app/sign_in.dart';
+import 'package:rimal/core/levels.dart';
+import 'package:rimal/core/profile.dart';
+import 'package:rimal/ui/keep_page.dart';
 
 import 'support/harness.dart';
 import 'support/lists.dart';

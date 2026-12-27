@@ -1,15 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/app/share.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/duel.dart';
-import 'package:rimal2/core/profile.dart';
-import 'package:rimal2/core/sim.dart';
-import 'package:rimal2/ui/duel.dart';
-import 'package:rimal2/ui/home_screen.dart';
-import 'package:rimal2/ui/sheets.dart';
+import 'package:rimal/app/share.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/duel.dart';
+import 'package:rimal/core/profile.dart';
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/ui/duel.dart';
+import 'package:rimal/ui/home_screen.dart';
+import 'package:rimal/ui/sheets.dart';
 
 import 'support/harness.dart';
 
@@ -122,7 +122,7 @@ void main() {
     expect(find.text('طريقك جاهز'), findsWidgets);
     await t.tap(find.text('أرسل لربعي').last);
     await p.run(0.5);
-    expect(clip.text, allOf(contains('رمال 2'), contains('${sim.points}'), contains(gameLink)));
+    expect(clip.text, allOf(contains('رمال'), contains('${sim.points}'), contains(gameLink)));
     await t.tap(find.text('الرئيسية').last);
     await p.run(1.5);
     t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.duel);

@@ -17,11 +17,19 @@ Both stores ask for the same things in other words. Google's own questions are i
 
 After a change of a screen: make them again, before a new version is sent. The numbers in the lines come from the game.
 
+## The name
+
+The owner named the game **رمال / Rimal** on 27 December 2026, without the 2. The apps say so from the next build on (after 14).
+
+- Still «رمال 2» until the owner says yes: App Store Connect, Google Play Console and the window of the Google login.
+- Apple allows every name once. "Rimal" alone is already a lifestyle app of somebody else, and there are games called "Rimal: Desert Blocks" and
+  "Rimal: Rise Of Lost Land". So the store name probably needs a second part. Under the icon it says only رمال or Rimal.
+
 ## App Store texts
 
 | | Arabic | English | At most |
 |---|---|---|---|
-| Name | رمال 2 | Rimal 2 | 30 |
+| Name | رمال | Rimal | 30 |
 | Subtitle | رماية بإصبع واحد في الصحراء | One-finger desert archery | 30 |
 
 **Promotional text** (170, can be changed without a new version)

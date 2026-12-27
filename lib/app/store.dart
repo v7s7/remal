@@ -20,6 +20,8 @@ class Store {
 
   /// A page opened with test options has a save of its own: a test never
   /// touches what somebody really played.
+  ///
+  /// The game was called Rimal 2 once. This name stays, or everybody loses his progress.
   static final _slot = hook.isEmpty ? 'rimal2' : 'rimal2.test';
   static final _profile = '$_slot.profile', _run = '$_slot.run', _lists = '$_slot.lists', _cloud = '$_slot.cloud', _live = '$_slot.live';
 

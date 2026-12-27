@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/duel.dart';
-import 'package:rimal2/core/ladder.dart';
-import 'package:rimal2/core/profile.dart';
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/duel.dart';
+import 'package:rimal/core/ladder.dart';
+import 'package:rimal/core/profile.dart';
+import 'package:rimal/core/sim.dart';
 
 void main() {
   int day(int y, int m, int d) => dayNumber(DateTime(y, m, d));
