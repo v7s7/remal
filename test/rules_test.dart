@@ -363,6 +363,26 @@ void main() {
       expect(p.bestArm, 7);
     });
 
+    test('what a shot hits behind the first enemy leaves the headshot streak alone', () {
+      for (final behind in ['hyena', 'big_ibex']) {
+        final s = plain()..aim = aimMax, near = put(s, 'hyena', 300), far = put(s, behind, 480);
+        s
+          ..powers[Power.pierce] = 1
+          ..streak = 3;
+        // level through the head of the first, and then into the head of a second one or into the leg of a large one
+        final (x, y) = s.headOf(near);
+        s.shots.add(Shot(x - 14, y, 1500, 0, 1));
+        for (var i = 0; i < 100; i++) {
+          s
+            ..reload = 0
+            ..step(1 / 240);
+        }
+        expect(near.hp, lessThan(near.maxHp));
+        expect(far.hp, lessThan(far.maxHp), reason: 'it went through');
+        expect(s.streak, 4, reason: 'one headshot, one step, whatever is behind ($behind)');
+      }
+    });
+
     test('the outer balls of a scatter gun never break a headshot streak', () {
       final s = plain(loadout: const Loadout(arm: 6)), e = put(s, 'marine', 420);
       s.streak = 3;
@@ -1018,7 +1038,7 @@ void main() {
 
     test('it is still the same challenge that its goals were made for', () {
       final metres = [for (final k in [1, 3, 9, 14, 17]) runToEnd(Daily(Daily.futureFrom + k).start(), Bot(0.8, 9), 1500).metres];
-      expect(metres, [266, 1052, 494, 423, 1385], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
+      expect(metres, [336, 1123, 419, 494, 818], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
     });
 
     test('the goals rise, and good players can reach them', () {

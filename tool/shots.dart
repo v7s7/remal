@@ -1,5 +1,5 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, door, cards, duel, team, pause, friends, login, pages, train)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, door, cards, duel, team, pause, friends, login, pages, train, notes)
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -1071,9 +1071,13 @@ void main() {
 
         home.show(SheetKind.friends);
         await look('empty');
-        await t.tap(find.text(p.app.s.newGroup).last);
+        await t.tap(find.text(p.app.s.addFriend).last);
         await look('name');
-        p.app.profile.name = ar ? 'عزيز' : 'Aziz';
+        await t.enterText(find.byKey(const ValueKey('name')), ar ? 'عزيز' : 'Aziz');
+        await p.run(0.2);
+        await t.tap(find.text(p.app.s.goOn).last);
+        await p.run(0.8);
+        await look('alone');
         home.back();
         await p.run(0.4);
         fake.group('ABCD23', ar ? 'ربع الجمعة' : 'Friday Friends', [
@@ -1497,6 +1501,74 @@ void main() {
   }
 
   // the star door half open over a screen held still, and the three cards:
+  // the clock of his animal over the strike, an enemy he has not met yet, and what two powers are worth
+  if (_set == 'notes') {
+    for (final (name, lang, hero, size, left) in [('ar', 'ar', falconer, const Size(844, 390), false), ('en', 'en', nokhatha, const Size(844, 390), true), ('up', 'ar', hunter, const Size(390, 844), false)]) {
+      testWidgets('notes $name', (t) async {
+        final p = await Player.open(t, size: size, safe: size.width > 800 ? const EdgeInsets.fromLTRB(47, 0, 47, 21) : EdgeInsets.zero, setup: (p) {
+          rich(p);
+          p
+            ..lang = lang
+            ..reach(14)
+            ..told = 0xffff
+            ..hero = hero
+            ..leftThumb = left;
+        });
+        p.app.newRun(seed: 5);
+        final sim = p.app.sim!, s = p.app.s;
+        sim
+          ..offer = [Power.twin, Power.pierce, Power.crit]
+          ..level = 1;
+        await p.run(1);
+        await p.shot('notes_cards_$name');
+        await t.tapAt(t.getCenter(find.text(s.powerName(Power.twin))));
+        await p.run(8, until: () => sim.phase == Phase.running && sim.helpIn < 2.4);
+        await p.shot('notes_clock_$name');
+        await p.run(8, until: () => sim.helpIn <= 0);
+        await p.shot('notes_ready_$name');
+        sim.charge = 1;
+        await p.run(0.5);
+        await p.shot('notes_full_$name');
+        sim.powers.addAll(const {Power.twin: 2, Power.pierce: 2});
+        await t.tap(find.bySemanticsLabel(s.paused).first);
+        await p.run(0.8);
+        await t.tap(find.text(s.powerName(Power.pierce)).last);
+        await p.run(0.3);
+        await p.shot('notes_pierce_$name');
+        await t.tap(find.text(s.powerName(Power.twin)).last);
+        await p.run(0.3);
+        await p.shot('notes_twin_$name');
+        await p.close();
+      });
+      testWidgets('secret $name', (t) async {
+        final p = await Player.open(t, size: size, setup: (p) => p
+          ..lang = lang
+          ..reach(22));
+        final s = p.app.s, home = t.state<HomeScreenState>(find.byType(HomeScreen));
+        Future<void> tap(Finder f) async {
+          await t.tap(f);
+          await p.run(0.7);
+        }
+
+        home.show(SheetKind.bag);
+        await p.run(0.7);
+        await tap(find.text(s.enemiesHere).last);
+        await tap(find.bySemanticsLabel(s.unknown).first);
+        await p.shot('notes_book_$name');
+        home.back();
+        await p.run(0.5);
+        await tap(find.text(s.map).last);
+        await p.shot('notes_map3_$name');
+        await tap(find.bySemanticsLabel(s.nextWorld).last);
+        await tap(find.bySemanticsLabel(s.levelName(30)).last);
+        await p.shot('notes_map4_$name');
+        await tap(find.bySemanticsLabel(s.levelName(39)).last);
+        await p.shot('notes_boss_$name');
+        await p.close();
+      });
+    }
+  }
+
   // as they come, under a finger, and picked
   // the power cards of a hero with an animal, a pair of powers, and what they do
   if (_set == 'cards') {

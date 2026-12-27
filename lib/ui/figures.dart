@@ -17,15 +17,17 @@ String helperPic(Helper? h) => switch (h) { Helper.net => 'ic_net', Helper.hound
 /// An enemy as a picture. Who throws boulders lifts one, as in the run:
 /// without it he would stand there with empty hands in the air.
 class FoePic extends StatelessWidget {
-  const FoePic(this.id, {super.key, this.width, this.height, this.tint});
+  const FoePic(this.id, {super.key, this.width, this.height, this.secret = false});
 
   final String id;
   final double? width, height;
-  final Color? tint;
+
+  /// Not met yet: only his shape is seen, all black, and his name is a question mark ([S.unknown]).
+  final bool secret;
 
   @override
   Widget build(BuildContext context) {
-    final d = enemies[id]!;
+    final d = enemies[id]!, tint = secret ? const Color(0xFF160A04) : null;
     if (id != 'chief' && id != 'volcano') return Pic(d.art, width: width, height: height, tint: tint);
     final (w, h) = spriteSize['fx_boulder']!;
     final x = d.w * (id == 'volcano' ? 0.06 : -0.02), over = h * 0.5 - d.h * 0.05;

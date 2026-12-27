@@ -27,6 +27,13 @@ final int today = dayNumber(DateTime(2026, 12, 24));
 
 String runCode(DuelRun r) => DuelRun(seed: r.seed, name: 'x', hero: 3, outfit: 1, picks: r.picks, aims: r.aims).code;
 
+/// A phone that lets the game copy a link.
+void phone(WidgetTester t) {
+  final m = t.binding.defaultBinaryMessenger;
+  m.setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+  addTearDown(() => m.setMockMethodCallHandler(SystemChannels.platform, null));
+}
+
 void main() {
   testWidgets('without a server nothing of the lists is there', (t) async {
     final p = await Player.open(t, setup: (p) => p.lang = 'en');
@@ -40,33 +47,85 @@ void main() {
     await p.close();
   });
 
-  testWidgets('a new group: his name first, then the link for his friends', (t) async {
-    final lists = FakeLists(), m = t.binding.defaultBinaryMessenger;
-    m.setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
-    addTearDown(() => m.setMockMethodCallHandler(SystemChannels.platform, null));
-    String? words;
-    final p = await Player.open(t, setup: (p) => p.lang = 'en', online: lists.call, share: (_, text, _) async => words = text);
+  testWidgets('add a friend: one button, his name, and the link goes out', (t) async {
+    phone(t);
+    final lists = FakeLists(), sent = <String>[];
+    final p = await Player.open(t, setup: (p) => p.lang = 'en', online: lists.call, share: (_, text, _) async => sent.add(text));
     await t.tap(find.text('Leaders').last);
     await p.run(0.8);
     // he looks at the lists of the world, and says nothing about himself
     expect([for (final (path, body) in lists.asked) (path, body.length)], [('/v1/world', 0)]);
     expect(p.app.profile.ladder.id, '', reason: 'who is in no group is not on the server either');
-    await t.tap(find.text('Invite').last);
+    await t.tap(find.text('Add a friend').last);
     await p.run(0.8);
-    await t.tap(find.text('New group').last);
-    await p.run(0.3);
+    await t.enterText(find.byKey(const ValueKey('name')), 'Aziz');
+    await t.tap(find.text('Next').last);
+    await p.run(0.8);
+    expect(p.app.online!.group!.name, 'Team Aziz', reason: 'his list is there by itself');
+    expect(sent, hasLength(1), reason: 'and the sheet of the phone opens at once');
+    expect(groupIn(sent.single), p.app.online!.group!.code);
+    expect(find.text(p.app.s.linkCopied), findsWidgets);
+    // once more: the same list, no second one
+    await t.tap(find.text('Add a friend').last);
+    await p.run(0.6);
+    expect(sent, hasLength(2));
+    expect(p.app.online!.groups, hasLength(1));
+    // from the tab where two play, too
+    await t.tap(find.text('1 against 1').last);
+    await p.run(0.4);
+    await t.tap(find.text('Add a friend').last);
+    await p.run(0.6);
+    expect(sent, hasLength(3));
+    expect(find.text('Team Aziz'), findsWidgets);
+    await p.close();
+  });
+
+  testWidgets('add a friend without a connection: it says why, and nothing is sent', (t) async {
+    phone(t);
+    final lists = FakeLists()..down = true, sent = <String>[];
+    final p = await Player.open(
+        t,
+        setup: (p) => p
+          ..lang = 'en'
+          ..name = 'Aziz',
+        online: lists.call,
+        share: (_, text, _) async => sent.add(text));
+    t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.friends, add: true);
+    await p.run(1.5);
+    expect(sent, isEmpty);
+    expect(find.text('No connection. Check your internet.'), findsWidgets);
+    lists.down = false;
+    await t.tap(find.text('Add a friend').last);
+    await p.run(0.8);
+    expect(sent, hasLength(1));
+    await p.close();
+  });
+
+  testWidgets('a new group: its own name, the link for his friends, and out again', (t) async {
+    phone(t);
+    final lists = FakeLists();
+    String? words;
+    final p = await Player.open(t, setup: (p) => p.lang = 'en', online: lists.call, share: (_, text, _) async => words = text);
+    await t.tap(find.text('Leaders').last);
+    await p.run(0.8);
+    await t.tap(find.text('Add a friend').last);
+    await p.run(0.8);
     await t.tap(find.text('Next').last);
     await p.run(0.3);
-    expect(find.text('Name of the group'), findsNothing, reason: 'no name yet');
+    expect(p.app.online!.groups, isEmpty, reason: 'no name yet');
     await t.enterText(find.byType(EditableText), 'Aziz');
     await t.tap(find.text('Next').last);
+    await p.run(0.8);
+    await t.tap(find.bySemanticsLabel('Settings').last);
+    await p.run(0.3);
+    await t.tap(find.text('New group').last);
     await p.run(0.3);
     await t.enterText(find.byType(EditableText), 'Friday');
     await t.tap(find.text('Create').last);
     await p.run(0.6);
     expect(p.app.online!.group!.name, 'Friday');
     expect(find.textContaining('Nobody else is here yet'), findsWidgets);
-    await t.tap(find.text('+ Invite').last);
+    await t.tap(find.text('Add a friend').last);
     await p.run(0.4);
     expect(words, contains('Friday'));
     expect(groupIn(words!), p.app.online!.group!.code);
@@ -77,7 +136,14 @@ void main() {
     await p.run(0.3);
     await t.tap(find.text('Leave this group').last);
     await p.run(0.3);
-    expect(p.app.online!.groups, hasLength(1), reason: 'asks once more');
+    expect(p.app.online!.groups, hasLength(2), reason: 'asks once more');
+    await t.tap(find.text('Sure? Tap again').last);
+    await p.run(0.5);
+    expect(p.app.online!.groups.single.name, 'Team Aziz');
+    await t.tap(find.bySemanticsLabel('Settings').last);
+    await p.run(0.3);
+    await t.tap(find.text('Leave this group').last);
+    await p.run(0.3);
     await t.tap(find.text('Sure? Tap again').last);
     await p.run(0.5);
     expect(p.app.online!.groups, isEmpty);
@@ -120,7 +186,7 @@ void main() {
     expect([for (final n in [null, -1, 7, 40]) Ranked(FakeLists.friend('x', 'X', face: n)).face], [0, 0, 7, 0]);
     await t.tap(find.bySemanticsLabel('Back').last);
     await p.run(0.4);
-    expect(find.text('+ Invite').hitTestable(), findsWidgets);
+    expect(find.text('Add a friend').hitTestable(), findsWidgets);
     await p.close();
   });
 

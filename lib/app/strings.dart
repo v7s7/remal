@@ -62,7 +62,7 @@ class S {
         0 => _t('Desert Raids', 'غارات الصحراء'),
         1 => _t('The Pearl Coast', 'ساحل اللؤلؤ'),
         2 => _t('Sarawat Heights', 'قمم السروات'),
-        3 => _t('Empty Quarter Night', 'ليل الربع الخالي'),
+        3 => _t('Empty Quarter Nights', 'ليالي الربع الخالي'),
         4 => _t('The Rains of Dhofar', 'خريف ظفار'),
         5 => _t('The Black Harrat', 'الحرّة السوداء'),
         _ => _t('The Arab Future', 'المستقبل العربي'),
@@ -372,7 +372,10 @@ class S {
   String get closest => _t('Closest', 'أقرب عدو');
   String almost(int p) => _t('Only $p% was left!', 'بقي $p% فقط!');
   String get levelBonus => _t('Level bonus', 'مكافأة المرحلة');
-  String newEnemy(String id) => _t('New: ${enemyName(id)}', 'جديد: ${enemyName(id)}');
+  String newEnemy(String? id) => _t('New: ${id == null ? unknown : enemyName(id)}', 'جديد: ${id == null ? unknown : enemyName(id)}');
+
+  /// The name of an enemy he has not met yet.
+  String get unknown => _t('?', '؟');
 
   // ---- gear ----
 
@@ -527,6 +530,16 @@ class S {
       ? _t('You shoot $n arrows each time', 'ترمي ${count(n, 'سهمًا واحدًا', 'سهمين', 'سهام', 'سهمًا', 'سهم')} في كل مرة')
       : _t('You shoot $n bullets each time', 'تطلق ${count(n, 'طلقة واحدة', 'طلقتين', 'طلقات', 'طلقة', 'طلقة')} في كل مرة');
 
+
+  /// How strong these are together, now and with the card. One whole shot is 100%.
+  String volleyPower(double now, double then) => _t('${percent(then)} damage, now ${percent(now)}', 'قوتها ${percent(then)}، والآن ${percent(now)}');
+  String volleyNow(double now) => _t('together ${percent(now)} damage', 'قوتها معًا ${percent(now)}');
+  static String percent(double v) => '${(v * 100).round()}%';
+
+  /// What the next step of Piercing adds, and what he has of it. [left]: how strong a shot still is behind each enemy.
+  String pierceMore(double left) => _t('Shots pass through one more enemy and hit the one behind at ${percent(left)}', 'تخترق الرمية عدوًّا إضافيًّا وتصيب من خلفه بقوة ${percent(left)}');
+  String pierceNow(List<double> left) => _t('Behind each enemy your shot is weaker: ${left.map(percent).join(', ')}', 'رميتك تضعف خلف كل عدو: ${left.map(percent).join(' ثم ')}');
+
   String comboName(Combo c, [Helper? h]) => switch (c) {
         Combo.volley => _t('Tight Volley', 'رشقة متقاربة'),
         Combo.thicket => _t('Spreading Thorns', 'شوك منتشر'),
@@ -648,6 +661,7 @@ class S {
   String get waitsFriend => _t('Waiting for your friend', 'بانتظار صديقك');
   String waitsFor(String name) => _t('Waiting for ${_by(name)}', 'بانتظار $name');
   String get ready => _t('Ready', 'جاهز');
+  String inSeconds(int n) => _t('in $n s', 'بعد ${count(n, 'ثانية واحدة', 'ثانيتين', 'ثوانٍ', 'ثانية', 'ثانية')}');
   String get notReady => _t('Not yet', 'لحظة');
   String get connecting => _t('Connecting', 'جاري الاتصال');
   String get noLine => _t('No connection. Trying again', 'انقطع الاتصال، نحاول مرة ثانية');
@@ -784,10 +798,13 @@ class S {
   // «مجلس», «شلة»), it changes here and nowhere else.
   String get newGroup => _t('New group', 'مجموعة جديدة');
   String get groupName => _t('Name of the group', 'اسم المجموعة');
-  String get groupHow => _t('Make a group and send its link. The first ones win medals.', 'افتح مجموعة وأرسل رابطها. الأوائل يأخذون ميداليات.');
+  String get groupHow => _t('Send your link. Whoever opens it is in your list. The first ones win medals.', 'أرسل رابطك، ومن يفتحه يدخل معك في القائمة. الأوائل يأخذون ميداليات.');
+
+  /// The name of his first group, which opens by itself when he adds a friend. At most 20 letters.
+  String groupOf(String name) => _t('Team $name', 'ربع $name');
   String get compete => _t('Compete with friends', 'نافس ربعك');
   String get invite => _t('Invite', 'ادعُ ربعك');
-  String get aloneHere => _t('Nobody else is here yet. Send the link to your friends.', 'لا أحد معك بعد. أرسل الرابط لربعك.');
+  String get aloneHere => _t('Nobody else is here yet', 'لا أحد معك بعد');
   String get leaveGroup => _t('Leave this group', 'اخرج من المجموعة');
   String get forgetMe => _t('Delete my data from the lists', 'احذف بياناتي من القوائم');
   String get sure => _t('Sure? Tap again', 'متأكد؟ اضغط مرة ثانية');
@@ -863,7 +880,8 @@ class S {
   String get placeWorld => _t('Your place in the world', 'مركزك في العالم');
   String get firstStar => _t('Win a star to be in the list', 'اكسب نجمة لتدخل القائمة');
   String get player => _t('Player', 'لاعب');
-  String get inviteOne => _t('Invite a friend', 'ادعُ صديقًا');
+  /// The same words on every button that does it, so that he finds it: «ربعي», the lists, and the leaders.
+  String get addFriend => _t('Add a friend', 'أضف صديقًا');
   String get pickLand => _t('Choose your country', 'اختر دولتك');
   String get pickLandToEnter => _t('Choose your country to be in the list', 'اختر دولتك لتدخل القائمة');
   String get whichLand => _t('Which country do you play for?', 'لأي دولة تلعب؟');

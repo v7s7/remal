@@ -291,7 +291,7 @@ class _Node extends StatelessWidget {
                 ? ClipOval(
                     child: Padding(
                       padding: const EdgeInsets.all(3),
-                      child: FoePic((l.boss ?? l.giant)!, width: size, height: size, tint: open ? null : const Color(0xD93A1D0E)),
+                      child: FoePic((l.boss ?? l.giant)!, width: size, height: size, secret: !open),
                     ),
                   )
                 : (open ? InkWords('${l.n + 1}', size: 25) : const SignIcon(Sign.lock, size: 22)),
@@ -369,11 +369,11 @@ class _DetailsState extends State<_Details> {
                 for (final (i, id) in who.take(6).indexed) ...[
                   if (i > 0) const SizedBox(width: 4),
                   // the special one is bigger than the others
-                  Expanded(flex: id == special ? 8 : 5, child: FoePic(id, tint: open ? null : const Color(0xB33A1D0E))),
+                  Expanded(flex: id == special ? 8 : 5, child: FoePic(id, secret: !open)),
                 ],
               ]),
             ),
-            if (special != null) FittedBox(fit: BoxFit.scaleDown, child: Words(l.fresh != null ? s.newEnemy(special) : s.enemyName(special), size: 14, weight: 700, color: const Color(0xFFB02B17))),
+            if (special != null) FittedBox(fit: BoxFit.scaleDown, child: Words(l.fresh != null ? s.newEnemy(open ? special : null) : (open ? s.enemyName(special) : s.unknown), size: 14, weight: 700, color: const Color(0xFFB02B17))),
           ]),
         ),
       ),

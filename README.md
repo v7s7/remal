@@ -5,7 +5,7 @@ A desert archery game for phones and tablets, in Arabic and English, made with
 
 Slide a finger up or down to aim. The archer walks and shoots by himself. Headshots
 do double damage. Seven worlds with seventy levels (Desert Raids, The Pearl Coast, Sarawat Heights,
-Empty Quarter Night, The Rains of Dhofar, The Black Harrat, The Arab Future), an Endless Road, a Daily
+Empty Quarter Nights, The Rains of Dhofar, The Black Harrat, The Arab Future), an Endless Road, a Daily
 Challenge, seven heroes with three outfits each, and thirteen weapons.
 
 ## Run it

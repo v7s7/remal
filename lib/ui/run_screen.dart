@@ -180,6 +180,15 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                   bottom: math.max(6, stage.safe.bottom * 0.5),
                   child: StrikeButton(game),
                 ),
+              // beside it on the sand, where it hides nobody: when his falcon, his net or his dog comes again
+              if (sim.lively && sim.loadout.helper != null && !game.ended && !game.held && !game.lesson && !game.strikeHint && sim.phase != Phase.choosing)
+                Positioned(
+                  key: const ValueKey('helper'),
+                  left: app.profile.leftThumb ? null : stage.safe.left + 16 + (sim.strikes ? StrikeButton.size + 13 : 0),
+                  right: app.profile.leftThumb ? stage.safe.right + 16 + (sim.strikes ? StrikeButton.size + 13 : 0) : null,
+                  bottom: math.max(6, stage.safe.bottom * 0.5) + 7,
+                  child: HelperClock(game),
+                ),
               if (game.team != null && !game.ended && !game.held)
                 Positioned(key: const ValueKey('news'), left: 0, right: 0, top: stage.size.height * 0.36, child: IgnorePointer(child: Center(child: TeamNews(game)))),
               if (sim.phase == Phase.countdown && !game.held) _Countdown(sim.countdown.ceil()),
@@ -776,9 +785,10 @@ class _Card extends StatelessWidget {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       ShotsChange(sim.volley(), sim.volley(1)),
                       Words(s.perShot(bow: sim.arm.isBow), size: 15, color: Look.brown),
+                      if (sim.lively) Words(s.volleyPower(sim.volleyShare(), sim.volleyShare(1)), size: 14, weight: 700, color: Look.green[2]),
                     ]),
                   )
-                : Words(s.powerText(power, helper), size: 16, align: TextAlign.center, lines: 3, color: Look.brown),
+                : Words(power == Power.pierce && sim.lively ? s.pierceMore(pierceShare[math.min(has + 1, Power.pierce.max)]) : s.powerText(power, helper), size: 16, align: TextAlign.center, lines: 3, color: Look.brown),
           ),
         ),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -899,6 +909,13 @@ class _ChosenState extends State<_Chosen> {
         ),
       );
 
+  /// What the chosen power does now, with the numbers of this run.
+  String _does(S s, Power p) {
+    final sim = widget.sim;
+    if (p == Power.twin) return '${s.shotsNow(sim.volley(), bow: sim.arm.isBow)}${sim.lively ? '${s.ar ? '، ' : ', '}${s.volleyNow(sim.volleyShare())}' : ''}';
+    return p == Power.pierce && sim.lively ? s.pierceNow(sim.piercing) : s.powerText(p, _helper);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context).s, all = widget.sim.powers.keys.toList(), pairs = [for (final c in Combo.values) if (widget.sim.has(c)) c];
@@ -913,7 +930,7 @@ class _ChosenState extends State<_Chosen> {
       // two that go together, as two pictures on gold; a tap says what they do
       if (pairs.isNotEmpty) Wrap(spacing: 5, runSpacing: 4, alignment: WrapAlignment.center, children: [for (final c in pairs) _couple(c, s)]),
       const SizedBox(height: 2),
-      SizedBox(height: 36, child: Center(child: Words(_pair == null ? (_shown == Power.twin ? s.shotsNow(widget.sim.volley(), bow: widget.sim.arm.isBow) : s.powerText(_shown!, _helper)) : '${s.comboName(_pair!, _helper)}: ${s.comboText(_pair!, _helper)}', size: 13.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2))),
+      SizedBox(height: 36, child: Center(child: Words(_pair == null ? _does(s, _shown!) : '${s.comboName(_pair!, _helper)}: ${s.comboText(_pair!, _helper)}', size: 13.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2))),
     ]);
   }
 }

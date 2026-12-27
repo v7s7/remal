@@ -148,7 +148,10 @@ class _Side extends StatelessWidget {
 
 /// Two ways to duel: against a friend, or against the next trainer.
 class DuelMenu extends StatefulWidget {
-  const DuelMenu({super.key});
+  const DuelMenu({super.key, this.onAdd});
+
+  /// Adds a friend to his list. Null where there is no server for it.
+  final VoidCallback? onAdd;
 
   @override
   State<DuelMenu> createState() => _DuelMenuState();
@@ -223,9 +226,40 @@ class _DuelMenuState extends State<DuelMenu> {
         ]),
       ),
       const SizedBox(height: 12),
-      Chunky(height: 40, width: 300, colors: Look.teal, onTap: () => _paste(app), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(_noLink ? s.noLink : s.pasteLink, size: 17))),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (widget.onAdd != null) ...[AddFriend(onTap: widget.onAdd!, width: 220, height: 44), const SizedBox(width: 12)],
+        Chunky(height: 44, width: 270, colors: Look.teal, onTap: () => _paste(app), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(_noLink ? s.noLink : s.pasteLink, size: 17))),
+      ]),
     ]);
   }
+}
+
+/// The button that adds a friend. It looks the same everywhere.
+class AddFriend extends StatelessWidget {
+  const AddFriend({super.key, required this.onTap, this.width = double.infinity, this.height = 46, this.size = 19, this.pulse = false, this.wait = false});
+
+  final VoidCallback onTap;
+  final double width, height, size;
+
+  /// [wait]: his group is just being made.
+  final bool pulse, wait;
+
+  @override
+  Widget build(BuildContext context) => Chunky(
+        height: height,
+        width: width,
+        radius: 12,
+        colors: Look.amber,
+        pulse: pulse && !wait,
+        onTap: wait ? null : onTap,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (!wait) ...[SignIcon(Sign.plus, size: size * 0.9), SizedBox(width: size * 0.45)],
+            InkWords(wait ? AppScope.of(context).s.moment : AppScope.of(context).s.addFriend, size: size),
+          ]),
+        ),
+      );
 }
 
 /// Somebody to play against: who, one thing to know, one button.

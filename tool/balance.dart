@@ -15,7 +15,9 @@ import 'package:rimal/core/sim.dart';
 /// dart run tool/balance.dart 0        world 1 (0, 1 or 2; nothing = all)
 /// dart run tool/balance.dart weapons  every weapon in the middle of the game
 /// dart run tool/balance.dart power    how much health every weapon can beat, against the power it shows
-///                                     (power raw: without the ladder, for [WeaponDef.raw])
+///                                     (power raw: without the ladder, for [WeaponDef.raw]; power 9 12: only these weapons)
+/// dart run tool/balance.dart cards    how much more health every power card can beat, at its first, second and third step
+///                                     (cards twin pierce: only these)
 /// dart run tool/balance.dart heroes   every hero in the middle of the game
 /// dart run tool/balance.dart road     metres on the endless road
 /// dart run tool/balance.dart daily    metres in every kind of daily challenge
@@ -49,7 +51,11 @@ Future<void> main(List<String> args) async {
     return;
   }
   if (what == 'power') {
-    await _powers(raw: args.contains('raw'));
+    await _powers(raw: args.contains('raw'), only: {for (final a in args) ?int.tryParse(a)});
+    return;
+  }
+  if (what == 'cards') {
+    await _cards(args.skip(1).toSet());
     return;
   }
   if (what == 'daily') {
@@ -106,30 +112,64 @@ Future<void> main(List<String> args) async {
 
 /// What a weapon is worth: the health of the enemies at which it wins half of the
 /// levels, in every world, for two players. The first bow is 40.
-Future<void> _powers({required bool raw}) async {
+Future<void> _powers({required bool raw, required Set<int> only}) async {
   print('weapon | shows | is worth | world 1 to ${eras.length}');
   final all = <List<double>>[];
-  for (var arm = 0; arm < weapons.length; arm++) {
+  for (final arm in [for (final w in weapons) if (w.id == 0 || only.isEmpty || only.contains(w.id)) w.id]) {
     all.add(await Future.wait([for (var w = 0; w < eras.length; w++) Isolate.run(() => _health(arm, w, raw))]));
     String shown(double v) => (40 * v).toStringAsFixed(raw ? 1 : 0).padLeft(4);
-    final now = [for (var w = 0; w < eras.length; w++) math.exp(all[arm][w] - all[0][w])];
+    final now = [for (var w = 0; w < eras.length; w++) math.exp(all.last[w] - all.first[w])];
     final mean = math.exp(now.map(math.log).reduce((a, b) => a + b) / now.length);
     print('${'$arm'.padLeft(6)} | ${'${weaponPower(arm)}'.padLeft(5)} | ${shown(mean).padLeft(8)} | ${now.map(shown).join(' ')} | ${mean.toStringAsFixed(3)}');
+  }
+}
+
+/// What every power is worth in the levels: how many times the health he beats when he has it from the start and never gets
+/// another one but a second wind, with a bow, a musket and a late gun.
+Future<void> _cards(Set<String> only) async {
+  const arms = [(0, 0), (2, 4), (4, 10)];
+  final what = <String, List<Map<Power, int>>>{
+    for (final p in Power.values)
+      if (!p.helps && p != Power.trade && p != Power.eagle) p.name: [for (var n = 1; n <= p.max; n++) {p: n}],
+    'twin + pierce': [for (var n = 1; n <= 3; n++) {Power.twin: n, Power.pierce: n}],
+  };
+  if (only.isNotEmpty) what.removeWhere((name, _) => !only.contains(name));
+  Future<double> worth(Map<Power, int> with_) async {
+    final all = [for (final (w, arm) in arms) _health(arm, w, false, with_: with_, runs: 150)];
+    return all.reduce((a, b) => a + b) / all.length;
+  }
+
+  final none = await worth(const {}), names = what.keys.toList();
+  print('power          | step 1, 2, 3: times the health');
+  for (var i = 0; i < names.length; i += 6) {
+    final rows = await Future.wait([for (final n in names.skip(i).take(6)) Isolate.run(() async => [for (final w in what[n]!) await worth(w)])]);
+    for (final (k, r) in rows.indexed) {
+      print('${names[i + k].padRight(14)} | ${r.map((v) => math.exp(v - none).toStringAsFixed(2)).join('  ')}');
+    }
   }
 }
 
 /// He walks the ten levels of a world again and again. After a win the enemies get
 /// a little more health, after a loss a little less, so it settles where he wins
 /// every other time. Returns the logarithm of that health.
-double _health(int arm, int world, bool raw) {
-  const runs = 300, settle = 40;
+double _health(int arm, int world, bool raw, {Map<Power, int>? with_, int runs = 300}) {
+  const settle = 40;
   var sum = 0.0;
   for (final skill in [0.3, 0.7]) {
     var h = 0.0, seen = 0.0;
     for (var i = 0; i < runs; i++) {
       final l = allLevels[world * levelsPerWorld + i % levelsPerWorld], level = 4 + (l.index * 0.52).round();
       final load = Loadout(weapon: level, rate: math.min(handLevel, level), arm: arm, worn: (Profile()..reach(l.index, step: 2)).worn, lent: raw);
-      final s = runToEnd(Sim.level(l, loadout: load, seed: i * 17 + 3, ease: math.exp(h)), Bot(skill, i * 31 + 5), 1500);
+      final sim = Sim.level(l, loadout: load, seed: i * 17 + 3, ease: math.exp(h));
+      if (with_ != null) {
+        // the card at the start is the same for everybody, and no other comes
+        sim
+          ..offer = [Power.wind]
+          ..choose(Power.wind)
+          ..powers.addAll(with_)
+          ..xp = -1e9;
+      }
+      final s = runToEnd(sim, Bot(skill, i * 31 + 5), 1500);
       h += (s.phase == Phase.won ? 1 : -1) * (i < settle ? 0.2 : 0.07);
       if (i >= settle) seen += h;
     }

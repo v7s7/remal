@@ -1,9 +1,11 @@
 // Films the real run, 30 pictures a second, to judge movement:
-//   flutter test tool/film.dart --dart-define=ERA=0 [--dart-define=SEC=8] [--dart-define=SET=cast|boss|play|lose|dog|throw] [--dart-define=CLOSE=true]
+//   flutter test tool/film.dart --dart-define=ERA=0 [--dart-define=SEC=8] [--dart-define=SET=cast|boss|play|lose|dog|throw|charge] [--dart-define=CLOSE=true]
 // cast: everybody of a world walks in and is beaten, one after the other. boss:
 // the boss walks and falls. play: a computer player walks the road. lose: he is
 // beaten himself. RATE=999: the level of his fire rate. dog: only the hunter's dog works (TRAIN=0 to 5).
 // throw: whoever throws stones in this world throws two, and falls.
+// charge: whoever charges in this world (or runs) does it three times: one is hit in the body all the way, one in the head,
+// one by nobody (WHO=bear: only this one).
 // The film goes to renders/film (needs ffmpeg).
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -17,6 +19,7 @@ import 'package:rimal/core/sim.dart';
 import '../test/support/harness.dart';
 
 const _set = String.fromEnvironment('SET', defaultValue: 'cast'), _era = int.fromEnvironment('ERA'), _sec = int.fromEnvironment('SEC'), _hero = int.fromEnvironment('HERO', defaultValue: -1), _train = int.fromEnvironment('TRAIN');
+const _who = String.fromEnvironment('WHO');
 const _close = bool.fromEnvironment('CLOSE');
 
 void main() {
@@ -43,8 +46,8 @@ void main() {
     final e = eras[_era], cast = _set == 'boss' ? [e.boss] : {e.weak, e.medium, e.tank, e.flyer, e.jumper, e.shielded}.nonNulls.toList();
     if (_set == 'play') await p.run(14);
     var w = 0, h = 0, uid = 900, next = 0.0, i = 0;
-    final marked = <(Enemy, double, bool)>[];
-    final seconds = _sec > 0 ? _sec : (_set == 'boss' ? 9 : (_set == 'cast' ? cast.length * 1.6 + 2.5 : 8));
+    final marked = <(Enemy, double, bool)>[], trace = <String>[];
+    final seconds = _sec > 0 ? _sec : (_set == 'boss' ? 9 : (_set == 'cast' ? cast.length * 1.6 + 2.5 : (_set == 'charge' ? (_who.isEmpty ? 18 : 9) : 8)));
     for (var f = 0; f < seconds * 30; f++) {
       final now = f / 30;
       if (_set == 'lose' && f == 12) {
@@ -87,6 +90,27 @@ void main() {
           final foe = sim.foes.first..hp = 0.1;
           sim.shots.add(Shot(foe.x - foe.def.w * 0.3 - 30, sim.enemyBase(foe) + foe.def.h * 0.45, 1400, 0, 50));
         }
+      } else if (_set == 'charge') {
+        sim
+          ..spawnIn = 999
+          ..xp = -999
+          ..helpIn = 99
+          ..aim = 1.1;
+        final wild = [for (final id in {e.weak, e.medium, e.tank, e.flyer, e.jumper, e.boss}.nonNulls) if (_who.isNotEmpty ? id == _who : enemies[id]!.charges || const {Trick.pounce, Trick.swoop}.contains(enemies[id]!.trick) || const {Motion.run, Motion.bound}.contains(enemies[id]!.motion)) enemies[id]!];
+        if (f == 0) trace.add('${wild.map((d) => d.id)}');
+        if (now >= next && i < 3 * wild.length) {
+          sim.foes.clear();
+          sim.foes.add(Enemy(wild[i ~/ 3], 600, 0, 9000, 9000, uid++, 0.2)..act = 0.3);
+          i++;
+          next = now + 3;
+        }
+        for (final foe in sim.foes) {
+          final way = (i - 1) % 3, run = foe.runs;
+          final (hx, hy) = sim.headOf(foe);
+          if (way == 0 && run && f % 8 == 0) sim.shots.add(Shot(foe.left + 4, sim.enemyBase(foe) + foe.def.h * 0.3, 900, 0, 0));
+          if (way == 1 && foe.rush > 0 && foe.rush < foe.runTime * 0.6) sim.shots.add(Shot(hx - 30, hy, 1400, 0, 0));
+          if (f % 3 == 0 || run) trace.add('$f ${foe.def.id} $way x ${foe.x.toStringAsFixed(1)} y ${sim.enemyBase(foe).toStringAsFixed(1)} rush ${foe.rush.toStringAsFixed(2)} slow ${foe.slow.toStringAsFixed(2)}');
+        }
       } else if (_set != 'play' && _set != 'lose') {
         sim
           ..spawnIn = 999
@@ -117,6 +141,7 @@ void main() {
       });
     }
     raw.closeSync();
+    if (trace.isNotEmpty) File('renders/film/$name.txt').writeAsStringSync(trace.join('\n'));
     await t.runAsync(() async {
       final r = await Process.run('/opt/homebrew/bin/ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '${w}x$h', '-r', '30', '-i', 'renders/film/$name.raw', '-pix_fmt', 'yuv420p', '-crf', '20', 'renders/film/$name.mp4']);
       // ignore: avoid_print

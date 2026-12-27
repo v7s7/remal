@@ -117,6 +117,9 @@ enum Ev {
 
   /// The boulder falls on the head of the boss who lifted it.
   bonk,
+
+  /// Somebody who ran is stopped, and stumbles.
+  trip,
 }
 
 class SimEvent {
@@ -167,6 +170,12 @@ class Enemy {
   double get runTime => switch (def.trick) { Trick.swoop => swoopRun, Trick.pounce => pounceRun, _ => chargeRun };
   double get warnTime => switch (def.trick) { Trick.swoop => swoopWarn, Trick.pounce => pounceWarn, _ => chargeWarn };
   bool get warning => rush > runTime;
+
+  /// Seconds left in which he slides on after that.
+  double skid = 0;
+
+  /// He runs or jumps, and a hit in the body does not break his stride.
+  bool get runs => rush > 0 && !warning || skid > 0 || const {Motion.run, Motion.bound, Motion.hop}.contains(def.motion);
 
   /// Seconds on the road, for those who dig, roll or shut their mane. For a
   /// shield of light: seconds since the last hit.
@@ -257,6 +266,7 @@ class Enemy {
     shield = o.shield;
     maxShield = o.maxShield;
     rush = o.rush;
+    skid = o.skid;
     clock = o.clock;
     mended = o.mended;
     of = o.of;
@@ -321,9 +331,12 @@ class Shot {
   double x, y, vx, vy;
   int pierce;
 
-  /// One of the outer balls of a scatter gun: it hurts, but it neither makes
-  /// nor breaks a headshot streak.
+  /// One of the outer balls of a scatter gun, an extra shot of Twin Shot, or one that has gone through an enemy: it hurts, but
+  /// it neither makes nor breaks a headshot streak.
   bool side;
+
+  /// How many enemies it has gone through.
+  int through = 0;
 
   /// Who shot it ([Fighter.who]), and a number that no other shot of his has.
   int who = 0, n = 0;
@@ -1205,6 +1218,15 @@ class Sim {
   /// How many arrows or bullets fly when he shoots once, and with so many [more] steps of Twin Shot.
   int volley([int more = 0]) => (1 + power(Power.twin) + more) * arm.pellets * arm.burst;
 
+  /// How strong all of them are together, with so many [more] steps of Twin Shot, and what is left of a shot behind the first,
+  /// second and third enemy that Piercing takes it through. 1 is one whole shot.
+  double volleyShare([int more = 0]) {
+    final n = math.min(power(Power.twin) + more, Power.twin.max) + 1;
+    return lively ? twinShare.take(n).reduce((a, b) => a + b) : n.toDouble();
+  }
+
+  List<double> get piercing => [for (var i = 1; i <= power(Power.pierce) && i < pierceShare.length; i++) pierceShare[i]];
+
   /// How every arrow of one shot is turned away from his aim: the first goes exactly there, the others fan out.
   List<double> fanOf(Fighter f) {
     final fan = has(Combo.volley, f) ? volleyFan : twinFan;
@@ -1241,7 +1263,9 @@ class Sim {
       final mid = aim + (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * fan;
       for (var k = 0; k < w.pellets; k++) {
         final a = mid + (k == 0 ? 0 : (k.isOdd ? 1 : -1) * ((k + 1) ~/ 2) * pelletSpread);
-        shots.add(Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + f.power(Power.pierce), side: k > 0, bounce: w.bounce, light: light, hammer: blow)
+        final shot = Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + f.power(Power.pierce), side: k > 0 || lively && i > 0, bounce: w.bounce, light: light, hammer: blow);
+        if (lively) shot.power *= twinShare[i];
+        shots.add(shot
           ..who = f.who
           ..n = first + i * 8 + k);
       }
@@ -1438,6 +1462,11 @@ class Sim {
         v *= _trick(e, dt);
       }
       if (e.def.charges && (stage != null || round > 1)) v *= _charge(e, dt);
+      if (e.skid > 0) {
+        final k = e.skid / skidTime;
+        v *= 1 + ((e.def.trick == Trick.pounce ? pounceSpeed : (e.def.trick == Trick.swoop ? swoopSpeed : chargeSpeed)) - 1) * k * k;
+        e.skid -= dt;
+      }
       if (e.def.motion == Motion.hop && !e.held) v *= hopAt(e) < hopRest ? 0.15 : 1.55;
       if (e.flash > 0) e.flash -= dt;
       final stepBefore = e.step;
@@ -1453,7 +1482,8 @@ class Sim {
         e.shove -= d;
       }
       if (e.alt > 0 && !e.def.flies) {
-        e.alt = math.max(0, e.alt - fallSpeed * dt);
+        // out of a leap he falls slowly at first, and then faster
+        e.alt = math.max(0, e.alt - fallSpeed * (e.skid > 0 ? 1.6 - 1.3 * e.skid / skidTime : 1) * dt);
         if (e.alt == 0) events.add(SimEvent(Ev.land, x: e.x, id: e.def.id, foe: e));
       }
       if (e.def.flies && e.net > 0 && loadout.knows(Lesson.birds)) {
@@ -1507,7 +1537,10 @@ class Sim {
       final warned = e.warning;
       e.rush -= dt;
       if (warned && !e.warning) events.add(SimEvent(Ev.charge, x: e.x, id: e.def.id, foe: e));
-      if (e.rush <= 0) e.act = chargeEvery;
+      if (e.rush <= 0) {
+        e.act = chargeEvery;
+        if (lively) e.skid = skidTime;
+      }
       return e.warning ? 0 : chargeSpeed;
     }
     if (e.x > chargeFrom || e.front < heroX + 150) return 1;
@@ -1517,6 +1550,17 @@ class Sim {
       events.add(SimEvent(Ev.warn, x: e.x, y: enemyBase(e) + e.def.h, id: e.def.id, foe: e));
     }
     return 1;
+  }
+
+  /// A headshot, a net or a dog ends his charge, his dive or his leap. He stumbles and slides on for a moment, and out of a leap
+  /// he comes down to the ground.
+  void _halt(Enemy e) {
+    final ran = lively && e.rush > 0 && !e.warning, up = lift(e);
+    e.rush = 0;
+    if (!ran) return;
+    if (!e.def.flies) e.alt += up - lift(e);
+    e.skid = skidTime;
+    events.add(SimEvent(Ev.trip, x: e.x, y: groundAt(e.x), id: e.def.id, foe: e));
   }
 
   /// Whom somebody with a lamp mends next: the machine that is hurt most.
@@ -1840,9 +1884,8 @@ class Sim {
     if (by == Helper.hound) {
       final far = (boss ? houndThrowBoss : houndThrow) * (1 + leapThrow * claw);
       // never past the edge he came from
-      e
-        ..shove = math.max(e.shove, math.min(far, math.max(0, spawnX - e.x)))
-        ..rush = 0;
+      _halt(e);
+      e.shove = math.max(e.shove, math.min(far, math.max(0, spawnX - e.x)));
       if (loadout.knows(Lesson.bark)) {
         for (final o in foes) {
           if (o != e && !o.dead && !o.fake && !o.def.isBoss && o.front < heroX + barkWide) o.slow = math.max(o.slow, barkSlow);
@@ -2092,7 +2135,15 @@ class Sim {
         return;
       }
       s.pierce--;
+      if (lively) _weaker(s);
     }
+  }
+
+  /// It has gone through somebody. What comes after was not aimed at, so it leaves the row of headshots alone.
+  void _weaker(Shot s) {
+    s.side = true;
+    final n = math.min(++s.through - arm.pierce, pierceShare.length - 1);
+    if (n > 0 && !s.light) s.power *= pierceShare[n] / pierceShare[n - 1];
   }
 
   /// A shot of the star bow jumps on to the closest enemy it has not hit yet.
@@ -2144,7 +2195,7 @@ class Sim {
       dmg *= f.loadout.headMul(f.power(Power.marksman));
       // a headshot stops a charge
       if (e.rush > 0) {
-        e.rush = 0;
+        _halt(e);
         e.act = e.def.trick == Trick.pounce ? pounceEvery : (e.def.trick == Trick.swoop ? 2 : chargeEvery);
       }
       if (e.mending > 0) e.act = mendEvery;
@@ -2168,7 +2219,7 @@ class Sim {
       e.sting = 3;
       e.stingDps = damage * thornShare * f.power(Power.thorns);
     }
-    e.slow = 0.12;
+    if (!lively || !e.runs) e.slow = 0.12;
     e.flash = hitFlash;
     final heavy = (1 + 1.3 * f.power(Power.heavy)) * (s.hammer ? hammerPush : 1);
     e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy * arm.push;
@@ -2367,6 +2418,7 @@ class Sim {
             ..who = s.who
             ..n = s.n
             ..power = s.power
+            ..through = s.through
             ..turned = s.turned
             ..gone = s.gone
             ..hit.addAll(s.hit),
@@ -2413,6 +2465,7 @@ class Sim {
       [charge, haste, strikesDone, blow?.t ?? -1, thief?.x ?? -1].forEach(add);
       for (final e in foes) {
         add(e.dizzy);
+        add(e.skid);
       }
       for (final j in jars) {
         [j.x, j.falls].forEach(add);

@@ -156,19 +156,18 @@ extension Action on Sim {
         for (var i = 0; i < swarm; i++) {
           each(i, (e) => b.bird(i) >= e.front, (e) {
             bare(e);
-            e
-              ..slow = math.max(e.slow, 0.5)
-              ..rush = 0;
+            _halt(e);
+            e.slow = math.max(e.slow, 0.5);
             hurt(e, swarmHit * (e.def.flies ? swarmBird : 1));
           });
         }
       case Strike.net:
         if (now(seineAt)) {
           each(0, (_) => true, (e) {
+            _halt(e);
             e
               ..net = math.max(e.net, e.def.isBoss ? seineHoldBoss : seineHold)
               ..hound = false
-              ..rush = 0
               ..marked = math.max(e.marked, e.def.isBoss ? seineHoldBoss : seineHold);
             hurt(e, seineHit);
           });
@@ -176,10 +175,10 @@ extension Action on Sim {
       case Strike.push:
         each(0, (e) => b.push >= e.front - heroX, (e) {
           bare(e);
+          _halt(e);
           e
             ..shove = math.max(e.shove, math.min(e.def.isBoss ? pushFarBoss : pushFar, math.max(0, spawnX - e.x)))
-            ..slow = math.max(e.slow, 1.6)
-            ..rush = 0;
+            ..slow = math.max(e.slow, 1.6);
           hurt(e, pushHit);
         });
         for (final r in rocks) {
@@ -196,20 +195,19 @@ extension Action on Sim {
             return _box(b.x + near * c, b.y + near * s, b.x + far * c, b.y + far * s, e.left + box.$1 * w - spearWide, base + (1 - box.$4) * h - spearWide, e.left + box.$3 * w + spearWide, base + (1 - box.$2) * h + spearWide) != null;
           }, (e) {
             bare(e);
-            e
-              ..shove = math.max(e.shove, e.def.isBoss ? 20 : 70)
-              ..rush = 0;
+            _halt(e);
+            e.shove = math.max(e.shove, e.def.isBoss ? 20 : 70);
             hurt(e, spearHit);
           });
         }
       case Strike.pack:
         // each dog has its own ones, so they do not all bite the first
         each(0, (e) => !e.def.flies && b.dog(e.uid % pack) >= e.front, (e) {
+          _halt(e);
           e
             ..net = math.max(e.net, e.def.isBoss ? packHold / 2 : packHold)
             ..hound = true
-            ..shove = math.max(e.shove, math.min(e.def.isBoss ? packFar / 4 : packFar, math.max(0, spawnX - e.x)))
-            ..rush = 0;
+            ..shove = math.max(e.shove, math.min(e.def.isBoss ? packFar / 4 : packFar, math.max(0, spawnX - e.x)));
           hurt(e, packHit);
         });
       case Strike.focus:
@@ -303,9 +301,9 @@ extension Action on Sim {
       for (final e in foes) {
         if (e.dead || e.hidden || e.fake || (e.x - j.x).abs() > jarWide + e.def.w * 0.3 || e.alt > jarHigh) continue;
         final dmg = jarHit * loadout.strength;
+        _halt(e);
         e
           ..dizzy = math.max(e.dizzy, e.def.isBoss ? jarDizzyBoss : jarDizzy)
-          ..rush = 0
           ..flash = hitFlash;
         events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: dmg, id: 'strike', foe: e));
         _hurt(e, dmg);
