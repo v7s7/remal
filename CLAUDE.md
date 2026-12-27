@@ -27,6 +27,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - This repo is public. Never commit passwords, API keys, signing keys, client files or personal details.
 - Put renders and exported videos in `renders/` (ignored by Git).
 - GitHub rejects files over 100 MB. Ask before adding large media or setting up Git LFS.
+- `docs/master-prompt.md` is the whole game in one prompt, for any AI (the owner asked for it on 27 December 2026). When a number in it changes or a
+  big new part comes, change it there too. Nothing private goes into it.
 
 | Folder | What it is |
 |---|---|
