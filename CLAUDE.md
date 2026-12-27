@@ -224,15 +224,20 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   be painted again too, and all three outfits looked at.
 - When he aims up or down his waist bends (`waist` in `hero.dart`): belt and legs stay where they are.
 - A quick archer (faster than `quickRate`, 2.35 shots a second) keeps the next arrows in his hand and does not reach back. Extra shots lie on the string together.
-- The big strikes come out of his hands (`throw.dart`): a bundle of arrows for the rain, the spear like a javelin, the net swung once over his head, the shield from his back.
-  With a gun he shoots once into the sky for the rain. So long he does not shoot (`Strike.busy`). What is thrown leaves from where the hand is.
+- The big strikes come out of his hands (`throw.dart`): three bundles of arrows for the rain, the spear like a javelin, the net swung once over his head, the shield from his back.
+  With a gun he shoots three times into the sky for the rain. So long he does not shoot (`Strike.busy`). What is thrown leaves from where the hand is.
 - An arrow stays where his enemy is painted, not where the rules count the hit (`Outline`, made by `flutter test tool/outlines.dart`: run it after a new painting of an
   enemy). It goes in, trembles, keeps its own angle and moves with the wing or the tail. From shields, stones and jars it glances off and falls.
 - No ring when the string is let go, and the white dots lie behind him.
 - First the cause, then what follows from it. Nothing comes down that has not gone up and out of the picture before, nobody is hit before something is at him, and what
-  comes down is what went up (with a gun it rains balls, `ic_strike_rain_gun`). The owner saw the rain fall while his arrows were still rising (27 December 2026). So the
-  rain has one timetable in `balance.dart`: `rainGo`, `rainRise`, `rainPause`, `rainFall`, and the arrows are as fast as the height of the screen asks for. An arrow that
-  falls follows its enemy as he walks and stays in him. `test/action_test.dart` plays it on a phone, a tablet and an upright phone. Ask this of every new effect.
+  comes down is what went up (with a gun it rains balls, `ic_strike_rain_gun`). The owner saw the rain fall while his arrows were still rising, and then steep arrows after
+  a flat shot ("aim up more, so the arrows like real coming from the arrow sent", 27 December 2026). Ask this of every new effect.
+- So the rain is one real flight (`_Sky` and `_Drop` in `action.dart`): he aims up 73 degrees (`rainUp`), pulls three times (`rainWaves`), nine arrows each, and the same 27
+  come down after `rainFly` seconds on the same curve, slower at its top and faster below. The top follows the height of the screen, so that all three bundles are gone before
+  the first arrow comes back. High above the picture each enemy gets the arrow that would land closest to him; it follows him as he walks and stays in him.
+  `test/action_test.dart` plays it on a phone, a tablet and an upright phone, `test/motion_test.dart` ("the rain") watches his hands and arrows with every weapon.
+- Aiming high, his back leans only a little (`leansBack` in `hero.dart`), his arms lift the weapon the rest (`HeroPainter.raised`: the bow arm turns in its shoulder), and his
+  head looks up. `flutter test tool/bow.dart --dart-define=UP=1.3` shows it large, for bows and guns.
 - A strike begins once for the eye and the ear, also when its picture is over before the strike is (`strikesSeen`, `test/action_test.dart`). After a change of the times in
   `Strike` film all of it to its end: the rings and sounds of the net once began again 21 times.
 - Shadows turn and grow slowly, also while one world becomes the next (`test/shade_test.dart`).

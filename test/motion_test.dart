@@ -186,6 +186,75 @@ void main() {
     }
   });
 
+  test('the rain: he lifts the weapon high, pulls three times and goes on, and neither his hands nor his arrows ever jump', () {
+    (double, double) turned(double x, double y, double a) => (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a));
+    for (final w in weapons) {
+      final m = HeroPainter(art, hero: 0, outfit: 0, arm: w.id, small: true);
+      for (final (rate, wait) in [(0, 0.05), (0, 0.4), (0, 0.7), (22, 0.4), (400, 0.6)]) {
+        final s = Sim(era: eras[0], loadout: Loadout(rate: rate, arm: w.id, invincible: true), seed: 3, endless: true);
+        s.choose(s.offer.first);
+        s.me.powers.clear();
+        void step() => s
+          ..spawnIn = 999
+          ..xp = -999
+          ..step(1 / 60);
+        for (var i = 0; i < 1000 && (s.phase != Phase.running || s.me.fired < 2 || s.reload < wait); i++) {
+          step();
+        }
+        s
+          ..foes.add(Enemy(enemies['hyena']!, 700, 0, 9e9, 9e9, 900, 0.3))
+          ..charge = 1;
+        var before = Arms.of(s, s.me);
+        final shots = s.me.fired;
+        s.strike();
+        if (s.me.fired != shots) before = Arms.of(s, s.me);
+        final act = w.isBow ? Throw(m, Strike.rain, before) : null;
+        (ArmPose, List<((double, double), (double, double))>) look(double t) {
+          final now = Arms.of(s, s.me), busy = act != null && t < Strike.rain.busy, arms = busy ? act.arms(t) : now;
+          final k = m.raised(busy ? act.pose(t, now) : m.poseOf(now), (rainUp - HeroPainter.leansBack) * Throw.up(t), busy ? act.along(t) : now.along);
+          return (
+            k,
+            [
+              if (w.isBow && (!busy || act.arrows(t)))
+                for (final r in m.arrowsOf(k, arms))
+                  () {
+                    final (x0, y0) = turned(-r.slid, r.below, r.angle - k.turned);
+                    final (x1, y1) = turned(HeroPainter.arrowLong * r.long - r.slid, r.below, r.angle - k.turned);
+                    return ((k.back.$1 + x0, k.back.$2 + y0), (k.back.$1 + x1, k.back.$2 + y1));
+                  }()
+            ],
+          );
+        }
+
+        var (was, held) = look(0);
+        var pulls = 0;
+        for (var t = 1 / 60; t < Strike.rain.busy + 0.3; t += 1 / 60) {
+          final fired = s.me.fired;
+          step();
+          final (now, has) = look(t);
+          final why = 'weapon ${w.id}, rate $rate, begun at $wait, ${t.toStringAsFixed(3)} s';
+          expect(_far(was.back, now.back), lessThan(17), reason: 'his hand, $why');
+          expect(_far(was.front, now.front), lessThan(7), reason: 'his other hand, $why');
+          expect((was.angle - now.angle).abs(), lessThan(0.14), reason: 'his weapon, $why');
+          if (w.isBow) {
+            final let = [for (var i = 0; i < rainWaves; i++) rainGo + rainEvery * i].any((at) => t - 1 / 60 < at && t >= at);
+            if (let) pulls++;
+            // whoever is new comes out of the quiver
+            for (final (end, head) in has) {
+              if (now.behind || t < Throw.takes + 0.02) continue;
+              final near = [for (final o in held) math.max(_far(end, o.$1), _far(head, o.$2))].fold(999.0, math.min);
+              expect(near, lessThan(26), reason: 'an arrow at $end, $why');
+            }
+            // and nobody loses one: the bundle flies, all others stay
+            if (t > Throw.takes + 0.02 && !let && s.me.fired == fired) expect(has.length, greaterThanOrEqualTo(held.length), reason: 'an arrow is gone, $why');
+          }
+          (was, held) = (now, has);
+        }
+        if (w.isBow) expect(pulls, rainWaves);
+      }
+    }
+  });
+
   test('an arrow that stays in an enemy lies on his painting, never in the air beside him', () {
     for (final d in enemies.values) {
       final o = Outline.of(d);
