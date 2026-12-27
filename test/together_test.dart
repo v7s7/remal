@@ -92,10 +92,12 @@ void main() {
     final sim = p.app.sim!, mine = p.app.meeting!.play!;
     expect([sim.team, sim.seat, sim.paid], [true, 0, false]);
     expect(await p.run(4, until: () => sim.phase == Phase.running), true, reason: 'both have chosen');
-    expect(await p.run(200, until: () => sim.fighters.every((f) => f.kills > 0) || p.game.ended), true, reason: 'both hit something');
+    // the road is another one every time, and that hit may bring the cards: the button is back after them
+    final call = find.bySemanticsLabel('Call to your friend');
+    expect(await p.run(200, until: () => sim.fighters.every((f) => f.kills > 0) && call.evaluate().isNotEmpty || p.game.ended), true, reason: 'both hit something');
     if (!p.game.ended) {
       // what one calls is heard on both phones, and nobody can call all the time
-      await t.tap(find.bySemanticsLabel('Call to your friend'));
+      await t.tap(call);
       await p.run(0.2);
       await t.tap(find.text("Let's go!").last);
       await p.run(0.4);
