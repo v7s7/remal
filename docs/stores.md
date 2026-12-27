@@ -61,7 +61,9 @@ The owner named the game **رمال / Rimal** on 27 December 2026, without the 2
 • 7 أبطال: الصقّار ومعه صقره، والصيّاد ومعه كلبه السلوقي، والنوخذة ومعه شبكته. درّبهم ليصيروا أقوى.
 • 13 سلاحًا بين قوس وبندقية، لكل سلاح ضرره وسرعته بأرقام واضحة.
 • 42 قطعة عتاد تكسبها من المراحل وتطوّرها.
+• لكل بطل ضربة كبرى حين يمتلئ زرّها: مطر سهام، أو ثلاثة صقور، أو شبكة كبيرة.
 • طريق بلا نهاية، وتحدٍّ يومي متساوٍ للجميع.
+• «مع بعض»: أنت وصديقك على طريق واحد في الوقت نفسه.
 • تحدّ ربعك برابط، وقوائم لأصدقائك ولبلدك وللعالم.
 
 بلا إعلانات، وبلا صناديق مجهولة: ترى كل شيء وثمنه بالذهب قبل أن تأخذه. تلعب بدون إنترنت، وتسجيل الدخول اختياري ليحفظ تقدمك.
@@ -77,7 +79,9 @@ Slide your finger to aim; the hero walks and shoots by himself. Headshots hurt m
 • 7 heroes: the Falconer with his falcon, the Hunter with his Saluki, the Nokhatha with his net. Train them to make them stronger.
 • 13 weapons, bows and guns, each with its damage and speed in clear numbers.
 • 42 pieces of gear that you earn in levels and improve.
+• A big strike for every hero when its button is full: a rain of arrows, three falcons, a great net.
 • An endless road, and a daily challenge that is equal for everybody.
+• Together: you and a friend on one road at the same time.
 • Challenge a friend with a link, and see lists for your friends, your country and the world.
 
 No ads and no loot boxes: you see everything and its price in gold before you take it. Plays offline, and signing in is optional and only saves your progress.
