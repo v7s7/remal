@@ -44,7 +44,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `team`, `pause`, `friends`, `login`, `pages`, `quick`, `train`), then look in `renders/shots`.
+  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `team`, `pause`, `notes`, `friends`, `login`, `pages`, `quick`, `train`), then look in `renders/shots`.
   `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
   `pages` shows every full page; `--dart-define=ONLY=ar` (or `en`, `tab`, `up` for an upright phone) takes one part of it.
@@ -58,7 +58,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Movement: `flutter test tool/walk.dart --dart-define=SET=walk` (or `fall`, `slope`, `bones`, `parts`; `ONLY=oryx,rider`, `BIG=true`) draws every
   enemy step by step into `renders/walk`. After a new painting of an enemy: put the numbers of his legs into `legsOf` in `rig.dart` (`bones` and
   `parts` show them on the picture), then run `SET=measure`, which writes `lib/game/legs.g.dart`.
-  `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog|throw`, `CLOSE=true`; `throw` shows who throws stones; `dog` with `TRAIN=0` to `5`, and `HERO=1` or `2` for the falcon or the net) films the real run into `renders/film` (needs ffmpeg).
+  `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog|throw|charge`, `CLOSE=true`; `throw` shows who throws stones; `charge` who runs or charges, hit in the body, in the head and by nobody (`WHO=bear`); `dog` with `TRAIN=0` to `5`, and `HERO=1` or `2` for the falcon or the net) films the real run into `renders/film` (needs ffmpeg).
 - How he walks, close up, with dust and footprints: `flutter test tool/stroll.dart` (`WAY=ahead|back|turn|duel`, `ERA=0`, `HERO=0`), then `renders/stroll`.
   The win picture of all heroes and weapons: `flutter test tool/win.dart`, then `renders/win`. A headshot step by step: `tool/head.dart`, then `renders/head`.
 - The big strikes, the jar, the thief, a boulder that falls on its boss, a rush and the first hint: `flutter test tool/strike.dart`
@@ -78,7 +78,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Balance: `dart run tool/balance.dart whole` plays the whole game with four players, from clumsy
   to sharp, and prints the tries for every level (`whole free`: players who never buy a gun). `power` shows how
   strong every weapon really is, `endless` what a run pays and a level costs far beyond the last level, `spend` whether every upgrade
-  is worth its gold (`whole rate`, `whole income`, `whole weapon`: players who never buy that one). Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
+  is worth its gold (`whole rate`, `whole income`, `whole weapon`: players who never buy that one). `cards twin pierce 'twin + pierce'` shows what a power is worth in each step, in times the health of the
+  enemies. Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
   `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
@@ -117,7 +118,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 ## Game
 
-- Seven worlds with ten levels each: Desert Raids, The Pearl Coast, Sarawat Heights, Empty Quarter Night, The Rains
+- Seven worlds with ten levels each: Desert Raids, The Pearl Coast, Sarawat Heights, Empty Quarter Nights, The Rains
   of Dhofar, The Black Harrat, The Arab Future. What worlds 4 to 7 brought is in `docs/new-worlds.md`. New enemies
   come one at a time: runners, birds, a giant (level 5), jumpers or shield men, chargers, and the
   boss in level 10. Beating a boss opens the next world.
@@ -129,7 +130,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   arrows, three falcons, the big net, the push of the shield, the spear, four dogs, and the tracker's calm eye (all are slow, every hit is a headshot). All
   seven are worth about the same (enemies with 1.6 to 1.9 times the health). It stands on the side of the thumb that does not aim (`Profile.leftThumb`,
   measured while he plays), and a finger that begins on it aims on. The space bar on a computer.
-- Because of all that the enemies have more health (`_handy` in `levels.dart`, `roadHandy` in `balance.dart`), so a player wins as often as before.
+- Because of all that the enemies have more health (`_handy` in `levels.dart`, `roadHandy` in `balance.dart`), so a player wins as often as before. The two weaker
+  powers (Twin Shot and Piercing, below) took a little of it away again (`_fairer`).
 - The three upgrades on Home (weapon, fire rate, income) have **no last level** (the owner's wish: unlimited, "not only 999", and all of it balanced).
   Up to level 22 a level costs 55% more than the one before it, which goes with the 70 levels. After that the price rises exactly as the
   income does (`upgradeCost`), so a good run of the Endless Road always buys two levels or more, at level 22 and at level 100,000. All
@@ -299,12 +301,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
 - The owner finished the old game quickly and asked for a harder one. Now the bots need about 37
-  minutes of pure playing (sharp) to 65 (clumsy) for the first 30 levels, and 106 to 181 for all 70. The first three bosses take a
-  clumsy player about 3, 7 and 5 tries. Run
+  minutes of pure playing (sharp) to 69 (clumsy) for the first 30 levels, and 110 to 200 for all 70. The first three bosses take a
+  clumsy player about 4, 8 and 6 tries. Run
   `tool/balance.dart whole` after every change to the numbers.
 - The ladder of the weapons is in `weapons` in `balance.dart`: `power` is the shown number (`weaponPower(id)`), `raw` how strong
   the weapon is without help, measured by `tool/balance.dart power raw`, and `might` follows from both and multiplies
-  the damage in `Loadout.damage`. After a change of a weapon's numbers measure `raw` again.
+  the damage in `Loadout.damage`. After a change of a weapon's numbers, or of what a hit does, measure `raw` again (`power raw 9 12`: only these). The second bow is a
+  little better than it says, so that nobody lost strength when the ladder came.
 - The ladder does not count where everybody gets the same weapon: in duels and the friends' road (`Loadout.fair`) and in the
   Daily Challenge (`Loadout.lent`). So old links, the trainers and the daily goals stay good. The enemies climb with
   the weapons only in levels (`_ladder` in `levels.dart`) and on his own Endless Road (`lapHpOwn`).
@@ -419,6 +422,18 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The two powers for them are different too: claw makes the falcon stronger, puts thorns into the net and lets the dog throw further; call
   brings the falcon sooner, makes the net wider and lets the dog take one more before it rests.
 - The card of Twin Shot shows how many arrows or bullets fly now and then, "2 › 4" (`Sim.volley`), with every weapon. The pause screen says it too.
+- Twin Shot and Piercing were too strong (the CEO, 27 December 2026, like Archero): all arrows of Twin Shot together are worth 175, 250 and 300% of one
+  (`twinShare`), and a shot keeps 75, 66 and 50% of its strength behind the first, second and third enemy (`pierceShare`). What a weapon goes through by itself
+  costs nothing. The cards and the pause screen show these numbers. Not in a duel and not on the friends' road (`Sim.lively`).
+- Only what he aimed counts for the row of headshots: what a shot hits after it has gone through somebody, and the extra arrows of Twin Shot, neither make it longer
+  nor end it (`Shot.side`).
+- Who runs, charges, dives or leaps goes on when his body is hit (`Enemy.runs`); before, every hit made him stop for a moment. A headshot, the net, the dog or a big strike
+  ends a charge, and then he stumbles, slides on for 0.3 s and comes down from a leap (`_halt`, `skid`). `test/runners_test.dart` plays it with all of them.
+- A small clock beside the button of the strike says when his falcon, his net or his dog comes again (`HelperClock`). It is no button: the animal comes by itself, and a run has
+  one button. It stands low on the sand, where it hides nobody.
+- Enemies he has not met yet are all black, and their name is «؟», on the map and in the book (`FoePic.secret`).
+- Adding a friend is one amber button with the same words everywhere, «أضف صديقًا» (`AddFriend`): in «ربعي», in the lists and on the page of the leaders. One tap makes his first
+  list by itself (`Online.make`, "Team Aziz") and opens the sheet of the phone with his link; only his name is asked when it is missing. The CEO had not found it.
 - A shot hits whatever is seen of an enemy, up to the right edge, and flies on until it is out of sight (`shotTail`). In duels and on the friends'
   road the old rule stays (12 points inside), so old links stay good.
 - Weapon, white dots and shot lie on one line at every moment, with every hero and weapon: `HeroPainter.turn` and `_key` put all hands on the line of

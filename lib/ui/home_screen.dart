@@ -67,11 +67,15 @@ class HomeScreenState extends State<HomeScreen> {
   /// Somebody from a list, with his place in his country.
   (Ranked, int)? _who;
 
+  /// The lists of his friends open to add one.
+  bool _add = false;
+
   /// The list he had open before he looked at something else.
   Side? _side;
 
   /// Opens a sheet or a page on top of what is there.
-  void show(SheetKind kind) => setState(() {
+  void show(SheetKind kind, {bool add = false}) => setState(() {
+        _add = add;
         _open
           ..remove(kind)
           ..add(kind);
@@ -169,6 +173,7 @@ class HomeScreenState extends State<HomeScreen> {
             onWho: _meet,
             onLand: () => show(SheetKind.land),
             onFriends: () => show(SheetKind.friends),
+            onAdd: () => show(SheetKind.friends, add: true),
             onMatch: () {
               _side = Side.lands;
               show(SheetKind.match);
@@ -270,7 +275,7 @@ class HomeScreenState extends State<HomeScreen> {
           ]),
         ),
         Shown(shown),
-        Shown(sheet == null ? null : SideSheet(kind: sheet, onClose: back, onWho: _meet)),
+        Shown(sheet == null ? null : SideSheet(kind: sheet, onClose: back, onWho: _meet, add: _add, onAdd: () => show(SheetKind.friends, add: true))),
         // from a page or from the sheet of the friends, so it lies above both
         Shown(_who == null ? null : OtherPage(_who!.$1, place: _who!.$2, onBack: back)),
         Shown(!_map ? null : LevelMap(level: _level, onClose: back)),

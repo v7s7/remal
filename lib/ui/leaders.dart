@@ -16,11 +16,11 @@ enum Side { friends, land, world, lands }
 /// Who has the most stars: one list from the first to the last, the first three with their medals. He always sees
 /// himself, in the list or below it.
 class LeadersPage extends StatefulWidget {
-  const LeadersPage({super.key, this.side, required this.onBack, required this.onWho, required this.onLand, required this.onFriends, required this.onMatch});
+  const LeadersPage({super.key, this.side, required this.onBack, required this.onWho, required this.onLand, required this.onFriends, required this.onAdd, required this.onMatch});
 
   /// Opens with this list.
   final Side? side;
-  final VoidCallback onBack, onLand, onFriends, onMatch;
+  final VoidCallback onBack, onLand, onFriends, onAdd, onMatch;
 
   /// A tap on somebody, with his place in his country when that is known.
   final void Function(Ranked, int place) onWho;
@@ -176,14 +176,14 @@ class _LeadersPageState extends State<LeadersPage> {
 
   Widget _friends(App app, Online o) {
     final s = app.s, list = o.friends;
-    if (o.groups.isEmpty) return _card(s.compete, s.groupHow, _button2(s.invite, widget.onFriends, pulse: true));
+    if (o.groups.isEmpty) return _card(s.compete, s.groupHow, AddFriend(onTap: widget.onAdd, height: 50, size: 23, pulse: true));
     return Column(children: [
       Expanded(child: _all(app, list, Side.friends)),
       const SizedBox(height: 11),
       Row(children: [
         Expanded(child: _button2(s.weekAndMonth, widget.onFriends, colors: Look.teal)),
         const SizedBox(width: 12),
-        Expanded(child: _button2(s.inviteOne, widget.onFriends, colors: Look.amber, sign: Sign.plus)),
+        Expanded(child: _button2(s.addFriend, widget.onAdd, colors: Look.amber, sign: Sign.plus)),
       ]),
     ]);
   }

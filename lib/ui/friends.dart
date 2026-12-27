@@ -130,7 +130,10 @@ enum _Page { list, manage, name, group }
 
 /// Three ways to compete: the list of the week, of the month, and 1 against 1.
 class FriendsSheet extends StatefulWidget {
-  const FriendsSheet({super.key, required this.onWho});
+  const FriendsSheet({super.key, required this.onWho, this.add = false});
+
+  /// He came to add a friend: his link is ready to be sent at once.
+  final bool add;
 
   /// Opens the page of a friend.
   final void Function(Ranked) onWho;
@@ -143,7 +146,7 @@ class _FriendsSheetState extends State<FriendsSheet> {
   int _tab = 0;
   _Page _page = _Page.list;
   String _name = '';
-  bool _copied = false, _noLink = false, _busy = false;
+  bool _copied = false, _noLink = false, _busy = false, _adds = false;
   String? _sure;
   Timer? _calm;
 
@@ -155,10 +158,14 @@ class _FriendsSheetState extends State<FriendsSheet> {
   void initState() {
     super.initState();
     // after the sheet has come in
-    _calm = Timer(const Duration(milliseconds: 300), _refresh);
+    _calm = Timer(const Duration(milliseconds: 300), () async {
+      if (widget.add) await _add();
+      await _refresh();
+    });
   }
 
   Future<void> _refresh() async {
+    if (!mounted) return;
     final o = _online;
     await o.sync();
     await o.fetchAhead();
@@ -172,6 +179,7 @@ class _FriendsSheetState extends State<FriendsSheet> {
 
   void _go(_Page p) => setState(() {
         _page = p;
+        _adds = false;
         _online.calm();
         _sure = null;
         _copied = _noLink = false;
@@ -190,12 +198,37 @@ class _FriendsSheetState extends State<FriendsSheet> {
 
   Future<void> _create() async {
     final app = AppScope.read(context);
-    if (_page == _Page.name) return app.profile.name.isEmpty ? null : _go(_Page.group);
+    if (_page == _Page.name) return app.profile.name.isEmpty ? null : (_adds ? _add() : _go(_Page.group));
     if (_name.trim().isEmpty || _busy) return;
     _busy = true;
     final ok = await _online.make(_name.trim());
     _busy = false;
     if (ok && mounted) _go(_Page.list);
+  }
+
+  /// One tap: his friend needs a link, the link needs a group, and the group needs his name. What is missing comes by itself.
+  Future<void> _add() async {
+    final app = AppScope.read(context);
+    if (_busy) return;
+    if (_tab == 2) setState(() => _tab = 0);
+    if (app.profile.name.isEmpty) {
+      _go(_Page.name);
+      _adds = true;
+      return;
+    }
+    _adds = false;
+    if (_page != _Page.list) _go(_Page.list);
+    if (_online.group == null) {
+      setState(() => _busy = true);
+      final ok = await _online.make(app.s.groupOf(app.profile.name));
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (!ok) return;
+    }
+    // the list has to stand there first: the sheet of the phone opens at its button
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    if (_online.group case final g?) await _invite(g);
   }
 
   Future<void> _paste() async {
@@ -256,7 +289,7 @@ class _FriendsSheetState extends State<FriendsSheet> {
         const SizedBox(height: 11),
         Expanded(
           child: _tab == 2
-              ? const Align(alignment: Alignment.topCenter, child: DuelMenu())
+              ? Align(alignment: Alignment.topCenter, child: DuelMenu(onAdd: _add))
               : switch (_page) {
                   _Page.name || _Page.group => _writing(app),
                   _ when g == null => _empty(s),
@@ -280,9 +313,12 @@ class _FriendsSheetState extends State<FriendsSheet> {
             const Pic('ic_medal', height: 84),
             const SizedBox(height: 6),
             Words(s.compete, size: 28, big: true),
-            Words(s.groupHow, size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
+            if (_online.trouble case final t?)
+              Words(t == Trouble.offline ? s.offline : s.trouble(t), size: 15.5, weight: 700, color: _red, align: TextAlign.center, lines: 2)
+            else
+              Words(s.groupHow, size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
             const SizedBox(height: 14),
-            _wide(s.newGroup, () => _go(AppScope.read(context).profile.name.isEmpty ? _Page.name : _Page.group), height: 54, size: 25, pulse: true),
+            AddFriend(onTap: _add, height: 54, size: 25, pulse: true, wait: _busy),
             const SizedBox(height: 9),
             _wide(_noLink ? s.noLink : s.pasteLink, _paste, colors: Look.teal, height: 40, size: 17),
           ]),
@@ -321,7 +357,17 @@ class _FriendsSheetState extends State<FriendsSheet> {
           group: g,
           board: b,
           onLook: _look,
-          foot: Chunky(key: _button, height: 40, width: double.infinity, radius: 12, colors: Look.amber, pulse: g.friends.length == 1 && !_copied, onTap: () => _invite(g), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords('+ ${s.invite}', size: 19))),
+          // alone in it: here is room to say how
+          foot: g.friends.length > 1
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(70, 14, 70, 0),
+                  child: Column(children: [
+                    Words(s.groupHow, size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
+                    const SizedBox(height: 12),
+                    AddFriend(key: _button, onTap: _add, height: 54, size: 25, pulse: !_copied),
+                  ]),
+                ),
         ),
       ),
       const SizedBox(height: 9),
@@ -333,8 +379,9 @@ class _FriendsSheetState extends State<FriendsSheet> {
             FittedBox(fit: BoxFit.scaleDown, child: Words(when, size: 14, weight: 600, color: Look.brown)),
           ]),
         ),
-        const SizedBox(width: 14),
-        SizedBox(width: 226, child: b == Board.week ? const _PlayDay() : const _PlayRoad()),
+        const SizedBox(width: 10),
+        if (g.friends.length > 1) ...[AddFriend(key: _button, onTap: _add, width: 150, height: 56), const SizedBox(width: 10)],
+        SizedBox(width: 190, child: b == Board.week ? const _PlayDay() : const _PlayRoad()),
       ]),
     ]);
   }

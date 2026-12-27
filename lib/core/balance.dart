@@ -143,16 +143,16 @@ const weapons = [
   WeaponDef(0, WeaponKind.bow, damage: 1, rate: 1, cap: 3.2, speed: 1500, power: 40),
   WeaponDef(1, WeaponKind.bow, damage: 0.70, rate: 1.5, cap: 4.4, speed: 1650, atLevel: 5, power: 44, raw: 1.1),
   WeaponDef(2, WeaponKind.bow, damage: 0.95, rate: 1, cap: 3.2, speed: 1600, head: 0.6, atLevel: 10, power: 60, raw: 1.1),
-  WeaponDef(3, WeaponKind.bow, damage: 1.6, rate: 0.6, cap: 2, speed: 1900, pierce: 1, atLevel: 15, power: 72, raw: 1.21),
-  WeaponDef(4, WeaponKind.gun, damage: 5 / 3, rate: 0.6, cap: 1.9, speed: 2400, power: 48, raw: 0.92),
-  WeaponDef(5, WeaponKind.gun, damage: 3, rate: 0.36, cap: 1.2, speed: 3000, pierce: 1, price: 600, power: 56, raw: 1.26),
-  WeaponDef(6, WeaponKind.gun, damage: 0.68, rate: 0.6, cap: 1.9, speed: 2300, pellets: 3, price: 1200, power: 66, raw: 1.16),
-  WeaponDef(7, WeaponKind.gun, damage: 1.5, rate: 0.6, cap: 1.9, speed: 2400, splash: 0.5, price: 3000, power: 80, raw: 0.98),
-  WeaponDef(8, WeaponKind.bow, damage: 0.80, rate: 1, cap: 3.2, speed: 1700, bounce: 2, afterEra: 3, power: 86, raw: 1.4),
-  WeaponDef(9, WeaponKind.bow, damage: 0.95, rate: 0.95, cap: 3, speed: 1600, sticky: 1.8, price: 5000, power: 102, raw: 1.04),
+  WeaponDef(3, WeaponKind.bow, damage: 1.6, rate: 0.6, cap: 2, speed: 1900, pierce: 1, atLevel: 15, power: 72, raw: 1.18),
+  WeaponDef(4, WeaponKind.gun, damage: 5 / 3, rate: 0.6, cap: 1.9, speed: 2400, power: 48, raw: 0.91),
+  WeaponDef(5, WeaponKind.gun, damage: 3, rate: 0.36, cap: 1.2, speed: 3000, pierce: 1, price: 600, power: 56, raw: 1.18),
+  WeaponDef(6, WeaponKind.gun, damage: 0.68, rate: 0.6, cap: 1.9, speed: 2300, pellets: 3, price: 1200, power: 66, raw: 1.18),
+  WeaponDef(7, WeaponKind.gun, damage: 1.5, rate: 0.6, cap: 1.9, speed: 2400, splash: 0.5, price: 3000, power: 80, raw: 0.99),
+  WeaponDef(8, WeaponKind.bow, damage: 0.80, rate: 1, cap: 3.2, speed: 1700, bounce: 2, afterEra: 3, power: 86, raw: 1.34),
+  WeaponDef(9, WeaponKind.bow, damage: 0.95, rate: 0.95, cap: 3, speed: 1600, sticky: 1.8, price: 5000, power: 102, raw: 1.26),
   WeaponDef(10, WeaponKind.gun, damage: 1.05, rate: 0.55, cap: 1.7, speed: 2500, burst: 2, price: 4000, power: 94, raw: 1.19),
-  WeaponDef(11, WeaponKind.gun, damage: 1.9, rate: 0.5, cap: 1.6, speed: 2200, pierce: 2, push: 14, afterEra: 5, power: 112, raw: 1.71),
-  WeaponDef(12, WeaponKind.bow, damage: 0.85, rate: 1, cap: 3.2, speed: 1800, ray: 5, afterEra: 6, power: 124, raw: 1.43),
+  WeaponDef(11, WeaponKind.gun, damage: 1.9, rate: 0.5, cap: 1.6, speed: 2200, pierce: 2, push: 14, afterEra: 5, power: 112, raw: 1.78),
+  WeaponDef(12, WeaponKind.bow, damage: 0.85, rate: 1, cap: 3.2, speed: 1800, ray: 5, afterEra: 6, power: 124, raw: 1.49),
 ];
 
 /// The musket that comes with the second world.
@@ -405,8 +405,9 @@ double lapSpeed(int lap) => math.min(1.45, 1 + 0.04 * lap);
 double lapGap(int lap) => math.max(0.6, exact.power(0.95, lap));
 
 /// Enemies of the Endless Road and of the Daily Challenge have this many times the health of the first version, because he
-/// has his big strike, jars and boulders to use there ([Strike]). Not on the road with a friend.
-const double roadHandy = 1.55;
+/// has his big strike, jars and boulders to use there ([Strike]). Not on the road with a friend. It was 1.55 while every shot of
+/// Twin Shot was whole ([twinShare]).
+const double roadHandy = 1.37;
 
 /// Health of the enemies on the road, as a share of what stands in [enemies].
 /// In the Daily Challenge the weapon is [lent] and stays the same. On his own road
@@ -710,6 +711,9 @@ const double hopEvery = 1.5, hopRest = 0.4;
 /// headshot stops it.
 const double chargeWarn = 0.8, chargeRun = 1.0, chargeSpeed = 5.5, chargeEvery = 4.5, chargeFrom = 620;
 
+/// Nobody who runs stops dead: so long he slides on when his charge, dive or leap is over.
+const double skidTime = 0.3;
+
 // The tricks of the later worlds. All of them follow from [Enemy.clock], the
 // seconds an enemy has been on the road, so everybody sees the same.
 
@@ -852,6 +856,13 @@ enum Combo {
 /// and it gets wider (netWider). The dog bites harder and throws him further back (leapHit, leapThrow), and takes
 /// one more before it rests.
 const double clawHit = 1.2, callShare = 1 / 1.5, netThorns = 0.65, netWider = 60, leapHit = 0.8, leapThrow = 0.5;
+
+/// How strong every shot of Twin Shot is: the one he aims, and the first, second and third extra one. And how strong a shot
+/// still is after the first, second and third enemy that Piercing takes it through; what a weapon goes through by itself
+/// costs it nothing. Before the end of December 2026 all of them were whole, and one step of Twin Shot was worth 1.74 times
+/// the health of the enemies where most powers are worth 1.1 to 1.2 (`tool/balance.dart cards`). In duels and on the
+/// friends' road they still are, so old links stay good.
+const twinShare = [1.0, 0.75, 0.75, 0.5], pierceShare = [1.0, 0.75, 0.66, 0.5];
 
 /// How far the extra shots of Twin Shot fan out, and close together (volley).
 const double twinFan = 0.085, volleyFan = 0.045;

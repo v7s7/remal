@@ -51,7 +51,7 @@ const double freshUntil = 0.32;
 const _saw = [0.85, 0.96, 1.02, 0.95, 1.06, 0.94, 1.0, 1.04, 1.08, 1.05];
 double levelTough(int i) {
   final w = i ~/ levelsPerWorld, n = i % levelsPerWorld;
-  var t = _armed(i) * _handy[w == 0 ? 0 : 1][n] * eras[w].even * _saw[n] * math.pow(levelGrow[w], n);
+  var t = _armed(i) * _handy[w == 0 ? 0 : 1][n] * _fairer[w] * eras[w].even * _saw[n] * math.pow(levelGrow[w], n);
   for (var k = 0; k < w; k++) {
     t *= math.pow(levelGrow[k], levelsPerWorld);
   }
@@ -65,6 +65,11 @@ const _handy = [
   [1.0, 1.7, 1.8, 1.65, 1.25, 1.55, 1.55, 1.45, 1.7, 1.85],
   [2.1, 1.65, 1.55, 1.8, 1.55, 1.7, 1.65, 1.5, 1.6, 1.7],
 ];
+
+/// The extra shots of Twin Shot and those that have gone through somebody are weaker since the end of December 2026
+/// ([twinShare]), and his enemies run on when they are hit, so they have a little less health: how many times, by world.
+/// Measured with `tool/balance.dart whole`, so that a player wins as often as before.
+const _fairer = [1.0, 0.92, 0.845, 0.84, 0.81, 0.77, 0.78];
 
 /// His weapons climb the ladder of [weaponPower], and the enemies climb with them:
 /// how many times their health at some levels (counted from 0), evenly in between.

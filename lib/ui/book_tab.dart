@@ -31,7 +31,7 @@ class BookLook extends StatelessWidget {
             child: SizedBox(
               width: isGiant(id) ? 200 : (d.w * 1.7).clamp(90, 170),
               height: isGiant(id) ? 230 : (d.h * 1.7).clamp(90, 190),
-              child: FoePic(id, tint: p.met(id) ? null : const Color(0xE63A1D0E)),
+              child: FoePic(id, secret: !p.met(id)),
             ),
           ),
         ),
@@ -81,7 +81,7 @@ class _Face extends StatelessWidget {
     return Semantics(
       button: true,
       selected: chosen,
-      label: app.s.enemyName(id),
+      label: met ? app.s.enemyName(id) : app.s.unknown,
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
@@ -98,7 +98,7 @@ class _Face extends StatelessWidget {
             boxShadow: [if (chosen) const BoxShadow(color: Color(0xAAFFC94A), blurRadius: 7, spreadRadius: 1)],
           ),
           child: Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(child: Padding(padding: const EdgeInsets.fromLTRB(5, 5, 5, 15), child: FoePic(id, tint: met ? null : const Color(0xCC5A3A20)))),
+            Positioned.fill(child: Padding(padding: const EdgeInsets.fromLTRB(5, 5, 5, 15), child: FoePic(id, secret: !met))),
             Positioned(
               left: 0,
               right: 0,
@@ -141,7 +141,7 @@ class _Page extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-            FittedBox(fit: BoxFit.scaleDown, child: Words(s.enemyName(id), size: 22, big: true)),
+            FittedBox(fit: BoxFit.scaleDown, child: Words(met ? s.enemyName(id) : s.unknown, size: 22, big: true)),
             FittedBox(fit: BoxFit.scaleDown, child: Words(met ? s.enemyTip(id) : s.meetIn(id, firstMet(id)), size: 15, weight: 600, color: Look.brown)),
             const SizedBox(height: 8),
             Row(children: [

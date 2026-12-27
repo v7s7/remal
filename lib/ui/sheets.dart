@@ -39,10 +39,14 @@ enum SheetKind {
 
 /// A sheet that slides in from the side. Tapping outside closes it.
 class SideSheet extends StatelessWidget {
-  const SideSheet({super.key, required this.kind, required this.onClose, required this.onWho});
+  const SideSheet({super.key, required this.kind, required this.onClose, required this.onWho, required this.onAdd, this.add = false});
 
   final SheetKind kind;
   final VoidCallback onClose;
+
+  /// Opens the lists of his friends to add one, and whether they open for that.
+  final VoidCallback onAdd;
+  final bool add;
 
   /// Opens the page of a friend.
   final void Function(Ranked) onWho;
@@ -69,7 +73,7 @@ class SideSheet extends StatelessWidget {
                 width: width,
                 title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.daily => s.daily, SheetKind.duel => app.canMeet ? s.friends : s.duelTitle, _ => null },
                 pad: kind == SheetKind.friends ? const EdgeInsets.fromLTRB(20, 13, 20, 14) : const EdgeInsets.fromLTRB(24, 34, 24, 18),
-                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.daily => const _Challenge(), SheetKind.duel => const DuelMenu(), _ => FriendsSheet(onWho: onWho) },
+                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.daily => const _Challenge(), SheetKind.duel => DuelMenu(onAdd: app.online == null ? null : onAdd), _ => FriendsSheet(onWho: onWho, add: add) },
               ),
               PositionedDirectional(
                 top: -10,

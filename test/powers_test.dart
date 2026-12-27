@@ -197,6 +197,80 @@ void main() {
     }
   });
 
+  group('a shot is worth less the further it goes (CEO, 27 December 2026)', () {
+    /// What the arrows of one pull of the trigger do together, without a headshot.
+    test('Twin Shot: 100, 175, 250 and 300%, with every weapon, and the card says so', () {
+      for (var arm = 0; arm < weapons.length; arm++) {
+        final one = <double>[];
+        for (var steps = 0; steps <= Power.twin.max; steps++) {
+          final s = Sim(era: eras[0], loadout: Loadout(arm: arm), seed: 4, endless: true);
+          s.choose(s.offer.first);
+          while (s.phase != Phase.running) {
+            s.step(1 / 60);
+          }
+          s
+            ..powers.clear()
+            ..powers[Power.twin] = steps
+            ..foes.clear()
+            ..shots.clear()
+            ..spawnIn = 999
+            ..aim = 0.3
+            ..reload = 0.9999;
+          while (s.shots.isEmpty) {
+            s.step(1 / 240);
+          }
+          one.add(s.shots.fold(0.0, (a, x) => a + x.power));
+          expect(one.last / one.first, closeTo(const [1, 1.75, 2.5, 3][steps], 1e-9), reason: 'weapon $arm');
+          expect(s.volleyShare(), closeTo(const [1, 1.75, 2.5, 3][steps], 1e-9));
+          // only the first arrow counts for the row of headshots
+          expect(s.shots.where((x) => !x.side), hasLength(1), reason: 'weapon $arm, $steps steps');
+        }
+      }
+    });
+
+    test('Piercing: 75% behind the first, then 66%, then 50%', () {
+      for (final arm in [0, 1, 4]) {
+        final s = Sim(era: eras[0], loadout: Loadout(arm: arm), seed: 4, endless: true);
+        s.choose(s.offer.first);
+        while (s.phase != Phase.running) {
+          s.step(1 / 60);
+        }
+        s
+          ..powers.clear()
+          ..powers[Power.pierce] = 3
+          ..foes.clear()
+          ..shots.clear()
+          ..spawnIn = 999
+          ..helpIn = 999
+          ..aim = aimMax;
+        // what the weapon goes through by itself costs it nothing
+        final free = weapons[arm].pierce, row = [for (var i = 0; i < free + 4; i++) foe(s, at: 130 + 95.0 * i, id: 'big_ibex', hp: 1e6)];
+        for (final e in row) {
+          e.act = 99;
+        }
+        // level through all of them, under their heads
+        s.shots.add(Shot(heroX + 40, s.enemyBase(row.first) + row.first.def.h * 0.4, weapons[arm].speed, 0, free + 3));
+        for (var t = 0.0; t < 2 && row.last.hp == row.last.maxHp; t += 1 / 240) {
+          s
+            ..reload = 0
+            ..step(1 / 240);
+        }
+        final lost = [for (final e in row) e.maxHp - e.hp];
+        expect(lost.first, greaterThan(0));
+        for (var i = 0; i < lost.length; i++) {
+          final n = i - free;
+          expect(lost[i] / lost.first, closeTo(n <= 0 ? 1 : const [1, 0.75, 0.66, 0.5][n], 0.001), reason: 'weapon $arm, enemy ${i + 1}');
+        }
+        expect(s.piercing, [0.75, 0.66, 0.5]);
+      }
+    });
+
+    test('neither helps in a duel to be weaker: old links stay as they were', () {
+      final s = road(duel: true)..powers.addAll({Power.twin: 3, Power.pierce: 3});
+      expect(s.volleyShare(), 4);
+    });
+  });
+
   test('Quick Hands is not offered when his weapon is already at its highest speed', () {
     const l = Loadout(rate: handLevel);
     var without = 0;

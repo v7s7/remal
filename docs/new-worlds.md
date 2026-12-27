@@ -19,7 +19,7 @@ night, the green monsoon of Dhofar, and the black lava fields.
 
 | World | Enemies, in the order they come | Giant (5) | Boss (10) | Material | Gear |
 |---|---|---|---|---|---|
-| 4 Empty Quarter Night | viper, dhabb, owl, jerboa, raider, camel rider | viper | King of the Dhabbs | meteorite iron | Night Walker |
+| 4 Empty Quarter Nights | viper, dhabb, owl, jerboa, raider, camel rider | viper | King of the Dhabbs | meteorite iron | Night Walker |
 | 5 The Rains of Dhofar | mongoose, slinger, stork, caracal, flag bearer, bull | bull | King of the Leopards | frankincense | Incense Trader |
 | 6 The Black Harrat | beetle, porcupine, eagle, basalt man, smith, oryx | basalt man | Volcano Giant | obsidian | Master Smith |
 

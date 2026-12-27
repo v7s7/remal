@@ -129,6 +129,35 @@ class _Feel {
 
   /// How far the lion's mane is shut in the picture, 0-1.
   double mane = 0;
+
+  /// 1 when his run is stopped, then down to 0: he stumbles over his front feet.
+  double trip = 0;
+  double get stumble => 0.15 * math.sin(math.pi * smooth(1 - trip));
+
+  /// How he leans, how much he is pressed together and how far his legs reach out in a leap, and what is left of the last
+  /// jump of each: a run that is cut short changes them at once, and the picture follows quickly.
+  double? rock;
+  double press = 0, reach = 0, rockLeft = 0, pressLeft = 0, reachLeft = 0;
+
+  void settle(Enemy e, double dt) {
+    final r = Creature.rock(e, walk), p = Creature.press(e), l = reachOf(e), was = rock;
+    if (was != null) {
+      if ((r - was).abs() > 0.05) rockLeft += was - r;
+      if ((p - press).abs() > 0.03) pressLeft += press - p;
+      if ((l - reach).abs() > 0.12) reachLeft += reach - l;
+    }
+    rock = r;
+    press = p;
+    reach = l;
+    final k = math.exp(-11 * dt);
+    rockLeft *= k;
+    pressLeft *= k;
+    reachLeft *= k;
+    trip = math.max(0, trip - dt / 0.5);
+  }
+
+  /// 0-1: in a leap the front legs reach out and the hind legs stay behind.
+  static double reachOf(Enemy e) => e.def.trick == Trick.pounce && e.rush > 0 && !e.warning ? math.sin(math.pi * (1 - e.rush / pounceRun).clamp(0, 1)) : 0;
 }
 
 /// His falcon or his net on the way to an enemy.
@@ -265,6 +294,9 @@ class RunGame extends Game {
 
   /// Changes whenever a number in the HUD changes.
   final ValueNotifier<int> tick = ValueNotifier(0);
+
+  /// How long until his falcon, net or dog comes again: 0 it is ready, else the seconds left ([Sim.helpIn]) in tenths.
+  final ValueNotifier<int> helpTick = ValueNotifier(0);
   final ValueNotifier<Banner?> banner = ValueNotifier(null);
 
   double w = stageW, h = stageH;
@@ -682,6 +714,7 @@ class RunGame extends Game {
       f.out = math.min(1, f.out + dt / 0.42);
       f.mane = (f.mane + (e.rolled ? dt : -dt) / 0.16).clamp(0, 1);
       if (e.def.trick == Trick.sling) (f.sling ??= Sling(e.seed)).move(e, dt);
+      f.settle(e, dt);
       final body = _creature(e.def.id), rig = body.rig;
       if (body is Golem) body.go = f.go += (((was - e.x + _moved) / dt).clamp(0.0, 18.0) / 10 - f.go) * (1 - math.exp(-6 * dt));
       if (rig == null) continue;
@@ -727,6 +760,7 @@ class RunGame extends Game {
   }
 
   void _refreshHud() {
+    helpTick.value = math.max(0, (sim.helpIn * 10).ceil());
     final b = sim.boss;
     final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
         b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), Object.hash(lesson, held, _teamHash, sim.duel ? Object.hash(sim.points, rival?.sim.points, sim.time.floor(), (minePulse * 5).ceil(), (theirsPulse * 5).ceil()) : 0), (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), Object.hash(sim.marks, (headPulse * 5).ceil(), (sim.charge * 90).floor(), sim.canStrike, sim.blow != null, (readyPulse * 8).ceil(), _hintFor > 0));
@@ -875,6 +909,10 @@ class RunGame extends Game {
           if (!e.foe!.def.flies) fx.dust(e.x + e.foe!.def.w * 0.4, sim.groundAt(e.x), 0.8);
           app.sfx.play('whoosh', volume: 0.6);
           _shake(1.6);
+        case Ev.trip:
+          _feel[e.foe!.uid]?.trip = 1;
+          // out of a leap the dust comes when he lands
+          if (!e.foe!.def.flies && e.foe!.alt <= 0) fx.dust(e.x - e.foe!.def.w * 0.25, e.y, 0.7);
         case Ev.clang:
           fx.specks(e.x, e.y, 6, const Color(0xFFFFE28A), 130);
           if (_bow && (e.n > 0 || e.angle != 0)) fx.glance(e.x, e.y, e.angle);
@@ -1646,7 +1684,7 @@ class RunGame extends Game {
       c.scale(0.42 + 0.58 * smooth(out * 1.25));
     }
     if (flees < 1) c.scale(flees.abs() < 0.12 ? 0.12 * (flees < 0 ? -1 : 1) : flees, 1);
-    final turn = (body is Golem ? 0 : Creature.rock(e, walk) + 0.05 * e.lifting) + 0.62 * lean, press = Creature.press(e), wide = 1 - 0.9 * lean + 0.6 * press, tall = 1 + 0.55 * lean - press;
+    final turn = (body is Golem ? 0 : Creature.rock(e, walk) + 0.05 * e.lifting + (feel == null ? 0 : feel.rockLeft - feel.stumble)) + 0.62 * lean, press = Creature.press(e) + (feel?.pressLeft ?? 0), wide = 1 - 0.9 * lean + 0.6 * press, tall = 1 + 0.55 * lean - press;
     c.rotate(turn);
     c.scale(wide, tall);
     if (walk != null) _pose(e, walk, up, ex, turn, wide, tall, flees < 0 ? -1 : 1, body.rig);
@@ -1726,10 +1764,10 @@ class RunGame extends Game {
     // still falling from the claws of a lantern
     if (e.alt > 0) under -= e.alt;
     final feet = [for (var i = 0; i < n; i++) walk.foot(i)];
-    if (d.trick == Trick.pounce && e.rush > 0 && !e.warning) {
+    final k = _Feel.reachOf(e) + (_feel[e.uid]?.reachLeft ?? 0);
+    if (d.trick == Trick.pounce && k > 0.01) {
       // in the leap the front legs reach out and the hind legs stay behind
-      final k = math.sin(math.pi * (1 - e.rush / pounceRun).clamp(0, 1));
-      under -= pounceLeap * 4 * (e.rush / pounceRun) * (1 - e.rush / pounceRun);
+      if (e.rush > 0 && !e.warning) under -= pounceLeap * 4 * (e.rush / pounceRun) * (1 - e.rush / pounceRun);
       for (var i = 0; i < n; i++) {
         final long = rig.thigh[i] + rig.shin[i];
         final (x, y, a) = feet[i];
@@ -2389,6 +2427,7 @@ class RunGame extends Game {
   void close() {
     fx.dispose();
     tick.dispose();
+    helpTick.dispose();
     banner.dispose();
   }
 }

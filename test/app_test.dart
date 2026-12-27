@@ -782,6 +782,17 @@ void main() {
             }
             await t.tap(find.text(p.app.s.enemiesHere).last);
             await p.run(0.05);
+            // nobody is known before he was met
+            if (!p.app.profile.met('volcano')) {
+              expect(find.bySemanticsLabel(p.app.s.enemyName('volcano')), findsNothing);
+              await t.tap(find.bySemanticsLabel(p.app.s.unknown).first);
+              await p.run(0.05);
+              for (final id in enemies.keys) {
+                p.app.profile.felled.putIfAbsent(id, () => 1);
+              }
+              p.app.changed();
+              await p.run(0.05);
+            }
             for (final id in enemies.keys) {
               await tapRow(t, p.app.s.enemyName(id));
               await p.run(0.05);
