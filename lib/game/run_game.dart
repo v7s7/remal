@@ -197,7 +197,7 @@ class RunGame extends Game {
         hero = HeroPainter(art, hero: sim.loadout.hero, outfit: sim.loadout.outfit, arm: sim.loadout.arm, small: true),
         team = sim.team ? app.meeting?.play : null,
         _bot = app.newBot() {
-    _turned = hero.turn(_gaze);
+    _turned = hero.turn(_back);
     _nextWorld();
   }
 
@@ -516,7 +516,7 @@ class RunGame extends Game {
     final walking = sim.phase == Phase.running && !held && !lesson && sim.stun <= 0 && (sim.loadout.fair || sim.pace.abs() > 0.5);
     _walk = (_walk + (walking ? dt : -dt) * 6).clamp(0.0, 1.0);
     _legs.toward(sim.fullSpeed, dt);
-    _turned = hero.turn(_gaze);
+    _turned = hero.turn(_back);
     if (_wisps > 0) {
       final before = (_wisps / 0.09).floor();
       _wisps -= dt;
@@ -2100,9 +2100,21 @@ class RunGame extends Game {
 
   /// Where he looks: where he aims, and up into the sky when he lets the arrows rain.
   double get _gaze => sim.aim + (rainUp - sim.aim) * _up;
+
+  /// How far his back goes with that, and how far his arms lift the weapon above it.
+  double get _back => sim.aim + (HeroPainter.leansBack - sim.aim) * _up;
+  double get _raise => (rainUp - HeroPainter.leansBack) * _up;
+
+  /// Where a shot leaves the barrel now, without the kick.
+  (double, double) get _barrel {
+    if (_raise == 0) return sim.muzzle(_gaze);
+    final (x, y) = hero.mouth(_raise);
+    final (at, _) = _inWorld(x, y, 0);
+    return (at.dx + _recoil.at, at.dy);
+  }
   double get _up {
     final v = _show;
-    return v == null || v.blow.kind != Strike.rain ? 0 : smooth(v.t / 0.3) * (1 - smooth((v.t - rainGo - 0.04) / 0.22));
+    return v == null || v.blow.kind != Strike.rain ? 0 : Throw.up(v.t);
   }
 
   /// How his upper body is moved, and how it is turned after that.
@@ -2126,13 +2138,13 @@ class RunGame extends Game {
     c.translate(up.dx, up.dy);
     c.rotate(lean);
     final v = _show, act = v?.act, busy = act != null && v!.t < act.over;
-    hero.body(c, _arms, twang: _twang(sim, sim.me), t: _t, lean: lean, up: up, act: busy ? act : null, s: v?.t ?? 0);
+    hero.body(c, _arms, twang: _twang(sim, sim.me), t: _t, lean: lean, up: up, act: busy ? act : null, s: v?.t ?? 0, raise: _raise);
     c.restore();
     _drawGlint(c);
     if (dizzy) _stars(c, x, y - 108);
     final since = sim.me.sinceOut(sim.arm.burst);
     if (!_bow && since < _flashTime && sim.time > 0 && !ended) {
-      final (mx, my) = sim.muzzle(_gaze);
+      final (mx, my) = _barrel;
       final (fw, fh) = spriteSize['fx_muzzle']!;
       final t = since / _flashTime, k = (0.95 + 0.35 * _flashSeed) * (0.8 + 0.5 * math.sqrt(t)), left = math.min(1.0, (1 - t) * 2.2);
       c.save();
@@ -2229,7 +2241,7 @@ class RunGame extends Game {
   /// after the evening light, so it shines brighter the later it is.
   void _drawLights(Canvas c) {
     if (_bow || sim.sinceShot >= 0.2 || sim.time <= 0 || ended) return;
-    final (mx, my) = sim.muzzle(_gaze);
+    final (mx, my) = _barrel;
     final k = math.pow(1 - sim.sinceShot / 0.2, 1.6).toDouble(), x = sx(mx), air = scenery.air;
     air.spot(c, x + 14, sy(my), 170, 130, _fire.withValues(alpha: 0.42 * k), blend: BlendMode.plus);
     air.spot(c, x + 6, sy(my), 46, 40, const Color(0xFFFFF1C4).withValues(alpha: 0.8 * k), blend: BlendMode.plus);

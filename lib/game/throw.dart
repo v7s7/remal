@@ -86,16 +86,28 @@ class Throw {
     return math.atan2(a.mouth.$2 - a.quiver.$2, a.mouth.$1 - a.quiver.$1);
   }
 
-  /// The arrows of the rain: a whole bundle on one string.
-  static const bundle = [0.0, 0.055, -0.055, 0.11, -0.11, 0.165, -0.165];
+  /// The arrows of the rain: a whole bundle on one string. Those for the next pulls hang closer together in his hand.
+  static const bundle = [0.0, 0.04, -0.04, 0.08, -0.08, 0.12, -0.12, 0.16, -0.16];
+  static final List<double> _more = [for (final by in bundle) by * 0.35];
 
   /// How bow and string are at [s].
   Arms arms(double s) {
-    if (kind == Strike.rain && s >= takes) return Arms._(Arms.toQuiver + (1 - Arms.toQuiver) * math.min(1, (s - takes) / (go - takes)), fan: bundle, spares: start.quick);
+    if (kind == Strike.rain && s >= takes) {
+      if (s < go) return Arms._(Arms.toQuiver + (1 - Arms.toQuiver) * (s - takes) / (go - takes), fan: bundle, spares: true, keeps: _more);
+      // all of them came out of the quiver together, and he pulls again and again without reaching back
+      final n = math.min(rainWaves - 2, ((s - go) / rainEvery + 1e-9).floor()), at = math.min(1.0, (s - go) / rainEvery - n), more = n < rainWaves - 2 || at < 0.12;
+      return Arms._(math.max(0, at), quick: true, fan: bundle, spares: more || start.quick, keeps: more ? _more : (start.fan.length > 1 ? const [0] : const [0.17, 0]));
+    }
     // the string goes back to its place, and nobody holds it any more
     if (!start.isBow || start.at < start.nocked) return start.to(0.1);
     return s < _let ? start.to(_mix(start.at, start.nocked, smooth(s / _let))) : start.to(0.1);
   }
+
+  /// How far he looks up into the sky for the rain, 0-1, [s] seconds after he began.
+  static double up(double s) => smooth(s / 0.3) * (1 - smooth((s - Strike.rain.busy - 0.04) / 0.22));
+
+  /// How far his hand goes with the bow when he lifts it ([Arms.along]).
+  double along(double s) => kind != Strike.rain ? 0 : (s < takes ? 1 - smooth(s / takes) : arms(s).along);
 
   /// His arms at [s] seconds after he began, and [now] is what they do when he shoots again.
   ArmPose pose(double s, Arms now) {

@@ -354,47 +354,62 @@ void main() {
       });
     }
 
-    // the owner saw arrows come down while his own were still going up: "please dont make these mistakes"
+    // the owner saw arrows come down while his own were still going up ("please dont make these mistakes"), and then steep ones after a
+    // flat shot ("aim up more, so the arrows like real coming from the arrow sent")
     for (final (name, size) in const [('a phone', Size(844, 390)), ('a tablet', Size(1180, 820)), ('an upright phone', Size(390, 844))]) {
-      for (final arm in const [0, 4]) {
-        testWidgets('rain, weapon $arm, $name: up and out of the picture, nothing for a moment, and only then down', (t) async {
-          final p = await start(t, size: size, arm: arm), s = p.app.sim!..charge = 1;
+      for (final (arm, hero) in const [(0, 0), (4, 0)]) {
+        testWidgets('rain, weapon $arm, $name: his arrows go up and out of the picture, and the same ones come down on the same curve', (t) async {
+          final p = await start(t, size: size, arm: arm, hero: hero), s = p.app.sim!..charge = 1;
           s.foes.clear();
           for (final (i, x) in const [430.0, 560.0, 700.0, 860.0].indexed) {
             s.foes.add(Enemy(enemies[i == 2 ? 'vulture' : 'hyena']!, x, i == 2 ? 170 : 0, 4000, 4000, 700 + i, 0.3)..act = 9);
           }
           await p.run(0.1);
           final g = p.game..strike();
-          // the tip and the end of an arrow in the picture
-          bool seen((double, double, double, double) a) => g.baseY - a.$2 > 0 || g.baseY - (a.$2 - HeroPainter.arrowLong * math.sin(a.$3)) > 0 && a.$3 > 0;
-          var lastUp = -1.0, firstDown = -1.0, ups = 0, hits = 0;
-          var tips = <(double, double, double, double)>[];
+          // the tip or the end of an arrow in the picture
+          bool seen((double, double, double, double) a) => g.baseY - a.$2 > 0 || g.baseY - (a.$2 - HeroPainter.arrowLong * math.sin(a.$3)) > 0;
+          var lastUp = -1.0, firstDown = -1.0, most = 0, hits = 0, steep = 9.0, flat = 0.0;
+          var tips = <(double, double, double, double)>[], ups = <(double, double, double, double)>[];
           for (var f = 0; f < 170 && s.blow != null; f++) {
             final at = s.blow!.t, before = {for (final e in s.foes) e.uid: e.hp};
             await p.run(1 / 60);
-            final now = s.blow?.t ?? at + 1 / 60, up = g.rising, down = g.falling;
-            if (up.any(seen)) {
-              lastUp = now;
-              ups++;
-            }
+            final now = s.blow?.t ?? at + 1 / 60, up = g.rising, down = g.falling, why = 'at ${now.toStringAsFixed(3)}';
+            if (up.any(seen)) lastUp = now;
             if (down.any(seen) && firstDown < 0) firstDown = now;
-            expect(up.any(seen) && down.isNotEmpty, isFalse, reason: 'at $now some go up and some come down');
-            // an arrow begins above the picture, and never in the middle of the sky
-            if (firstDown == now) expect(down.every((a) => g.baseY - a.$2 < 60), isTrue, reason: '$down');
+            expect(up.any(seen) && down.any(seen), isFalse, reason: '$why some go up and some come down');
+            // nothing begins in the middle of the sky: whoever is new was sent by him a moment ago, or comes in at the upper edge
+            for (final a in down.where(seen)) {
+              final near = tips.any((b) => (b.$1 - a.$1).abs() < 26 && b.$2 > a.$2 && b.$2 - a.$2 < 60);
+              expect(near, isTrue, reason: '$why an arrow is at $a, and before: $tips');
+              steep = math.min(steep, -a.$3);
+            }
+            for (final a in up.where(seen)) {
+              final near = ups.any((b) => (b.$1 - a.$1).abs() < 20 && a.$2 > b.$2 && a.$2 - b.$2 < 60) || a.$4 < 70 && (a.$1 - s.me.x).abs() < 90 && a.$2 < 230;
+              expect(near, isTrue, reason: '$why an arrow is at $a, and before: $ups');
+              flat = math.max(flat, a.$3);
+              // the curve makes them flatter on their way to the top
+              expect(a.$3, greaterThan((a.$4 < 70 ? 60 : 40) * math.pi / 180), reason: '$why he sends them up steeply');
+            }
+            most = math.max(most, up.length);
             for (final e in s.foes) {
-              if (s.time > 0 && e.hp < before[e.uid]! - s.loadout.strength * rainHit * 0.9) {
+              if (e.hp < before[e.uid]! - s.loadout.strength * rainHit * 0.9) {
                 hits++;
                 // the moment before, the tip of one of them was just over the place where it goes in
                 final base = s.enemyBase(e), w = e.def.w * 0.5 + 14;
-                expect(tips.any((a) => (a.$1 - e.x).abs() < w && a.$2 > base && a.$2 < base + e.def.h + 40), isTrue, reason: 'at $now ${e.def.id} is hit, and nothing came down on him: $tips');
+                expect(tips.any((a) => (a.$1 - e.x).abs() < w && a.$2 > base && a.$2 < base + e.def.h + 45), isTrue, reason: '$why ${e.def.id} is hit, and nothing came down on him: $tips');
               }
             }
-            tips = down;
+            (tips, ups) = (down, up);
           }
-          expect(ups, greaterThan(5), reason: 'they have to be seen going up');
-          expect(lastUp, lessThan(rainGo + rainRise + 0.02));
-          expect(firstDown - lastUp, greaterThan(rainPause - 0.04), reason: 'last up $lastUp, first down $firstDown');
-          expect(hits, greaterThan(12));
+          // three bundles went up, and as many come down as steeply as they went up
+          expect(most, rainWaves * Throw.bundle.length);
+          expect(steep, greaterThan(50 * math.pi / 180));
+          expect(flat, greaterThan(80 * math.pi / 180));
+          expect(lastUp, greaterThan(rainGo + rainEvery * (rainWaves - 1) + 0.15), reason: 'they have to be seen going up');
+          expect(firstDown - lastUp, greaterThan(0.05), reason: 'last up $lastUp, first down $firstDown');
+          expect(hits, greaterThanOrEqualTo(10));
+          // ignore: avoid_print
+          print('$name $arm: last up ${lastUp.toStringAsFixed(3)}, first down ${firstDown.toStringAsFixed(3)}, ${(steep * 57.3).round()} to ${(flat * 57.3).round()} degrees, $hits hits');
           await p.close();
         });
       }
