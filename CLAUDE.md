@@ -25,9 +25,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `team.dart` (two friends on one road, live), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
-| `lib/game` | Draws the run with Flame: `run_game` (the run), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `hound` (the hunter's dog), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `steps` (the steps and footprints of the hero), `slinger` (his sling), `machines` (the light of the machines in world 7). |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab`, `book_tab` and `training`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `duel` (all of a duel), `friends` (groups, the road of the day), `together_page` (the room, the run and the result with a friend), `share_sheet` (the result as a picture), `admin_page` (the page of the owner). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `action.dart` (what he does himself besides aiming), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `team.dart` (two friends on one road, live), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
+| `lib/game` | Draws the run with Flame: `run_game` (the run), `action` (draws the big strikes, the jar, the thief), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `hound` (the hunter's dog), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `steps` (the steps and footprints of the hero), `slinger` (his sling), `machines` (the light of the machines in world 7). |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab`, `book_tab` and `training`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `strike_button` (the one button of a run), `duel` (all of a duel), `friends` (groups, the road of the day), `together_page` (the room, the run and the result with a friend), `share_sheet` (the result as a picture), `admin_page` (the page of the owner). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `together.dart` (the room where two friends meet), `live.dart` (what the owner sets for everybody while they play), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
@@ -56,6 +56,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog|throw`, `CLOSE=true`; `throw` shows who throws stones; `dog` with `TRAIN=0` to `5`, and `HERO=1` or `2` for the falcon or the net) films the real run into `renders/film` (needs ffmpeg).
 - How he walks, close up, with dust and footprints: `flutter test tool/stroll.dart` (`WAY=ahead|back|turn|duel`, `ERA=0`, `HERO=0`), then `renders/stroll`.
   The win picture of all heroes and weapons: `flutter test tool/win.dart`, then `renders/win`. A headshot step by step: `tool/head.dart`, then `renders/head`.
+- The big strikes, the jar, the thief, a boulder that falls on its boss, a rush and the first hint: `flutter test tool/strike.dart`
+  (`WHO=rain,jar`, `STEP=3`, `BACK=true`, or `FILM=true` for short films), then `renders/strike`.
 - The way of a shot, large: `flutter test tool/aim.dart` (`HERO=0`, `ARMS=0,4,9`), then `renders/aim`. Weapon, white dots and shot have to lie on
   one line (the thin red one).
 - Every enemy of worlds 4 to 7 with what it does, 24 small pictures of each: `flutter test tool/foes.dart` (`WHO=smith,camel`, `PART=0/2`), then `renders/foes`.
@@ -110,10 +112,19 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   of Dhofar, The Black Harrat, The Arab Future. What worlds 4 to 7 brought is in `docs/new-worlds.md`. New enemies
   come one at a time: runners, birds, a giant (level 5), jumpers or shield men, chargers, and the
   boss in level 10. Beating a boss opens the next world.
+- What he does himself besides aiming (`action.dart`, the owner: "don't make him just wait till he wins"). They join in one after the other: nobody to be seen and
+  he hurries on (from level 1), the big strike of his hero (level 2), a rush of small ones (3), a magpie with a purse (5), spice jars (7), and the boulder a
+  boss holds up falls on his own head when it is hit (10). Each is explained once (`Profile.told`). None of it in a duel or on the friends' road (`Sim.lively`),
+  so old links and phones with an older version stay good. In the Daily Challenge all but the magpie, because there is no gold.
+- The big strike: one round button, filled by time, by everybody he beats and most by headshots, about one in 25 seconds. Seven different ones: rain of
+  arrows, three falcons, the big net, the push of the shield, the spear, four dogs, and the tracker's calm eye (all are slow, every hit is a headshot). All
+  seven are worth about the same (enemies with 1.6 to 1.9 times the health). It stands on the side of the thumb that does not aim (`Profile.leftThumb`,
+  measured while he plays), and a finger that begins on it aims on. The space bar on a computer.
+- Because of all that the enemies have more health (`_handy` in `levels.dart`, `roadHandy` in `balance.dart`), so a player wins as often as before.
 - The three upgrades on Home (weapon, fire rate, income) have **no last level** (the owner's wish: unlimited, "not only 999", and all of it balanced).
   Up to level 22 a level costs 55% more than the one before it, which goes with the 70 levels. After that the price rises exactly as the
   income does (`upgradeCost`), so a good run of the Endless Road always buys two levels or more, at level 22 and at level 100,000. All
-  three at level 100 are about 18 hours of road, at 1,000 about 210.
+  three at level 100 are about 15 hours of road, at 1,000 about 190.
 - The three are worth the same: each level adds about the same share of what he has. Who buys all three evenly comes furthest after 10 and after 30
   hours, and who leaves one out falls behind (`tool/balance.dart spend`). More shots bring him nearly twice as far as stronger ones, so a level of
   fire rate adds a little less than one of the weapon. Without the fire rate even the 70 levels are too hard.
@@ -244,9 +255,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   playing.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
-- The owner finished the old game quickly and asked for a harder one. Now the bots need about 41
-  minutes of pure playing (sharp) to 70 (clumsy) for the first 30 levels, and 113 to 194 for all 70. The first three bosses take a
-  clumsy player about 4, 6 and 5 tries. Who never buys a gun gets through too, but needs 138 to 231 minutes. Run
+- The owner finished the old game quickly and asked for a harder one. Now the bots need about 37
+  minutes of pure playing (sharp) to 65 (clumsy) for the first 30 levels, and 106 to 181 for all 70. The first three bosses take a
+  clumsy player about 3, 7 and 5 tries. Run
   `tool/balance.dart whole` after every change to the numbers.
 - The ladder of the weapons is in `weapons` in `balance.dart`: `power` is the shown number (`weaponPower(id)`), `raw` how strong
   the weapon is without help, measured by `tool/balance.dart power raw`, and `might` follows from both and multiplies
@@ -265,6 +276,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   damage as a number, one for each enemy. No words over it and no banner for a row of them (the owner's wish, 27 December 2026). No blood, no melody.
 - When he wins, the weapon is held over his head and lies behind his fist (`HeroPainter.win`).
 - The pages of «مع بعض» are the evening desert itself: he stands there, beside him the dark shape of the friend who is missing.
+- Nobody should wait: before December 2026 a good player had nobody to shoot for a third of level 2 and a fifth of level 4, now 6 and 5%. Looked at for it:
+  Kingdom Rush, Archero, Heroes Charge, Grow Castle, Arrow a Row. Thrown out: holding the finger for a stronger shot, and a button for double speed.
+- Big words over the fight wait for each other: the name of a new enemy, a finished mission and tips stand in a row (`_sayNext` in `run_game.dart`), and only a
+  boss, a rush or his own success goes first.
+- A strike hits everybody with one number each (`Ev.hit` with the id `strike`), and the number grows with every further hit. Goals for headshots are lower where a
+  strike takes many enemies away.
 - Nobody is flipped over when he is beaten (the owner's wish): `fall.dart` has a fall for each kind (animals sink on their legs, camels kneel, men
   fall on their back or front, birds tumble down, insects curl up, stone men burst, the sand giant falls into a heap). Then he sinks into the sand.
   The hero's own fall is one movement through three paintings, without a blend (that showed him twice).

@@ -27,7 +27,7 @@ List<List<String>> met(Sim s, double skill, {double time = 200}) {
     seen.addAll([for (final e in s.events) if (e.type == Ev.leave) e.foe!.uid]);
     s.events.clear();
     for (final e in s.foes) {
-      if (seen.add(e.uid) && (!s.bossOut || e.def.isBoss)) worlds.last.add('${e.def.id} ${e.alt.round()} ${(e.seed * 1000).round()}');
+      if (seen.add(e.uid) && (!s.bossOut || e.def.isBoss)) worlds.last.add('${e.def.id} ${(e.seed * 1e6).round()}');
     }
   }
   return worlds;

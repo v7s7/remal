@@ -288,6 +288,18 @@ class Effects {
     }
   }
 
+  /// A jar full of spice bursts on the ground: shards, and a red cloud that opens wide and hangs there.
+  void powder(double x, double y) {
+    for (var i = 0; i < (light ? 6 : 13); i++) {
+      add(Bit(x + _v(-10, 10), y + _v(4, 20), _v(-170, 170), _v(60, 260), _v(0.5, 1), _v(2.5, 6), color: i.isEven ? const Color(0xFFB5532A) : const Color(0xFFF0B67A), gravity: 520));
+    }
+    for (var i = 0; i < (light ? 7 : 16); i++) {
+      final a = _v(0.1, math.pi - 0.1), v = _v(60, 420);
+      add(Bit(x + _v(-14, 14), y + _v(8, 26), math.cos(a) * v, math.sin(a) * v * 0.4, _v(0.8, 1.7), _v(26, 44), pic: i % 3 == 0 ? 'fx_spice1' : 'fx_spice0', grow: _v(22, 40), drag: 3, rot: _v(-0.8, 0.8), spin: _v(-0.7, 0.7), alpha: 0.86));
+    }
+    ring(x, y + 14, 14, 480, 0.3, const Color(0xCCFFB27A));
+  }
+
   void coins(double x, double y, int n) {
     for (var i = 0; i < math.min(n, light ? 5 : 12); i++) {
       _coins.add(_Coin(x + _v(-14, 14), y + _v(-6, 16), i * 0.045, _v(-40, 70)));

@@ -30,6 +30,8 @@ import 'shapes.dart';
 import 'spring.dart';
 import 'steps.dart';
 
+part 'action.dart';
+
 enum Shout { combo, boss, best, wind, treasure, mission, head, world, fresh }
 
 /// Big words over the fight.
@@ -321,6 +323,11 @@ class RunGame extends Game {
   final List<_Flight> _flights = [];
   final List<Saluki> _dogs = [];
 
+  /// What is seen of his big strike, 1-0 after it got full, and how long he is still shown the button for the first time.
+  _Show? _show;
+  double readyPulse = 0, _hintFor = 0, _struckAt = -9, _saidAt = -9;
+  bool _hinted = false;
+
   /// When his falcon or his dog was heard last.
   double _voiceAt = -9;
   final Map<int, List<(double, double, double)>> _inFoe = {};
@@ -400,7 +407,10 @@ class RunGame extends Game {
       var gone = 0.0;
       if (!lesson) {
         _slow = math.max(0, _slow - dt);
-        var left = dt * (!calm && (_slow > 0 || (ended && _endT < 1.3)) ? 0.4 : 1);
+        _moveHint(dt);
+        if (ended) _next.clear();
+        _sayWaiting();
+        var left = dt * (_hintFor > 0 ? 0.25 : (!calm && (_slow > 0 || (ended && _endT < 1.3)) ? 0.4 : 1));
         final exact = !ended && (sim.duel || sim.team), before = team?.returns ?? 0;
         if (exact) left = _duelSteps(left);
         // with a friend something happens also while the run stands and waits for him: the friend falls, or
@@ -419,6 +429,7 @@ class RunGame extends Game {
           _dustOfSteps();
           _moveBodies(step);
           _moveFlights(step);
+          _moveShow(step);
           _moveDogs(step);
           _moveFeel(step);
           _progress = sim.progress;
@@ -693,7 +704,7 @@ class RunGame extends Game {
   void _refreshHud() {
     final b = sim.boss;
     final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
-        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), Object.hash(lesson, held, _teamHash, sim.duel ? Object.hash(sim.points, rival?.sim.points, sim.time.floor(), (minePulse * 5).ceil(), (theirsPulse * 5).ceil()) : 0), (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), Object.hash(sim.marks, (headPulse * 5).ceil()));
+        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), Object.hash(lesson, held, _teamHash, sim.duel ? Object.hash(sim.points, rival?.sim.points, sim.time.floor(), (minePulse * 5).ceil(), (theirsPulse * 5).ceil()) : 0), (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), Object.hash(sim.marks, (headPulse * 5).ceil(), (sim.charge * 90).floor(), sim.canStrike, sim.blow != null, (readyPulse * 8).ceil(), _hintFor > 0));
     if (now != _hash) {
       _hash = now;
       tick.value++;
@@ -714,11 +725,29 @@ class RunGame extends Game {
     if (sim.foes.any((e) => !e.def.flies && e.x < 600)) lesson = true;
   }
 
-  void _say(Shout k, String text, [String under = '']) => banner.value = Banner(k, text, under);
+  void _say(Shout k, String text, [String under = '']) {
+    _saidAt = _t;
+    banner.value = Banner(k, text, under);
+  }
+
+  /// Words that can wait until those on the screen have been read: the name of a new enemy, a finished mission.
+  final List<Banner> _next = [];
+  bool get _said => _t - _saidAt >= (banner.value?.shout == Shout.boss ? 2.6 : 1.7);
+
+  void _sayNext(Shout k, String text, [String under = '']) {
+    if (_next.length < 2) _next.add(Banner(k, text, under));
+    _sayWaiting();
+  }
+
+  void _sayWaiting() {
+    if (_next.isEmpty || !_said) return;
+    final b = _next.removeAt(0);
+    _say(b.shout, b.text, b.under);
+  }
 
   void _mission(MissionKind k, int value) {
     for (final m in app.countMission(k, value)) {
-      _say(Shout.mission, app.s.missionDone, app.s.mission(m.kind, m.target));
+      _sayNext(Shout.mission, app.s.missionDone, app.s.mission(m.kind, m.target));
       app.sfx.play('mission', volume: 0.8);
     }
   }
@@ -733,6 +762,8 @@ class RunGame extends Game {
         continue;
       }
       switch (e.type) {
+        case Ev.ready || Ev.strike || Ev.rain || Ev.rush || Ev.thief || Ev.purse || Ev.gone || Ev.jar || Ev.burst || Ev.bonk:
+          _hearAction(e);
         case Ev.quiver:
           app.sfx.play(_bow ? 'bow_quiver' : 'pump_back', volume: _bow ? 0.55 : 0.6);
         case Ev.nock:
@@ -809,7 +840,7 @@ class RunGame extends Game {
           app.sfx.play('boss');
           app.buzz(3);
         case Ev.fresh:
-          _say(Shout.fresh, app.s.enemyName(e.id), app.s.enemyTip(e.id));
+          _sayNext(Shout.fresh, app.s.enemyName(e.id), app.s.enemyTip(e.id));
           app.sfx.play('knock', volume: 0.8);
         case Ev.warn:
           fx.word('!', e.x - e.foe!.def.w * 0.3, e.y + 16, size: 40, color: const Color(0xFFFF6A3D));
@@ -942,7 +973,7 @@ class RunGame extends Game {
           app.buzz(2);
           _shake(5);
         case Ev.windUp:
-          if (!_rockTold) _say(Shout.head, e.id == 'lion' ? app.s.shootLight : app.s.shootRock);
+          if (!_rockTold) _say(Shout.head, e.id == 'lion' ? app.s.shootLight : (sim.lively ? app.s.shootLifted : app.s.shootRock));
           _rockTold = true;
           app.sfx.play('grit', volume: 0.6);
         case Ev.rock:
@@ -1112,6 +1143,15 @@ class RunGame extends Game {
       return;
     }
     final foe = e.foe;
+    if (e.id == 'strike' && foe != null) {
+      // many at once: one number for each that grows, and not a rattle of sounds
+      fx.hit(e.x, e.y, crit: true);
+      fx.headTag(foe.uid, e.value, e.x, sim.enemyBase(foe) + foe.def.h + 30, 1);
+      _feel.putIfAbsent(foe.uid, _Feel.new).lean.push(3.4 * (foe.def.isBoss ? 0.4 : 60 / math.max(60, foe.def.h)));
+      if (_t - _struckAt > 0.06) app.sfx.play('hit', volume: 0.7);
+      _struckAt = _t;
+      return;
+    }
     if (e.head && foe != null) {
       _headshot(e, foe, his: his);
     } else {
@@ -1331,6 +1371,7 @@ class RunGame extends Game {
     c.restore();
 
     _drawFlags(c);
+    _drawPosts(c);
     _prints.draw(c, sx, (x) => sy(sim.groundAt(x)));
     for (final b in _bodies) {
       _drawBody(c, b);
@@ -1344,10 +1385,13 @@ class RunGame extends Game {
     for (final k in sim.chests) {
       _drawChest(c, k);
     }
+    _drawShow(c, behind: true);
     final foes = [...sim.foes]..sort((a, b) => b.x.compareTo(a.x));
     for (final e in foes) {
       _drawFoe(c, e);
     }
+    _drawJars(c);
+    _drawThief(c);
     for (final d in _dogs) {
       if (d.at.leap <= 0) _drawDog(c, d);
     }
@@ -1377,6 +1421,7 @@ class RunGame extends Game {
     for (final f in _flights) {
       _drawFlight(c, f);
     }
+    _drawShow(c);
     // the counter keeps its place while the camera moves
     fx.render(c, sx, sy, _zoomAt + (counter - Offset(dx, dy) - _zoomAt) / _zoom, w);
     if (!light) (_left != null && _fade < 0.5 ? _left! : scenery).inFront(c, w, h, sim.slid, alpha: _left == null ? 1 : (2 * _fade - 1).abs());
@@ -1575,6 +1620,10 @@ class RunGame extends Game {
       final to = sim.mends(e);
       if (to != null) _machines.beam(c, Offset(sx(ex) + (0.195 - 0.5) * d.w, sy(base) + (0.185 - 1) * d.h), Offset(sx(to.x), sy(sim.enemyBase(to) + to.def.h * 0.55)), smooth(e.mending * 4), _t);
     }
+    if (e.dizzy > 0 && !ended) {
+      final (hx, hy) = sim.headOf(e);
+      _stars(c, sx(hx + ex - e.x), sy(hy) - e.def.headR - 3, math.max(17, e.def.headR * 1.3));
+    }
     if (e.gathering > 0 && sim.phase == Phase.running) {
       final (lx, ly) = sim.lightAt(e);
       _machines.gather(c, sx(lx), sy(ly), e.gathering, _t);
@@ -1650,7 +1699,7 @@ class RunGame extends Game {
   static const _resinTint = ColorFilter.mode(Color(0x70F2A62C), BlendMode.srcATop);
 
   /// Somebody holds a flag up on the road, and this one hurries behind it.
-  bool _fast(Enemy e) => !e.def.isBoss && e.def.trick != Trick.banner && e.net <= 0 && e.x < stageW - 10 && sim.phase == Phase.running && sim.foes.any((o) => o.def.trick == Trick.banner && o.x < stageW);
+  bool _fast(Enemy e) => !e.def.isBoss && e.def.trick != Trick.banner && !e.held && e.x < stageW - 10 && sim.phase == Phase.running && sim.foes.any((o) => o.def.trick == Trick.banner && o.x < stageW);
 
   /// Short lines behind him show that he is faster than usual.
   void _hurry(Canvas c, Enemy e, double x, double y) {
@@ -1972,7 +2021,7 @@ class RunGame extends Game {
     hero.body(c, _arms, twang: twang, t: _t);
     c.restore();
     _drawGlint(c);
-    if (dizzy) _stars(c, x, y);
+    if (dizzy) _stars(c, x, y - 108);
     if (!_bow && sim.sinceShot < _flashTime && sim.time > 0 && !ended) {
       final (mx, my) = sim.muzzle(sim.aim);
       final (fw, fh) = spriteSize['fx_muzzle']!;
@@ -1986,10 +2035,10 @@ class RunGame extends Game {
     }
   }
 
-  /// Stars around the head of somebody who was hit by a boulder.
-  void _stars(Canvas c, double x, double y) {
+  /// Stars around the head of somebody who was hit by a boulder: [y] is where they turn.
+  void _stars(Canvas c, double x, double y, [double wide = 24]) {
     for (var i = 0; i < 4; i++) {
-      final a = _t * 5 + i * math.pi / 2, at = Offset(x + 24 * math.cos(a), y - 108 + 7 * math.sin(a));
+      final a = _t * 5 + i * math.pi / 2, at = Offset(x + wide * math.cos(a), y + wide * 0.29 * math.sin(a));
       c.drawPath(star8(at, 6.4, _t * 3), Paint()..color = _ink);
       c.drawPath(star8(at, 4.4, _t * 3), Paint()..color = const Color(0xFFFFD75E));
     }
@@ -2017,7 +2066,7 @@ class RunGame extends Game {
     c.rotate(p.turned - p.rise.at + (dizzy ? 0.07 * math.sin(_t * 11) : 0));
     p.painter.body(c, _bow ? Arms.bow(f.away ? 0 : f.reload, fresh: f.fired == 0, rate: f.fireRate) : Arms.gun(f.away ? 9 : f.sinceShot, 1 / f.fireRate), twang: twang, t: _t + 1.7);
     c.restore();
-    if (dizzy) _stars(c, x, y);
+    if (dizzy) _stars(c, x, y - 108);
     if (!_bow && f.sinceShot < _flashTime && sim.time > 0 && !ended && !f.away) {
       final (mx, my) = sim.muzzle(f.aim, f);
       final (fw, fh) = spriteSize['fx_muzzle']!;

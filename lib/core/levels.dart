@@ -51,18 +51,26 @@ const double freshUntil = 0.32;
 const _saw = [0.85, 0.96, 1.02, 0.95, 1.06, 0.94, 1.0, 1.04, 1.08, 1.05];
 double levelTough(int i) {
   final w = i ~/ levelsPerWorld, n = i % levelsPerWorld;
-  var t = _armed(i) * eras[w].even * _saw[n] * math.pow(levelGrow[w], n);
+  var t = _armed(i) * _handy[w == 0 ? 0 : 1][n] * eras[w].even * _saw[n] * math.pow(levelGrow[w], n);
   for (var k = 0; k < w; k++) {
     t *= math.pow(levelGrow[k], levelsPerWorld);
   }
   return t;
 }
 
+/// He has his big strike, jars and boulders to use since the version of December 2026, so his enemies have more health: how
+/// many times, by the place of a level in its world, in the first world and in the others. A strike is worth most where many
+/// small ones come, so the first level of a world got the most. Measured so that a player wins as often as before.
+const _handy = [
+  [1.0, 1.7, 1.8, 1.65, 1.25, 1.55, 1.55, 1.45, 1.7, 1.85],
+  [2.1, 1.65, 1.55, 1.8, 1.55, 1.7, 1.65, 1.5, 1.6, 1.7],
+];
+
 /// His weapons climb the ladder of [weaponPower], and the enemies climb with them:
 /// how many times their health at some levels (counted from 0), evenly in between.
 /// The first ones stay as they are, for a beginner with one of the first bows.
 /// `tool/balance.dart whole` shows who has which weapon where.
-const _ladder = [(0, 1.0), (6, 1.0), (9, 1.3), (14, 1.35), (19, 1.7), (24, 2.05), (34, 2.3), (59, 2.6), (62, 2.85), (69, 3.0)];
+const _ladder = [(0, 1.0), (6, 1.0), (9, 1.3), (14, 1.35), (19, 1.7), (24, 2.05), (34, 2.3), (59, 2.85), (62, 2.9), (69, 3.0)];
 double _armed(int i) {
   var k = 1;
   while (_ladder[k].$1 < i) {
@@ -77,31 +85,31 @@ double _armed(int i) {
 const allLevels = [
   // the desert: first the ground, then the air, then the jumpers
   LevelDef(0, 0, 26, {'scorpion': 1}, fresh: 'scorpion', heads: 8, near: 20, crowd: 0.8),
-  LevelDef(0, 1, 30, {'scorpion': 1, 'hyena': 1}, fresh: 'hyena', heads: 12, near: 30, crowd: 1.15),
+  LevelDef(0, 1, 30, {'scorpion': 1, 'hyena': 1}, fresh: 'hyena', heads: 11, near: 30, crowd: 1.15),
   LevelDef(0, 2, 32, {'scorpion': 1, 'hyena': 2}, heads: 14, near: 30, crowd: 1.25),
   LevelDef(0, 3, 34, {'scorpion': 1, 'hyena': 1, 'kite': 1.4}, fresh: 'kite', heads: 13, near: 30, crowd: 1.15),
   LevelDef(0, 4, 38, {'scorpion': 1, 'hyena': 2, 'kite': 0.6}, giant: 'big_ibex', heads: 13, near: 20),
-  LevelDef(0, 5, 36, {'scorpion': 0.8, 'hyena': 0.8, 'locust': 1.6}, fresh: 'locust', heads: 12, near: 30),
-  LevelDef(0, 6, 40, {'hyena': 1.4, 'kite': 1, 'locust': 1}, heads: 15, near: 30, crowd: 1.1),
-  LevelDef(0, 7, 42, {'ibex': 1.1, 'scorpion': 0.8, 'hyena': 1, 'kite': 0.6}, fresh: 'ibex', heads: 15, near: 20),
-  LevelDef(0, 8, 46, {'ibex': 0.9, 'hyena': 1.2, 'kite': 1, 'locust': 1.1}, heads: 18, near: 20, crowd: 1.15),
-  LevelDef(0, 9, 48, {'ibex': 0.7, 'scorpion': 0.8, 'hyena': 1.2, 'kite': 0.8, 'locust': 0.8}, heads: 16, near: 20),
+  LevelDef(0, 5, 36, {'scorpion': 0.8, 'hyena': 0.8, 'locust': 1.6}, fresh: 'locust', heads: 12, near: 20),
+  LevelDef(0, 6, 40, {'hyena': 1.4, 'kite': 1, 'locust': 1}, heads: 12, near: 20, crowd: 1.1),
+  LevelDef(0, 7, 42, {'ibex': 1.1, 'scorpion': 0.8, 'hyena': 1, 'kite': 0.6}, fresh: 'ibex', heads: 15, near: 15),
+  LevelDef(0, 8, 46, {'ibex': 0.9, 'hyena': 1.2, 'kite': 1, 'locust': 1.1}, heads: 18, near: 10, crowd: 1.15),
+  LevelDef(0, 9, 48, {'ibex': 0.7, 'scorpion': 0.8, 'hyena': 1.2, 'kite': 0.8, 'locust': 0.8}, heads: 16, near: 10),
   // the coast: men who run, march and hide behind shields
-  LevelDef(1, 0, 34, {'corsair': 1}, fresh: 'corsair', heads: 22, near: 40, crowd: 1.35),
-  LevelDef(1, 1, 36, {'corsair': 1, 'marine': 1.3}, fresh: 'marine', heads: 16, near: 40, crowd: 1.25),
-  LevelDef(1, 2, 38, {'corsair': 1, 'marine': 1, 'crow': 1.3}, fresh: 'crow', heads: 15, near: 30),
-  LevelDef(1, 3, 40, {'corsair': 1, 'marine': 0.6, 'crab': 1.6}, fresh: 'crab', heads: 9, near: 30),
-  LevelDef(1, 4, 42, {'corsair': 1.4, 'marine': 1, 'crow': 0.6}, giant: 'big_brute', heads: 18, near: 20, crowd: 1.1),
-  LevelDef(1, 5, 42, {'corsair': 1, 'marine_s': 1.4, 'crow': 0.5}, fresh: 'marine_s', heads: 17, near: 30),
-  LevelDef(1, 6, 44, {'crab': 1.2, 'crow': 1.2, 'marine': 1}, heads: 13, near: 15, crowd: 1.1),
+  LevelDef(1, 0, 34, {'corsair': 1}, fresh: 'corsair', heads: 12, near: 30, crowd: 1.35),
+  LevelDef(1, 1, 36, {'corsair': 1, 'marine': 1.3}, fresh: 'marine', heads: 13, near: 20, crowd: 1.25),
+  LevelDef(1, 2, 38, {'corsair': 1, 'marine': 1, 'crow': 1.3}, fresh: 'crow', heads: 12, near: 15),
+  LevelDef(1, 3, 40, {'corsair': 1, 'marine': 0.6, 'crab': 1.6}, fresh: 'crab', heads: 9, near: 15),
+  LevelDef(1, 4, 42, {'corsair': 1.4, 'marine': 1, 'crow': 0.6}, giant: 'big_brute', heads: 16, near: 15, crowd: 1.1),
+  LevelDef(1, 5, 42, {'corsair': 1, 'marine_s': 1.4, 'crow': 0.5}, fresh: 'marine_s', heads: 15, near: 15),
+  LevelDef(1, 6, 44, {'crab': 1.2, 'crow': 1.2, 'marine': 1}, heads: 13, near: 10, crowd: 1.1),
   LevelDef(1, 7, 46, {'brute': 1.1, 'corsair': 1.2, 'marine_s': 0.8}, fresh: 'brute', heads: 16, near: 20),
   LevelDef(1, 8, 50, {'brute': 0.8, 'marine_s': 0.8, 'corsair': 0.8, 'crab': 1, 'crow': 0.9}, heads: 18, near: 15, crowd: 1.15),
   LevelDef(1, 9, 52, {'brute': 0.7, 'marine': 1, 'corsair': 1, 'crab': 0.7, 'crow': 0.8}, heads: 20, near: 10),
   // the mountains: packs, birds that dive, and everything he has learned
-  LevelDef(2, 0, 38, {'jackal': 1}, fresh: 'jackal', heads: 33, near: 40, crowd: 1.6),
-  LevelDef(2, 1, 40, {'jackal': 1, 'wolf': 1.4}, fresh: 'wolf', heads: 23, near: 40, crowd: 1.35),
+  LevelDef(2, 0, 38, {'jackal': 1}, fresh: 'jackal', heads: 26, near: 30, crowd: 1.6),
+  LevelDef(2, 1, 40, {'jackal': 1, 'wolf': 1.4}, fresh: 'wolf', heads: 23, near: 25, crowd: 1.35),
   LevelDef(2, 2, 42, {'jackal': 1, 'wolf': 0.8, 'vulture': 1.5}, fresh: 'vulture', heads: 14, near: 10, crowd: 0.85),
-  LevelDef(2, 3, 44, {'jackal': 0.8, 'wolf': 0.8, 'baboon': 1.6}, fresh: 'baboon', heads: 13, near: 15, crowd: 0.85),
+  LevelDef(2, 3, 44, {'jackal': 0.8, 'wolf': 0.8, 'baboon': 1.6}, fresh: 'baboon', heads: 13, near: 10, crowd: 0.85),
   LevelDef(2, 4, 46, {'jackal': 1.2, 'wolf': 1.4, 'vulture': 0.7}, giant: 'big_bear', heads: 20, near: 15, crowd: 1.1),
   LevelDef(2, 5, 46, {'wolf': 1.6, 'jackal': 1.4, 'brute_s': 0.8}, fresh: 'brute_s', heads: 18, near: 15, crowd: 0.9),
   LevelDef(2, 6, 48, {'baboon': 1.3, 'vulture': 1.3, 'wolf': 1}, heads: 14, near: 10),
@@ -109,8 +117,8 @@ const allLevels = [
   LevelDef(2, 8, 54, {'bear': 0.9, 'wolf': 1, 'vulture': 1, 'baboon': 1, 'brute_s': 0.6}, heads: 16, near: 10, crowd: 0.95),
   LevelDef(2, 9, 58, {'bear': 0.8, 'wolf': 1.2, 'jackal': 0.8, 'vulture': 0.8, 'baboon': 0.8}, heads: 25, near: 5, crowd: 0.9),
   // the Empty Quarter by night: what hides under the sand, and riders
-  LevelDef(3, 0, 40, {'viper': 1}, fresh: 'viper', heads: 28, near: 30, crowd: 1.5),
-  LevelDef(3, 1, 42, {'viper': 1, 'dhabb': 1.4}, fresh: 'dhabb', heads: 20, near: 20, crowd: 1.1),
+  LevelDef(3, 0, 40, {'viper': 1}, fresh: 'viper', heads: 25, near: 30, crowd: 1.5),
+  LevelDef(3, 1, 42, {'viper': 1, 'dhabb': 1.4}, fresh: 'dhabb', heads: 20, near: 15, crowd: 1.1),
   LevelDef(3, 2, 44, {'viper': 1, 'dhabb': 0.7, 'owl': 1.4}, fresh: 'owl', heads: 15, near: 10, crowd: 0.9),
   LevelDef(3, 3, 44, {'viper': 0.8, 'dhabb': 0.8, 'jerboa': 1.6}, fresh: 'jerboa', heads: 14, near: 15, crowd: 0.95),
   LevelDef(3, 4, 46, {'viper': 1.2, 'dhabb': 1.2, 'owl': 0.7}, giant: 'big_viper', heads: 18, near: 10),
@@ -120,7 +128,7 @@ const allLevels = [
   LevelDef(3, 8, 56, {'rider': 0.8, 'dhabb': 1, 'owl': 1, 'jerboa': 1, 'raider': 0.6}, heads: 18, near: 5, crowd: 0.95),
   LevelDef(3, 9, 60, {'rider': 0.6, 'viper': 1, 'dhabb': 0.8, 'owl': 0.8, 'jerboa': 0.8}, heads: 22, near: 5, crowd: 0.9),
   // the rains of Dhofar: packs, stones, a flag, and the longest leaps
-  LevelDef(4, 0, 40, {'mongoose': 1}, fresh: 'mongoose', heads: 30, near: 30, crowd: 1.6),
+  LevelDef(4, 0, 40, {'mongoose': 1}, fresh: 'mongoose', heads: 26, near: 25, crowd: 1.6),
   LevelDef(4, 1, 42, {'mongoose': 1, 'slinger': 1.3}, fresh: 'slinger', heads: 18, near: 20),
   LevelDef(4, 2, 44, {'mongoose': 1, 'slinger': 0.7, 'stork': 1.4}, fresh: 'stork', heads: 14, near: 10, crowd: 0.9),
   LevelDef(4, 3, 46, {'mongoose': 0.8, 'slinger': 0.6, 'caracal': 1.6}, fresh: 'caracal', heads: 13, near: 10, crowd: 0.9),
@@ -142,14 +150,14 @@ const allLevels = [
   LevelDef(5, 8, 58, {'oryx': 0.8, 'smith': 0.6, 'eagle': 1, 'porcupine': 1, 'basalt': 0.8, 'beetle': 0.6}, heads: 18, near: 5, crowd: 0.82),
   LevelDef(5, 9, 60, {'oryx': 0.3, 'smith': 0.3, 'beetle': 1.4, 'porcupine': 0.6, 'eagle': 0.8, 'basalt': 0.6}, heads: 20, near: 5, crowd: 0.62),
   // the Arab future: machines that carry, mend, deceive and shield each other
-  LevelDef(6, 0, 42, {'fennec': 1}, fresh: 'fennec', heads: 34, near: 30, crowd: 1.4),
+  LevelDef(6, 0, 42, {'fennec': 1}, fresh: 'fennec', heads: 30, near: 30, crowd: 1.4),
   LevelDef(6, 1, 44, {'fennec': 1.3, 'fixer': 1}, fresh: 'fixer', heads: 18, near: 15),
   LevelDef(6, 2, 46, {'fennec': 0.8, 'fixer': 0.6, 'lantern': 1.4}, fresh: 'lantern', heads: 14, near: 10, crowd: 0.9),
   LevelDef(6, 3, 46, {'fennec': 1, 'lantern': 0.5, 'gazelle': 1.4}, fresh: 'gazelle', heads: 15, near: 10, crowd: 0.9),
   LevelDef(6, 4, 48, {'fennec': 1.2, 'fixer': 0.8, 'gazelle': 0.8}, giant: 'big_hawk', heads: 18, near: 10, crowd: 0.95),
   LevelDef(6, 5, 50, {'sentinel': 1.1, 'fennec': 1.2, 'fixer': 0.8}, fresh: 'sentinel', heads: 18, near: 10, crowd: 0.9),
   LevelDef(6, 6, 52, {'gazelle': 1, 'lantern': 1.1, 'fixer': 0.8, 'fennec': 0.6}, heads: 15, near: 5, crowd: 0.9),
-  LevelDef(6, 7, 54, {'camel': 1, 'fennec': 1, 'sentinel': 0.8}, fresh: 'camel', heads: 32, near: 10, crowd: 0.84),
+  LevelDef(6, 7, 54, {'camel': 1, 'fennec': 1, 'sentinel': 0.8}, fresh: 'camel', heads: 29, near: 10, crowd: 0.84),
   LevelDef(6, 8, 58, {'camel': 0.6, 'sentinel': 0.8, 'lantern': 0.9, 'gazelle': 0.9, 'fixer': 0.8, 'fennec': 0.6}, heads: 18, near: 5, crowd: 0.82),
   LevelDef(6, 9, 60, {'camel': 0.3, 'sentinel': 0.5, 'lantern': 0.7, 'gazelle': 0.7, 'fixer': 0.6, 'fennec': 1.2}, heads: 18, near: 5, crowd: 0.65),
 ];

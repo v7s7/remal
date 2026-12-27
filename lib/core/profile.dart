@@ -169,6 +169,11 @@ class Profile {
   String lang = 'ar';
   bool sound = true, vibration = true, aimLine = true, tutorialDone = false, dev = false;
 
+  /// Which new things of the fight he has been told about already ([Told]), and with which thumb he aims: the button of the
+  /// big strike lies under the other one.
+  int told = 0;
+  bool leftThumb = false;
+
   int level(Upgrade u) => levels[u]!;
   int get erasUnlocked {
     var n = 1;
@@ -771,7 +776,7 @@ class Profile {
         'ladder': ladder.toJson(), 'land': [land, landDay], 'hidden': hidden,
         'week': [weekId, weekStars, weekTaken],
         'all': [allStars, allKills, allHeads, allBosses, longestStreak],
-        'lang': lang, 'sound': sound, 'vibration': vibration, 'aimLine': aimLine, 'tutorial': tutorialDone, 'dev': dev,
+        'lang': lang, 'sound': sound, 'vibration': vibration, 'aimLine': aimLine, 'tutorial': tutorialDone, 'dev': dev, 'told': told, 'thumb': leftThumb,
       };
 
   /// A world he won in one run, before there were levels: a star for each of
@@ -869,6 +874,8 @@ class Profile {
     p.vibration = j['vibration'] as bool;
     p.aimLine = j['aimLine'] as bool;
     p.tutorialDone = j['tutorial'] as bool;
+    p.told = j['told'] as int? ?? 0;
+    p.leftThumb = j['thumb'] as bool? ?? false;
     p.dev = j['dev'] as bool;
     p.era = math.min(j['era'] as int, p.erasUnlocked - 1);
     p._loadLevels(j);

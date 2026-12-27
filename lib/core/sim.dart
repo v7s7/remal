@@ -6,6 +6,8 @@ import 'gear.dart';
 import 'levels.dart';
 import 'rng.dart';
 
+part 'action.dart';
+
 /// What just happened, for the drawing and sound layers.
 enum Ev {
   quiver,
@@ -95,6 +97,26 @@ enum Ev {
 
   /// Both friends have hit the same enemy within a moment.
   pair,
+
+  /// His big strike is full, it begins, and a wave of arrows comes down.
+  ready,
+  strike,
+  rain,
+
+  /// Many small ones come at once.
+  rush,
+
+  /// The magpie with the purse comes, he shoots the purse, and it gets away with it.
+  thief,
+  purse,
+  gone,
+
+  /// A spice jar falls from its post, and bursts.
+  jar,
+  burst,
+
+  /// The boulder falls on the head of the boss who lifted it.
+  bonk,
 }
 
 class SimEvent {
@@ -129,6 +151,12 @@ class Enemy {
 
   /// Seconds he still hangs in the net, and a boss's time to his next attack.
   double net = 0, act = 4;
+
+  /// Seconds he is still dizzy, from spice powder or his own boulder.
+  double dizzy = 0;
+
+  /// He cannot go on, whatever holds him.
+  bool get held => net > 0 || dizzy > 0;
 
   /// What his shield still takes, and what it took when it was whole.
   double shield = 0, maxShield = 0;
@@ -224,6 +252,7 @@ class Enemy {
     step = o.step;
     flash = o.flash;
     net = o.net;
+    dizzy = o.dizzy;
     act = o.act;
     shield = o.shield;
     maxShield = o.maxShield;
@@ -254,6 +283,7 @@ class Enemy {
         if (def.trick != Trick.none) 'c': clock,
         if (sticky > 0) 'sy': sticky,
         if (hound) 'hd': true,
+        if (dizzy > 0) 'dz': dizzy,
         if (marked > 0) 'mk': marked,
         if (known) 'k': true,
         if (mended > 0) 'md': mended,
@@ -274,6 +304,7 @@ class Enemy {
     ..clock = _d(j['c'] ?? 0)
     ..sticky = _d(j['sy'] ?? 0)
     ..hound = j['hd'] as bool? ?? false
+    ..dizzy = _d(j['dz'] ?? 0)
     ..marked = _d(j['mk'] ?? 0)
     ..known = j['k'] as bool? ?? false
     ..mended = j['md'] as int? ?? 0
@@ -462,6 +493,10 @@ class Loadout {
 
   /// Damage of one hit, before a headshot.
   double get damage => weapons[arm].damage * (_ladder ? weapons[arm].might : 1) * weaponMul(weapon) * (1 + worn.damage) * _force;
+
+  /// How strong he is, whatever weapon he holds: the damage of a second of plain hits. His big strike, the jars and the boulder
+  /// count with it, so they stay as good as his weapon from the first level to the last.
+  double get strength => weapons[0].damage * weapons[0].rate * weaponMul(weapon) * (1 + worn.damage) * rateMul(rate) * (1 + worn.rate) * (_ladder ? weaponPower(arm) / weaponPower(0) * swiftMul(rate) : weapons[arm].raw);
 
   /// The training of the helper he has with him. It does not count where everybody gets the same.
   int get training => helper == null || lent || hero >= trained.length ? 0 : trained[hero];
@@ -768,7 +803,7 @@ class Sim {
   double get groundSpeed => _old ? -walkSpeed : _comes;
 
   /// The same at his full speed.
-  double get fullSpeed => _old ? -walkSpeed : groundRun(_back);
+  double get fullSpeed => _old ? -walkSpeed : groundRun(_back) * (1 + (hurryPace - 1) * haste);
 
   double spawnIn = 0.8, freeze = 0;
 
@@ -800,6 +835,24 @@ class Sim {
   bool rescued = false;
   final List<Rock> rocks = [];
   final List<_Soon> _soon = [];
+
+  // ---- what he does himself, see action.dart ----
+
+  /// 0-1: how full his big strike is, the one that goes on now, and how many there were.
+  double charge = chargeStart;
+  Blow? blow;
+  int strikesDone = 0;
+  double _filledAt = -9;
+
+  /// Time that has gone by on the road, but is less than one step of its clock ([Action._clock]).
+  double _due = 0;
+
+  /// 0-1: how much he hurries, because nobody is there.
+  double haste = 0;
+  final List<Jar> jars = [];
+  Thief? thief;
+  bool _jarred = false;
+  int _rushes = 0, _thieves = 0;
 
   /// The dogs of the hunter. They are beside him again when a saved run goes on.
   late final List<Hound> hounds = [if (loadout.helper == Helper.hound) Hound(0)];
@@ -1017,27 +1070,35 @@ class Sim {
       freeze -= dt;
       return;
     }
-    time += dt;
+    // he hurries while the road is empty, and with the tracker's eyes everybody else is slow
+    final fast = _hurry(dt), slow = focused ? dt * focusSlow : dt;
+    if (!lively) time += fast;
     tick++;
     if (duel && time >= duelTime) {
       phase = Phase.won;
       events.add(const SimEvent(Ev.win));
       return;
     }
-    scroll += walkSpeed * dt;
+    scroll += walkSpeed * fast;
     final stands = stage != null && foes.any((e) => e.def.isBoss && e.x < stageW);
     pace += ((stands ? 0 : (_back ? -1 : 1)) - pace) * math.min(1, 3 * dt);
-    ground += _comes * dt;
+    ground += _comes * fast;
     for (final f in fighters) {
       _reload(f, dt);
     }
-    _spawn(dt);
+    lively ? _clock(fast) : _spawn(fast);
     _moveShots(dt);
-    _moveFoes(dt);
+    _moveFoes(focused ? slow : fast);
     if (phase == Phase.running) {
-      _bossActs(dt);
-      _moveRocks(dt);
+      _bossActs(slow);
+      _moveRocks(slow);
       _help(dt);
+    }
+    if (lively && phase == Phase.running) {
+      _fill(chargeTime * dt);
+      _strikeOn(dt);
+      _moveJars(fast);
+      _moveThief(dt);
     }
     _bringBorn();
     _moveChests(dt);
@@ -1174,7 +1235,7 @@ class Sim {
   void _add(EnemyDef def, double x, {bool called = false}) {
     final rng = !called ? this.rng : (team ? Rng.row(seed, 77000 + _called) : hitRng);
     final strong = (hard || endless && round > 1) && !def.isBoss && ++_came % strongEvery == 0;
-    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? duelHp(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent || team) * _crowd : era.hpMul))) * (strong ? strongHp : 1);
+    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? duelHp(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent || team) * _crowd : era.hpMul) * (lively ? roadHandy : 1))) * (strong ? strongHp : 1);
     final e = Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, called && team ? 500000 + _called++ : _uid++, rng.next())
       ..shield = def.shield * hp
       ..maxShield = def.shield * hp
@@ -1349,14 +1410,17 @@ class Sim {
         e.net -= dt;
         v = 0;
         if (e.net <= 0) e.hound = false;
+      } else if (e.dizzy > 0) {
+        e.dizzy -= dt;
+        v = 0;
       } else if (e.def.trick != Trick.none) {
         v *= _trick(e, dt);
       }
       if (e.def.charges && (stage != null || round > 1)) v *= _charge(e, dt);
-      if (e.def.motion == Motion.hop && e.net <= 0) v *= hopAt(e) < hopRest ? 0.15 : 1.55;
+      if (e.def.motion == Motion.hop && !e.held) v *= hopAt(e) < hopRest ? 0.15 : 1.55;
       if (e.flash > 0) e.flash -= dt;
       final stepBefore = e.step;
-      e.step += dt * (e.net > 0 ? 0.15 : (e.slow > 0 ? 0.3 : 1));
+      e.step += dt * (e.held ? 0.15 : (e.slow > 0 ? 0.3 : 1));
       if (e.def.motion == Motion.hop && (stepBefore / hopEvery + e.seed).floor() != (e.step / hopEvery + e.seed).floor()) events.add(SimEvent(Ev.land, x: e.x, id: e.def.id, foe: e));
       if (e.def.motion == Motion.stomp && (stepBefore / stompEvery(e)).floor() != (e.step / stompEvery(e)).floor()) {
         events.add(SimEvent(Ev.stomp, x: e.x, y: groundAt(e.x), value: e.def.isBoss ? 1 : 0.45, id: 'step'));
@@ -1417,7 +1481,7 @@ class Sim {
 
   /// How fast a charging animal walks now, as a share of its own speed.
   double _charge(Enemy e, double dt) {
-    if (e.net > 0) return 1;
+    if (e.held) return 1;
     if (e.rush > 0) {
       final warned = e.warning;
       e.rush -= dt;
@@ -1590,7 +1654,7 @@ class Sim {
 
   void _bossActs(double dt) {
     final b = boss;
-    if (b == null || b.net > 0 || b.x > stageW - 40) return;
+    if (b == null || b.held || b.x > stageW - 40) return;
     if (!b.angry && b.hp <= b.maxHp * angryAt) {
       b.angry = true;
       b.act = math.min(b.act, 1.5);
@@ -1598,7 +1662,7 @@ class Sim {
     }
     if (b.def.trick == Trick.pounce || b.def.trick == Trick.mane) return; // see [_trick]
     final before = b.act, pace = b.angry ? angryPace : 1.0;
-    b.act -= dt;
+    b.act -= dt * (lively && b.def.throws && b.act < windUp ? liftPace : 1);
     if (!b.def.throws) {
       if (b.act > 0) return;
       b.act = callEvery * lapGap(lap) * pace;
@@ -1964,6 +2028,7 @@ class Sim {
   }
 
   void _sweep(Shot s, double nx, double ny) {
+    if (_things(s, nx, ny)) return;
     for (final r in rocks) {
       if (r.hp <= 0 || _circle(s.x, s.y, nx, ny, r.x, r.y, r.r) == null) continue;
       r.hp -= arm.pellets > 1 ? 0.7 : (arm.damage > 1.4 ? 2 : 1);
@@ -1995,7 +2060,7 @@ class Sim {
       final ux = (nx - s.x) / len, uy = (ny - s.y) / len;
       final t0 = body ?? head!;
       final px = s.x + (nx - s.x) * t0, py = s.y + (ny - s.y) * t0;
-      final onHead = !ball && (_old || hx - e.def.headR < stageW) && (head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null);
+      final onHead = !ball && (_old || hx - e.def.headR < stageW) && (focused || head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null);
       found.add((math.min(head ?? 9, body ?? 9), e, onHead));
     }
     found.sort((a, b) => a.$1.compareTo(b.$1));
@@ -2045,6 +2110,7 @@ class Sim {
     if (f.loadout._is(tracker) && !e.known) dmg *= trackerFirst;
     e.known = true;
     if (e.marked > 0) dmg *= 1 + markedMore;
+    if (focused) dmg *= focusHit;
     if (_crowd > 1 && _pairs(s, e)) {
       dmg *= 1 + pairMore;
       pairs++;
@@ -2065,6 +2131,7 @@ class Sim {
         f.headshots++;
         f.streak++;
         f.bestStreak = math.max(f.bestStreak, f.streak);
+        if (lively) _headFills();
         if (f.streak % 5 == 0) events.add(SimEvent(Ev.streak, value: f.streak.toDouble(), x: x, y: y, who: s.who, n: s.n));
         if (f.streak % streakForTreasure == 0 && paid) _drop(e.x, golden: true);
       }
@@ -2137,6 +2204,7 @@ class Sim {
     e.dead = true;
     kills++;
     if (head) headKills++;
+    if (lively) _fill(chargeKill);
     if (team) {
       fighters[e.by].kills++;
       if (head) fighters[e.by].headKills++;
@@ -2161,6 +2229,9 @@ class Sim {
         lap++;
         era = eras[(_first + lap) % eras.length];
         time = era.length * lapStart;
+        _due = 0;
+        _filledAt = time;
+        _rushes = _thieves = 0;
         // the new world begins the same for everybody, however long the boss took
         rng.state = Rng.row(seed, 2 + lap).state;
         spawnIn = 3.5;
@@ -2252,6 +2323,8 @@ class Sim {
     bossKills = o.bossKills;
     secondWinds = o.secondWinds;
     marks = o.marks;
+    // the strike, the jars and the thief are never there in a run with a friend
+    charge = o.charge;
     _uid = o._uid;
     bossOut = o.bossOut;
     passedBest = o.passedBest;
@@ -2314,6 +2387,16 @@ class Sim {
     for (final r in rocks) {
       [r.x, r.y, r.hp].forEach(add);
     }
+    // never with a friend: there it would be a different number for a phone with an older version
+    if (lively) {
+      [charge, haste, strikesDone, blow?.t ?? -1, thief?.x ?? -1].forEach(add);
+      for (final e in foes) {
+        add(e.dizzy);
+      }
+      for (final j in jars) {
+        [j.x, j.falls].forEach(add);
+      }
+    }
     return a * 1000 + b % 1000;
   }
 
@@ -2333,6 +2416,10 @@ class Sim {
         if (me._volley > 0) 'volley': me._volley,
         if (rescued) 'rescued': true,
         if (_back) 'back': true,
+        if (lively) 'self': [charge, _rushes, _thieves, _jarred ? 1 : 0, strikesDone, _due, haste],
+        if (blow case final b?) 'blow': [b.aim, b.x, b.y, b.t, ...b.struck],
+        if (jars.isNotEmpty) 'jars': [for (final j in jars) [j.x, j.falls]],
+        if (thief case final t? when !t.robbed) 'thief': [t.x, t.t],
         if (!duel) 'blows': [me._blows, me._heads],
       };
 
@@ -2381,6 +2468,24 @@ class Sim {
       .._blows = (j['blows'] as List?)?[0] as int? ?? 0
       .._heads = (j['blows'] as List?)?[1] as int? ?? 0
       .._more = j['more'] as int? ?? 0;
+    if (j['self'] case final List own?) {
+      s
+        ..charge = _d(own[0])
+        .._rushes = own[1] as int
+        .._thieves = own[2] as int
+        .._jarred = own[3] == 1
+        ..strikesDone = own[4] as int
+        .._due = _d(own[5])
+        ..haste = _d(own[6])
+        .._filledAt = s.time;
+    }
+    if (j['blow'] case final List b?) {
+      s.blow = Blow(s.strikeKind, _d(b[0]), _d(b[1]), _d(b[2]))
+        ..t = _d(b[3])
+        ..struck.addAll([for (final n in b.skip(4)) n as int]);
+    }
+    s.jars.addAll([for (final k in j['jars'] as List? ?? const []) Jar(_d((k as List)[0]))..falls = _d(k[1])]);
+    if (j['thief'] case final List t?) s.thief = Thief(_d(t[0]))..t = _d(t[1]);
     s.felled.addAll((j['felled'] as Map? ?? const {}).cast<String, int>());
     for (final e in (j['powers'] as Map).entries) {
       s.powers[_power(e.key as String)] = e.value as int;

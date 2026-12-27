@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flame/game.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide Banner;
 
@@ -21,6 +22,7 @@ import 'level_map.dart';
 import 'numbers.dart';
 import 'results.dart';
 import 'settings.dart';
+import 'strike_button.dart';
 import 'together_page.dart';
 
 class RunScreen extends StatefulWidget {
@@ -37,6 +39,9 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   RunResult? _result;
   bool _ready = false;
   int? _finger;
+
+  /// How far his thumbs have slid on the left and on the right half of the screen.
+  double _left = 0, _right = 0;
   int _frames = 0, _slow = 0;
 
   @override
@@ -52,8 +57,21 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     super.didChangeDependencies();
     if (_ready) return;
     _ready = true;
-    game = RunGame(app: AppScope.of(context), art: ArtScope.of(context), sim: widget.sim, onEnd: (r) => mounted ? setState(() => _result = r) : null);
+    game = RunGame(app: AppScope.of(context), art: ArtScope.of(context), sim: widget.sim, onEnd: (r) => mounted ? setState(() => _end(r)) : null);
     game.light = game.app.slowPhone;
+  }
+
+  /// The button of the big strike lies under the thumb he does not aim with, from the next run on.
+  void _end(RunResult r) {
+    _result = r;
+    if (_left + _right > 300) game.app.profile.leftThumb = _left > _right;
+  }
+
+  void _slide(PointerMoveEvent e, double half) {
+    if ((_finger ??= e.pointer) != e.pointer) return;
+    game.dragAim(-e.localDelta.dy);
+    if (e.kind != PointerDeviceKind.touch) return;
+    e.localPosition.dx < half ? _left += e.localDelta.dy.abs() : _right += e.localDelta.dy.abs();
   }
 
   @override
@@ -93,6 +111,10 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       } else if (game.keyAim == dir) {
         game.keyAim = 0;
       }
+      return true;
+    }
+    if (e is KeyDownEvent && k == LogicalKeyboardKey.space) {
+      game.strike();
       return true;
     }
     if (e is KeyDownEvent && (k == LogicalKeyboardKey.keyP || k == LogicalKeyboardKey.escape)) {
@@ -139,7 +161,7 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           onPointerDown: (e) => _finger ??= e.pointer,
           // a second finger takes over when the first lifts; only its movement
           // counts, so the aim does not jump
-          onPointerMove: (e) => (_finger ??= e.pointer) == e.pointer ? game.dragAim(-e.localDelta.dy) : null,
+          onPointerMove: (e) => _slide(e, stage.size.width / 2),
           onPointerUp: (e) => _finger = e.pointer == _finger ? null : _finger,
           onPointerCancel: (e) => _finger = e.pointer == _finger ? null : _finger,
         ),
@@ -150,6 +172,14 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             listenable: game.tick,
             builder: (context, _) => Stack(children: [
               if (!game.ended) _Hud(game: game, onPause: pause),
+              if (sim.strikes && !game.ended && !game.held && !game.lesson && sim.phase != Phase.choosing)
+                Positioned(
+                  key: const ValueKey('strike'),
+                  left: app.profile.leftThumb ? null : stage.safe.left + 16,
+                  right: app.profile.leftThumb ? stage.safe.right + 16 : null,
+                  bottom: math.max(6, stage.safe.bottom * 0.5),
+                  child: StrikeButton(game),
+                ),
               if (game.team != null && !game.ended && !game.held)
                 Positioned(key: const ValueKey('news'), left: 0, right: 0, top: stage.size.height * 0.36, child: IgnorePointer(child: Center(child: TeamNews(game)))),
               if (sim.phase == Phase.countdown && !game.held) _Countdown(sim.countdown.ceil()),
