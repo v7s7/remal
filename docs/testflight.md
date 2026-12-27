@@ -20,12 +20,13 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
-- جديد: «مع بعض». من زر «ربعي» في الشاشة الرئيسية ادعُ صديقك، وامشوا على طريق واحد في نفس اللحظة. هل كانت اللعبة سلسة عندكما؟
-- أثناء اللعب مع ربعك: زر الكلام على اليسار فيه «كفو!» و«يلا!» و«انتبه!» و«الراس!». وإذا أصبتما العدو نفسه معًا، تكون الضربة أقوى.
-- إصابة الرأس صار لها شكل وصوت جديدان. هل تحس بها؟
-- حركة البطل جديدة: يمشي، والغبار يطلع من قدميه، وتبقى آثاره في الرمل. هل ترى قدمًا تنزلق؟
-- عند الفوز يرفع سلاحه فوق رأسه ويمسكه بيده.
-- السلاح والسرعة والدخل في الشاشة الرئيسية بلا حد أعلى الآن. اضغط مطولًا حتى تشتري أكثر. هل الأسعار عادلة؟
+- جديد: زر الضربة الكبيرة. يمتلئ وأنت تلعب، ولكل بطل ضربة مختلفة. هل تصل إليه بإصبعك بسهولة؟ وهل تحس بقوتها؟
+- جديد في الطريق: جرار تصيبها، وطائر يسرق كيسًا، وهجمة صغار، وصخرة تقع على رأس الزعيم إذا أصبتها وهو يرفعها. هل فهمت كل واحد منها من أول مرة؟
+- حركة السهام جديدة: يأخذ السهم من الجعبة ويشدّه ويطلقه، والسهم يثبت في العدو. جرّب كل الأبطال. هل ترى سهمًا أو يدًا في مكان غلط؟
+- مطر السهام: يصوّب نحو السماء، والسهام نفسها تنزل على الأعداء. هل يبدو طبيعيًا؟
+- إصابة الرأس بلا كلام الآن، ويظهر رقم الضرر فقط.
+- «مع بعض»: من زر «ربعي» في الشاشة الرئيسية ادعُ صديقك، وامشوا على طريق واحد في نفس اللحظة. هل كانت اللعبة سلسة عندكما؟
+- السلاح والسرعة والدخل في الشاشة الرئيسية بلا حد أعلى. اضغط مطولًا حتى تشتري أكثر. هل الأسعار عادلة؟
 - صفحة المتصدرين قائمة واحدة من الأول إلى الأخير. هل رقم نجومك صحيح؟
 - كل مساعد له عمل مختلف: الصقر ينقضّ، والشبكة تمسك، والكلب يحرس. درّبهم من صفحة الأبطال.
 - سجّل الدخول من صفحة ملفك، ثم افتح اللعبة على جهاز آخر. هل رجع تقدمك؟
@@ -35,13 +36,15 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
-- New: «Together». Tap "My friends" on Home, invite a friend, and walk one road at the same moment. Was it smooth on both phones?
-- With your friend: the button on the left calls "Well done!", "Let's go!", "Watch out!" or "The head!". When you both hit the
-  same enemy, the hit is stronger.
-- A headshot has a new look and sound. Do you feel it?
-- The hero walks in a new way, with dust at his feet and footprints in the sand. Do you ever see a foot slide?
-- When he wins, he lifts his weapon over his head.
-- Weapon, fire rate and income on Home have no highest level any more. Hold a button to buy more. Are the prices fair?
+- New: the button for the big strike. It fills while you play, and every hero has a different one. Can your thumb reach it easily? Does it feel strong?
+- New on the road: jars to hit, a bird that steals a purse, a rush of small enemies, and a boulder that falls on the boss when you hit it while he
+  holds it up. Did you understand each of them at once?
+- Arrows move in a new way: he takes one out of the quiver, draws and lets go, and it stays in the enemy. Try every hero. Do you see an arrow or a
+  hand in a wrong place?
+- The rain of arrows: he aims at the sky, and the same arrows come down on the enemies. Does it look real?
+- A headshot has no words any more, only the number of the damage.
+- «Together»: tap "My friends" on Home, invite a friend, and walk one road at the same moment. Was it smooth on both phones?
+- Weapon, fire rate and income on Home have no highest level. Hold a button to buy more. Are the prices fair?
 - Leaders is one list, from the first to the last. Is the number of your stars right?
 - Every helper has a job of its own: the falcon strikes, the net holds, the dog guards. Train them on the heroes page.
 - Sign in on your profile page, then open the game on another device. Is your progress there?
@@ -72,7 +75,8 @@ changes with the owner's yes, see "The name" in `stores.md`.
    friends' lists, `8.0.0+10` the login, `8.0.0+11` the new pages, stronger guns, powers for the animals and real sounds,
    `8.0.0+12` real steps and falls, the weapons page and the pictures for the profile, `8.0.0+13` three different helpers with lessons,
    12 more pictures, the leaders as one list, shots up to the edge of the screen, `8.0.0+14` two friends on one road, upgrades
-   without an end, the new headshot and walk, the page of the owner). The same number stands in `buildNumber`
+   without an end, the new headshot and walk, the page of the owner, `8.0.0+15` the big strikes and all that happens on the road,
+   arrows that move like real ones, the name without the 2). The same number stands in `buildNumber`
    (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
    --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`)
