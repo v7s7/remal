@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
+import 'package:rimal/core/balance.dart';
 
 import 'support/harness.dart';
 

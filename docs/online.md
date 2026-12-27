@@ -109,7 +109,7 @@ How it was switched on, on 25 December 2026:
    iPhone (reversed in `ios/Runner/Info.plist`, `CFBundleURLTypes`) and four for Android: our upload key and the three keys
    Google Play signs with (normal, quantum-safe, and the first one). A new signing key needs a new id. The login is open for
    everybody ("In production"), without a review: the game asks for nothing but who he is. **Open:** Google's window does not
-   show the name "Rimal 2" yet. For that, "Verify branding" wants proof that the domain of the page is ours (Search Console) and a
+   show the name "Rimal" yet. For that, "Verify branding" wants proof that the domain of the page is ours (Search Console) and a
    link to the privacy page on the first page.
 3. The server, done: the new tables, `APPLE_IDS`, `GOOGLE_IDS`, the secrets of Apple's key (`server/README.md`).
 4. The build commands get the switches below. Without them the button is not there. The ids are not secrets.

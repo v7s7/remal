@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:rimal2/app/together.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/sim.dart';
-import 'package:rimal2/core/team.dart';
+import 'package:rimal/app/together.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/core/team.dart';
 
 /// The server of the rooms inside a test. It does the same as `server/rooms/room.js`, which has tests of its own.
 class Rooms {

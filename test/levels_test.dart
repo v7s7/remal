@@ -2,13 +2,13 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/book.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/gear.dart';
-import 'package:rimal2/core/levels.dart';
-import 'package:rimal2/core/profile.dart';
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/book.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/gear.dart';
+import 'package:rimal/core/levels.dart';
+import 'package:rimal/core/profile.dart';
+import 'package:rimal/core/sim.dart';
 
 /// Far better armed than anybody comes, so a whole level is always seen.
 const strong = Loadout(weapon: 120, rate: 40, arm: 7);

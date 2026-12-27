@@ -190,7 +190,7 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
               art = null;
             }
             return WidgetsApp(
-              title: 'رمال 2',
+              title: 'رمال',
               color: Look.brown,
               debugShowCheckedModeBanner: false,
               home: Directionality(

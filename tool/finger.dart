@@ -2,12 +2,12 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/daily.dart';
-import 'package:rimal2/core/duel.dart';
-import 'package:rimal2/core/levels.dart';
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/daily.dart';
+import 'package:rimal/core/duel.dart';
+import 'package:rimal/core/levels.dart';
+import 'package:rimal/core/sim.dart';
 
 /// A fingerprint of the rules: many runs of every kind, all their numbers and events, as one line each.
 /// A change that must not touch the rules leaves every line as it was.

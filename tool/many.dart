@@ -5,12 +5,12 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:rimal2/app/online.dart';
-import 'package:rimal2/app/store.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/ladder.dart';
-import 'package:rimal2/core/lands.dart';
-import 'package:rimal2/core/profile.dart';
+import 'package:rimal/app/online.dart';
+import 'package:rimal/app/store.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/ladder.dart';
+import 'package:rimal/core/lands.dart';
+import 'package:rimal/core/profile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Many phones at once: about 180 made-up players with the real code of the

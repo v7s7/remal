@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/duel.dart';
-import 'package:rimal2/core/ladder.dart';
-import 'package:rimal2/core/profile.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/duel.dart';
+import 'package:rimal/core/ladder.dart';
+import 'package:rimal/core/profile.dart';
 
 /// Computer friends for the lists, to test the game against the server on this
 /// computer (`node server/dev.js`). Never point it at a real server.

@@ -10,7 +10,7 @@ const gameLink = 'https://v7s7.github.io/remal/';
 
 /// What the game knows about a player, and where to write to. The address is
 /// the one on that page.
-const privacyLink = '${gameLink}privacy.html', mailLink = 'mailto:rimal2-game@googlegroups.com?subject=Rimal%202';
+const privacyLink = '${gameLink}privacy.html', mailLink = 'mailto:rimal2-game@googlegroups.com?subject=Rimal';
 
 /// Opens the browser or the mail program of the phone.
 Future<void> openLink(String link) async {
@@ -45,8 +45,8 @@ typedef Sharer = Future<void> Function(Uint8List? picture, String text, Rect fro
 Future<void> sharePicture(Uint8List? picture, String text, Rect from) async {
   await SharePlus.instance.share(ShareParams(
     text: text,
-    files: picture == null ? null : [XFile.fromData(picture, mimeType: 'image/png', name: 'rimal2.png')],
-    fileNameOverrides: picture == null ? null : const ['rimal2.png'],
+    files: picture == null ? null : [XFile.fromData(picture, mimeType: 'image/png', name: 'rimal.png')],
+    fileNameOverrides: picture == null ? null : const ['rimal.png'],
     sharePositionOrigin: from,
     mailToFallbackEnabled: false,
   ));

@@ -1,13 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/app/together.dart';
-import 'package:rimal2/core/profile.dart';
-import 'package:rimal2/core/sim.dart';
-import 'package:rimal2/core/team.dart';
-import 'package:rimal2/ui/duel.dart' show LineField;
-import 'package:rimal2/ui/home_screen.dart';
-import 'package:rimal2/ui/sheets.dart';
-import 'package:rimal2/ui/together_page.dart';
+import 'package:rimal/app/together.dart';
+import 'package:rimal/core/profile.dart';
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/core/team.dart';
+import 'package:rimal/ui/duel.dart' show LineField;
+import 'package:rimal/ui/home_screen.dart';
+import 'package:rimal/ui/sheets.dart';
+import 'package:rimal/ui/together_page.dart';
 
 import 'duel_app_test.dart' show Clip;
 import 'support/harness.dart';

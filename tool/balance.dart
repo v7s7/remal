@@ -2,13 +2,13 @@
 import 'dart:isolate';
 import 'dart:math' as math;
 
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/daily.dart';
-import 'package:rimal2/core/duel.dart';
-import 'package:rimal2/core/levels.dart';
-import 'package:rimal2/core/profile.dart';
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/daily.dart';
+import 'package:rimal/core/duel.dart';
+import 'package:rimal/core/levels.dart';
+import 'package:rimal/core/profile.dart';
+import 'package:rimal/core/sim.dart';
 
 /// How far bots of different skill get. All tables run at the same time.
 ///

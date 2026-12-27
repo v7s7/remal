@@ -1,8 +1,13 @@
-# Rimal 2 / رمال 2
+# Rimal / رمال
 
 A Flutter + Flame phone game: an archer walks through the desert, the player slides a finger
 to aim. Arabic is the main language, so check right-to-left layout and letter joining in every
 picture you render.
+
+The game was called "Rimal 2" until 27 December 2026. Now it is **Rimal / رمال** everywhere a person can read it (the owner's decision). The old name
+stays only where a change would break something: the app ID `com.rimal.rimal2`, the key of the saved progress (`rimal2` in `store.dart` and
+`web/index.html`), the addresses of the servers (`rimal2.workers.dev`), the mail group, the Google Cloud project, Apple's profile, and the
+folders of the backup. Never "tidy up" one of those.
 
 ## Two computers
 

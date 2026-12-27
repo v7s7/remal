@@ -3,19 +3,19 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/art_data.g.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/sim.dart';
-import 'package:rimal2/game/art.dart';
-import 'package:rimal2/game/creature.dart';
-import 'package:rimal2/game/fall.dart';
-import 'package:rimal2/game/golem.dart';
-import 'package:rimal2/game/hero.dart';
-import 'package:rimal2/game/outline.dart';
-import 'package:rimal2/game/rig.dart';
-import 'package:rimal2/game/steps.dart';
-import 'package:rimal2/game/slinger.dart';
-import 'package:rimal2/game/spring.dart';
+import 'package:rimal/core/art_data.g.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/game/art.dart';
+import 'package:rimal/game/creature.dart';
+import 'package:rimal/game/fall.dart';
+import 'package:rimal/game/golem.dart';
+import 'package:rimal/game/hero.dart';
+import 'package:rimal/game/outline.dart';
+import 'package:rimal/game/rig.dart';
+import 'package:rimal/game/steps.dart';
+import 'package:rimal/game/slinger.dart';
+import 'package:rimal/game/spring.dart';
 
 double _far((double, double) a, (double, double) b) => math.sqrt(math.pow(a.$1 - b.$1, 2) + math.pow(a.$2 - b.$2, 2));
 

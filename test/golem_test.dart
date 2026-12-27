@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/sim.dart';
-import 'package:rimal2/game/golem.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/game/golem.dart';
 
 double _far((double, double) a, (double, double) b) => math.sqrt(math.pow(a.$1 - b.$1, 2) + math.pow(a.$2 - b.$2, 2));
 

@@ -9,8 +9,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/sim.dart';
 
 import '../test/support/harness.dart';
 

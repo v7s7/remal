@@ -5,9 +5,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/game/art.dart';
-import 'package:rimal2/game/hero.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/game/art.dart';
+import 'package:rimal/game/hero.dart';
 
 const _arms = String.fromEnvironment('ARMS'), _heroes = String.fromEnvironment('HEROES'), _scale = int.fromEnvironment('SCALE', defaultValue: 3);
 

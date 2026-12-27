@@ -33,7 +33,7 @@ class S {
     return '$n $hundred';
   }
 
-  String get version => _t('Rimal 2 v8', 'رمال 2 الإصدار 8');
+  String get version => _t('Rimal v8', 'رمال الإصدار 8');
   String get close => _t('Close', 'إغلاق');
   String get play => _t('PLAY', 'العب');
   String get newRun => _t('NEW RUN', 'جولة جديدة');
@@ -615,8 +615,8 @@ class S {
   String get shareNote => _t('The words are copied too: paste them with the picture', 'نُسخ النص أيضًا: الصقه مع الصورة');
   String get tryAgain => _t('Try again', 'حاول مجددًا');
   String get loadFailed => _t('Could not load. Check your connection.', 'تعذّر التحميل. تأكد من اتصالك بالإنترنت.');
-  String dailyMessage(String date, int m, String stars) => ar ? 'رمال 2 | تحدي اليوم $date\n$stars  قطعت ${count(m, 'مترًا واحدًا', 'مترين', 'أمتار', 'مترًا', 'متر')} 🏹\nهل تتخطاني؟' : 'Rimal 2 | Daily challenge $date\n$stars  I made it $m metres 🏹\nCan you beat me?';
-  String roadMessage(int m) => ar ? 'رمال 2 | الطريق بلا نهاية\nقطعت ${count(m, 'مترًا واحدًا', 'مترين', 'أمتار', 'مترًا', 'متر')} 🏹\nهل تتخطاني؟' : 'Rimal 2 | Endless Road\nI made it $m metres 🏹\nCan you beat me?';
+  String dailyMessage(String date, int m, String stars) => ar ? 'رمال | تحدي اليوم $date\n$stars  قطعت ${count(m, 'مترًا واحدًا', 'مترين', 'أمتار', 'مترًا', 'متر')} 🏹\nهل تتخطاني؟' : 'Rimal | Daily challenge $date\n$stars  I made it $m metres 🏹\nCan you beat me?';
+  String roadMessage(int m) => ar ? 'رمال | الطريق بلا نهاية\nقطعت ${count(m, 'مترًا واحدًا', 'مترين', 'أمتار', 'مترًا', 'متر')} 🏹\nهل تتخطاني؟' : 'Rimal | Endless Road\nI made it $m metres 🏹\nCan you beat me?';
   String get records => _t('My records', 'أرقامي');
   String get roadShort => _t('Longest road', 'أطول طريق');
   String get starsLabel => _t('Stars', 'النجوم');
@@ -668,7 +668,7 @@ class S {
   String get newPairBest => _t('YOUR BEST TOGETHER!', 'أبعد مسافة معًا!');
   String get leaveRoom => _t('Leave', 'اخرج');
   String mateWaits(String name) => _t('${_by(name)} is waiting for you', '$name ينتظرك');
-  String roomMessage(String code) => ar ? 'رمال 2 | تعال نلعب مع بعض 🏹\nطريق واحد، وأنا وأنت ضدهم كلهم. افتح الرابط، أو اكتب الرمز $code:' : 'Rimal 2 | Come and play with me 🏹\nOne road, you and me against all of them. Open the link, or enter the code $code:';
+  String roomMessage(String code) => ar ? 'رمال | تعال نلعب مع بعض 🏹\nطريق واحد، وأنا وأنت ضدهم كلهم. افتح الرابط، أو اكتب الرمز $code:' : 'Rimal | Come and play with me 🏹\nOne road, you and me against all of them. Open the link, or enter the code $code:';
   String get friends => _t('My friends', 'ربعي');
   String get withFriend => _t('Against a friend', 'ضد ربعك');
   String against(String name) => _t('Against ${_by(name)}', 'ضد $name');
@@ -700,8 +700,8 @@ class S {
   String get sendBack => _t('Send it back', 'رد عليه');
   String get nextTrainer => _t('Next trainer', 'المدرب التالي');
   String get linkCopied => _t('The link is copied: paste it in WhatsApp', 'نُسخ الرابط: الصقه في الواتساب');
-  String duelMessage(int n) => ar ? 'رمال 2 | تحدي 1 ضد 1 🏹\nجبت ${points(n)} في دقيقة ونص، تقدر تغلبني؟\nنفس الطريق ونفس السلاح، والعب من الرابط على طول:' : 'Rimal 2 | 1 against 1 🏹\nI got ${points(n)} in 90 seconds. Can you beat me?\nThe same road and the same weapon, playable right from the link:';
-  String duelReply(int mine, int theirs) => ar ? 'رمال 2 | غلبتك 🏹\nأنا $mine وأنت $theirs. تقدر ترد؟' : 'Rimal 2 | I beat you 🏹\n$mine to $theirs. Your turn:';
+  String duelMessage(int n) => ar ? 'رمال | تحدي 1 ضد 1 🏹\nجبت ${points(n)} في دقيقة ونص، تقدر تغلبني؟\nنفس الطريق ونفس السلاح، والعب من الرابط على طول:' : 'Rimal | 1 against 1 🏹\nI got ${points(n)} in 90 seconds. Can you beat me?\nThe same road and the same weapon, playable right from the link:';
+  String duelReply(int mine, int theirs) => ar ? 'رمال | غلبتك 🏹\nأنا $mine وأنت $theirs. تقدر ترد؟' : 'Rimal | I beat you 🏹\n$mine to $theirs. Your turn:';
   String get newFrame => _t('A new frame!', 'إطار جديد!');
   String get profile => _t('My profile', 'ملفي');
   String get yourName => _t('Your name', 'اسمك');
@@ -799,7 +799,7 @@ class S {
   String get join => _t('Join', 'انضم');
   String joinTo(String owner) => owner.isEmpty ? _t('You are invited to a group', 'وصلتك دعوة إلى مجموعة') : _t('${_by(owner)} invites you to a group', '$owner يدعوك إلى مجموعة');
   String inIt(int n) => _t(n == 1 ? '1 player' : '$n players', count(n, 'لاعب واحد', 'لاعبان', 'لاعبين', 'لاعبًا', 'لاعب'));
-  String groupMessage(String name) => ar ? 'رمال 2 | ادخل «$name» ونتنافس 🏹\nكل يوم طريق جديد، ونشوف من الأول هالأسبوع:' : 'Rimal 2 | Join "$name" and compete with us 🏹\nA new road every day. Who is first this week?';
+  String groupMessage(String name) => ar ? 'رمال | ادخل «$name» ونتنافس 🏹\nكل يوم طريق جديد، ونشوف من الأول هالأسبوع:' : 'Rimal | Join "$name" and compete with us 🏹\nA new road every day. Who is first this week?';
   String trouble(Trouble t) => switch (t) {
         Trouble.offline => _t('No connection. This is the last list', 'لا يوجد اتصال. هذه آخر قائمة'),
         Trouble.old => _t('Update the game to compete', 'حدّث اللعبة حتى تنافس'),
@@ -887,7 +887,7 @@ class S {
   String get reportSure => _t('Is the name bad? Tap again', 'الاسم سيئ؟ اضغط مرة ثانية');
   String get reported => _t('Hidden here. We will look at it', 'أخفينا الاسم عندك، وسنراجعه');
   String get hiddenHere => _t('Hidden on this phone', 'أخفينا الاسم في هاتفك');
-  String get landMessage => ar ? 'رمال 2 | العب معي واجمع النجوم لدولتنا 🏹' : 'Rimal 2 | Play with me and collect stars for our country 🏹';
+  String get landMessage => ar ? 'رمال | العب معي واجمع النجوم لدولتنا 🏹' : 'Rimal | Play with me and collect stars for our country 🏹';
   String levelsWon(int n) => _t(n == 1 ? '1 level won' : '$n levels won', n == 0 ? 'لم تفز بمرحلة بعد' : 'فزت بـ${count(n, 'مرحلة واحدة', 'مرحلتين', 'مراحل', 'مرحلة', 'مرحلة')}');
 
   // ---- the shop ----

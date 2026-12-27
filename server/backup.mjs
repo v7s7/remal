@@ -33,7 +33,7 @@ export function wrangler(...args) {
 function tell(text) {
   console.log(text);
   if (process.platform !== 'darwin') return;
-  execFileSync('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'display dialog (item 1 of argv) with title "Rimal 2" buttons {"OK"} default button 1 giving up after 43200', '-e', 'end run', text], { stdio: 'ignore' });
+  execFileSync('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'display dialog (item 1 of argv) with title "Rimal" buttons {"OK"} default button 1 giving up after 43200', '-e', 'end run', text], { stdio: 'ignore' });
 }
 
 export const copies = (folder = FOLDER) => (fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => NAME.test(f)).sort() : []);
@@ -77,13 +77,13 @@ export function daily({ folder = FOLDER, now = Date.now(), ask = wrangler, say =
   if (old < 7) return 'enough';
   try {
     const { file, waiting } = copy({ folder, now, ask });
-    if (waiting) say(`رمال 2: أسماء مبلّغ عنها تنتظرك (${waiting}). اكتب لـ Claude: «ورّني الأسماء المخفية في رمال».\n\nReported names wait for you: ${waiting}. Tell Claude: "show me the hidden names in Rimal".`);
+    if (waiting) say(`رمال: أسماء مبلّغ عنها تنتظرك (${waiting}). اكتب لـ Claude: «ورّني الأسماء المخفية في رمال».\n\nReported names wait for you: ${waiting}. Tell Claude: "show me the hidden names in Rimal".`);
     return file;
   } catch (e) {
     const why = `${e.stderr || e.message}`;
     if (old < 9 && /ENOTFOUND|EAI_AGAIN|ENETDOWN|ENETUNREACH|fetch failed|network/i.test(why)) return 'offline';
     console.error(why);
-    say('رمال 2: النسخة الاحتياطية الأسبوعية لم تنجح. اكتب لـ Claude: «صلّح النسخة الاحتياطية لرمال».\n\nThe weekly copy of the players\' data did not work. Tell Claude: "fix the Rimal backup".');
+    say('رمال: النسخة الاحتياطية الأسبوعية لم تنجح. اكتب لـ Claude: «صلّح النسخة الاحتياطية لرمال».\n\nThe weekly copy of the players\' data did not work. Tell Claude: "fix the Rimal backup".');
     return 'failed';
   }
 }
@@ -106,9 +106,9 @@ export function prepare() {
   const script = path.join(HOME, 'run.sh');
   fs.writeFileSync(script, `cd "\${0:h}"
 export PATH="${path.dirname(process.execPath)}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-{ date; node --no-warnings backup.mjs; } >> log.txt 2>&1 || osascript -e 'display dialog "رمال 2: النسخة الاحتياطية لا تعمل. اكتب لـ Claude: «صلّح النسخة الاحتياطية لرمال».
+{ date; node --no-warnings backup.mjs; } >> log.txt 2>&1 || osascript -e 'display dialog "رمال: النسخة الاحتياطية لا تعمل. اكتب لـ Claude: «صلّح النسخة الاحتياطية لرمال».
 
-The weekly copy does not run. Tell Claude: \\"fix the Rimal backup\\"." with title "Rimal 2" buttons {"OK"} default button 1 giving up after 43200'
+The weekly copy does not run. Tell Claude: \\"fix the Rimal backup\\"." with title "Rimal" buttons {"OK"} default button 1 giving up after 43200'
 tail -n 200 log.txt > log.new && mv log.new log.txt
 `, { mode: 0o700 });
   fs.mkdirSync(path.dirname(AGENT), { recursive: true });

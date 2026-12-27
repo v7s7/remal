@@ -5,14 +5,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/duel.dart';
-import 'package:rimal2/core/levels.dart';
-import 'package:rimal2/core/profile.dart';
-import 'package:rimal2/core/sim.dart';
-import 'package:rimal2/game/hero.dart';
-import 'package:rimal2/game/run_game.dart';
-import 'package:rimal2/ui/strike_button.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/duel.dart';
+import 'package:rimal/core/levels.dart';
+import 'package:rimal/core/profile.dart';
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/game/hero.dart';
+import 'package:rimal/game/run_game.dart';
+import 'package:rimal/ui/strike_button.dart';
 
 import 'support/harness.dart';
 

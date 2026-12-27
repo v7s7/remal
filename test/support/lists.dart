@@ -3,11 +3,11 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:rimal2/app/app.dart';
-import 'package:rimal2/app/cloud.dart';
-import 'package:rimal2/app/online.dart';
-import 'package:rimal2/app/sign_in.dart';
-import 'package:rimal2/core/ladder.dart';
+import 'package:rimal/app/app.dart';
+import 'package:rimal/app/cloud.dart';
+import 'package:rimal/app/online.dart';
+import 'package:rimal/app/sign_in.dart';
+import 'package:rimal/core/ladder.dart';
 
 /// Stands in for the server in the tests of the app: the same questions and the
 /// same answers, but no rules of its own. Those are tested in `server/`.

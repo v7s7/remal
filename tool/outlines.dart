@@ -6,9 +6,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/game/creature.dart';
-import 'package:rimal2/game/outline.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/game/creature.dart';
+import 'package:rimal/game/outline.dart';
 
 void main() {
   testWidgets('outlines', (t) async {

@@ -1,10 +1,10 @@
 // The powers for his falcon, his net or his dog, and the pairs of powers that go
 // together. In a duel nothing of it may change anything.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rimal2/app/strings.dart';
-import 'package:rimal2/core/balance.dart';
-import 'package:rimal2/core/bot.dart';
-import 'package:rimal2/core/sim.dart';
+import 'package:rimal/app/strings.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/sim.dart';
 
 import 'support/harness.dart';
 
