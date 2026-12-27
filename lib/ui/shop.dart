@@ -11,6 +11,7 @@ import 'figures.dart';
 import 'kit.dart';
 import 'numbers.dart';
 import 'pages.dart';
+import 'strike_button.dart';
 
 enum ShopTab { weapons, heroes, outfits, faces }
 
@@ -137,7 +138,11 @@ class _ShopPageState extends State<ShopPage> {
             picture: HeroFace(hero: i, outfit: 0),
             name: s.heroName(i),
             text: 7,
-            under: Words(s.heroText(i), size: 15, weight: 600, lines: 4, color: Look.brown),
+            under: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Words(s.heroText(i), size: 15, weight: 600, lines: 3, color: Look.brown),
+              const SizedBox(height: 4),
+              Expanded(child: Align(alignment: AlignmentDirectional.topStart, child: StrikeLine(i, size: 14, lines: 3))),
+            ]),
             foot: heroes[i].price > 0
                 ? PriceButton(heroes[i].price, label: '${s.buyFor} ${s.heroName(i)}', onTap: () {
                     if (!p.buyHero(i)) return;

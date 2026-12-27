@@ -169,10 +169,10 @@ class S {
   String heroText(int i) => [
         _t('Calm and balanced', 'هادئ ومتوازن'),
         _t('His falcon strikes an enemy every ${falconEvery.round()} seconds', 'صقره ينقضّ على عدو كل ${falconEvery.round()} ثوانٍ'),
-        _t('His net holds the near enemies every ${netEvery.round()} seconds, and he earns +15% gold', 'شبكته تمسك الأعداء القريبين كل ${netEvery.round()} ثوانٍ، ويكسب +15% ذهبًا'),
+        _t('His net holds near enemies every ${netEvery.round()} seconds, +15% gold', 'شبكته تمسك الأعداء القريبين كل ${netEvery.round()} ثوانٍ، ويكسب +15% ذهبًا'),
         _t('Starts with one Second Wind, but shoots 8% slower', 'يبدأ بنَفَس ثانٍ، لكن رميه أبطأ بنسبة 8%'),
         _t('His headshots do +0.6× damage', 'إصابته للرأس أقوى بمقدار 0.6×'),
-        _t('His Saluki guards him and throws back whoever comes too close', 'كلبه السلوقي يحرسه، ويرمي للخلف كل من يقترب منه'),
+        _t('His Saluki guards him and throws enemies back', 'كلبه السلوقي يحرسه، ويرمي للخلف كل من يقترب منه'),
         _t('His first hit on every enemy is 1.8× as strong', 'أول إصابة له لكل عدو أقوى 1.8×'),
       ][i];
 
@@ -438,6 +438,37 @@ class S {
   String get bossGoal => _t('Defeat it to win the era', 'اهزمه لتفوز بالعصر');
   String get bossOnRoad => _t('Defeat it to go on', 'اهزمه لتُكمل الطريق');
   String get shootRock => _t('Shoot the boulder!', 'أصب الصخرة قبل أن تصل!');
+  String get shootLifted => _t('Shoot the boulder over his head!', 'أصب الصخرة وهي فوق رأسه!');
+
+  // ---- what he does himself: the big strike, and what comes along the road ----
+
+  String get bigStrike => _t('Big strike', 'الضربة الكبرى');
+  String get strikeNow => _t('Press here!', 'اضغط هنا!');
+  String strikeName(Strike k) => switch (k) {
+        Strike.rain => _t('Rain of Arrows', 'مطر السهام'),
+        Strike.falcons => _t('Three Falcons', 'سرب الصقور'),
+        Strike.net => _t('The Great Net', 'الشبكة الكبيرة'),
+        Strike.push => _t('Shield Push', 'دفعة الترس'),
+        Strike.spear => _t('The Long Spear', 'رمية الرمح'),
+        Strike.pack => _t('The Pack', 'كلاب الصيد'),
+        Strike.focus => _t("The Tracker's Eye", 'عين القصّاص'),
+      };
+  String strikeText(Strike k) => switch (k) {
+        Strike.rain => _t('Arrows rain on every enemy', 'سهام تنهمر على كل الأعداء'),
+        Strike.falcons => _t('Three falcons strike everybody and break shields', 'ثلاثة صقور تضرب الجميع وتكسر الدروع'),
+        Strike.net => _t('Holds everybody, and your shots hurt them more', 'تمسك الجميع، ورمياتك تؤذيهم أكثر'),
+        Strike.push => _t('Throws everybody back and breaks boulders', 'تدفع الجميع إلى الخلف وتكسر الصخور'),
+        Strike.spear => _t('Flies where you aim, through everybody', 'يطير حيث تصوّب ويخترق الجميع'),
+        Strike.pack => _t('Four dogs run at everybody on the ground', 'أربعة كلاب تهاجم كل من على الأرض'),
+        Strike.focus => _t('Enemies are slow, and every hit is a headshot', 'الأعداء بطيئون، وكل إصابة تُحسب في الرأس'),
+      };
+  String get rush => _t('Rush!', 'هجمة!');
+  String get rushTip => _t('Many small ones at once', 'أعداء صغار كثيرون دفعة واحدة');
+  String get thief => _t('A thief!', 'لصّ الذهب!');
+  String get thiefTip => _t('Shoot the purse', 'أصب الكيس قبل أن يهرب');
+  String get gotAway => _t('Got away!', 'هرب!');
+  String get jarTip => _t('Shoot the jar when they stand under it', 'أصب الجرّة وهم تحتها');
+
   String get callMen => _t('To me, men!', 'إليّ يا رجال!');
   String get shootLight => _t('Shoot the balls of light!', 'أصب كرات الضوء قبل أن تصل!');
   String get shootStone => _t('Shoot the stone!', 'أصب الحجر قبل أن يصل!');

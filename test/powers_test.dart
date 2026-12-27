@@ -328,6 +328,8 @@ void main() {
       final s = walking(powers: {Power.quick: 1, Power.heavy: 1})..aim = aimMax;
       final blows = <bool>[];
       while (blows.length < 20) {
+        // nobody may reach him: he shoots into the sky
+        s.foes.clear();
         s.step(1 / 60);
         for (final e in s.events) {
           if (e.type == Ev.shot) blows.add(e.value == 2);

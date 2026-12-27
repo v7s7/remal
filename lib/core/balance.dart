@@ -404,6 +404,10 @@ const double lapStart = 0.3, lapHp = 1.5, lapHpOwn = 1.7;
 double lapSpeed(int lap) => math.min(1.45, 1 + 0.04 * lap);
 double lapGap(int lap) => math.max(0.6, exact.power(0.95, lap));
 
+/// Enemies of the Endless Road and of the Daily Challenge have this many times the health of the first version, because he
+/// has his big strike, jars and boulders to use there ([Strike]). Not on the road with a friend.
+const double roadHandy = 1.55;
+
 /// Health of the enemies on the road, as a share of what stands in [enemies].
 /// In the Daily Challenge the weapon is [lent] and stays the same. On his own road
 /// he comes with a stronger one each time ([weaponPower]), so there it rises faster.
@@ -864,6 +868,77 @@ const double firstLevelXp = 6;
 double nextLevelXp(double last) => last * 1.6 + 5;
 const double bossXp = 12;
 
+// ---- what he does himself, besides aiming ----
+//
+// The owner: "don't make him just wait till he wins". Each of these gives him something to decide, and they join in one after
+// the other. Never in a duel or in a run with a friend: there both phones have to agree on everything.
+
+/// The first level (counted from 0) with each of them: the big strike, a rush of small ones, the thief and the spice jars.
+const int strikeFrom = 1, rushFrom = 2, thiefFrom = 4, jarFrom = 6;
+
+/// He is told about each of them once. The numbers stand in his save: new ones only go to the end.
+abstract final class Told {
+  static const int strike = 1, rush = 2, thief = 4, jar = 8;
+}
+
+/// Nobody is to be seen: he hurries on, and the road goes by this much faster until somebody comes.
+const double hurryPace = 5;
+
+/// The steps of the clock of the road, in seconds.
+const double clockStep = 1 / 120;
+
+/// The big strike of every hero, by the place of the hero in [heroes].
+enum Strike {
+  rain(1.9),
+  falcons(1.9),
+  net(1.2),
+  push(0.9),
+  spear(1.1),
+  pack(2.4),
+  focus(6.5);
+
+  const Strike(this.time);
+
+  /// Seconds until it is over.
+  final double time;
+}
+
+/// It fills with time, with everybody he beats, and most of all with headshots: so much a second, for each enemy, and for a
+/// second of headshots. However fast his weapon is, headshots never bring more than that. He begins with a part of it.
+const double chargeTime = 1 / 60, chargeKill = 0.04, chargeHead = 0.035, chargeStart = 0.4;
+
+/// What it does to everybody it reaches, in seconds of his own shooting ([Loadout.strength]). A wave of the rain of arrows,
+/// each falcon, the big net, the push of the shield, the spear, and the dogs.
+const double rainHit = 1, rainFirst = 0.5, rainEvery = 0.28, swarmHit = 1.3, swarmBird = 1.6, seineHit = 1.8, pushHit = 1.8, spearHit = 8, packHit = 4.2;
+const int rainWaves = 5, swarm = 3, pack = 4;
+
+/// How fast the falcons, the push, the spear and the dogs go over the road, and how wide the spear is.
+const double swarmSpeed = 1350, swarmApart = 0.34, pushSpeed = 1500, spearSpeed = 1500, spearWide = 34, spearAt = 0.16, packSpeed = 640, packApart = 64;
+
+/// How long the big net and the dogs hold somebody, and a boss, and how far the shield and the dogs throw him back.
+const double seineAt = 0.45, seineHold = 4.2, seineHoldBoss = 2, pushFar = 300, pushFarBoss = 90, packHold = 1.1, packFar = 110;
+
+/// The tracker sees everything: the enemies go at this share of their speed, and every hit of his is a headshot and does this
+/// many times as much.
+const double focusSlow = 0.38, focusHit = 1.8;
+
+/// Many small ones at once: where in a level, how many, how close together, and how much of their health they have.
+const rushAt = [0.44, 0.84];
+const double rushGap = 40, rushHp = 0.6;
+int rushMany(int level) => math.min(8, 5 + level ~/ 15);
+
+/// The magpie with the purse: where in a level and in a world of the Endless Road it comes, how fast and how high it flies, how
+/// large the purse is for a shot, and what is in it.
+const double thiefAt = 0.6, thiefSpeed = 105, thiefHigh = 246, thiefPurse = 34, purseR = 17, purseGold = 30;
+
+/// A spice jar hangs on a post over the road: how high, how large it is, how far its powder goes, how long whoever stands in
+/// it is dizzy (and a boss), and how hard it hits. The next post is this far away.
+const double jarHigh = 167, jarR = 19, jarFall = 0.26, jarWide = 145, jarDizzy = 2.6, jarDizzyBoss = 1.2, jarHit = 4.5, jarAt = 590;
+
+/// A boss who lifts a boulder: whoever hits it before he throws lets it fall on his own head. He lifts it this much slower
+/// than in the first version, so that there is time for it.
+const double liftPace = 0.6, bonkHit = 7, bonkDizzy = 2.6, bonkR = 24;
+
 // ---- permanent upgrades ----
 
 enum Upgrade { weapon, rate, income }
@@ -926,7 +1001,7 @@ int levelGold(int level, {required bool first}) => ((first ? 20 : 6) * (1 + 0.18
 /// strong one among every [strongEvery], and they come a little closer together.
 /// The health is this many times the normal one in the first and in the last
 /// level of a world: he hardly gets stronger on the way, so it rises slowly.
-const hardHp = [(9.0, 2.6), (3.6, 1.55), (1.8, 1.2), (1.45, 1.1), (1.3, 1.17), (1.5, 1.3), (1.4, 1.2)];
+const hardHp = [(9.0, 2.6), (3.6, 1.55), (1.8, 1.2), (1.45, 1.1), (1.3, 1.17), (2.7, 2.3), (2.2, 2.0)];
 const double hardCrowd = 1.1;
 
 /// The first win brings a medal and this, every other win twice what the

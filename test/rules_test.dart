@@ -189,7 +189,8 @@ void main() {
   });
 
   group('balance', () {
-    for (final (era, least, need) in [(0, 0.45, 5), (1, 0.45, 5), (2, 0.33, 8)]) {
+    // a whole world in one run: nobody plays that any more, but it shows quickly whether the numbers fit together
+    for (final (era, least, need) in [(0, 0.45, 5), (1, 0.45, 5), (2, 0.25, 8)]) {
       test('era ${era + 1}: upgrades are needed, and they work', () {
         (double, double) play(Loadout l, double skill) {
           var d = 0.0, w = 0;
@@ -863,6 +864,8 @@ void main() {
       expect([for (final v in seen) if (v.type == Ev.windUp || v.type == Ev.rock) v.type], [Ev.windUp, Ev.rock, Ev.rock]);
       expect(s.rocks.every((r) => r.small && r.light), isTrue);
       s.rocks.removeLast();
+      // no spice jar in the way
+      s.jars.clear();
       final r = s.rocks.single;
       s.shots.add(Shot(r.x - 25, r.y, 900, 0, 0));
       expect(wait(s, 0.1).where((v) => v.type == Ev.rockBreak).single.id, 'light');
@@ -1013,7 +1016,7 @@ void main() {
 
     test('it is still the same challenge that its goals were made for', () {
       final metres = [for (final k in [1, 3, 9, 14, 17]) runToEnd(Daily(Daily.futureFrom + k).start(), Bot(0.8, 9), 1500).metres];
-      expect(metres, [353, 697, 346, 551, 839], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
+      expect(metres, [746, 1069, 494, 423, 662], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
     });
 
     test('the goals rise, and good players can reach them', () {

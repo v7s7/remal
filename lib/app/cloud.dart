@@ -20,7 +20,7 @@ String saveText(Profile p) {
   return jsonEncode(j);
 }
 
-const _ofPhone = ['lang', 'sound', 'vibration', 'aimLine', 'dev', 'hidden'];
+const _ofPhone = ['lang', 'sound', 'vibration', 'aimLine', 'dev', 'hidden', 'thumb'];
 
 /// The other way round. [here] is the player on this phone.
 Profile readSave(String text, Profile here) {

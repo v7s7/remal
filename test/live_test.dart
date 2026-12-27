@@ -38,7 +38,8 @@ void main() {
     p.app.newRun(seed: 5);
     await p.run(12, until: () => p.app.sim!.phase == Phase.running && p.app.sim!.time > 2);
     final sim = p.app.sim!, was = sim.slid;
-    expect([sim.back, sim.fullSpeed], [true, groundRun(true)]);
+    // he hurries when nobody is to be seen
+    expect([sim.back, sim.fullSpeed], [true, groundRun(true) * (1 + (hurryPace - 1) * sim.haste)]);
     await p.run(1);
     expect(sim.slid, greaterThan(was), reason: 'the ground goes away in front of him');
 

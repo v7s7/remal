@@ -1,0 +1,442 @@
+part of 'run_game.dart';
+
+/// An arrow of the rain. It is on its way until [lands], and then it stands in the sand for a while.
+class _Drop {
+  _Drop(this.x, this.y, this.angle, this.lands, {this.uid = -1});
+
+  /// Where it comes down.
+  double x;
+  final double y, angle, lands;
+
+  /// Whom it is meant for. That one keeps no arrow.
+  final int uid;
+  static const speed = 1250.0, stays = 1.5;
+}
+
+/// What is seen of his big strike. It stays a moment longer than the strike itself.
+class _Show {
+  _Show(this.blow);
+
+  final Blow blow;
+  double t = 0;
+
+  /// The arrows that go up, and those that come down.
+  final List<_Drop> up = [], down = [];
+  int waves = 0;
+
+  /// How high the falcons fly, and how they are tilted.
+  final List<double> high = [for (var i = 0; i < swarm; i++) 300.0 + 40 * i], tilt = List.filled(swarm, 0.4);
+  final List<Saluki> dogs = [];
+
+  /// The dust under the push of the shield has come this far, and the net lies there.
+  double dust = 0;
+  bool landed = false;
+
+  static final lasts = {Strike.rain: 3.9, Strike.falcons: 2.6, Strike.net: 0.75, Strike.push: 0.9, Strike.spear: 0.9, Strike.pack: 2.6, Strike.focus: Strike.focus.time};
+}
+
+/// What he does himself besides aiming, as it is seen and heard: the big strike, the thief, the jars, the rush of small ones and
+/// the boulder over a boss's head. The rules of it are in lib/core/action.dart.
+extension ActionShow on RunGame {
+  /// He pressed the button of the big strike.
+  void strike() {
+    if (held || ended || lesson || !sim.strike()) return;
+    app.profile.told |= Told.strike;
+    _hintFor = 0;
+  }
+
+  /// The first time his strike is full and somebody is there, everything goes slowly for a moment and a hand shows him the button.
+  bool get strikeHint => _hintFor > 0;
+
+  void _moveHint(double dt) {
+    if (_hintFor > 0) {
+      _hintFor -= dt;
+      if (ended || sim.phase != Phase.running) _hintFor = 0;
+    } else if (!_hinted && !lesson && _bot == null && app.profile.told & Told.strike == 0 && sim.canStrike && sim.foes.any((e) => !e.fake && e.front < 640)) {
+      _hinted = true;
+      _hintFor = 5;
+    }
+    // it waits until the words before it have been read
+    if (_hintFor <= 0 && _next.isEmpty && _t - _saidAt > 2.4 && app.profile.told & Told.jar == 0 && sim.phase == Phase.running && sim.jars.any(_under)) {
+      app.profile.told |= Told.jar;
+      _say(Shout.head, app.s.jarTip);
+    }
+  }
+
+  /// Somebody stands under this jar: now is the moment.
+  bool _under(Jar j) => j.hangs && j.x < stageW - 8 && sim.foes.any((e) => !e.fake && !e.hidden && e.alt < jarHigh && (e.x - j.x).abs() < jarWide * 0.8);
+
+  /// Tells him about something new, once.
+  bool _new(int what) {
+    if (app.profile.told & what != 0) return false;
+    app.profile.told |= what;
+    return true;
+  }
+
+  void _hearAction(SimEvent e) {
+    final s = app.s;
+    switch (e.type) {
+      case Ev.ready:
+        app.sfx.play('combo', volume: 0.45);
+        app.buzz(1);
+        readyPulse = 1;
+      case Ev.strike:
+        _beginStrike();
+      case Ev.rain:
+        app.sfx.oneOf('bow_release', 3, volume: 0.5);
+        _shake(1.6);
+      case Ev.rush:
+        _say(Shout.fresh, s.rush, _new(Told.rush) ? s.rushTip : '');
+        app.sfx.play('boss', volume: 0.55);
+        app.sfx.play('knock', volume: 0.7);
+        app.buzz(2);
+        _shake(3);
+      case Ev.thief:
+        if (_new(Told.thief)) _sayNext(Shout.treasure, s.thief, s.thiefTip);
+        app.sfx.play('coins', volume: 0.35);
+      case Ev.purse:
+        fx.add(Bit(e.x, e.y, 34, 60, 1.1, 34, pic: 'fx_purse', gravity: 560, spin: 3));
+        fx.feathers(e.x - 8, e.y + 34, 7);
+        fx.specks(e.x, e.y, 14, const Color(0xFFFFD75E), 220);
+        fx.ring(e.x, e.y, 8, 260, 0.26, const Color(0xFFFFC94A));
+        fx.word('+${brief(e.value.round())}', e.x, e.y + 26, size: 32);
+        fx.coins(e.x, e.y, 12);
+        app.sfx.play('coins', volume: 0.9);
+        app.sfx.play('pick', volume: 0.6);
+        app.buzz(3);
+        _punch.push(1);
+        _punchAt = Offset(sx(e.x), sy(e.y));
+      case Ev.gone:
+        fx.word(s.gotAway, heroX - 20, 150, size: 22, color: const Color(0xFFFFF4DC));
+        app.sfx.play('whoosh', volume: 0.4);
+      case Ev.jar:
+        fx.specks(e.x, e.y, 7, const Color(0xFFE2925A), 130);
+        app.sfx.play('crack', volume: 0.6);
+        app.buzz(1);
+      case Ev.burst:
+        fx.powder(e.x, e.y);
+        app.sfx.play('crack', volume: 0.9);
+        app.sfx.play('explosion', volume: 0.4);
+        app.buzz(2);
+        _shake(3.4);
+      case Ev.bonk:
+        fx.stones(e.x, e.y, 18);
+        fx.ring(e.x, e.y, 14, 420, 0.32, const Color(0xFFFFE9A8));
+        _feel[e.foe!.uid]?.lean.push(3);
+        app.sfx.play('rock', volume: 1);
+        app.sfx.play('head3', volume: 0.7);
+        app.buzz(3);
+        _shake(7);
+        _punch.push(1.6);
+        _punchAt = Offset(sx(e.x), sy(e.y));
+      default:
+    }
+  }
+
+  void _beginStrike() {
+    final b = sim.blow!;
+    final v = _show = _Show(b);
+    app.buzz(3);
+    _punch.push(1);
+    _punchAt = Offset(sx(heroX), sy(sim.groundAt(heroX) + 60));
+    fx.ring(heroX, sim.groundAt(heroX) + 60, 16, 520, 0.4, const Color(0xFFFFE9A8));
+    switch (b.kind) {
+      case Strike.rain:
+        for (var i = 0; i < 7; i++) {
+          v.up.add(_Drop(b.x, b.y, 1.06 + 0.07 * i, 0.045 * i));
+        }
+        app.sfx.oneOf('bow_release', 3, volume: 0.9);
+        app.sfx.play('whoosh', volume: 0.8);
+      case Strike.falcons:
+        _voiceAt = _t;
+        app.sfx.oneOf('falcon', 2, volume: 0.8);
+        app.sfx.play('whoosh', volume: 0.8);
+      case Strike.net:
+        app.sfx.play('whoosh', volume: 1);
+      case Strike.push:
+        app.sfx.play('clang', volume: 0.8);
+        app.sfx.play('explosion', volume: 0.6);
+        _shake(7);
+      case Strike.spear:
+        app.sfx.play('whoosh', volume: 1);
+        app.sfx.play('bow_draw', volume: 0.5);
+      case Strike.pack:
+        for (var i = 0; i < pack; i++) {
+          v.dogs.add(Saluki(_creature('hound'), Hound(0)
+            ..x = b.dog(i)
+            ..does = Dog.out));
+        }
+        _voiceAt = _t;
+        app.sfx.oneOf('dog', 2, volume: 0.9);
+      case Strike.focus:
+        fx.ring(heroX, sim.groundAt(heroX) + 60, 30, 1300, 0.7, const Color(0xCCFFC94A));
+        app.sfx.play('combo', volume: 0.8);
+    }
+  }
+
+  /// Moves what is seen of the strike, [dt] seconds of the run.
+  void _moveShow(double dt) {
+    readyPulse = math.max(0, readyPulse - dt * 1.6);
+    // a run he left in the middle of a strike goes on with it
+    if (_show == null && sim.phase == Phase.running && sim.blow != null) _beginStrike();
+    final v = _show;
+    if (v == null || sim.phase == Phase.choosing || sim.phase == Phase.countdown || sim.freeze > 0) return;
+    final b = v.blow, was = v.t;
+    // the same moment as in the rules, so that everybody falls when the picture reaches him
+    v.t = sim.blow == b ? b.t : v.t + dt;
+    if (sim.blow != b) b.t = v.t;
+    if (v.t > _Show.lasts[b.kind]! || (b.kind == Strike.focus && sim.blow != b)) {
+      _show = null;
+      return;
+    }
+    switch (b.kind) {
+      case Strike.rain:
+        while (v.waves < rainWaves && v.t > rainFirst + rainEvery * v.waves - 0.34) {
+          _pourArrows(v, rainFirst + rainEvery * v.waves++);
+        }
+        for (final d in v.down) {
+          if (was < d.lands && v.t >= d.lands && d.uid < 0) fx.specks(d.x, d.y, 2, const Color(0xFFE2B47E), 60);
+          if (v.t > d.lands) d.x += _moved;
+        }
+        v.down.removeWhere((d) => v.t > d.lands + (d.uid < 0 ? _Drop.stays : 0));
+      case Strike.falcons:
+        for (var i = 0; i < swarm; i++) {
+          final x = b.bird(i);
+          Enemy? next;
+          for (final e in sim.foes) {
+            if (e.x > x - 10 && e.x < stageW && !e.hidden && (next == null || e.x < next.x)) next = e;
+          }
+          final to = x > stageW - 60 ? 330.0 : (next == null ? 96.0 + 30 * i : _middle(next).$2 + 10), last = v.high[i];
+          if (x < heroX - 200) continue;
+          v.high[i] += (to - last) * (1 - math.exp(-8 * dt));
+          v.tilt[i] += ((last - v.high[i]) / (swarmSpeed * dt + 0.01) - v.tilt[i]) * (1 - math.exp(-14 * dt));
+        }
+      case Strike.net:
+        if (v.landed || v.t < seineAt) break;
+        v.landed = true;
+        for (var i = 0; i < (light ? 3 : 7); i++) {
+          final x = 300.0 + 90 * i;
+          fx.dust(x, sim.groundAt(x), 0.9);
+        }
+        app.sfx.play('land', volume: 0.9);
+        _shake(4);
+      case Strike.push:
+        while (v.dust < b.push && v.dust < stageW - heroX) {
+          final x = heroX + 20 + v.dust;
+          fx.dust(x, sim.groundAt(x), 1.1);
+          v.dust += light ? 150 : 75;
+        }
+      case Strike.spear:
+        if (b.spear > 0 && !light) fx.sparks(b.x + b.spear * math.cos(b.aim), b.y + b.spear * math.sin(b.aim), math.pi + b.aim, 2, const Color(0xFFFFE9A8), 260, wide: 0.7);
+      case Strike.pack:
+        for (final (i, d) in v.dogs.indexed) {
+          d.at.x = b.dog(i);
+          d.move(dt, _moved);
+        }
+      case Strike.focus:
+    }
+  }
+
+  /// One wave of arrows: one for everybody who can be seen, and more that land beside them.
+  void _pourArrows(_Show v, double lands) {
+    double some(int i) => (math.sin((v.waves * 37 + i) * 12.9898) * 43758.5453).abs() % 1;
+    final steep = -1.16 - 0.06 * some(99);
+    for (final e in sim.foes) {
+      if (e.dead || e.hidden || e.front > stageW) continue;
+      final (x, y) = _middle(e);
+      v.down.add(_Drop(x, y, steep, lands, uid: e.uid));
+    }
+    final n = light ? 5 : 11;
+    for (var i = 0; i < n; i++) {
+      final x = 250 + (stageW - 260) * (i + some(i)) / n;
+      v.down.add(_Drop(x, sim.groundAt(x) + 4, steep + 0.1 * (some(i + 40) - 0.5), lands + 0.16 * (some(i + 20) - 0.5)));
+    }
+  }
+
+  /// What lies behind everybody: the posts.
+  void _drawPosts(Canvas c) {
+    final (pw, ph) = spriteSize['fx_post']!;
+    for (final j in sim.jars) {
+      final x = j.x + 41;
+      _shadow(c, x, 34);
+      _image(c, 'fx_post', Rect.fromLTWH(sx(j.x) - 8.8, sy(sim.groundAt(x)) + 6 - ph, pw, ph));
+    }
+  }
+
+  /// The jars themselves, before everybody, because he shoots at them.
+  void _drawJars(Canvas c) {
+    final (jw, jh) = spriteSize['fx_jar']!;
+    for (final j in sim.jars) {
+      if (j.burst) continue;
+      final k = j.hangs ? 0.0 : 1 - j.falls / jarFall, high = sim.groundAt(j.x) + jarHigh * (1 - k * k) + 38;
+      c.save();
+      // it swings on its hook, and turns a little as it falls
+      c.translate(sx(j.x), sy(high));
+      c.rotate(j.hangs ? 0.07 * math.sin(_t * 2.1 + j.x * 0.002) : 0.5 * k);
+      if (!ended && _under(j)) {
+        c.drawCircle(const Offset(0, 38), 30 + 3 * math.sin(_t * 9), Paint()..color = const Color(0x5CFFE28A));
+      }
+      _image(c, 'fx_jar', Rect.fromLTWH(-jw / 2, -4.5, jw, jh));
+      c.restore();
+    }
+  }
+
+  void _drawThief(Canvas c) {
+    final t = sim.thief;
+    if (t == null) return;
+    final (x, y) = sim.purseOf(t);
+    final up = (t.t * (t.robbed ? 11 : 7)) % 1 < 0.5;
+    if (!t.robbed) {
+      c.save();
+      c.translate(sx(x), sy(y));
+      if (!ended && x < stageW - 6) {
+        const at = Offset.zero;
+        c.drawCircle(at, 40, Paint()..shader = Gradient.radial(at, 40, const [Color(0xB3FFE28A), Color(0x00FFE28A)]));
+      }
+      c.rotate(0.12 * math.sin(t.t * 5));
+      _middleOf(c, 'fx_purse', 1);
+      c.restore();
+    }
+    final name = up ? 'fx_thief0' : 'fx_thief1';
+    final (w, h) = spriteSize[name]!;
+    // both paintings lie on each other at the hood
+    c.save();
+    c.translate(sx(x) - 12.4, sy(y) - 40 + (up ? -2 : 2));
+    c.rotate(t.robbed ? 0.14 : 0.03 * math.sin(t.t * 3));
+    _image(c, name, Rect.fromLTWH(-11.9, up ? -31 : -7.1, w, h));
+    c.restore();
+  }
+
+  static const _air = Color(0xFFFFF4DC);
+
+  /// The strike itself. [behind]: what has to lie behind the enemies.
+  void _drawShow(Canvas c, {bool behind = false}) {
+    final v = _show;
+    if (v == null) return;
+    final b = v.blow, t = v.t;
+    if (behind) {
+      for (final d in v.down) {
+        if (t < d.lands) continue;
+        // it sinks slowly into the sand
+        final old = (t - d.lands) / _Drop.stays;
+        _arrow(c, sx(d.x), sy(d.y) + 26 * math.max(0, old - 0.5), d.angle, sink: 0.72);
+      }
+      if (b.kind == Strike.pack) {
+        for (final d in v.dogs) {
+          _drawDog(c, d);
+        }
+      }
+      return;
+    }
+    Paint line(double wide, double alpha) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = wide
+      ..color = _air.withValues(alpha: alpha.clamp(0, 1));
+    switch (b.kind) {
+      case Strike.rain:
+        for (final d in v.up) {
+          final on = t - d.lands, ca = math.cos(d.angle), sa = math.sin(d.angle);
+          if (on < 0 || on > 0.5) continue;
+          _streak(c, d.x + 1100 * on * ca, d.y + 1100 * on * sa, d.angle, 80);
+        }
+        for (final d in v.down) {
+          final left = d.lands - t;
+          if (left <= 0) continue;
+          _streak(c, d.x - math.cos(d.angle) * left * _Drop.speed, d.y - math.sin(d.angle) * left * _Drop.speed, d.angle, 90);
+        }
+      case Strike.falcons:
+        for (var i = 0; i < swarm; i++) {
+          final x = b.bird(i), y = v.high[i];
+          if (x < -_ox - 80 || x > stageW + 120) continue;
+          for (var k = 0; k < 3; k++) {
+            final at = Offset(sx(x) - 34, sy(y) - 8 + 9.0 * k);
+            c.drawLine(at, at - Offset(90 + 24.0 * k, 0), line(2.6, 0.42 - 0.1 * k));
+          }
+          c.save();
+          c.translate(sx(x), sy(y));
+          c.rotate(v.tilt[i]);
+          _middleOf(c, (t * 10 + i * 0.4) % 1 < 0.6 ? 'fx_falcon0' : 'fx_falcon1', 1.3);
+          c.restore();
+        }
+      case Strike.net:
+        final k = math.min(1.0, t / seineAt), gone = smooth((t - seineAt) / 0.28), on = smooth(k);
+        c.save();
+        c.translate(sx(b.x + (560 - b.x) * k), sy(b.y + (110 - b.y) * k + 120 * math.sin(math.pi * k)) + 36 * gone);
+        c.rotate(-0.5 + 0.5 * k);
+        c.scale(0.5 + 5.1 * on, 0.5 + 2.9 * on * (1 - 0.3 * gone));
+        _middleOf(c, 'fx_net', 1, alpha: 1 - gone);
+        c.restore();
+      case Strike.push:
+        final far = b.push, left = 1 - far / (stageW + 60);
+        if (far > 0 && left > 0) {
+          // a wall of air and sand runs over the road
+          for (var i = 0; i < 4; i++) {
+            final x = heroX + far - 34.0 * i;
+            if (x < heroX + 10) continue;
+            final low = sy(sim.groundAt(x)) + 4, high = 215.0 - 24 * i;
+            c.drawPath(
+                Path()
+                  ..moveTo(sx(x) - 46, low)
+                  ..quadraticBezierTo(sx(x) + 44, low - high * 0.5, sx(x) - 46, low - high),
+                line(13 - 2.6 * i, (0.75 - 0.15 * i) * math.min(1, left * 3)));
+          }
+        }
+        // his shield, for a moment as large as he is
+        if (t < 0.42) {
+          final k = smooth(t / 0.12), out = smooth((t - 0.26) / 0.16);
+          c.save();
+          c.translate(sx(heroX + 46 + 16 * k), sy(sim.groundAt(heroX) + 62));
+          c.scale(0.86, 1);
+          final size = (50 + 70 * k) * (1 + 0.2 * out);
+          _image(c, 'ic_buckler', Rect.fromCenter(center: Offset.zero, width: size, height: size), alpha: 1 - out);
+          c.restore();
+        }
+      case Strike.spear:
+        final far = math.max(0.0, b.spear), k = smooth(t / spearAt), ca = math.cos(b.aim), sa = math.sin(b.aim), x = b.x + far * ca, y = b.y + far * sa;
+        if (sx(x) - 260 > w) break;
+        c.save();
+        c.translate(sx(x), sy(y));
+        c.rotate(-b.aim);
+        if (far > 20) {
+          for (var i = 0; i < 3; i++) {
+            c.drawLine(Offset(-150, -13.0 + 13 * i), Offset(-150 - math.min(far, 260.0 - 50 * (i - 1).abs()), -13.0 + 13 * i), line(i == 1 ? 7 : 3.4, i == 1 ? 0.6 : 0.4));
+          }
+        }
+        // it is drawn back before it flies
+        c.translate(-60 - 26 * k * (far > 0 ? 0 : 1), 14);
+        _middleOf(c, 'fx_spear', 1.15 * (0.7 + 0.3 * k), alpha: math.min(1, t * 12));
+        c.restore();
+      case Strike.pack:
+        break;
+      case Strike.focus:
+        final on = math.min(smooth(t / 0.25), smooth((Strike.focus.time - t) / 0.4));
+        c.drawRect(
+            Rect.fromLTWH(-40, -40, w + 80, h + 80),
+            Paint()..shader = Gradient.radial(Offset(w / 2, h / 2), w * 0.62, [const Color(0x003A1D0E), const Color(0x143A1D0E), Color.fromRGBO(58, 29, 14, 0.62 * on)], [0, 0.45, 1]));
+        for (final e in sim.foes) {
+          if (e.dead || e.hidden || e.fake || e.x > stageW) continue;
+          final (hx, hy) = sim.headOf(e);
+          final at = Offset(sx(hx), sy(hy)), r = (e.def.headR + 7) * (2 - on) + math.sin(_t * 8);
+          for (final (wide, color) in [(5.6, _ink), (3.0, const Color(0xFFFFC94A))]) {
+            final p = Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = wide
+              ..strokeCap = StrokeCap.round
+              ..color = color.withValues(alpha: on);
+            for (var i = 0; i < 4; i++) {
+              c.drawArc(Rect.fromCircle(center: at, radius: r), _t * 1.6 + i * math.pi / 2, 0.95, false, p);
+            }
+          }
+        }
+    }
+  }
+
+  /// A quick arrow with its tail.
+  void _streak(Canvas c, double x, double y, double angle, double long) {
+    if (sy(y) < -120) return;
+    final at = Offset(sx(x), sy(y)), back = Offset(-math.cos(angle), math.sin(angle));
+    c.drawLine(at + back * 26, at + back * long, Paint()..strokeWidth = 3..strokeCap = StrokeCap.round..color = const Color(0x8CFFF6DC));
+    _arrow(c, at.dx, at.dy, angle);
+  }
+}

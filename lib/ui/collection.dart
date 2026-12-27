@@ -14,6 +14,7 @@ import 'kit.dart';
 import 'numbers.dart';
 import 'pages.dart';
 import 'shop.dart';
+import 'strike_button.dart';
 import 'training.dart';
 
 /// The pages of the collection.
@@ -164,7 +165,7 @@ class _CollectionState extends State<Collection> {
     final p = app.profile, s = app.s;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
-        flex: 12,
+        flex: 10,
         child: Row(children: [
           for (var i = 0; i < heroes.length; i++) ...[
             if (i > 0) const SizedBox(width: 7),
@@ -188,21 +189,23 @@ class _CollectionState extends State<Collection> {
       const SizedBox(height: 7),
       if (helperOf(_hero) == null) ...[
         Words(s.heroName(_hero), size: 25, big: true),
-        SizedBox(height: 40, child: Align(alignment: AlignmentDirectional.centerStart, child: Words(s.heroText(_hero), size: 15, weight: 600, lines: 2, color: Look.brown))),
+        Words(s.heroText(_hero), size: 15, weight: 600, lines: 2, color: Look.brown),
       ] else
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Words(s.heroName(_hero), size: 25, big: true),
-              SizedBox(height: 40, child: Align(alignment: AlignmentDirectional.centerStart, child: Words(s.heroText(_hero), size: 15, weight: 600, lines: 2, color: Look.brown))),
+              Words(s.heroText(_hero), size: 15, weight: 600, lines: 2, color: Look.brown),
             ]),
           ),
           const SizedBox(width: 12),
           TrainButton(_hero, onTap: widget.onTraining),
         ]),
-      const SizedBox(height: 7),
+      const SizedBox(height: 3),
+      StrikeLine(_hero, size: 14.5, icon: 25),
+      const SizedBox(height: 6),
       Expanded(
-        flex: 11,
+        flex: 13,
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (var o = 0; o < outfitPrices.length; o++) ...[
             Expanded(

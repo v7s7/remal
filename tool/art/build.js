@@ -210,6 +210,8 @@ function sandy(k) {
 }
 
 const objects = (k, n) => k.comps.slice(0, n).sort((a, b) => a.x0 - b.x0);
+// every icon sits in the middle of the same square
+const square = async (t, name) => { const side = Math.max(t.w, t.h), b = await sharp({ create: { width: side, height: side, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: await img(t).png().toBuffer(), left: (side - t.w) >> 1, top: (side - t.h) >> 1 }]).png().toBuffer(); await sharp(b).resize(288, 288, { withoutEnlargement: true }).webp({ quality: 92, alphaQuality: 95, effort: 5 }).toFile(OUT + 'ic_' + name + '.webp'); };
 async function pieces() {
   const D = { a: [['tower', 150, 0.86], ['arch', 128, 0.86]], b: [['palm', 150, 1], ['tent', 84, 0.9]], c: [['rock', 62, 0.86], ['bush', 44, 1]], d: [['well', 74, 0.88], ['jars', 52, 0.86]] };
   for (const [s, list] of Object.entries(D)) for (let i = 0; i < 2; i++) {
@@ -232,7 +234,6 @@ async function pieces() {
       const im = take(m, m.comps.filter((c) => c.n > 200 && cell(m, c) === q).map((c) => c.id)), id = `prop_${letter}_${name}`, r = await save(im, id, units, 90, 8); data.sprites[id] = [+(units * r.w / r.h).toFixed(2), units];
     }
   }
-  const square = async (t, name) => { const side = Math.max(t.w, t.h), b = await sharp({ create: { width: side, height: side, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: await img(t).png().toBuffer(), left: (side - t.w) >> 1, top: (side - t.h) >> 1 }]).png().toBuffer(); await sharp(b).resize(288, 288, { withoutEnlargement: true }).webp({ quality: 92, alphaQuality: 95, effort: 5 }).toFile(OUT + 'ic_' + name + '.webp'); };
   const more = await key(RAW + 'icons_new.webp', { warm: 0.95 });
   const framed = async (t) => { // the road gets the same ink line as the other icons
     const x = 4, y = 14, w = t.w - 8, h = t.h - 22, r = 34, svg = (body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`);
@@ -457,13 +458,38 @@ async function backgrounds() {
   await sand(wide.coast, { left: 10, top: 893, width: 1230, height: 125 }, 'sand_coast', { brightness: 1.06, saturation: 0.8 });
 }
 
+// ---------- what he does himself in a run ----------
+// The jar, the magpie with its purse, the spear, and the signs of the seven big strikes. The painting of the post is short: the
+// plain part of its wood is drawn out until it is as high as the jar hangs (`jarHigh` in balance.dart).
+async function action() {
+  const put = async (im, name, units) => { const r = await save(im, name, units); data.sprites[name] = [+(units * r.w / r.h).toFixed(2), +units.toFixed(2)]; };
+  const k = await key(RAW + 'action/props.webp', { warm: 0.93 }), at = (c) => ((c.y0 + c.y1) / 2 > k.H / 2 ? 3 : 0) + Math.floor((c.x0 + c.x1) / 2 / (k.W / 3));
+  const all = objects(k, 6).sort((a, b) => at(a) - at(b)).map((c) => take(k, [c.id], 3)), [jar, up, down, purse, spear, post] = all;
+  await put(jar, 'fx_jar', 62); await put(up, 'fx_thief0', 62); await put(down, 'fx_thief1', 62 * down.h / up.h); await put(purse, 'fx_purse', 34); await put(spear, 'fx_spear', 196 * spear.h / spear.w);
+  const from = Math.round(post.h * 0.67), to = Math.round(post.h * 0.73), more = Math.round(post.h * 243 / 92 - post.h), cut = (y0, y1) => img(crop(post, 0, y0, post.w - 1, y1 - 1)).png().toBuffer();
+  const pole = await sharp(await cut(from, to)).resize(post.w, to - from + more, { fit: 'fill', kernel: 'cubic' }).png().toBuffer();
+  const whole = await sharp({ create: { width: post.w, height: post.h + more, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: await cut(0, from), left: 0, top: 0 }, { input: pole, left: 0, top: from }, { input: await cut(to, post.h), left: 0, top: to + more }]).raw().toBuffer();
+  const long = { w: post.w, h: post.h + more, data: whole };
+  await put(long, 'fx_post', 243);
+  // the cloud of spice is the smoke in red
+  for (const [i, tint] of [[0, [226, 92, 34]], [1, [196, 52, 26]]]) {
+    const { data: d, info } = await sharp(OUT + 'fx_smoke' + i + '.webp').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (let p = 0; p < d.length; p += 4) { const l = Math.min(1.15, (d[p] * 0.3 + d[p + 1] * 0.59 + d[p + 2] * 0.11) / 205); for (let z = 0; z < 3; z++) d[p + z] = Math.min(255, tint[z] * l + 14); }
+    await sharp(d, { raw: { width: info.width, height: info.height, channels: 4 } }).webp({ quality: 88, alphaQuality: 92, effort: 5 }).toFile(OUT + 'fx_spice' + i + '.webp'); data.sprites['fx_spice' + i] = [+(50 * info.width / info.height).toFixed(2), 50];
+  }
+  const s = await key(RAW + 'action/strikes.webp', { warm: 0.84 }), low = (c) => (c.y0 + c.y1) / 2 > s.H / 2, names = ['rain', 'falcons', 'net', 'push', 'spear', 'pack', 'focus'];
+  // small strokes beside a sign belong to it
+  const cell = (c) => (low(c) ? 4 + Math.min(2, Math.floor((c.x0 + c.x1) / 2 / s.W * 3)) : Math.min(3, Math.floor((c.x0 + c.x1) / 2 / s.W * 4)));
+  for (const [i, name] of names.entries()) await square(take(s, s.comps.filter((c) => c.n > 60 && cell(c) === i).map((c) => c.id), 3), 'strike_' + name);
+}
+
 (async () => {
   const only = process.argv[2]?.split(','); // rebuilds the pictures of some heroes only, or one group such as 'faces'
-  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, profiles, hound, slinger, armour }[n]()))); return; }
+  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, profiles, hound, slinger, armour, action }[n]()))); return; }
   // old pictures that nothing makes any more must not stay in the app
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.webp') && f !== 'logo.webp') fs.unlinkSync(OUT + f);
   await Promise.all([...HEROES.map(hero), weapons(), enemies(), pieces(), backgrounds(), faces()]);
-  await profiles(); await slinger(); await armour();
+  await profiles(); await slinger(); await armour(); await action();
   const f = (v) => v.map((x) => x.toFixed(2)).join(', ');
   let s = '// Made by tool/art/build.js. Do not edit by hand.\n// Sizes are in game units (the stage is 440 units high).\n\n/// Width and height of each sprite.\nconst Map<String, (double, double)> spriteSize = {\n';
   for (const [k, v] of Object.entries(data.sprites).sort()) s += `  '${k}': (${f(v)}),\n`;
