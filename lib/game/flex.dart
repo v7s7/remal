@@ -59,6 +59,14 @@ class Flex {
     mesh.dispose();
   }
 
+  /// The same for an arm that turns in its shoulder as one piece: 1 from just beside the shoulder on.
+  static double limb(double x, double y, double sx, double sy, double hx, double hy) {
+    final vx = hx - sx, vy = hy - sy, long = math.sqrt(vx * vx + vy * vy), t = ((x - sx) * vx + (y - sy) * vy) / long;
+    final beside = ((y - sy) * vx - (x - sx) * vy).abs() / long;
+    double soft(double k) => k <= 0 ? 0 : (k >= 1 ? 1 : k * k * (3 - 2 * k));
+    return soft((t + 2) / 9) * soft((20 - beside) / 6);
+  }
+
   /// How much a point belongs to the arm from [sx],[sy] to the hand at [hx],[hy]:
   /// 0 at the shoulder and far away, 1 at the hand.
   static double arm(double x, double y, double sx, double sy, double hx, double hy) {

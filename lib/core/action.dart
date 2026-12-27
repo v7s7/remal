@@ -139,12 +139,15 @@ extension Action on Sim {
     if (b.kind != Strike.rain && b.kind.busy > 0 && arm.isBow && now(b.kind.busy)) me.reload = math.max(me.reload, math.min(0.2, 1 - 0.2 * fireRate));
     switch (b.kind) {
       case Strike.rain:
-        // his string or his gun has just let go
-        if (now(rainGo)) me.sinceShot = 0;
         for (var i = 0; i < rainWaves; i++) {
+          // his string or his gun has just let go
+          if (now(rainGo + rainEvery * i)) me.sinceShot = 0;
           if (!now(rainFirst + rainEvery * i)) continue;
           each(i, (_) => true, (e) {
-            e.slow = math.max(e.slow, 0.3);
+            // what comes from so high throws him back a little, as every shot does
+            e
+              ..slow = math.max(e.slow, 0.3)
+              ..shove = math.max(e.shove, e.def.isBoss ? 4 : 24);
             hurt(e, rainHit);
           });
           events.add(SimEvent(Ev.rain, value: i.toDouble()));

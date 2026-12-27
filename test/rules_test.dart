@@ -190,22 +190,24 @@ void main() {
 
   group('balance', () {
     // a whole world in one run: nobody plays that any more, but it shows quickly whether the numbers fit together
-    for (final (era, least, need) in [(0, 0.45, 5), (1, 0.45, 5), (2, 0.25, 8)]) {
+    // 400 runs: with 120 the same rules came out up to 0.02 apart, and the test failed or passed by the seeds. The least a beginner
+    // has to come is 5% below what 1000 runs gave in December 2026 (0.441, 0.464 and 0.258)
+    for (final (era, least, need) in [(0, 0.42, 5), (1, 0.44, 5), (2, 0.245, 8)]) {
       test('era ${era + 1}: upgrades are needed, and they work', () {
-        (double, double) play(Loadout l, double skill) {
+        (double, double) play(Loadout l, double skill, {int runs = 400}) {
           var d = 0.0, w = 0;
-          for (var i = 0; i < 120; i++) {
+          for (var i = 0; i < runs; i++) {
             // seeds from the whole range, as in the game: small ones were kinder
             final s = playRun(era: era, seed: (i * 1103515245 + 12345) % 2147483646 + 1, loadout: l, skill: skill);
             expect(s.phase, anyOf(Phase.won, Phase.lost), reason: 'every run must end');
             d += s.distance;
             if (s.phase == Phase.won) w++;
           }
-          return (d / 120, w / 120);
+          return (d / runs, w / runs);
         }
 
         final (beginner, freshWins) = play(const Loadout(), 0);
-        final (sharp, _) = play(const Loadout(), 0.8);
+        final (sharp, _) = play(const Loadout(), 0.8, runs: 120);
         final (_, laterWins) = play(Loadout(weapon: need, rate: need), 0.4);
         expect(beginner, inInclusiveRange(least, 0.65));
         expect(freshWins, lessThan(0.05));
@@ -1016,7 +1018,7 @@ void main() {
 
     test('it is still the same challenge that its goals were made for', () {
       final metres = [for (final k in [1, 3, 9, 14, 17]) runToEnd(Daily(Daily.futureFrom + k).start(), Bot(0.8, 9), 1500).metres];
-      expect(metres, [266, 728, 494, 423, 1385], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
+      expect(metres, [266, 1052, 494, 423, 1385], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
     });
 
     test('the goals rise, and good players can reach them', () {

@@ -889,7 +889,7 @@ const double clockStep = 1 / 120;
 
 /// The big strike of every hero, by the place of the hero in [heroes].
 enum Strike {
-  rain(2.4, 0.44),
+  rain(2.3, 0.88),
   falcons(1.9),
   net(1.4, 0.54),
   push(1.1, 0.54),
@@ -908,17 +908,18 @@ enum Strike {
 /// second of headshots. However fast his weapon is, headshots never bring more than that. He begins with a part of it.
 const double chargeTime = 1 / 60, chargeKill = 0.04, chargeHead = 0.035, chargeStart = 0.4;
 
-/// What it does to everybody it reaches, in seconds of his own shooting ([Loadout.strength]). A wave of the rain of arrows,
+/// What it does to everybody it reaches, in seconds of his own shooting ([Loadout.strength]). A bundle of the rain of arrows,
 /// each falcon, the big net, the push of the shield, the spear, and the dogs.
-const double rainHit = 1.12, rainEvery = 0.28, swarmHit = 1.3, swarmBird = 1.6, seineHit = 2, pushHit = 1.8, spearHit = 8, packHit = 4.2;
-const int rainWaves = 5, swarm = 3, pack = 4;
+const double rainHit = 1.8, rainEvery = 0.22, swarmHit = 1.3, swarmBird = 1.6, seineHit = 2, pushHit = 1.8, spearHit = 8, packHit = 4.2;
+const int rainWaves = 3, swarm = 3, pack = 4;
 
-/// When the arrows of the rain leave his string, and how steep; when he lets go of the spear and of the net, and pushes with the shield.
-const double rainGo = 0.44, rainUp = 0.86, spearAt = 0.34, seineGo = 0.34, pushAt = 0.32;
+/// When the first arrows of the rain leave his string, and how steep; when he lets go of the spear and of the net, and pushes with the shield.
+const double rainGo = 0.44, rainUp = 1.28, spearAt = 0.34, seineGo = 0.34, pushAt = 0.32;
 
-/// The rain, one after the other: the arrows go up until they are out of the picture ([rainRise]), nothing is in the sky for a moment
-/// ([rainPause]), and only then the first ones come down ([rainFall]). So nothing ever falls that has not gone up before.
-const double rainRise = 0.28, rainPause = 0.14, rainFall = 0.32, rainFirst = rainGo + rainRise + rainPause + rainFall;
+/// The rain is one real flight: he sends [rainWaves] bundles into the sky, one every [rainEvery] seconds, and the same arrows come down
+/// after [rainFly] seconds, on the same curve on which they went up. That is so long that the last ones are out of the picture before
+/// the first ones come back into it (the height of the curve follows the screen, `_Sky` in lib/game/action.dart).
+const double rainFly = 1.12, rainFirst = rainGo + rainFly;
 
 /// How fast the falcons, the push, the spear and the dogs go over the road, and how wide the spear is.
 const double swarmSpeed = 1350, swarmApart = 0.34, pushSpeed = 1500, spearSpeed = 1500, spearWide = 34, packSpeed = 640, packApart = 64;
