@@ -11,6 +11,7 @@ import 'package:rimal2/game/creature.dart';
 import 'package:rimal2/game/fall.dart';
 import 'package:rimal2/game/golem.dart';
 import 'package:rimal2/game/hero.dart';
+import 'package:rimal2/game/outline.dart';
 import 'package:rimal2/game/rig.dart';
 import 'package:rimal2/game/steps.dart';
 import 'package:rimal2/game/slinger.dart';
@@ -37,8 +38,8 @@ void main() {
 
         for (var t = 0.0; t < 3 / rate; t += step) {
           final a = at(t), b = at(t + step);
-          final (f0, b0) = m.handsAt(a);
-          final (f1, b1) = m.handsAt(b);
+          final ArmPose(front: f0, back: b0) = m.poseOf(a);
+          final ArmPose(front: f1, back: b1) = m.poseOf(b);
           final why = '${heroes[h].id} weapon ${w.id} at ${(t * rate).toStringAsFixed(3)}';
           expect(_far(f0, f1), lessThan(9), reason: 'front hand, $why');
           expect(_far(b0, b1), lessThan(9), reason: 'other hand, $why');
@@ -46,6 +47,159 @@ void main() {
           if (b.string > 0) expect((a.string - b.string).abs(), lessThan(0.31), reason: 'string, $why');
         }
       }
+    }
+  });
+
+  test('no arrow appears in the air: he takes each one, draws the string with it, and lets it go', () {
+    (double, double) turned(double x, double y, double a) => (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a));
+    for (var h = 0; h < heroes.length; h++) {
+      for (final w in weapons.where((w) => w.isBow)) {
+        final m = HeroPainter(art, hero: h, outfit: 0, arm: w.id, small: true);
+        for (final (rate, twin) in [(0, 0), (9, 1), (22, 0), (40, 2), (400, 0), (5000, 1)]) {
+          final s = Sim(era: eras[0], loadout: Loadout(rate: rate, arm: w.id, hero: h, invincible: true), seed: 3, endless: true);
+          s.choose(s.offer.first);
+          s.me.powers
+            ..clear()
+            ..[Power.twin] = twin;
+          for (var i = 0; i < 600 && s.phase != Phase.running; i++) {
+            s.step(1 / 60);
+          }
+          // where every arrow in his hand is: end and head
+          (ArmPose, Arms, List<((double, double), (double, double))>) look() {
+            final a = Arms.of(s, s.me), k = m.poseOf(a);
+            return (
+              k,
+              a,
+              [
+                for (final r in m.arrowsOf(k, a))
+                  () {
+                    final (x0, y0) = turned(-r.slid, r.below, r.angle);
+                    final (x1, y1) = turned(HeroPainter.arrowLong * r.long - r.slid, r.below, r.angle);
+                    return ((k.back.$1 + x0, k.back.$2 + y0), (k.back.$1 + x1, k.back.$2 + y1));
+                  }()
+              ],
+            );
+          }
+
+          var (was, arms, held) = look();
+          var shots = 0;
+          for (var i = 0; i < 400 && s.phase == Phase.running; i++) {
+            s
+              ..spawnIn = 999
+              ..xp = -999
+              ..shots.clear()
+              ..events.clear()
+              ..step(1 / 60);
+            final (now, a, has) = look();
+            final why = '${heroes[h].id} bow ${w.id}, rate $rate, twin $twin, from ${arms.at.toStringAsFixed(3)} to ${a.at.toStringAsFixed(3)}';
+            expect(_far(was.back, now.back), lessThan(9), reason: 'his hand, $why');
+            expect(_far(was.elbow, now.elbow), lessThan(12), reason: 'his elbow, $why');
+            expect(_far(was.front, now.front), lessThan(4), reason: 'his bow, $why');
+            final let = s.shots.length;
+            if (let > 0) {
+              shots++;
+              expect(let, a.fan.length, reason: why);
+              expect(arms.string, greaterThan(0.93), reason: 'he had drawn it, $why');
+              // each of them flies on from where it lay on the string
+              for (var n = 0; n < let; n++) {
+                final (x, y) = s.muzzle(s.aim);
+                final (tx, ty) = turned(held[held.length - 1 - n].$2.$1, held[held.length - 1 - n].$2.$2, m.turn(s.aim));
+                expect(_far((s.me.x + tx, s.groundAt(s.me.x) + waistY - ty), (x, y)), lessThan(8), reason: 'where shot $n begins, $why');
+              }
+            }
+            // whoever is new comes out of the quiver, or was in his hand already
+            for (final (end, head) in has) {
+              if (now.behind && !was.behind || arms.at < Arms.toQuiver && now.behind) continue;
+              final near = [for (final o in held) math.max(_far(end, o.$1), _far(head, o.$2))].fold(999.0, math.min);
+              expect(near, lessThan(24), reason: 'an arrow at $end, $why');
+            }
+            if (let == 0 && held.length > has.length) fail('an arrow is gone, $why');
+            (was, arms, held) = (now, a, has);
+          }
+          expect(shots, greaterThan(2));
+        }
+      }
+    }
+  });
+
+  test('a big strike comes out of his hands: they never jump, and nothing is thrown that he does not hold', () {
+    for (var h = 0; h < heroes.length; h++) {
+      final kind = Strike.values[h];
+      if (kind.busy == 0) continue;
+      for (final w in weapons) {
+        // with a gun the rain needs no other hand
+        if (kind == Strike.rain && !w.isBow) continue;
+        final m = HeroPainter(art, hero: h, outfit: 0, arm: w.id, small: true);
+        for (final (rate, wait) in [(0, 0.05), (0, 0.3), (0, 0.55), (0, 0.7), (0, 0.95), (22, 0.4), (400, 0.6)]) {
+          final s = Sim(era: eras[0], loadout: Loadout(rate: rate, arm: w.id, hero: h, invincible: true), seed: 3, endless: true);
+          s.choose(s.offer.first);
+          s.me.powers.clear();
+          for (var i = 0; i < 600 && s.phase != Phase.running; i++) {
+            s.step(1 / 60);
+          }
+          for (var i = 0; i < 400 && (s.me.fired < 2 || s.reload < wait); i++) {
+            s
+              ..spawnIn = 999
+              ..xp = -999
+              ..step(1 / 60);
+          }
+          s
+            ..foes.add(Enemy(enemies['hyena']!, 700, 0, 9e9, 9e9, 900, 0.3))
+            ..charge = 1;
+          var before = Arms.of(s, s.me);
+          final shots = s.me.fired;
+          expect(s.strike(), isTrue);
+          if (s.me.fired != shots) before = Arms.of(s, s.me);
+          final act = Throw(m, kind, before), back = kind == Strike.rain ? -1 : s.me.fired;
+          var was = m.poseOf(before), held = false, tall = act.tall(0);
+          for (var t = 0.0; t < act.over + 0.2; t += 1 / 60) {
+            final now = Arms.of(s, s.me, fresh: s.me.fired == back), k = t < act.over ? act.pose(t, now) : m.poseOf(now);
+            final why = '${heroes[h].id}, weapon ${w.id}, rate $rate, begun at $wait, ${t.toStringAsFixed(3)} s';
+            // in the throw itself his hand is as fast as what he throws
+            final throws = kind != Strike.rain && (t - act.go).abs() < 0.05;
+            expect(_far(was.back, k.back), lessThan(throws ? spearSpeed / 60 + 2 : 17), reason: 'his hand, $why');
+            // his elbow is seen only on the arm that is cut out: a gun has another picture
+            if (w.isBow) expect(_far(was.elbow, k.elbow), lessThan(throws ? 21 : 17), reason: 'his elbow, $why');
+            expect(_far(was.front, k.front), lessThan(4), reason: 'his other hand, $why');
+            if (t < act.over) {
+              expect((act.tall(t) - tall).abs(), lessThan(0.05), reason: 'his head, $why');
+              tall = act.tall(t);
+            }
+            // he holds it in the last picture before it flies
+            if (kind != Strike.rain && t < act.go) held = act.holds(t);
+            if (kind != Strike.rain && t >= act.go && t - act.go < 1 / 60) expect(held, isTrue, reason: why);
+            // and he does not shoot with a hand that throws
+            if (t < kind.busy - 1 / 60) expect(s.me.fired, shots + (before.at < 0.1 && s.me.fired != shots ? 1 : 0), reason: why);
+            was = k;
+            s
+              ..spawnIn = 999
+              ..xp = -999
+              ..step(1 / 60);
+          }
+          if (kind != Strike.rain) {
+            // it leaves from his hand and not from somewhere else
+            final hand = act.pose(act.go - 1e-6, before).back;
+            expect(_far(act.leaves, hand), lessThan(45), reason: '${heroes[h].id}, weapon ${w.id}');
+          }
+        }
+      }
+    }
+  });
+
+  test('an arrow that stays in an enemy lies on his painting, never in the air beside him', () {
+    for (final d in enemies.values) {
+      final o = Outline.of(d);
+      var held = 0, all = 0;
+      for (var y = 0.1; y < 0.95; y += 0.05) {
+        for (final a in const [-0.5, -0.2, 0.0, 0.25]) {
+          all++;
+          final at = o.meets(-d.w / 2, y * d.h, a);
+          if (at == null) continue;
+          held++;
+          expect(o.at(at.$1, at.$2), isTrue, reason: '${d.id} at $y, $a');
+        }
+      }
+      expect(held / all, greaterThan(0.5), reason: d.id);
     }
   });
 

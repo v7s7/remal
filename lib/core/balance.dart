@@ -889,18 +889,19 @@ const double clockStep = 1 / 120;
 
 /// The big strike of every hero, by the place of the hero in [heroes].
 enum Strike {
-  rain(1.9),
+  rain(2.2, 0.44),
   falcons(1.9),
-  net(1.2),
-  push(0.9),
-  spear(1.1),
+  net(1.4, 0.54),
+  push(1.1, 0.54),
+  spear(1.3, 0.54),
   pack(2.4),
   focus(6.5);
 
-  const Strike(this.time);
+  const Strike(this.time, [this.busy = 0]);
 
-  /// Seconds until it is over.
-  final double time;
+  /// Seconds until it is over, and how long his own hand is busy with it: nothing is thrown that no hand has thrown, and
+  /// nobody shoots with a hand that throws.
+  final double time, busy;
 }
 
 /// It fills with time, with everybody he beats, and most of all with headshots: so much a second, for each enemy, and for a
@@ -909,14 +910,17 @@ const double chargeTime = 1 / 60, chargeKill = 0.04, chargeHead = 0.035, chargeS
 
 /// What it does to everybody it reaches, in seconds of his own shooting ([Loadout.strength]). A wave of the rain of arrows,
 /// each falcon, the big net, the push of the shield, the spear, and the dogs.
-const double rainHit = 1, rainFirst = 0.5, rainEvery = 0.28, swarmHit = 1.3, swarmBird = 1.6, seineHit = 1.8, pushHit = 1.8, spearHit = 8, packHit = 4.2;
+const double rainHit = 1.12, rainFirst = 0.86, rainEvery = 0.28, swarmHit = 1.3, swarmBird = 1.6, seineHit = 2, pushHit = 1.8, spearHit = 8, packHit = 4.2;
 const int rainWaves = 5, swarm = 3, pack = 4;
 
+/// When the arrows of the rain leave his string, and how steep; when he lets go of the spear and of the net, and pushes with the shield.
+const double rainGo = 0.44, rainUp = 0.86, spearAt = 0.34, seineGo = 0.34, pushAt = 0.32;
+
 /// How fast the falcons, the push, the spear and the dogs go over the road, and how wide the spear is.
-const double swarmSpeed = 1350, swarmApart = 0.34, pushSpeed = 1500, spearSpeed = 1500, spearWide = 34, spearAt = 0.16, packSpeed = 640, packApart = 64;
+const double swarmSpeed = 1350, swarmApart = 0.34, pushSpeed = 1500, spearSpeed = 1500, spearWide = 34, packSpeed = 640, packApart = 64;
 
 /// How long the big net and the dogs hold somebody, and a boss, and how far the shield and the dogs throw him back.
-const double seineAt = 0.45, seineHold = 4.2, seineHoldBoss = 2, pushFar = 300, pushFarBoss = 90, packHold = 1.1, packFar = 110;
+const double seineAt = 0.74, seineHold = 4.2, seineHoldBoss = 2, pushFar = 300, pushFarBoss = 90, packHold = 1.1, packFar = 110;
 
 /// The tracker sees everything: the enemies go at this share of their speed, and every hit of his is a headshot and does this
 /// many times as much.

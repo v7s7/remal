@@ -298,10 +298,11 @@ void main() {
   });
 
   group('in the app', () {
-    Future<Player> start(WidgetTester t, {int stage = 5, int told = 255, Size size = const Size(844, 390)}) async {
+    Future<Player> start(WidgetTester t, {int stage = 5, int told = 255, int hero = 0, Size size = const Size(844, 390)}) async {
       final p = await Player.open(t, size: size, setup: (p) {
         p
           ..reach(stage)
+          ..grant(arm: 0, hero: hero)
           ..told = told;
       });
       p.app.newRun(seed: 5);
@@ -340,6 +341,17 @@ void main() {
       await finger.up();
       await p.close();
     });
+
+    for (final k in Strike.values) {
+      testWidgets('${k.name}: a strike is seen and heard once, not again while it goes on', (t) async {
+        final p = await start(t, hero: k.index), s = p.app.sim!..charge = 1;
+        await p.run(0.1);
+        p.game.strike();
+        await p.run(k.time + 0.5, until: () => s.blow == null);
+        expect([s.strikesDone, s.blow, p.game.strikesSeen], [1, null, 1]);
+        await p.close();
+      });
+    }
 
     testWidgets('on a computer the space bar strikes', (t) async {
       final p = await start(t), s = p.app.sim!..charge = 1;

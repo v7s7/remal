@@ -250,6 +250,23 @@ class Scenery {
 
   static double _ridge(double x, double wave, double seed) => wave * math.sin(x * 0.0083 + seed) + wave * 0.55 * math.sin(x * 0.0197 + seed * 2.7);
 
+  /// The suns in the picture, how much each of them counts, and half the width of the screen.
+  final _suns = <(double, double, double)>[];
+
+  /// How strong the light throws shadows in this world: by night only the moon does, and in the rains the sky is grey.
+  double get _hard => const [1.0, 0.9, 0.85, 0.5, 0.4, 0.9, 0.9][air.world];
+
+  /// Where the shadow of something at [x] on the screen falls: -1 far to the left, 1 far to the right, and how dark it is.
+  /// It never jumps, also when one sun leaves the picture and the next one comes.
+  (double, double) shade(double x) {
+    var sum = 0.0, all = 0.0;
+    for (final (at, weight, half) in _suns) {
+      sum += weight * ((x - at) / half).clamp(-1.0, 1.0);
+      all += weight;
+    }
+    return (all > 0 ? sum / all : 0, _hard);
+  }
+
   /// [t] is the time, for everything that moves in the air, and [sun] how much
   /// the sun shines through.
   void behind(Canvas c, double w, double h, double baseY, double scroll, double t, {double sun = 1}) {
@@ -260,8 +277,10 @@ class Scenery {
     _fill(c, Path()..addRect(Rect.fromLTWH(0, 0, w, baseY + 30)), _t.painting, scale, shift - w * 0.1, horizonY - _t.horizon * img.height * scale, along: TileMode.mirror);
     // the painting repeats as in a mirror, and so does the sun in it
     final wide = img.width * scale, left = shift - w * 0.1;
+    _suns.clear();
     for (final x in [_t.sun.dx * wide, -_t.sun.dx * wide]) {
-      final near = left + x + 2 * wide * ((w / 2 - left - x) / (2 * wide)).round();
+      final near = left + x + 2 * wide * ((w / 2 - left - x) / (2 * wide)).round(), weight = math.max(0.0, 1 - (near - w / 2).abs() / wide);
+      _suns.add((near, weight * weight, w / 2));
       air.sunlight(c, w, Offset(near, horizonY + (_t.sun.dy - _t.horizon) * img.height * scale), horizonY, t, power: sun);
     }
     air.far(c, w, horizonY, t);

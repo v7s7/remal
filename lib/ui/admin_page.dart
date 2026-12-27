@@ -354,8 +354,9 @@ class _Walk extends CustomPainter {
     c.save();
     c.translate(sx(0), sy(here) + 2 - waistY);
     hero.legs(c, legs.phase, 1, (dx) => _ground(dx) - here, step: legs.stride, way: legs.way);
-    c.translate(0, 1.2 * math.cos(4 * math.pi * legs.phase));
-    hero.body(c, hero.arm.isBow ? Arms.bow(1) : Arms.gun(9, 1), t: time.value);
+    final up = Offset(0, 1.2 * math.cos(4 * math.pi * legs.phase));
+    c.translate(up.dx, up.dy);
+    hero.body(c, hero.arm.isBow ? Arms.bow(1) : Arms.gun(9, 1), t: time.value, up: up);
     c.restore();
     fx.render(c, sx, sy, Offset.zero, w);
   }
