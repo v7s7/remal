@@ -621,6 +621,19 @@ class Fighter {
   int power(Power p) => powers[p] ?? 0;
   double get fireRate => loadout.handRate(power(Power.quick));
 
+  // ---- for the picture of his hands; nothing in the rules asks for these ----
+
+  /// Of the shots that follow the last pull: how many still wait, how many there were in all, and seconds from one to the next.
+  int get waiting => _again;
+  int get followers => _again + _sent;
+  double get gap => _gap;
+
+  /// How many will follow the next pull.
+  int get nextFollowers => (_owed + loadout.sent - 1 + 1e-9).floor();
+
+  /// Seconds since the last of them left.
+  double sinceOut(int burst) => math.max(0, sinceShot - math.max(0, _sent - burst + 1) * _gap);
+
   /// The next gap in his hand begins with this shot, or with this choice.
   bool get _leavesNow => hand!.gaps.length > _gaps && pulls >= hand!.gaps[_gaps].shot;
   bool get _leavesCards => hand!.gaps.length > _gaps && chosen >= hand!.gaps[_gaps].pick;
@@ -1133,6 +1146,8 @@ class Sim {
       f.stun -= dt;
       return;
     }
+    // both his hands are needed for the big strike
+    if (blow?.busy ?? false) return;
     if (f.away) {
       // he comes back with a shot of the other one, so both phones agree on the moment
       final g = f.hand!.gaps[f._gaps];
@@ -1189,6 +1204,12 @@ class Sim {
 
   /// How many arrows or bullets fly when he shoots once, and with so many [more] steps of Twin Shot.
   int volley([int more = 0]) => (1 + power(Power.twin) + more) * arm.pellets * arm.burst;
+
+  /// How every arrow of one shot is turned away from his aim: the first goes exactly there, the others fan out.
+  List<double> fanOf(Fighter f) {
+    final fan = has(Combo.volley, f) ? volleyFan : twinFan;
+    return [for (var i = 0; i <= f.power(Power.twin); i++) (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * fan];
+  }
 
   void _fire(Fighter f, {bool more = false, bool extra = false}) {
     // his hand is only busy with the shots of the weapon itself
@@ -2153,13 +2174,13 @@ class Sim {
     e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy * arm.push;
     if (!head && e.shield > 0) {
       e.shield -= dmg;
-      events.add(SimEvent(e.shield > 0 ? Ev.clang : Ev.shieldBreak, x: x, y: y, foe: e, who: s.who, n: s.n));
+      events.add(SimEvent(e.shield > 0 ? Ev.clang : Ev.shieldBreak, x: x, y: y, foe: e, who: s.who, n: s.n, angle: exact.atan2(s.vy, s.vx)));
       if (arm.splash <= 0) return;
       dmg = 0;
     } else if (e.rolled) {
-      events.add(SimEvent(Ev.clang, x: x, y: y, foe: e, who: s.who, n: s.n));
+      events.add(SimEvent(Ev.clang, x: x, y: y, foe: e, who: s.who, n: s.n, angle: exact.atan2(s.vy, s.vx)));
     } else {
-      events.add(SimEvent(Ev.hit, x: x, y: y, value: dmg, head: head, crit: crit, id: e.def.id, foe: e, who: s.who, n: s.n));
+      events.add(SimEvent(Ev.hit, x: x, y: y, value: dmg, head: head, crit: crit, id: e.def.id, foe: e, who: s.who, n: s.n, angle: exact.atan2(s.vy, s.vx)));
     }
     if (arm.splash > 0) {
       events.add(SimEvent(Ev.splash, x: x, y: y, who: s.who, n: s.n));

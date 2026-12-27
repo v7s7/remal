@@ -444,8 +444,9 @@ class S {
 
   String get bigStrike => _t('Big strike', 'الضربة الكبرى');
   String get strikeNow => _t('Press here!', 'اضغط هنا!');
-  String strikeName(Strike k) => switch (k) {
-        Strike.rain => _t('Rain of Arrows', 'مطر السهام'),
+  /// With a [gun] it rains balls and not arrows.
+  String strikeName(Strike k, {bool gun = false}) => switch (k) {
+        Strike.rain => gun ? _t('Rain of Shots', 'مطر الطلقات') : _t('Rain of Arrows', 'مطر السهام'),
         Strike.falcons => _t('Three Falcons', 'سرب الصقور'),
         Strike.net => _t('The Great Net', 'الشبكة الكبيرة'),
         Strike.push => _t('Shield Push', 'دفعة الترس'),
@@ -453,8 +454,8 @@ class S {
         Strike.pack => _t('The Pack', 'كلاب الصيد'),
         Strike.focus => _t("The Tracker's Eye", 'عين القصّاص'),
       };
-  String strikeText(Strike k) => switch (k) {
-        Strike.rain => _t('Arrows rain on every enemy', 'سهام تنهمر على كل الأعداء'),
+  String strikeText(Strike k, {bool gun = false}) => switch (k) {
+        Strike.rain => gun ? _t('Shots rain on every enemy', 'طلقات تنهمر على كل الأعداء') : _t('Arrows rain on every enemy', 'سهام تنهمر على كل الأعداء'),
         Strike.falcons => _t('Three falcons strike everybody and break shields', 'ثلاثة صقور تضرب الجميع وتكسر الدروع'),
         Strike.net => _t('Holds everybody, and your shots hurt them more', 'تمسك الجميع، ورمياتك تؤذيهم أكثر'),
         Strike.push => _t('Throws everybody back and breaks boulders', 'تدفع الجميع إلى الخلف وتكسر الصخور'),

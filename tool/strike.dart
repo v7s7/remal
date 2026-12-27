@@ -1,6 +1,6 @@
 // What he does himself besides aiming, step by step: the big strike of every hero, the jar, the thief, a boulder that falls on its
 // own boss, and a rush of small ones. Looks into the real app and writes one sheet for each:
-//   flutter test tool/strike.dart [--dart-define=WHO=rain,jar] [--dart-define=STEP=4] [--dart-define=BACK=true]
+//   flutter test tool/strike.dart [--dart-define=WHO=rain,jar] [--dart-define=STEP=4] [--dart-define=BACK=true] [--dart-define=ARM=4]
 //   then look in renders/strike. With --dart-define=FILM=true it writes a short film of each, where they can be beaten
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -14,7 +14,7 @@ import 'package:rimal2/game/run_game.dart';
 
 import '../test/support/harness.dart';
 
-const _who = String.fromEnvironment('WHO'), _step = int.fromEnvironment('STEP', defaultValue: 4), _back = bool.fromEnvironment('BACK'), _film = bool.fromEnvironment('FILM');
+const _who = String.fromEnvironment('WHO'), _step = int.fromEnvironment('STEP', defaultValue: 4), _back = bool.fromEnvironment('BACK'), _film = bool.fromEnvironment('FILM'), _arm = int.fromEnvironment('ARM');
 const _cols = 3, _rows = 5;
 
 void main() {
@@ -25,7 +25,7 @@ void main() {
       final p = await Player.open(t, setup: (p) {
         p.wins.fillRange(0, eras.length, 1);
         p.era = world;
-        p.grant(arm: 0, hero: k?.index ?? 0);
+        p.grant(arm: _arm, hero: k?.index ?? 0);
         p.reach(world * levelsPerWorld + 9, step: 4);
         p.told = id == 'hint' ? 0 : 255;
       });
@@ -80,21 +80,21 @@ void main() {
       Directory('renders/strike').createSync(recursive: true);
       final box = Player.key.currentContext!.findRenderObject()! as RenderRepaintBoundary, raw = File('renders/strike/$id.raw').openSync(mode: FileMode.write);
       var w = 0, h = 0;
-      for (var f = 0; f < (_film ? (id == 'focus' ? 150 : 108) : _cols * _rows); f++) {
+      for (var f = 0; f < (_film ? (id == 'focus' ? 300 : 216) : _cols * _rows); f++) {
         if (id == 'jar' && f == 1) sim.shots.add(Shot(sim.jars.first.x - 60, sim.groundAt(sim.jars.first.x) + jarHigh, 900, 0, 50));
         if (id == 'thief' && f == 2) {
           final (x, y) = sim.purseOf(sim.thief!);
           sim.shots.add(Shot(x - 80, y, 900, 0, 50));
         }
-        if (_film && f == 18 && k != null) p.game.strike();
+        if (_film && f == 36 && k != null) p.game.strike();
         final b = sim.boss;
         if (id == 'bonk' && b != null && b.lifting > 0.7) {
           final (x, y) = sim.rockAt(b);
           sim.shots.add(Shot(x - 60, y + 6, 1200, 0, 50));
         }
-        await p.run((_film ? 1 : _step) / 30);
+        await p.run(_film ? 1 / 60 : _step / 30);
         await t.runAsync(() async {
-          final img = await box.toImage(pixelRatio: 1), data = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+          final img = await box.toImage(pixelRatio: _film ? 2 : 1), data = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!;
           w = img.width;
           h = img.height;
           raw.writeFromSync(data.buffer.asUint8List());
@@ -103,7 +103,7 @@ void main() {
       }
       raw.closeSync();
       await t.runAsync(() async {
-        final r = await Process.run(Platform.isMacOS ? '/opt/homebrew/bin/ffmpeg' : 'ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '${w}x$h', if (_film) ...['-r', '30'], '-i', 'renders/strike/$id.raw', //
+        final r = await Process.run(Platform.isMacOS ? '/opt/homebrew/bin/ffmpeg' : 'ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '${w}x$h', if (_film) ...['-r', '60'], '-i', 'renders/strike/$id.raw', //
           if (_film) ...['-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-pix_fmt', 'yuv420p', '-crf', '19', 'renders/strike/$id.mp4'] else ...['-vf', 'scale=640:-1,tile=${_cols}x$_rows', '-frames:v', '1', 'renders/strike/$id.png'],
         ]);
         // ignore: avoid_print

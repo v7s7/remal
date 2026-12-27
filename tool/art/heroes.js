@@ -37,8 +37,8 @@ const FLAP = { hit: [[[0.591, 0.447], [0.638, 0.415], [0.8, 0.525], [0.795, 0.57
 const CLOTH = {
   falconer: { vest: (h, s, l) => h > 86 && h < 182 && s > 0.18 && l < 0.34 },
   nokhatha: { vest: (h, s, l, X, Y, at, x, y) => (near(h, 214, 22) && s > 0.2 && l < 0.33) || (near(h, 214, 34) && s > 0.09 && l > 0.08 && l < 0.33 && FLAP[at?.pose]?.some((p) => inside(x, y, p))), check: (h, s, l) => near(h, 212, 24) && s > 0.2 && l >= 0.33 },
-  guard: { turban: (h, s, l, X, Y, at) => (!X && !Y ? near(h, 320, 55) && s > 0.12 : l > 0.13 && s > 0.08 && at.wrap && at.pose === 'win' ? inside(X - at.wrap[0], Y - at.wrap[1], WRAP_WIN) : l > 0.13 && s > 0.08 && at.wrap && inside(X - at.wrap[0], Y - at.wrap[1], WRAP) && !(Y - at.wrap[1] > -10 && h > 33 && h < 60 && s < 0.6) && !at.hands?.some((b) => X > b[0] && X < b[2] && Y > b[1] && Y < b[3])),
-    coat: (h, s, l, X, Y) => Y < 41 && (near(h, 22, 16) ? s > 0.16 && l > 0.07 && l < (h > 16 && h < 27 && s < 0.6 ? 0.43 : 0.33) : near(h, 44, 7) && s > 0.2 && l > 0.05 && l < 0.21) },
+  guard: { turban: (h, s, l, X, Y, at) => (at.part ? false : at.scarf ? l > 0.1 && s > 0.08 && inside(X, Y, at.scarf) && !(h > 33 && h < 60 && s < 0.58 && l > 0.45) : !X && !Y ? near(h, 320, 55) && s > 0.12 : l > 0.13 && s > 0.08 && at.wrap && at.pose === 'win' ? inside(X - at.wrap[0], Y - at.wrap[1], WRAP_WIN) : l > 0.13 && s > 0.08 && at.wrap && inside(X - at.wrap[0], Y - at.wrap[1], WRAP) && !(Y - at.wrap[1] > -10 && h > 33 && h < 60 && s < 0.6) && !at.hands?.some((b) => X > b[0] && X < b[2] && Y > b[1] && Y < b[3])),
+    coat: (h, s, l, X, Y, at) => Y < 41 && (at.part || at.scarf ? (near(h, 24, 13) && s > 0.31 && s < 0.62 && l > 0.06 && l < 0.45 && !(at.scarf && Y > -0.6)) || (near(h, 24, 16) && s > 0.28 && l > 0.05 && l < 0.2 && !(at.scarf && Y > -0.6)) : near(h, 22, 16) ? s > 0.16 && l > 0.07 && l < (h > 16 && h < 27 && s < 0.6 ? 0.43 : 0.33) : near(h, 44, 7) && s > 0.2 && l > 0.05 && l < 0.21) },
   knight: { robe: (h, s, l) => near(h, 2, 10) && s > 0.4 && l > 0.1, metal: (h, s, l) => s < 0.2 && l > 0.24 && l < 0.9 },
   hunter: { vest: (h, s, l) => h > 134 && h < 196 && s > 0.2 && l > 0.05 && l < 0.4 },
 };
@@ -82,12 +82,12 @@ const AREAS = {
     // when he is hit: two fingers in front of the robe, and the corner of the vest between strap and belt
     ['fingers', (h, s, l, X, Y, at, x, y) => at.pose === 'hit' && x > 0.405 && x < 0.464 && y > 0.3 && y < 0.352 && h > 13 && h < 30 && s > 0.42 && l > 0.38, 0.3, false],
     ['vest', (h, s, l, X, Y, at, x, y) => at.pose === 'hit' && x > 0.488 && x < 0.535 && y > 0.3 && y < 0.356 && h > 7 && h < 26 && s > 0.54 && l > 0.17, 0.2],
-    ['robe', (h, s, l, X, Y, at) => Y < 41 && h < 62 && ((h > 29.5 && l > 0.72) || (h > 26 && s < 0.68 && l > 0.62) || (h > 26 && s < 0.5 && l > 0.42)), 3],
-    ['skin', (h, s, l, X, Y, at) => h > 14 && h < 29.5 && s > 0.68 && l > 0.52 && l < 0.82 && (!at.unit || box(at, X, Y, 1) || Y > 38), 3],
+    ['robe', (h, s, l, X, Y, at, x) => at.part ? (at.part === 'sleeve' && x < 0.8 ? l > 0.2 : h > 30 && h < 62 && l > 0.42) : Y < 41 && h < 62 && ((h > 29.5 && l > 0.72) || (h > 26 && s < 0.68 && l > 0.62) || (h > 26 && s < 0.5 && l > 0.42)), 3],
+    ['skin', (h, s, l, X, Y, at) => h > 14 && h < (at.part ? 33 : 29.5) && s > 0.68 && l > 0.52 && l < 0.82 && (!at.unit || box(at, X, Y, 1) || Y > 38), 3],
     // the walking pictures are painted a little paler
     ['vest', (h, s, l, X, Y, at) => (at.unit < 0.12 && Y > 5 && Y < 22 && Math.abs(X) < 19 && h > 7 && h < 25 && s > 0.3 && l > 0.2 && l < 0.66) || h > 7 && h < 18 && s > (at.unit < 0.12 ? 0.38 : 0.55) && l > 0.2 && l < 0.5 && (!at.unit || (Math.abs(X) < (Y > 4 ? 19 : 11.5) && Y > -27 && Y < 22 && !box(at, X, Y))), 1.5],
     // below the belt is only the vest, and with a gun he wears no strap
-    ['leather', (h, s, l, X, Y, at) => h > 18 && h < 31 && s < 0.66 && l > 0.17 && l < 0.42 && !(at.unit && Math.abs(X) < 19 && Y > 5.5 && Y < 24) && !(at.gun && Math.abs(X) < 12 && Y > -27 && Y < -5.5 && !box(at, X, Y, 4)), 1.6],
+    ['leather', (h, s, l, X, Y, at, x) => at.part ? !(at.part === 'sleeve' && x < 0.8) && h > 12 && h < 33 && s < 0.74 && l > 0.16 && l < 0.6 : h > 18 && h < 31 && s < 0.66 && l > 0.17 && l < 0.42 && !(at.unit && Math.abs(X) < 19 && Y > 5.5 && Y < 24) && !(at.gun && Math.abs(X) < 12 && Y > -27 && Y < -5.5 && !box(at, X, Y, 4)), 1.6],
   ],
   // his belt has the colour of his coat: only the line between them tells, and where he falls its place
   guard: [
@@ -265,4 +265,52 @@ async function cutHero(RAW, hero) {
   return out;
 }
 
-module.exports = { HEROES, OUTFITS, WRAP_TIP, cutHero, dress, areas, hsl, rgb };
+// Where things are in <name>_rig.webp, in pixels: the middle of the arm opening, a feather and the mouth of the quiver;
+// then on the sleeve the shoulder and the cuff, on the forearm the elbow. [k]: how much larger the arm is painted than he is.
+const RIG = {
+  archer: { hole: [286, 290], feather: [236, 160], mouth: [268, 222], sleeve: [1002, 365, 1196, 386], elbow: [990, 634], k: 1.56 },
+  falconer: { hole: [294, 296], feather: [240, 165], mouth: [268, 226], sleeve: [1000, 368, 1192, 396], elbow: [990, 640], k: 1.56 },
+  nokhatha: { hole: [290, 290], feather: [240, 165], mouth: [268, 226], sleeve: [1000, 374, 1198, 400], elbow: [990, 644], k: 1.56 },
+  guard: { scarf: [[300, 125], [308, 85], [340, 54], [395, 38], [445, 42], [480, 66], [494, 95], [492, 125], [482, 152], [484, 185], [474, 222], [482, 250], [474, 277], [440, 293], [412, 277], [382, 256], [358, 230], [335, 224], [312, 226], [314, 206], [331, 178], [308, 165]], hole: [290, 290], feather: [240, 162], mouth: [272, 226], sleeve: [998, 372, 1198, 400], elbow: [985, 650], k: 1.56 },
+  knight: { hole: [292, 290], feather: [240, 160], mouth: [276, 224], sleeve: [998, 376, 1192, 404], elbow: [982, 645], k: 1.56 },
+  hunter: { hole: [290, 290], feather: [240, 162], mouth: [268, 226], sleeve: [998, 370, 1196, 400], elbow: [988, 640], k: 1.56 },
+  tracker: { hole: [292, 296], feather: [238, 164], mouth: [270, 226], sleeve: [998, 372, 1194, 402], elbow: [985, 642], k: 1.56 },
+};
+
+/** A thicker line of ink around a part that is painted larger than he is. */
+function inked(im, r) {
+  const P = Math.ceil(r) + 2, w = im.w + 2 * P, h = im.h + 2 * P, d = Buffer.alloc(w * h * 4), a = new Uint8Array(w * h);
+  for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) a[(y + P) * w + x + P] = im.data[(y * im.w + x) * 4 + 3];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let far = 9e9; const i = y * w + x;
+    if (a[i] < 250) for (let dy = -P; dy <= P; dy++) for (let dx = -P; dx <= P; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && a[Y * w + X] > 128) far = Math.min(far, Math.hypot(dx, dy)); }
+    const ink = a[i] >= 250 ? 0 : Math.max(0, Math.min(1, r - far + 0.5)), s = a[i] / 255, p = i * 4, q = ((y - P) * im.w + x - P) * 4, all = s + ink * (1 - s);
+    if (all <= 0) continue;
+    for (const [z, v] of [36, 17, 9].entries()) d[p + z] = Math.round(((s ? im.data[q + z] * s : 0) + v * ink * (1 - s)) / all);
+    d[p + 3] = Math.round(all * 255);
+  }
+  return { data: d, w, h, pad: P };
+}
+
+/** Cuts the picture of his body without the arm that shoots, and the two parts of that arm. */
+async function cutRig(RAW, hero) {
+  const cut = await cutHero(RAW, hero), old = cut.draw4, r = RIG[hero], k = await key(RAW + `heroes/${hero}_rig.webp`, { warm: ['falconer', 'hunter'].includes(hero) ? 'edge' : 0.95 });
+  const [body, ...two] = k.comps.slice(0, 3), [up, low] = two.sort((a, b) => a.y0 - b.y0), im = take(k, [body.id], 4);
+  // he is as tall as in his other pictures
+  const unit = (old.im.h - 8) * old.unit / (im.h - 8), f = { im, unit };
+  [f.cx, f.cy, f.left, f.belt] = sash(im, unit); f.front = frontHand(im, unit);
+  const at = ([x, y]) => [(x - im.left - f.cx) * unit, (y - im.top - f.cy) * unit];
+  const part = (id, c, [px, py], place, fist) => {
+    const raw = take(k, [c.id], 4), t = inked(raw, 8 * (r.k - 1)), u = unit / r.k, x = px - raw.left + t.pad, y = py - raw.top + t.pad;
+    // for the colours of his outfits it lies where the arm was painted before
+    return { id, im: t, unit: u, x, y, at: { x: x - place[0] / u, y: y - place[1] / u, part: id }, hands: fist ? [[place[0] + fist[0], place[1] + fist[1], place[0] + fist[2], place[1] + fist[3]]] : [], raw };
+  };
+  // the fist is the skin at the end of the forearm
+  let x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0; for (let y = low.y0; y <= low.y1; y++) for (let x = low.x0 + (low.x1 - low.x0) * 0.6 | 0; x <= low.x1; x++) { const p = (y * k.W + x) * 4; if (k.lab[y * k.W + x] === low.id && isSkin(...k.out.subarray(p, p + 3))) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+  const u = unit / r.k, rel = (x, y) => [(x - r.elbow[0]) * u, (y - r.elbow[1]) * u], a = rel(x0, y0), b = rel(x1, y1);
+  const parts = [part('sleeve', up, r.sleeve, [-10, -19]), part('fore', low, r.elbow, [-21, -19], [a[0] - 1, a[1] - 1, b[0] + 1.5, b[1] + 1.5])];
+  const [mx, my] = at(r.mouth), [qx, qy] = at(r.feather);
+  return { f, im, parts, scarf: r.scarf?.map(at), joints: { shoulder: at(r.hole), elbow: [(r.sleeve[2] - r.sleeve[0]) * u, (r.sleeve[3] - r.sleeve[1]) * u], fist: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], quiver: [qx, qy], mouth: [mx, my] } };
+}
+
+module.exports = { HEROES, OUTFITS, WRAP_TIP, cutHero, cutRig, dress, areas, hsl, rgb };

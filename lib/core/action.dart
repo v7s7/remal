@@ -6,18 +6,21 @@ class Blow {
 
   final Strike kind;
 
-  /// Where he aimed when it began, and where it started from.
-  final double aim, x, y;
+  /// Where he aimed when it left his hand, and where it started from.
+  double aim, x, y;
   double t = 0;
 
   /// Whom it has reached already: the number of the enemy, and which wave, falcon or dog it was.
   final Set<int> struck = {};
 
   /// How far it has come: the shield's push, a falcon or a dog, and the spear.
-  double get push => (t - 0.12) * pushSpeed;
+  double get push => (t - pushAt) * pushSpeed;
   double bird(int i) => heroX - 190 + (t - swarmApart * i) * swarmSpeed;
   double dog(int i) => heroX - 170 - packApart * i + t * packSpeed;
   double get spear => (t - spearAt) * spearSpeed;
+
+  /// His hand has something else to do than to shoot.
+  bool get busy => t < kind.busy;
 }
 
 /// A spice jar on its post. It stands on the ground, so it comes and goes with it.
@@ -58,6 +61,15 @@ extension Action on Sim {
     if (!canStrike) return false;
     charge = 0;
     strikesDone++;
+    if (strikeKind.busy > 0) {
+      // a string that is nearly drawn he lets go first. Else the arrow goes back into the quiver
+      if (arm.isBow && me.reload > 0.72 && me.stun <= 0) _fire(me);
+      me
+        .._again = 0
+        .._sent = 0;
+      // a loaded gun stays loaded in his other hand
+      if (arm.isBow || strikeKind == Strike.rain) me.reload = 0;
+    }
     final (x, y) = muzzle(aim);
     blow = Blow(strikeKind, aim, x, y);
     events.add(SimEvent(Ev.strike, x: x, y: y, angle: aim, id: strikeKind.name));
@@ -115,8 +127,20 @@ extension Action on Sim {
       events.add(SimEvent(Ev.shieldBreak, x: e.x, y: enemyBase(e) + e.def.h * 0.5, foe: e));
     }
 
+    if (now(switch (b.kind) { Strike.spear => spearAt, Strike.net => seineGo, _ => 99 })) {
+      // he aimed until the very moment it left his hand
+      final (x, y) = muzzle(aim);
+      b
+        ..aim = aim
+        ..x = x
+        ..y = y;
+    }
+    // after a throw his hand is at the quiver already, and he only needs the time to bring it back to the string
+    if (b.kind != Strike.rain && b.kind.busy > 0 && arm.isBow && now(b.kind.busy)) me.reload = math.max(me.reload, math.min(0.2, 1 - 0.2 * fireRate));
     switch (b.kind) {
       case Strike.rain:
+        // his string or his gun has just let go
+        if (now(rainGo)) me.sinceShot = 0;
         for (var i = 0; i < rainWaves; i++) {
           if (!now(rainFirst + rainEvery * i)) continue;
           each(i, (_) => true, (e) {

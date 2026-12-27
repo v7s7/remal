@@ -3,7 +3,7 @@
 // Run: cd tool/art && npm install && npm run build
 const path = require('path'), fs = require('fs'), sharp = require('sharp');
 const { key, take, crop, img, label } = require('./key');
-const { HEROES, WRAP_TIP, cutHero, dress } = require('./heroes');
+const { HEROES, WRAP_TIP, cutHero, cutRig, dress } = require('./heroes');
 const { twoBarrels, thunder } = require('./guns');
 const ROOT = path.join(__dirname, '..', '..'), RAW = path.join(ROOT, 'art', 'raw') + path.sep, OUT = path.join(ROOT, 'assets', 'images') + path.sep;
 fs.mkdirSync(OUT, { recursive: true });
@@ -88,6 +88,31 @@ async function hero(name) {
     const s = Math.min(1, PX * f.unit); for (let o = 0; o < 3; o++) jobs.push(() => img(dress(im, name, o, { size: f.unit, pose: id, skip: { hit: (x, y) => y > 0.86, fall: (x, y) => x > 0.79 || (y < 0.17 && x > 0.36), down: (x) => x > 0.87 }[id] })).resize(Math.round(im.w * s), Math.round(im.h * s), { kernel: 'lanczos3' }).webp({ quality: 90, alphaQuality: 95, effort: 5 }).toFile(OUT + `h_${name}_${o}_${id}.webp`));
   }
   await Promise.all(jobs.map((j) => j()));
+}
+
+// The arm that shoots is a puppet's: heroes/<name>_rig.webp shows him without it, and beside him its sleeve and its forearm.
+// What is measured in them goes to lib/game/arms.g.dart.
+async function rigs(names = HEROES.filter((h) => fs.existsSync(RAW + `heroes/${h}_rig.webp`))) {
+  const n2 = (a) => a.map((v) => v.toFixed(2)).join(', '), lines = {};
+  for (const name of names) {
+    const { f, im, parts, scarf, joints } = await cutRig(RAW, name), u = 1 / f.unit, arm = armMask(im, f), d = Buffer.from(im.data), jobs = [], out = [];
+    for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) {
+      const t = (x - f.cx) / (10.6 * u);
+      // his belt stays with his legs (HeroPainter bends his waist), so nearly all of it belongs to this picture
+      if (y > f.cy + (2.2 + Math.sqrt(Math.max(0, 1 - t * t))) * u && !arm[y * im.w + x]) d.fill(0, (y * im.w + x) * 4, (y * im.w + x) * 4 + 4);
+    }
+    const add = (t, id, x, y, unit, at, hands) => {
+      const w = t.w * unit, h = t.h * unit; out.push(`${id}: (${n2([-x * unit, -y * unit, w, h])})`);
+      for (let o = 0; o < 3; o++) jobs.push(img(dress(t, name, o, { ...at, unit, pose: 'draw4', wrap: WRAP_TIP.draw4, hands })).resize(Math.round(w * PX), Math.round(h * PX), { kernel: 'lanczos3' }).webp({ quality: 91, alphaQuality: 95, effort: 5 }).toFile(OUT + `h_${name}_${o}_${id}.webp`));
+    };
+    let y1 = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 8) y1 = Math.max(y1, (i / 4 / im.w) | 0);
+    const box = f.front.box.map((v, i) => (v - (i % 2 ? f.cy : f.cx)) * f.unit);
+    add(crop({ ...im, data: d }, 0, 0, im.w - 1, y1 + 2), 'aim', f.cx, f.cy, f.unit, { x: f.cx, y: f.cy, scarf }, [box]);
+    for (const p of parts) add(p.im, p.id, p.x, p.y, p.unit, p.at, p.hands);
+    await Promise.all(jobs);
+    lines[name] = `  '${name}': ArmShape(${out.join(', ')}, front: (${n2([(f.front.x - f.cx) * f.unit, (f.front.y - f.cy) * f.unit])}), hand: (${n2(box)}), ${Object.entries(joints).map(([k, v]) => `${k}: ${Array.isArray(v) ? `(${n2(v)})` : v.toFixed(3)}`).join(', ')}),\n`;
+  }
+  fs.writeFileSync(path.join(ROOT, 'lib', 'game', 'arms.g.dart'), "// Made by tool/art/build.js (node build.js rigs). Do not edit by hand.\n// In game units, y down. [aim] is measured from his sash, [sleeve] from his shoulder and [fore] from his elbow.\nimport 'arm_shape.dart';\n\nconst Map<String, ArmShape> armShapes = {\n" + names.map((h) => lines[h]).join('') + '};\n');
 }
 
 // ---------- weapons ----------
@@ -481,15 +506,19 @@ async function action() {
   // small strokes beside a sign belong to it
   const cell = (c) => (low(c) ? 4 + Math.min(2, Math.floor((c.x0 + c.x1) / 2 / s.W * 3)) : Math.min(3, Math.floor((c.x0 + c.x1) / 2 / s.W * 4)));
   for (const [i, name] of names.entries()) await square(take(s, s.comps.filter((c) => c.n > 60 && cell(c) === i).map((c) => c.id), 3), 'strike_' + name);
+  // with a gun the rain is one of balls, on the same lines as the arrows of its sign
+  const ball = await sharp(OUT + 'fx_ball.webp').resize({ width: 168 }).rotate(57, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(), m = await sharp(ball).metadata();
+  const rain = [[88, 78], [190, 66], [78, 196], [182, 190]].map(([x, y]) => ({ input: ball, left: Math.round(x + 8 - m.width / 2), top: Math.round(y + 12 - m.height / 2) }));
+  await sharp({ create: { width: 288, height: 288, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(rain).webp({ quality: 88, alphaQuality: 92, effort: 5 }).toFile(OUT + 'ic_strike_rain_gun.webp');
 }
 
 (async () => {
   const only = process.argv[2]?.split(','); // rebuilds the pictures of some heroes only, or one group such as 'faces'
-  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, profiles, hound, slinger, armour, action }[n]()))); return; }
+  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, profiles, hound, slinger, armour, action, rigs }[n]()))); return; }
   // old pictures that nothing makes any more must not stay in the app
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.webp') && f !== 'logo.webp') fs.unlinkSync(OUT + f);
   await Promise.all([...HEROES.map(hero), weapons(), enemies(), pieces(), backgrounds(), faces()]);
-  await profiles(); await slinger(); await armour(); await action();
+  await profiles(); await slinger(); await armour(); await action(); await rigs();
   const f = (v) => v.map((x) => x.toFixed(2)).join(', ');
   let s = '// Made by tool/art/build.js. Do not edit by hand.\n// Sizes are in game units (the stage is 440 units high).\n\n/// Width and height of each sprite.\nconst Map<String, (double, double)> spriteSize = {\n';
   for (const [k, v] of Object.entries(data.sprites).sort()) s += `  '${k}': (${f(v)}),\n`;

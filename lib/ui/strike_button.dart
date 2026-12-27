@@ -8,7 +8,8 @@ import '../core/sim.dart';
 import '../game/run_game.dart';
 import 'kit.dart';
 
-String strikePic(Strike k) => 'ic_strike_${k.name}';
+/// The sign of a big strike. With a [gun] the rain is one of balls.
+String strikePic(Strike k, {bool gun = false}) => 'ic_strike_${k.name}${gun && k == Strike.rain ? '_gun' : ''}';
 
 /// The one button of a run: his big strike. A ring fills around its picture, and it shines when the strike is ready.
 ///
@@ -45,7 +46,7 @@ class _StrikeButtonState extends State<StrikeButton> with SingleTickerProviderSt
     return Semantics(
       button: true,
       enabled: full,
-      label: '${s.bigStrike}: ${s.strikeName(sim.strikeKind)}',
+      label: '${s.bigStrike}: ${s.strikeName(sim.strikeKind, gun: !sim.arm.isBow)}',
       onTap: game.strike,
       child: Listener(
         behavior: HitTestBehavior.translucent,
@@ -63,14 +64,14 @@ class _StrikeButtonState extends State<StrikeButton> with SingleTickerProviderSt
                   child: child,
                 ),
               ),
-              child: SizedBox.square(dimension: StrikeButton.size, child: Center(child: Pic(strikePic(sim.strikeKind), width: 52, height: 52))),
+              child: SizedBox.square(dimension: StrikeButton.size, child: Center(child: Pic(strikePic(sim.strikeKind, gun: !sim.arm.isBow), width: 52, height: 52))),
             ),
             if (hint) ...[
               Positioned(
                 left: left ? null : 4,
                 right: left ? 4 : null,
                 bottom: StrikeButton.size + 12,
-                child: PopIn(child: Column(crossAxisAlignment: left ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [InkWords(s.strikeName(sim.strikeKind), size: 30, color: Look.gold), InkWords(s.strikeNow, size: 24)])),
+                child: PopIn(child: Column(crossAxisAlignment: left ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [InkWords(s.strikeName(sim.strikeKind, gun: !sim.arm.isBow), size: 30, color: Look.gold), InkWords(s.strikeNow, size: 24)])),
               ),
               Positioned(
                 left: left ? null : 52,
@@ -157,11 +158,11 @@ class StrikeLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context).s, k = Strike.values[hero];
+    final app = AppScope.of(context), s = app.s, k = Strike.values[hero], gun = !weapons[app.profile.arm].isBow;
     return Row(children: [
-      Pic(strikePic(k), width: icon ?? size * 2, height: icon ?? size * 2),
+      Pic(strikePic(k, gun: gun), width: icon ?? size * 2, height: icon ?? size * 2),
       const SizedBox(width: 6),
-      Expanded(child: Words('${s.strikeName(k)}: ${s.strikeText(k)}', size: size, weight: 700, lines: lines, color: Look.ink)),
+      Expanded(child: Words('${s.strikeName(k, gun: gun)}: ${s.strikeText(k, gun: gun)}', size: size, weight: 700, lines: lines, color: Look.ink)),
     ]);
   }
 }

@@ -83,7 +83,7 @@ class Fall {
 
   /// Draws him around the point (0, 0) of the ground, [t] seconds after the last
   /// hit. [up] is how high he still is, [slope] how steep the ground rises.
-  void paint(Canvas c, Creature body, double t, {double up = 0, double slope = 0, double flash = 0, ColorFilter? tint, void Function()? after}) {
+  void paint(Canvas c, Creature body, double t, {double up = 0, double slope = 0, double flash = 0, ColorFilter? tint, void Function((double, double) Function(double x, double y) at)? after}) {
     final k = (t / time).clamp(0.0, 1.0), rig = body.rig, w = def.w, h = def.h, rest = smooth((k - 0.5) / 0.5);
     if (body is Golem) {
       body.fallen = t;
@@ -193,8 +193,12 @@ class Fall {
         rig.pose(feet, under: -y, rise: (x) => slope * x, turn: turn, wide: wide, tall: tall);
       }
     }
-    body.draw(c, step, seed, flash: flash, bend: 1 - smooth(t / 0.3), tint: tint, posed: feet != null, more: droop == 0 && tail == 0 && wings == 0 ? null : _limp(body, droop, tail, wings));
-    after?.call();
+    final bend = 1 - smooth(t / 0.3), limp = droop == 0 && tail == 0 && wings == 0 ? null : _limp(body, droop, tail, wings);
+    body.draw(c, step, seed, flash: flash, bend: bend, tint: tint, posed: feet != null, more: limp);
+    after?.call((x, y) {
+      final p = body.sway(step, seed, x, y, bend);
+      return limp == null ? p : limp(p.$1, p.$2);
+    });
     c.restore();
   }
 

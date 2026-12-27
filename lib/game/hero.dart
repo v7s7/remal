@@ -4,58 +4,132 @@ import 'dart:ui';
 
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
+import '../core/sim.dart';
+import 'arm_shape.dart';
+import 'arms.g.dart';
 import 'art.dart';
 import 'flex.dart';
 import 'shapes.dart';
 
-/// What his arms do at one moment: on the way from one key picture to the next.
+part 'throw.dart';
+
+/// What his arms do at one moment. With a bow [at] is the share of the time between two shots: 0 right after a shot, 1 at the next.
 class Arms {
-  const Arms(this.from, this.to, this.k, {this.string = 0, this.loaded = true});
+  const Arms._(this.at, {this.isBow = true, this.quick = false, this.fan = const [0], this.stack = 1, this.slide = 1, this.kick = 0, this.far = 1, bool? spares}) : spares = spares ?? quick;
 
-  final String from, to;
-  final double k;
-
-  /// How far the string is drawn, 0-1, and whether he holds an arrow.
-  final double string;
-  final bool loaded;
-
-  // the weapon stays on the way of the shot all the time: only his free hand moves
-  static const _bow = [(0.0, 'draw4'), (0.20, 'draw1'), (0.58, 'draw3'), (0.82, 'draw4')];
-
-  /// With a quick bow there is no time for the quiver: he keeps the next arrows
-  /// in his hand.
-  static const _quickBow = [(0.0, 'draw4'), (0.30, 'draw3'), (0.82, 'draw4')];
-  static const quickRate = 3.3;
-  static const _gun = [(0.0, 'musket1'), (0.035, 'musket2'), (0.11, 'musket2'), (0.32, 'musket1')];
-
-  static Arms _at(List<(double, String)> keys, double t, {double string = 0, bool loaded = true}) {
-    for (var i = 1; i < keys.length; i++) {
-      final (t1, b) = keys[i];
-      if (t >= t1) continue;
-      final (t0, a) = keys[i - 1];
-      return Arms(a, b, a == b ? 0 : smooth((t - t0) / (t1 - t0)), string: string, loaded: loaded);
+  /// [fresh]: at the very beginning his hand is at the quiver already. [fan]: how every arrow on the string is turned.
+  ///
+  /// With a very high fire rate more arrows go right behind the first one. All of them lie on the string: [follow] of them go after
+  /// it, [waiting] still do, [gap] is the share of the time between two pulls from one to the next, and [pace] is how
+  /// fast his hand must be when most of them follow.
+  factory Arms.bow(double reload, {bool fresh = false, double rate = 1, List<double> fan = const [0], int follow = 0, int waiting = 0, int next = 0, double gap = 0, double? pace}) {
+    final quick = (pace ?? rate) > quickRate, busy = follow * gap, far = math.min(1.0, 3.7 / (pace ?? rate));
+    if (waiting > 0) {
+      // the string springs back a part of the way, and he draws it once more for the next one
+      final k = ((reload - (follow - waiting) * gap) / gap).clamp(0.0, 1.0);
+      return Arms._(drawn - (drawn - (quick ? 0.45 : draws)) * 0.45 * math.min(1, gap / rate / 0.13) * math.sin(math.pi * math.pow(k, 0.7)), quick: quick, fan: fan, stack: waiting, slide: smooth(k), far: far);
     }
-    return Arms(keys.last.$2, keys.last.$2, 0, string: string, loaded: loaded);
-  }
-
-  /// [reload] is 0 right after a shot and 1 at the next. At the very beginning
-  /// he already has his hand on the quiver.
-  static Arms bow(double reload, {bool fresh = false, double rate = 1}) {
-    if (rate > quickRate) return _at(_quickBow, fresh ? math.max(0.3, reload) : reload, string: smooth((reload - 0.36) / 0.46), loaded: reload > 0.3);
-    return _at(_bow, fresh ? math.max(0.20, reload) : reload, string: smooth((reload - 0.5) / 0.32), loaded: reload > 0.2);
+    final at = busy > 0 ? ((reload - busy) / (1 - busy)).clamp(0.0, 1.0) : reload;
+    return Arms._(fresh ? math.max(quick ? 0.1 : toQuiver, at) : at, quick: quick, fan: fan, stack: 1 + next, far: far);
   }
 
   /// [since] is the time after the last shot and [every] the time between two.
-  static Arms gun(double since, double every) => _at(_gun, since / math.min(1, every / 0.62));
+  factory Arms.gun(double since, double every) {
+    final t = since / math.min(1, every / 0.62);
+    return Arms._(1, isBow: false, kick: t < 0.11 ? smooth(t / 0.035) : 1 - smooth((t - 0.11) / 0.21));
+  }
+
+  /// What the arms of [f] do at this moment of the run [sim].
+  /// [fresh]: his hand comes from his back.
+  factory Arms.of(Sim sim, Fighter f, {bool fresh = false}) {
+    final rate = f.fireRate, sent = f.loadout.sent;
+    if (!sim.arm.isBow) return Arms.gun(f.away ? 9 : f.sinceOut(sim.arm.burst), 1 / rate);
+    final most = (sent - 1 - 1e-9).ceil(), busy = most * math.min(burstGap * rate, 0.8 / (most + 1));
+    return Arms.bow(f.away ? 0 : f.reload,
+        fresh: fresh || f.fired == 0, rate: rate, fan: sim.fanOf(f), follow: f.followers, waiting: f.away ? 0 : f.waiting, next: f.nextFollowers, gap: f.gap * rate, pace: rate / (1 - busy));
+  }
+
+  /// The same with his hand somewhere else on its way.
+  Arms to(double at) => Arms._(at, isBow: isBow, quick: quick, fan: fan, stack: stack, slide: slide, kick: kick, far: far, spares: spares);
+
+  final double at, kick;
+  final bool isBow, quick;
+  final List<double> fan;
+
+  /// He keeps arrows for the next shots in his hand.
+  final bool spares;
+
+  /// How many shots lie on the string, and how far those behind have moved up since the last one went.
+  final int stack;
+  final double slide;
+
+  /// How far his hand goes back to the bow for the next arrow, 0-1: with the very fastest ones he only takes hold of the string again.
+  final double far;
+
+  /// With a quick bow there is no time for the quiver: he keeps the next arrows in his hand.
+  static const quickRate = 2.35;
+
+  /// When his hand is at the quiver, when the arrow is out of it, when it is on the string, when he begins to draw, and when he has drawn.
+  static const toQuiver = 0.165, isOut = 0.265, onString = 0.52, draws = 0.56, drawn = 0.87;
+
+  double get nocked => quick ? 0.40 : onString;
+  double get pulls => quick ? 0.45 : draws;
+
+  /// How far the string is drawn, 0-1.
+  double get string => !isBow || at < nocked ? 0 : 1 - far * (1 - smooth((at - pulls) / (drawn - pulls)));
 }
 
-/// One key picture: where the hands are painted, where they go so that the weapon
-/// stays on the way of the shot, and how it lies in them.
-class _Key {
-  const _Key(this.front, this.back, this.toFront, this.toBack, this.grip, this.angle);
+/// Where everything is at one moment, measured from his sash, y down.
+class ArmPose {
+  const ArmPose({required this.front, required this.back, required this.shoulder, required this.elbow, required this.grip, required this.angle, this.arrow = 0, this.long = 1, this.behind = false, this.fanned = 0, this.slid = 0});
 
-  final (double, double) front, back, toFront, toBack, grip;
+  /// The fist around the bow or under the barrel, and the fingers on the string or the trigger.
+  final (double, double) front, back, shoulder, elbow, grip;
+
+  /// How bow or gun is turned.
   final double angle;
+
+  /// How the arrow in his hand is turned, how long it looks (it points at us when it comes out of the quiver), whether it is still
+  /// behind his back, and how far the arrows of one shot are spread.
+  final double arrow, long, fanned;
+
+  /// He takes it out of the quiver below its feathers, and by the time it is on the string his fingers are at its end.
+  final double slid;
+  final bool behind;
+}
+
+/// An arrow in his hand: how it is turned, how long it looks, how far his fingers are from its end, and how far it lies below them.
+class HeldArrow {
+  const HeldArrow(this.angle, this.long, this.slid, this.below);
+  final double angle, long, slid, below;
+}
+
+/// A way through places at fixed times, without a corner: (time, x, y). Where [stop] is true he stands still for a moment.
+class _Way {
+  _Way(this.keys);
+  final List<(double t, double x, double y, bool stop)> keys;
+
+  (double, double) at(double t) {
+    if (t <= keys.first.$1) return (keys.first.$2, keys.first.$3);
+    for (var i = 1; i < keys.length; i++) {
+      final (t1, x1, y1, _) = keys[i];
+      if (t >= t1) continue;
+      final (t0, x0, y0, _) = keys[i - 1];
+      final d = t1 - t0, k = (t - t0) / d;
+      final (ax, ay) = _speed(i - 1);
+      final (bx, by) = _speed(i);
+      final k2 = k * k, k3 = k2 * k, h0 = 2 * k3 - 3 * k2 + 1, h1 = (k3 - 2 * k2 + k) * d, h2 = 3 * k2 - 2 * k3, h3 = (k3 - k2) * d;
+      return (h0 * x0 + h1 * ax + h2 * x1 + h3 * bx, h0 * y0 + h1 * ay + h2 * y1 + h3 * by);
+    }
+    return (keys.last.$2, keys.last.$3);
+  }
+
+  (double, double) _speed(int i) {
+    if (i == 0 || i == keys.length - 1 || keys[i].$4) return (0, 0);
+    final (t0, x0, y0, _) = keys[i - 1];
+    final (t1, x1, y1, _) = keys[i + 1];
+    return ((x1 - x0) / (t1 - t0), (y1 - y0) / (t1 - t0));
+  }
 }
 
 double _mix(double a, double b, double k) => a + (b - a) * k;
@@ -144,8 +218,8 @@ class HeroPainter {
   // ---- in a run, with his sash at (0, 0) ----
 
   final Map<String, Flex> _flexes = {};
-  Flex _flex(String pose, {int cols = 11, int rows = 14}) => _flexes.putIfAbsent(pose, () {
-        final (l, t, w, h) = heroPart['${_id}_$pose']!;
+  Flex _flex(String pose, {int cols = 11, int rows = 14, (double, double, double, double)? box}) => _flexes.putIfAbsent(pose, () {
+        final (l, t, w, h) = box ?? heroPart['${_id}_$pose']!;
         return Flex(art[pic(pose)], Rect.fromLTWH(l, t, w, h), cols: cols, rows: rows);
       });
 
@@ -171,9 +245,6 @@ class HeroPainter {
     final s = 2 * p - 1;
     return (stride * (0.5 - smooth(s)), math.sin(math.pi * s));
   }
-
-  /// Where his front hand and the hand on the string or trigger are.
-  ((double, double), (double, double)) handsAt(Arms p) => (_mix2(_key(p.from).toFront, _key(p.to).toFront, p.k), _mix2(_key(p.from).toBack, _key(p.to).toBack, p.k));
 
   /// His legs. [phase] counts double steps, [amount] is 0 when he stands still,
   /// and [rise] tells how much higher the ground is beside him. [step] is the length of a step and
@@ -213,35 +284,119 @@ class HeroPainter {
   /// [aim] (radians, up is positive).
   double turn(double aim) => -aim - axisOf(hero, _shoots);
 
-  /// The hand at the quiver in the picture `draw1` of every hero.
-  static const _quiver = [(-19.0, -33.0), (-19.0, -33.0), (-19.0, -33.0), (-19.0, -33.0), (-19.0, -33.0), (-16.0, -31.0), (-16.4, -32.8)];
+  ArmShape get _shape => armShapes[_id]!;
 
-  final Map<String, _Key> _keys = {};
-  _Key _key(String pose) => _keys.putIfAbsent(pose, () {
-        final h = heroHands['${_id}_$pose']!, front = (h[0], h[1]), a = axisOf(hero, _shoots), from = handsOf(hero, _shoots).$1;
-        // the closest place on the line on which the shot leaves; the kick of a gun
-        // may throw it half off
-        final near = pose == 'musket2' ? 0.5 : 1.0;
-        (double, double) on((double, double) p) {
-          final d = (p.$1 - from.$1) * math.cos(a) + (p.$2 - from.$2) * math.sin(a);
-          return _mix2(p, (from.$1 + d * math.cos(a), from.$2 + d * math.sin(a)), near);
-        }
+  /// The line on which the shot leaves: a place on it, and its direction.
+  late final (double, double) _from = handsOf(hero, _shoots).$1, _grip = handsOf(hero, _shoots).$2;
+  late final double _axis = axisOf(hero, _shoots), _ca = math.cos(_axis), _sa = math.sin(_axis);
+  (double, double) _along((double, double) p, double by, [double beside = 0]) => (p.$1 + by * _ca - beside * _sa, p.$2 + by * _sa + beside * _ca);
 
-        // reaching into the quiver he holds only the bow
-        if (h.length < 8) {
-          final grip = on((h[0] + 3, h[1] - 2.6));
-          return _Key(front, _quiver[hero], (grip.$1, grip.$2 + 2.6), _quiver[hero], grip, a);
-        }
-        final held = handsOf(hero, pose).$2, grip = on(held);
-        return _Key(front, (h[6], h[7]), (grip.$1 + front.$1 - held.$1, grip.$2 + front.$2 - held.$2), on((h[6], h[7])), grip, _mix(axisOf(hero, pose), a, near));
-      });
+  /// While he lays the arrow on the string he holds the bow a little closer, and pushes it out as he draws.
+  static const _closer = 5.0;
+
+  /// Where the string is when nobody pulls it, and how far away from there it is when he has drawn.
+  late final (double, double) _rest = _along(_grip, _restX - _closer);
+
+  /// The way of his hand from one shot to the next, and that of his elbow.
+  final Map<double, (_Way, _Way)> _allWays = {};
+
+  (_Way, _Way) _ways(bool quick, double far) {
+    final a = _shape;
+    final (sx, sy) = a.shoulder;
+    final (dx, dy) = _from;
+    final (nx, ny) = _mix2(_from, _rest, far);
+    final (bx, by) = _along(_from, -3, -0.6);
+    // he takes the arrow just below its feathers
+    final qx = _mix(a.quiver.$1, a.mouth.$1, 0.4), qy = _mix(a.quiver.$2, a.mouth.$2, 0.4);
+    final on = quick ? 0.40 : Arms.onString, go = quick ? 0.45 : Arms.draws, len = Arms.drawn - go;
+    // drawing, the hand stays on the line of the shot; the times are those of [Arms.string]
+    final hand = _Way([
+      (0, dx, dy, false),
+      (0.045, bx, by, true),
+      if (!quick) ...[
+        (Arms.toQuiver, qx, qy, true),
+        (Arms.isOut, qx + 1.6, qy - 9.5, false),
+        (0.38, dx - 0.5, dy - 1.5, false),
+      ],
+      (on, nx, ny, true),
+    ]);
+    final elbow = _Way([
+      (0, dx - 15.5, dy + 6.5, false),
+      (0.045, dx - 18, dy + 5.6, true),
+      if (!quick) ...[
+        (Arms.toQuiver, qx - 9, qy + 13, true),
+        (Arms.isOut, sx - 11.5, sy - 7, false),
+        (0.38, sx - 2.5, sy + 9, false),
+      ] else if (far == 1)
+        (0.21, sx + 1.5, sy + 9.5, false),
+      (on, _mix(dx - 15.5, nx - 14, far), ny + 7.5, true),
+      (go, _mix(dx - 15.5, nx - 14, far), ny + 7.5, true),
+      if (far == 1) ...[
+        (go + len * 0.36, sx + 7.5, sy + 8, false),
+        (go + len * 0.62, sx - 1, sy + 8.5, false),
+      ],
+      (Arms.drawn, dx - 15.5, dy + 6.5, true),
+      (1, dx - 15.8, dy + 6.3, true),
+    ]);
+    return (hand, elbow);
+  }
+
+  /// Where his arms, the weapon and the arrow are.
+  ArmPose poseOf(Arms p) {
+    if (!p.isBow) return _gunPose(p.kick);
+    final t = p.at, pull = p.string;
+    final (hand, elbow) = _allWays.putIfAbsent(p.quick ? p.far : 0, () => _ways(p.quick, p.quick ? p.far : 1));
+    // the bow comes closer as his hand comes with the arrow, and jumps forward a little when the string is let go
+    final near = t < p.pulls ? p.far * smooth((t - p.nocked + 0.2) / 0.2) : 1 - pull, jump = 1.6 * math.sin(math.pi * math.min(1, t / 0.12));
+    final grip = _along(_grip, jump - _closer * near);
+    final back = t < p.pulls ? hand.at(t) : _mix2(_rest, _along(_from, -0.7 * smooth((t - Arms.drawn) / (1 - Arms.drawn))), pull);
+    var (ex, ey) = elbow.at(t);
+    // his forearm is always about as long as it is
+    final a = _shape, long = _far(a.fist, (0, 0)), dx = ex - back.$1, dy = ey - back.$2, d = math.sqrt(dx * dx + dy * dy), l = d.clamp(long * 0.86, long * 1.08);
+    ex = back.$1 + dx / d * l;
+    ey = back.$2 + dy / d * l;
+    // reaching forward, his shoulder comes along
+    final reach = smooth((ex - a.shoulder.$1 - 4) / 12), shoulder = (a.shoulder.$1 + 2.4 * reach, a.shoulder.$2 - 0.6 * reach);
+    final front = (grip.$1, grip.$2 + 2.6);
+    ArmPose pose(double arrow, {double long = 1, bool behind = false, double fanned = 0, double slid = 0}) => ArmPose(front: front, back: back, shoulder: shoulder, elbow: (ex, ey), grip: grip, angle: _axis, arrow: arrow, long: long, behind: behind, fanned: fanned, slid: slid);
+    if (t >= p.nocked) return pose(_axis, fanned: smooth((t - p.nocked) / 0.12));
+    // the next arrow is one of those in his hand: it turns onto the string
+    if (p.quick) return pose(_mix(_axis + spare, _axis, smooth((t - 0.12) / (p.nocked - 0.12))));
+    // it comes out from behind his shoulder: first it points into the quiver, then at us, then forward onto the string
+    final into = math.atan2(a.mouth.$2 - a.quiver.$2, a.mouth.$1 - a.quiver.$1);
+    if (t < _turns) {
+      final k = smooth((t - Arms.toQuiver) / (_turns - Arms.toQuiver));
+      return pose(into + 0.12 * k, long: _mix(0.8, _end, k), behind: true, slid: 9);
+    }
+    final k = smooth((t - _turns) / (p.nocked - _turns));
+    return pose(_mix(into + 0.12, _axis, k), long: _mix(_end, 1, math.sin(math.pi / 2 * math.min(1, (t - _turns) / 0.13))), slid: 9 * (1 - k));
+  }
+
+  /// When the arrow turns from behind his shoulder to the front, and how long it looks then.
+  static const _turns = 0.275, _end = 0.36;
+
+  /// How the arrows hang that a quick archer keeps in his hand.
+  static const spare = 0.42;
+
+  ArmPose _gunPose(double kick) {
+    // the kick throws the gun half off the line
+    final h = heroHands['${_id}_musket1']!, g = heroHands['${_id}_musket2']!;
+    (double, double) thrown(int at) {
+      final d = (g[at] - _from.$1) * _ca + (g[at + 1] - _from.$2) * _sa;
+      return _mix2((g[at], g[at + 1]), _along(_from, d), 0.5);
+    }
+
+    final front = _mix2((h[0], h[1]), thrown(0), kick), back = _mix2((h[6], h[7]), thrown(6), kick);
+    return ArmPose(front: front, back: back, shoulder: (0, 0), elbow: (0, 0), grip: front, angle: _mix(_axis, _mix(axisOf(hero, 'musket2'), _axis, 0.5), kick));
+  }
+
+  static double _far((double, double) a, (double, double) b) => math.sqrt((a.$1 - b.$1) * (a.$1 - b.$1) + (a.$2 - b.$2) * (a.$2 - b.$2));
 
   /// How far the hand that holds the weapon is beside the line on which the shot leaves, and how far the weapon is
   /// turned away from it. The white dots lie on that line.
   (double, double) aside(Arms p) {
-    final a = axisOf(hero, _shoots), from = handsOf(hero, _shoots).$1, k = _key(p.from), l = _key(p.to);
-    double far(_Key k) => (k.grip.$2 - from.$2) * math.cos(a) - (k.grip.$1 - from.$1) * math.sin(a);
-    return (_mix(far(k), far(l), p.k), _mix(k.angle, l.angle, p.k) - a);
+    final k = poseOf(p);
+    return ((k.grip.$2 - _from.$2) * _ca - (k.grip.$1 - _from.$1) * _sa, k.angle - _axis);
   }
 
   /// How far his breath lifts a place: chest, arms and head, never his legs.
@@ -257,67 +412,137 @@ class HeroPainter {
       hero != falconer || x > -8 || y < -20 || y > 8 ? 0 : 1.5 * smooth((-8 - x) / 6) * smooth((y + 20) / 12) * (1 - smooth((y - 3) / 5)) * math.sin(t * 5 + y * 0.16);
 
   /// The upper body with the weapon. [twang] shakes the string after a shot and
-  /// [t] is the time, for the wind.
-  void body(Canvas c, Arms p, {double twang = 0, double t = 0}) {
-    final a = _key(p.from), b = _key(p.to), k = p.k;
-    final (front, back) = handsAt(p);
-    final grip = _mix2(a.grip, b.grip, k), angle = _mix(a.angle, b.angle, k);
-
-    // both pictures bend until their hands are in the same place, while one
-    // dissolves into the other
-    (double, double) Function(double, double) toward(_Key key) {
-      final fx = front.$1 - key.front.$1, fy = front.$2 - key.front.$2, bx = back.$1 - key.back.$1, by = back.$2 - key.back.$2;
-      final still = fx.abs() + fy.abs() + bx.abs() + by.abs() < 0.01;
-      return (x, y) {
-        final air = _wind(x, y, t);
-        if (still) return (air, 0);
-        final f = Flex.arm(x, y, 9, -26, key.front.$1, key.front.$2), g = Flex.arm(x, y, -9, -26, key.back.$1, key.back.$2);
-        return (fx * f + bx * g + air, fy * f + by * g);
-      };
+  /// [t] is the time, for the wind. [lean] is how far the canvas is turned for it, and [up] how far it was moved before that:
+  /// his waist bends, so that his belt stays on his legs.
+  /// While he throws ([act]) it is [s] seconds since he began.
+  void body(Canvas c, Arms p, {double twang = 0, double t = 0, double lean = 0, Offset up = Offset.zero, Throw? act, double s = 0}) {
+    final m = act?.pose(s, p) ?? poseOf(p), cl = math.cos(lean), sl = math.sin(lean);
+    final busy = act != null && s < act.kind.busy, arms = busy ? act.arms(s) : p, full = act?.arrows(s) ?? true, thing = act != null && act.holds(s);
+    (double, double) waist(double x, double y) {
+      final k = smooth((y + 12) / 11);
+      if (k == 0) return (0, 0);
+      final dx = x - up.dx, dy = y - up.dy;
+      return (k * (dx * cl + dy * sl - x), k * (dy * cl - dx * sl - y));
     }
 
-    final mix = smooth((k - 0.22) / 0.56);
-    if (mix <= 0) {
-      _flex(p.from).draw(c, toward(a));
-    } else if (mix >= 1) {
-      _flex(p.to).draw(c, toward(b));
-    } else {
-      c.saveLayer(const Rect.fromLTRB(-50, -64, 62, 16), Paint());
-      _flex(p.from).draw(c, toward(a), alpha: 1 - mix);
-      _flex(p.to).draw(c, toward(b), alpha: mix, blend: BlendMode.plus);
-      c.restore();
+    if (!p.isBow && act == null) return _gunner(c, m, t, waist);
+    final a = _shape;
+    final (gx, gy) = m.grip;
+    final (bx, by) = m.back;
+    if (m.behind && full) _arrows(c, m, arms);
+    if (thing && act.hidden(s)) act._thing(c, m, s);
+    // his stretched arm bends a little, so that the bow stays on the line of the shot
+    final fx = m.front.$1 - a.front.$1, fy = m.front.$2 - a.front.$2, tall = act?.tall(s) ?? 1.0;
+    if (!p.isBow) {
+      // with a gun he wears no quiver
+      final (qx, qy) = a.quiver;
+      final (ox, oy) = a.mouth;
+      final dx = qx - ox, dy = qy - oy, d = math.sqrt(dx * dx + dy * dy), ux = dx / d, uy = dy / d;
+      Offset at(double along, double beside) => Offset(ox + ux * along - uy * beside, oy + uy * along + ux * beside);
+      c.save();
+      c.clipPath(Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(const Rect.fromLTRB(-90, -120, 90, 90))
+        ..addPolygon([at(-8, -14), at(-8, 1), at(-1, 6), at(24, 8), at(24, -15)], true));
     }
-
-    if (arm.isBow) {
-      c.save();
-      c.translate(grip.$1, grip.$2);
-      c.rotate(angle);
-      Offset? hand;
-      if (p.string > 0) {
-        final x = back.$1 - grip.$1, y = back.$2 - grip.$2, ca = math.cos(angle), sa = math.sin(angle);
-        hand = Offset.lerp(Offset(_restX, 0), Offset(x * ca + y * sa, y * ca - x * sa), math.min(1, p.string * 3));
-      }
-      _bow(c, p.string, twang, hand: hand);
-      c.restore();
-      if (p.loaded) {
-        c.save();
-        c.translate(back.$1, back.$2);
-        // out of the quiver the arrow swings forward onto the string
-        c.rotate(p.from == 'draw1' ? _mix(1.0, _key('draw3').angle, k) : math.atan2(grip.$2 - back.$2, grip.$1 - back.$1));
-        _arrow(c);
-        c.restore();
-      }
+    _flex('aim', box: a.aim).draw(c, (x, y) {
+      final f = Flex.arm(x, y, 9, -20, a.front.$1, a.front.$2);
+      final (wx, wy) = waist(x, y);
+      return (fx * f + wx + _wind(x, y, t), fy * f + (tall - 1) * math.min(0, y + 10) * (1 - f) + wy);
+    });
+    if (!p.isBow) c.restore();
+    c.save();
+    if (p.isBow) {
+      c.translate(gx, gy);
+      c.rotate(m.angle);
+      final held = arms.at >= arms.nocked, x = bx - gx, y = by - gy;
+      _bow(c, arms.string, twang, hand: held ? Offset(x * _ca + y * _sa, y * _ca - x * _sa) : null);
     } else {
-      c.save();
-      c.translate(back.$1, back.$2);
-      c.rotate(angle);
+      // it stays where it was: only his hand has left the trigger
+      final (hx, hy) = _gunPose(0).back;
+      c.translate(hx, hy);
+      c.rotate(m.angle);
       _gun(c, grip: 0.185);
+    }
+    c.restore();
+    if (!m.behind && full) _arrows(c, m, arms);
+    final ahead = thing && !act.hidden(s);
+    if (ahead && act.kind != Strike.push) act._thing(c, m, s);
+    _sleeve(c, m);
+    // his other hand once more, on top of the bow
+    final (hl, ht, hr, hb) = a.hand;
+    final (l, top, w, h) = a.aim;
+    final img = art[pic('aim')], k = img.width / w, n = img.height / h;
+    c.drawImageRect(img, Rect.fromLTRB((hl - l) * k, (ht - top) * n, (hr - l) * k, (hb - top) * n), Rect.fromLTRB(hl, ht, hr, hb).shift(Offset(fx, fy)), _p);
+    // his fist is behind the shield
+    if (ahead && act.kind == Strike.push) act._thing(c, m, s);
+  }
+
+  /// The arrows in his hand, the last one on top.
+  List<HeldArrow> arrowsOf(ArmPose m, Arms p) => [
+        // those he keeps for the next shots hang below the string
+        if (p.quick)
+          for (final (i, more) in (p.fan.length > 1 ? const [0.0] : const [0.17, 0.0]).indexed) HeldArrow(_axis + spare + more, m.long, m.slid - 0.6 * i, 0)
+        else if (p.spares)
+          HeldArrow(_mix(m.arrow, _axis + spare, m.fanned), m.long, m.slid, 0),
+        if (p.at >= (p.quick ? 0.12 : Arms.toQuiver - 0.03))
+          for (var i = p.stack - 1; i >= 0; i--)
+            // those that go later lie below the first one, and move up when it is gone
+            for (final by in p.fan.reversed) HeldArrow(m.arrow - by * (p.fan == Throw.bundle ? math.max(0.35, m.fanned) : m.fanned), m.long, m.slid * math.max(m.long, 0.7), 2.7 * (i + 1 - p.slide) * m.fanned),
+      ];
+
+  /// How far the head of an arrow is from its end.
+  static final double arrowLong = spriteSize['fx_arrow']!.$1 * 0.8 - 2;
+
+  void _arrows(Canvas c, ArmPose m, Arms p) {
+    c.save();
+    c.translate(m.back.$1, m.back.$2);
+    for (final a in arrowsOf(m, p)) {
+      c.save();
+      c.rotate(a.angle);
+      // his fist is always at the same place of the shaft, however the arrow is turned towards us
+      c.translate(-a.slid, a.below);
+      c.scale(a.long, 1);
+      _arrow(c);
       c.restore();
     }
-    // his hands once more, on top of the weapon
-    final (pose, key) = mix < 0.5 ? (p.from, a) : (p.to, b);
-    _hand(c, pose, pose, front: true, by: Offset(front.$1 - key.front.$1, front.$2 - key.front.$2));
-    _hand(c, pose, pose, front: false, by: Offset(back.$1 - key.back.$1, back.$2 - key.back.$2));
+    c.restore();
+  }
+
+  /// The arm that shoots: its sleeve hangs on the shoulder, and the forearm with the fist on the elbow.
+  void _sleeve(Canvas c, ArmPose m) {
+    final a = _shape;
+    void part(String id, (double, double, double, double) box, (double, double) at, (double, double) end, (double, double) painted) {
+      final (l, t, w, h) = box;
+      final img = art[pic(id)], dx = end.$1 - at.$1, dy = end.$2 - at.$2;
+      c.save();
+      c.translate(at.$1, at.$2);
+      c.rotate(math.atan2(dy, dx));
+      c.scale(math.sqrt(dx * dx + dy * dy) / _far(painted, (0, 0)), 1);
+      c.rotate(-math.atan2(painted.$2, painted.$1));
+      c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(l, t, w, h), _p);
+      c.restore();
+    }
+
+    part('sleeve', a.sleeve, m.shoulder, m.elbow, a.elbow);
+    part('fore', a.fore, m.elbow, m.back, a.fist);
+  }
+
+  /// With a gun in both hands. The kick moves his arms, never the picture.
+  void _gunner(Canvas c, ArmPose m, double t, (double, double) Function(double x, double y) waist) {
+    final h = heroHands['${_id}_musket1']!, fx = m.front.$1 - h[0], fy = m.front.$2 - h[1], bx = m.back.$1 - h[6], by = m.back.$2 - h[7];
+    _flex('musket1').draw(c, (x, y) {
+      final f = Flex.arm(x, y, 9, -26, h[0], h[1]), g = Flex.arm(x, y, -9, -26, h[6], h[7]);
+      final (wx, wy) = waist(x, y);
+      return (fx * f + bx * g + wx + _wind(x, y, t), fy * f + by * g + wy);
+    });
+    c.save();
+    c.translate(m.back.$1, m.back.$2);
+    c.rotate(m.angle);
+    _gun(c, grip: 0.185);
+    c.restore();
+    _hand(c, 'musket1', 'musket1', front: true, by: Offset(fx, fy));
+    _hand(c, 'musket1', 'musket1', front: false, by: Offset(bx, by));
   }
 
   void _hold(Canvas c, String part, String pose) {

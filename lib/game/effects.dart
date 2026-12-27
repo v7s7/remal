@@ -177,14 +177,16 @@ class Effects {
     }
   }
 
-  /// The air parts in front of the bow as the arrow leaves it.
+  /// The air parts in front of the bow as the arrow leaves it: a thin line on each side of it, and nothing over the arrow itself.
   void release(double x, double y, double a) {
-    ring(x, y, 3, 90, 0.16, const Color(0xCCFFF4DC));
-    for (var i = 0; i < (light ? 1 : 3); i++) {
-      final off = (i - 1) * 7.0, v = _v(260, 420);
-      add(Bit(x - math.sin(a) * off, y + math.cos(a) * off, math.cos(a) * v, math.sin(a) * v, _v(0.1, 0.17), 1.2, look: BitLook.spark, color: const Color(0xB3FFF4DC), grounded: false));
+    for (final side in light ? const [1.0] : const [-1.0, 1.0]) {
+      final off = side * _v(5.5, 8), v = _v(260, 420);
+      add(Bit(x - math.sin(a) * off, y + math.cos(a) * off, math.cos(a) * v, math.sin(a) * v, _v(0.09, 0.15), 1.1, look: BitLook.spark, color: const Color(0x99FFF4DC), grounded: false));
     }
   }
+
+  /// An arrow that found no hold, on a shield or a stone: it turns over and falls into the sand.
+  void glance(double x, double y, double a) => add(Bit(x - 16 * math.cos(a), y - 16 * math.sin(a), _v(-120, -60), _v(90, 150), 0.62, spriteSize['fx_arrow']!.$2 * 0.8, pic: 'fx_arrow', gravity: 620, rot: -a, spin: _v(6, 10)));
 
   /// Grains of sand under a running foot.
   void step(double x, double y, double size) {

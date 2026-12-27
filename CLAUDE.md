@@ -26,7 +26,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 | Folder | What it is |
 |---|---|
 | `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `action.dart` (what he does himself besides aiming), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `team.dart` (two friends on one road, live), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
-| `lib/game` | Draws the run with Flame: `run_game` (the run), `action` (draws the big strikes, the jar, the thief), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `golem` (the first boss, a puppet), `hound` (the hunter's dog), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `steps` (the steps and footprints of the hero), `slinger` (his sling), `machines` (the light of the machines in world 7). |
+| `lib/game` | Draws the run with Flame: `run_game` (the run), `action` (draws the big strikes, the jar, the thief), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `throw` (what his hands do for a big strike), `outline` (where an enemy is really painted), `golem` (the first boss, a puppet), `hound` (the hunter's dog), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `steps` (the steps and footprints of the hero), `slinger` (his sling), `machines` (the light of the machines in world 7). |
 | `lib/ui` | Home, level map, bag (`collection` with `gear_tab`, `book_tab` and `training`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `strike_button` (the one button of a run), `duel` (all of a duel), `friends` (groups, the road of the day), `together_page` (the room, the run and the result with a friend), `share_sheet` (the result as a picture), `admin_page` (the page of the owner). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `together.dart` (the room where two friends meet), `live.dart` (what the owner sets for everybody while they play), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
@@ -57,7 +57,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - How he walks, close up, with dust and footprints: `flutter test tool/stroll.dart` (`WAY=ahead|back|turn|duel`, `ERA=0`, `HERO=0`), then `renders/stroll`.
   The win picture of all heroes and weapons: `flutter test tool/win.dart`, then `renders/win`. A headshot step by step: `tool/head.dart`, then `renders/head`.
 - The big strikes, the jar, the thief, a boulder that falls on its boss, a rush and the first hint: `flutter test tool/strike.dart`
-  (`WHO=rain,jar`, `STEP=3`, `BACK=true`, or `FILM=true` for short films), then `renders/strike`.
+  (`WHO=rain,jar`, `STEP=3`, `BACK=true`, `ARM=4`, or `FILM=true` for films with 60 pictures a second), then `renders/strike`.
 - The way of a shot, large: `flutter test tool/aim.dart` (`HERO=0`, `ARMS=0,4,9`), then `renders/aim`. Weapon, white dots and shot have to lie on
   one line (the thin red one).
 - Every enemy of worlds 4 to 7 with what it does, 24 small pictures of each: `flutter test tool/foes.dart` (`WHO=smith,camel`, `PART=0/2`), then `renders/foes`.
@@ -205,6 +205,35 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   He chooses his country himself, once in 30 days. Without the lists of the world on the server the page shows only his friends.
   A reported name is hidden on his phone at once (`Profile.hidden`).
 
+## Movement comes first (the owner's rule, 27 December 2026)
+
+- "Animation and perfect movement is priority." Nothing that moves is finished before it has been looked at large and slow, picture by picture
+  (1/60 s apart), with every hero, forward and back. A still picture that looks right proves nothing.
+- What flies was let go by somebody: a hand takes it, holds it and lets it go, and it leaves from exactly there. Nothing appears in the air, nothing
+  jumps, nobody goes on with something else while he throws.
+- For the arrows: `flutter test tool/arrow.dart` (`SET=draw|fly|hit|strike`, `HERO=0,4`, `ARM=0`, `RATE=0`, `AIM=0.5`, `FOE=kite`, `BACK=true`), then
+  `renders/arrow`. His arms alone: `tool/bow.dart`, then `renders/bow`. After every change look at a slow bow, a fast one (`RATE=22` and `400`), a gun (`ARM=4`), a hit and
+  a strike.
+- His drawing arm is a puppet: upper arm and forearm are cut out of a painting of their own (`art/raw/heroes/<name>_rig.webp`, `node build.js rigs`, which also writes
+  `lib/game/arms.g.dart`). So it takes the arrow out of the quiver, lays it on the string, draws and lets go in one movement. When a hero is painted again, his `_rig` has to
+  be painted again too, and all three outfits looked at.
+- When he aims up or down his waist bends (`waist` in `hero.dart`): belt and legs stay where they are.
+- A quick archer (faster than `quickRate`, 2.35 shots a second) keeps the next arrows in his hand and does not reach back. Extra shots lie on the string together.
+- The big strikes come out of his hands (`throw.dart`): a bundle of arrows for the rain, the spear like a javelin, the net swung once over his head, the shield from his back.
+  With a gun he shoots once into the sky for the rain. So long he does not shoot (`Strike.busy`). What is thrown leaves from where the hand is.
+- An arrow stays where his enemy is painted, not where the rules count the hit (`Outline`, made by `flutter test tool/outlines.dart`: run it after a new painting of an
+  enemy). It goes in, trembles, keeps its own angle and moves with the wing or the tail. From shields, stones and jars it glances off and falls.
+- No ring when the string is let go, and the white dots lie behind him.
+- First the cause, then what follows from it. Nothing comes down that has not gone up and out of the picture before, nobody is hit before something is at him, and what
+  comes down is what went up (with a gun it rains balls, `ic_strike_rain_gun`). The owner saw the rain fall while his arrows were still rising (27 December 2026). So the
+  rain has one timetable in `balance.dart`: `rainGo`, `rainRise`, `rainPause`, `rainFall`, and the arrows are as fast as the height of the screen asks for. An arrow that
+  falls follows its enemy as he walks and stays in him. `test/action_test.dart` plays it on a phone, a tablet and an upright phone. Ask this of every new effect.
+- A strike begins once for the eye and the ear, also when its picture is over before the strike is (`strikesSeen`, `test/action_test.dart`). After a change of the times in
+  `Strike` film all of it to its end: the rings and sounds of the net once began again 21 times.
+- Shadows turn and grow slowly, also while one world becomes the next (`test/shade_test.dart`).
+- `test/motion_test.dart` checks all of this for every hero and weapon: no arrow appears in the air, every shot leaves from the string, no hand jumps, also in a strike,
+  and no arrow hangs beside an enemy. When it fails, the movement is wrong and not the test.
+
 ## Look
 
 - Painted cartoon with a thick dark ink outline. The hero wears a white thobe, a rust-red vest,
@@ -270,6 +299,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   He walks over a ground that comes toward the hero, because the hero walks too (`Sim.ground`, `groundPace` in `balance.dart`; slower than the slowest
   enemy, or that one would walk backwards). In duels and on the friends' road the ground moves as it always did (`Sim.slid`), so old links stay good.
   `test/motion_test.dart` checks that no standing foot slides.
+- Everybody who stands on the ground has a dark place under his feet and a soft shadow (`_shadow` in `run_game.dart`): the sun stands low behind the road, so it falls
+  toward us and away from the sun (`Scenery.shade`), longer toward the evening, weaker by night and in the rains. It begins at the feet, never as a spot of its own below them.
 - His own steps follow the speed of the ground (`HeroPainter.strideAt`, `Steps`), heel first, with a cloud of dust behind each foot and prints in the sand,
   in the colour of each world. The dust is drawn behind him (`Bit.under`), so his feet stay to be seen.
 - A headshot: white flash, a star of rays, sparks along the way of the shot, a short jolt, its own sound that gets heavier with every one in a row, and the
@@ -293,7 +324,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   the stone go where the rules begin its flight.
 - Movement has no jumps: hands, aim and feet blend between pictures, and
   `test/motion_test.dart` checks it at the highest fire rate for every hero and weapon. Bows
-  faster than 3.3 shots a second skip the reach to the quiver.
+  faster than 2.35 shots a second skip the reach to the quiver.
 - The pages were chosen by the owner from designs on 26 December 2026: Home with a leather bar (shop, gear, weapons, leaders,
   levels), his picture at the top, a world card and one big Play button. The three quick upgrades (weapon, fire rate, income) stand
   on Home itself, on the end side, one tap each: the owner wanted them back there, so they have no page. Who holds a button buys on, faster and

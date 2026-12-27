@@ -191,6 +191,12 @@ class Creature {
     }
   }
 
+  /// Where a point of his body is right now, for what sits in it: tails and wings move.
+  (double, double) sway(double step, double seed, double x, double y, [double bend = 1]) {
+    final (dx, dy) = _bend(step, seed, (x / def.w + 0.5).clamp(0.0, 1.0), (y / def.h + 1).clamp(0.0, 1.0));
+    return (x + dx * bend, y + dy * bend);
+  }
+
   /// Draws it standing on the point (0, 0). [flash], 0-1, lights it up for a
   /// moment. The light is added on top, so the dark outline stays and the body
   /// never looks like a pale ghost. [bend], 1-0, brings the limbs to rest.

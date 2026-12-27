@@ -54,6 +54,7 @@ class Art extends ChangeNotifier {
           if (!k.startsWith('h_') && !_later.contains(k)) k,
         for (final i in _icons) 'ic_$i',
         for (final k in Strike.values) 'ic_strike_${k.name}',
+        'ic_strike_rain_gun',
         for (final g in gear) 'ic_gear${g.id}',
         for (final h in heroes)
           for (var o = 0; o < outfitPrices.length; o++) 'av_${h.id}_$o',
@@ -68,7 +69,7 @@ class Art extends ChangeNotifier {
 
   /// Everything a hero needs in a run.
   static List<String> fight(int hero, int outfit) => [
-        for (final p in const ['low1', 'draw1', 'draw3', 'draw4', 'musket1', 'musket2', 'win', 'hit', 'fall', 'down']) heroPic(hero, outfit, p),
+        for (final p in const ['low1', 'aim', 'sleeve', 'fore', 'musket1', 'win', 'hit', 'fall', 'down']) heroPic(hero, outfit, p),
       ];
 
   static List<String> get allHeroes => [
