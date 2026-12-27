@@ -59,7 +59,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   enemy step by step into `renders/walk`. After a new painting of an enemy: put the numbers of his legs into `legsOf` in `rig.dart` (`bones` and
   `parts` show them on the picture), then run `SET=measure`, which writes `lib/game/legs.g.dart`.
   `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog|throw|charge`, `CLOSE=true`; `throw` shows who throws stones; `charge` who runs or charges, hit in the body, in the head and by nobody (`WHO=bear`); `dog` with `TRAIN=0` to `5`, and `HERO=1` or `2` for the falcon or the net) films the real run into `renders/film` (needs ffmpeg).
-- How he walks, close up, with dust and footprints: `flutter test tool/stroll.dart` (`WAY=ahead|back|turn|duel`, `ERA=0`, `HERO=0`), then `renders/stroll`.
+- How he walks, close up, with dust and footprints: `flutter test tool/stroll.dart` (`WAY=ahead|back|turn|duel|start|startback`, `ERA=0`, `HERO=0`), then `renders/stroll`.
   The win picture of all heroes and weapons: `flutter test tool/win.dart`, then `renders/win`. A headshot step by step: `tool/head.dart`, then `renders/head`.
 - The big strikes, the jar, the thief, a boulder that falls on its boss, a rush and the first hint: `flutter test tool/strike.dart`
   (`WHO=rain,jar`, `STEP=3`, `BACK=true`, `ARM=4`, or `FILM=true` for films with 60 pictures a second), then `renders/strike`.
@@ -123,7 +123,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   come one at a time: runners, birds, a giant (level 5), jumpers or shield men, chargers, and the
   boss in level 10. Beating a boss opens the next world.
 - What he does himself besides aiming (`action.dart`, the owner: "don't make him just wait till he wins"). They join in one after the other: nobody to be seen and
-  he hurries on (from level 1), the big strike of his hero (level 2), a rush of small ones (3), a magpie with a purse (5), spice jars (7), and the boulder a
+  the next one comes sooner (from level 1), the big strike of his hero (level 2), a rush of small ones (3), a magpie with a purse (5), spice jars (7), and the boulder a
   boss holds up falls on his own head when it is hit (10). Each is explained once (`Profile.told`). None of it in a duel or on the friends' road (`Sim.lively`),
   so old links and phones with an older version stay good. In the Daily Challenge all but the magpie, because there is no gold.
 - The big strike: one round button, filled by time, by everybody he beats and most by headshots, about one in 25 seconds. Seven different ones: rain of
@@ -320,6 +320,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   toward us and away from the sun (`Scenery.shade`), longer toward the evening, weaker by night and in the rains. It begins at the feet, never as a spot of its own below them.
 - His own steps follow the speed of the ground (`HeroPainter.strideAt`, `Steps`), heel first, with a cloud of dust behind each foot and prints in the sand,
   in the colour of each world. The dust is drawn behind him (`Bit.under`), so his feet stay to be seen.
+- He begins a run with a calm walk (the CEO, 27 December 2026: "a few quick steps at the start, that should not be"). Before, he ran at up to five times his
+  pace whenever nobody was to be seen, and at the start nobody ever is. Now the first enemy stands just outside the picture when the run begins (`_begin` in
+  `action.dart`), and in a level his steps never change: only the time of the road goes by faster (`Sim.calmRoad`, `haste`). On the roads that count
+  metres he still hurries, because flags stand there and have to come with the ground, but he begins and ends it softly, and only when it is worth it
+  (`hurryFrom`, `hurryEase`). `test/action_test.dart` ("his steps") plays all levels and both roads, forward and back.
 - A headshot: white flash, a star of rays, sparks along the way of the shot, a short jolt, its own sound that gets heavier with every one in a row, and the
   damage as a number, one for each enemy. No words over it and no banner for a row of them (the owner's wish, 27 December 2026). No blood, no melody.
 - When he wins, the weapon is held over his head and lies behind his fist (`HeroPainter.win`).

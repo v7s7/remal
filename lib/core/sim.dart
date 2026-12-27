@@ -829,7 +829,10 @@ class Sim {
   double get groundSpeed => _old ? -walkSpeed : _comes;
 
   /// The same at his full speed.
-  double get fullSpeed => _old ? -walkSpeed : groundRun(_back) * (1 + (hurryPace - 1) * haste);
+  double get fullSpeed => _old ? -walkSpeed : groundRun(_back) * (calmRoad ? 1 : 1 + (hurryPace - 1) * haste);
+
+  /// In a level his steps never change: when nobody is to be seen, only the next one comes sooner.
+  bool get calmRoad => stage != null;
 
   double spawnIn = 0.8, freeze = 0;
 
@@ -873,7 +876,7 @@ class Sim {
   /// Time that has gone by on the road, but is less than one step of its clock ([Action._clock]).
   double _due = 0;
 
-  /// 0-1: how much he hurries, because nobody is there.
+  /// 0-1: how much faster the time of the road goes by, because nobody is there ([hurryPace]).
   double haste = 0;
   final List<Jar> jars = [];
   Thief? thief;
@@ -1096,6 +1099,7 @@ class Sim {
       freeze -= dt;
       return;
     }
+    if (lively && time == 0) _begin();
     // he hurries while the road is empty, and with the tracker's eyes everybody else is slow
     final fast = _hurry(dt), slow = focused ? dt * focusSlow : dt;
     if (!lively) time += fast;
@@ -1108,7 +1112,7 @@ class Sim {
     scroll += walkSpeed * fast;
     final stands = stage != null && foes.any((e) => e.def.isBoss && e.x < stageW);
     pace += ((stands ? 0 : (_back ? -1 : 1)) - pace) * math.min(1, 3 * dt);
-    ground += _comes * fast;
+    ground += _comes * (calmRoad ? dt : fast);
     for (final f in fighters) {
       _reload(f, dt);
     }
