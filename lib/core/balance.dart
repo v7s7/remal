@@ -895,6 +895,13 @@ abstract final class Told {
 /// Nobody is to be seen: he hurries on, and the road goes by this much faster until somebody comes.
 const double hurryPace = 5;
 
+/// He hurries when he would have to walk longer than this until he sees somebody, and slows down over the seconds after it.
+const double hurryFrom = 0.3, hurryEase = 1.0;
+
+/// How long somebody who has just come needs until he can be seen, about; and how long the very first one of a run does
+/// (in a level three times that, because there the time goes by faster).
+const double comesIn = 0.8, firstIn = 0.4;
+
 /// The steps of the clock of the road, in seconds.
 const double clockStep = 1 / 120;
 

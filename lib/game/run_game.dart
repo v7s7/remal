@@ -1173,7 +1173,7 @@ class RunGame extends Game {
   }
 
   /// The old world fades into the new one, as soon as its pictures are there.
-  static double _began(Sim sim) => sim.slid + sim.time * sim.fullSpeed;
+  static double _began(Sim sim) => sim.slid + sim.time * (sim.oldGround ? -walkSpeed : groundRun(sim.back));
 
   void _enter(int era) {
     final pics = Art.world(era);

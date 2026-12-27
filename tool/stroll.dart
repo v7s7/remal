@@ -1,7 +1,7 @@
 // How the hero walks, close up, forward and back, with his footprints and the dust of his feet:
-//   flutter test tool/stroll.dart [--dart-define=HERO=0] [--dart-define=ERA=0] [--dart-define=WAY=ahead|back|turn|duel]
+//   flutter test tool/stroll.dart [--dart-define=HERO=0] [--dart-define=ERA=0] [--dart-define=WAY=ahead|back|turn|duel|start|startback]
 // One sheet for each goes to renders/stroll, 1/10 s from picture to picture ("turn": he changes the direction in the
-// middle of a run), and a film of three seconds next to it (needs ffmpeg).
+// middle of a run; "start": the first seconds of a run, as they are), and a film of three seconds next to it (needs ffmpeg).
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -28,18 +28,20 @@ void main() {
       });
       way == 'duel' ? p.app.playDuel(seed: 21) : p.app.newRun(seed: 21);
       await p.run(0.2);
-      final sim = p.app.sim!..back = way == 'back';
-      p.app.tryBack = way == 'back';
+      final back = way.endsWith('back'), start = way.startsWith('start'), sim = p.app.sim!..back = back;
+      p.app.tryBack = back;
       while (sim.phase == Phase.choosing) {
         sim.choose(sim.offer.first);
       }
       await p.run(4, until: () => sim.phase == Phase.running);
-      sim
-        ..foes.clear()
-        ..spawnIn = 999
-        ..helpIn = 999
-        ..aim = 0.1;
-      await p.run(2.5);
+      if (!start) {
+        sim
+          ..foes.clear()
+          ..spawnIn = 999
+          ..helpIn = 999
+          ..aim = 0.1;
+        await p.run(2.5);
+      }
       if (way == 'turn') p.app.tryBack = true;
       Directory('renders/stroll').createSync(recursive: true);
       final name = 'renders/stroll/${way}_${_era}_$_hero', box = Player.key.currentContext!.findRenderObject()! as RenderRepaintBoundary, raw = File('$name.raw').openSync(mode: FileMode.write);

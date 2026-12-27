@@ -6,6 +6,8 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/bot.dart';
+import 'package:rimal/core/daily.dart';
 import 'package:rimal/core/duel.dart';
 import 'package:rimal/core/levels.dart';
 import 'package:rimal/core/profile.dart';
@@ -149,6 +151,55 @@ void main() {
     go(s, 1.5);
     expect(fast, greaterThan((s.scroll - then) * 2.5));
     expect(s.haste, 0);
+  });
+
+  group('his steps (the CEO, 27 December 2026: no quick steps at the start)', () {
+    Sim start(int kind, int n, bool back) => (kind < 0 ? (kind == -1 ? Sim(era: eras[0], loadout: const Loadout(weapon: 8, rate: 8), seed: n, endless: true) : Daily(n).start()) : Sim.level(allLevels[kind], loadout: const Loadout(weapon: 8, rate: 8), seed: n))..back = back;
+
+    test('a run begins with a calm walk, and still nobody waits for the first one', () {
+      for (final back in [false, true]) {
+        for (final kind in [-2, -1, for (var i = 0; i < allLevels.length; i++) i]) {
+          for (var n = 1; n <= 3; n++) {
+            final s = start(kind, n, back), name = '${kind < 0 ? 'road $kind' : 'level ${kind + 1}'}, $n, $back';
+            while (s.phase == Phase.choosing) {
+              s.choose(s.offer.first);
+            }
+            var t = 0.0;
+            while (t < 1.5 && !s.foes.any((e) => e.front < stageW)) {
+              final was = s.ground;
+              s.step(1 / 60);
+              t += 1 / 60;
+              expect((s.ground - was).abs() * 60, lessThan(groundRun(back).abs() * 1.25), reason: name);
+            }
+            expect(t, inInclusiveRange(0.2, 0.8), reason: name);
+          }
+        }
+      }
+    });
+
+    test('in a level he keeps his pace to the end; on the road it changes softly', () {
+      for (final kind in [-2, -1, 0, 3, 14]) {
+        for (final back in [false, true]) {
+          final s = start(kind, 5, back), bot = Bot(1, 5);
+          var speed = 0.0, last = s.fullSpeed, most = 0.0, clock = 0.0;
+          for (var t = 0.0; t < 60 && s.phase != Phase.won && s.phase != Phase.lost; t += 1 / 60) {
+            bot.play(s, 1 / 60);
+            final was = s.ground;
+            s
+              ..events.clear()
+              ..step(1 / 60);
+            speed = math.max(speed, (s.ground - was).abs() * 60);
+            most = math.max(most, (s.fullSpeed - last).abs() / groundRun(back).abs());
+            last = s.fullSpeed;
+            clock = math.max(clock, s.haste);
+          }
+          expect(clock, greaterThan(0.2), reason: 'the next one comes sooner');
+          if (kind >= 0) expect([speed, most], [closeTo(groundRun(back).abs(), 1e-6), 0], reason: 'level ${kind + 1}');
+          // before it was half of his walk in a sixtieth of a second
+          expect(most, lessThan(0.4), reason: 'road $kind');
+        }
+      }
+    });
   });
 
   test('a rush: many small ones, twice in a level, with little health', () {

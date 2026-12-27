@@ -221,10 +221,37 @@ extension Action on Sim {
   /// Nobody can be seen, and nothing lies or flies there.
   bool get _empty => blow == null && !foes.any((e) => !e.fake && e.front < stageW) && rocks.isEmpty && chests.isEmpty && thief == null && !foes.any((e) => e.def.isBoss);
 
-  /// The time that goes by on the road in this step: more while he hurries.
+  /// How long it takes until somebody can be seen, when he only walks.
+  double get _wait {
+    var at = spawnIn + comesIn;
+    for (final e in foes) {
+      if (!e.fake) at = math.min(at, math.max(0, e.front - stageW) / (e.def.speed * enemySpeedScale * lapSpeed(lap)));
+    }
+    return at;
+  }
+
+  /// The run begins: the first one already stands just outside the picture. So he walks calmly from his first step, and still
+  /// nobody waits (the CEO, 27 December 2026: "a few quick steps at the start, that should not be").
+  void _begin() {
+    if (foes.isNotEmpty || spawnIn > 1) return;
+    while (foes.isEmpty) {
+      time += clockStep;
+      _spawn(clockStep);
+    }
+    final near = foes.map((e) => e.front - e.def.speed * enemySpeedScale * firstIn * (calmRoad ? 3 : 1)).reduce(math.min) - stageW;
+    for (final e in foes) {
+      e.x -= near;
+    }
+  }
+
+  /// The time that goes by on the road in this step: more while nobody is to be seen, so that the next one comes sooner. In a
+  /// level he walks on calmly meanwhile ([calmRoad]). On the roads that count metres he hurries, because flags stand there, and
+  /// he begins and ends it softly: a short dash looks like a mistake. When the next one comes into the picture it is over.
   double _hurry(double dt) {
     if (!lively) return dt;
-    haste += ((_empty ? 1 : 0) - haste) * math.min(1, (_empty ? 5 : 9) * dt);
+    final (from, over, k) = calmRoad ? (0.0, 0.3, 8) : (hurryFrom, hurryEase, 5);
+    final to = _empty ? ((_wait - from) / over).clamp(0.0, 1.0) : 0.0;
+    haste += (to - haste) * math.min(1, (to > haste ? k : 9) * dt);
     if (haste < 0.001) haste = 0;
     return dt * (1 + (hurryPace - 1) * haste);
   }
