@@ -20,7 +20,11 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
-- جديد: زر الضربة الكبيرة. يمتلئ وأنت تلعب، ولكل بطل ضربة مختلفة. هل تصل إليه بإصبعك بسهولة؟ وهل تحس بقوتها؟
+- جديد: البطل يبدأ كل جولة بمشي هادئ. هل ترى خطوات سريعة أو قفزة في أي مكان؟
+- جديد: الرمية المزدوجة والاختراق أضعف من قبل، والأرقام مكتوبة على البطاقة. هل صارت اللعبة عادلة؟
+- جديد: ساعة صغيرة بجانب زر الضربة تقول متى يرجع الصقر أو الشبكة أو الكلب. هل فهمتها؟
+- جديد: زر واحد «أضف صديقًا» في «ربعي» وفي المتصدرين. جرّب أن تضيف صديقًا. هل كان سهلًا؟
+- زر الضربة الكبيرة. يمتلئ وأنت تلعب، ولكل بطل ضربة مختلفة. هل تصل إليه بإصبعك بسهولة؟ وهل تحس بقوتها؟
 - جديد في الطريق: جرار تصيبها، وطائر يسرق كيسًا، وهجمة صغار، وصخرة تقع على رأس الزعيم إذا أصبتها وهو يرفعها. هل فهمت كل واحد منها من أول مرة؟
 - حركة السهام جديدة: يأخذ السهم من الجعبة ويشدّه ويطلقه، والسهم يثبت في العدو. جرّب كل الأبطال. هل ترى سهمًا أو يدًا في مكان غلط؟
 - مطر السهام: يصوّب نحو السماء، والسهام نفسها تنزل على الأعداء. هل يبدو طبيعيًا؟
@@ -36,7 +40,11 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
-- New: the button for the big strike. It fills while you play, and every hero has a different one. Can your thumb reach it easily? Does it feel strong?
+- New: the hero begins every run with a calm walk. Do you see quick steps or a jump anywhere?
+- New: Twin Shot and Piercing are weaker than before, and the card shows the numbers. Is the game fair now?
+- New: a small clock beside the strike says when the falcon, the net or the dog comes again. Did you understand it?
+- New: one button, "Add a friend", in "My friends" and in Leaders. Try to add a friend. Was it easy?
+- The button for the big strike. It fills while you play, and every hero has a different one. Can your thumb reach it easily? Does it feel strong?
 - New on the road: jars to hit, a bird that steals a purse, a rush of small enemies, and a boulder that falls on the boss when you hit it while he
   holds it up. Did you understand each of them at once?
 - Arrows move in a new way: he takes one out of the quiver, draws and lets go, and it stays in the enemy. Try every hero. Do you see an arrow or a
