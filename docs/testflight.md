@@ -84,7 +84,8 @@ changes with the owner's yes, see "The name" in `stores.md`.
    `8.0.0+12` real steps and falls, the weapons page and the pictures for the profile, `8.0.0+13` three different helpers with lessons,
    12 more pictures, the leaders as one list, shots up to the edge of the screen, `8.0.0+14` two friends on one road, upgrades
    without an end, the new headshot and walk, the page of the owner, `8.0.0+15` the big strikes and all that happens on the road,
-   arrows that move like real ones, the name without the 2). The same number stands in `buildNumber`
+   arrows that move like real ones, the name without the 2, `8.0.0+16` a calm start, fairer Twin Shot and Piercing, the clock for the
+   animals, "Add a friend"). The same number stands in `buildNumber`
    (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
    --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`)
