@@ -68,6 +68,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Every enemy of worlds 4 to 7 with what it does, 24 small pictures of each: `flutter test tool/foes.dart` (`WHO=smith,camel`, `PART=0/2`), then `renders/foes`.
 - Pictures for the stores: `flutter test tool/store.dart` (`ONLY=iphone|ipad|play`, `LANG=ar|en`), then `renders/store`. Texts, answers and
   the list of what is open before the release: `docs/stores.md`.
+- A finished Reel out of the real game (1080x1920, 60 pictures a second, with its sounds, no music): `flutter test tool/reel.dart` (two minutes;
+  `SHEET=true` a quick look, `FROM=5 TO=7 PART=hit` a piece, `SOUND=true` only the sound), then `renders/reel`. The film shows only what the game
+  really does; the finger, the camera, the slow moment and the words are the film's. Words, finger and logo stay above the lowest fifth, where
+  Instagram writes its own.
 - Several pictures on one sheet: `node tool/sheets/shotsheet.js name 3 660 home_ar home_en …`.
   `strip.js` does the same for numbered pictures, `contact.js` for `assets/images`. They need
   `npm install` in `tool/art` first.
