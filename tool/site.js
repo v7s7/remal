@@ -8,9 +8,12 @@ const { execFileSync } = require('child_process'), fs = require('fs'), os = requ
 const root = path.resolve(__dirname, '..'), out = path.join(root, 'build', 'site');
 const win = process.platform === 'win32', flutter = process.env.FLUTTER || 'flutter';
 const api = process.env.API ?? 'https://rimal-lists.rimal2.workers.dev', rooms = process.env.ROOMS ?? 'wss://rimal-rooms.rimal2.workers.dev';
-// signing in on the page (lib/app/away.dart). Only when the address of the page is entered at Google and Apple (docs/online.md):
-// before that their windows show an error. Empty: the button is not there
-const logins = { GOOGLE_WEB: process.env.GOOGLE_WEB ?? '', APPLE_WEB: process.env.APPLE_WEB ?? '' };
+// signing in on the page (lib/app/away.dart). The address of the page is entered at Google and Apple for these two (docs/online.md);
+// at any other address their windows show an error, so build it with both empty there: then the button is gone. None of it is a secret
+const logins = {
+  GOOGLE_WEB: process.env.GOOGLE_WEB ?? '362898747847-uo7f4rolruaq67rsj1g8p30m3igvspv0.apps.googleusercontent.com',
+  APPLE_WEB: process.env.APPLE_WEB ?? 'com.rimal.rimal2.web',
+};
 const run = (cmd, args, cwd = root, show = false) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: show ? 'inherit' : 'pipe', shell: win && cmd === flutter });
 const git = (args, cwd) => (run('git', args, cwd) || '').trim();
 

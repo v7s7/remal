@@ -264,7 +264,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `lib/game/arms.g.dart`). So it takes the arrow out of the quiver, lays it on the string, draws and lets go in one movement. When a hero is painted again, his `_rig` has to
   be painted again too, and all three outfits looked at.
 - When he aims up or down his waist bends (`waist` in `hero.dart`): belt and legs stay where they are.
-- A quick archer (faster than `quickRate`, 2.35 shots a second) keeps the next arrows in his hand and does not reach back. Extra shots lie on the string together.
+- A quick archer (faster than `quickRate`, 2.35 shots a second) does not reach back: the next arrow turns out of his fist and onto the string in one movement. None waits
+  below the bow meanwhile (the owner, 28 December 2026: "one arrow hangs"). Extra shots lie on the string together. Only for the rain he keeps bundles in his hand.
 - The big strikes come out of his hands (`throw.dart`): three bundles of arrows for the rain, the spear like a javelin, the net swung once over his head, the shield from his back.
   With a gun he shoots three times into the sky for the rain. So long he does not shoot (`Strike.busy`). What is thrown leaves from where the hand is.
 - An arrow stays where his enemy is painted, not where the rules count the hit (`Outline`, made by `flutter test tool/outlines.dart`: run it after a new painting of an

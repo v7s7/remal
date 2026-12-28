@@ -100,7 +100,7 @@ a new phone starts from zero, and loses his groups and medals.
 - Code: `lib/app/cloud.dart` (saving), `lib/app/sign_in.dart` (the windows of Apple and Google), `lib/ui/keep_page.dart`,
   `server/login.js`. Tests: `test/login_test.dart`, `server/login.test.js`. Pictures: `SET=login`.
 
-**On the web page** (the owner, 28 December 2026: "how to treat them like real users"; built, not switched on yet). Without a login a web player is a player like any
+**On the web page** (the owner, 28 December 2026: "how to treat them like real users"; on since the same day, after his yes). Without a login a web player is a player like any
 other: he has his name, his friends, his country and the live rooms. But all of it is only in this browser, and Safari throws away what a page
 has stored when nobody opens it for seven days. With the login he is the same player on his phone and on the page.
 
@@ -113,13 +113,13 @@ has stored when nobody opens it for seven days. With the login he is the same pl
 - Try it on this computer: `node server/dev.js 8787 login`, a page built with `--dart-define=HOOK=true --dart-define=API=http://localhost:8787
   --dart-define=GOOGLE_WEB=pretend --dart-define=APPLE_WEB=pretend`, and `?screen=account&login=http://localhost:8787/pretend` in its address.
 
-To switch it on, each needs the owner's yes:
+How it was switched on (a new address of the page needs all of it again, and each step the owner's yes):
 
 1. Google: in the project `rimal-2`, at the client id for the web, enter `https://v7s7.github.io/remal/` as an "authorized redirect URI" (exactly
    like this, with the last `/`). The server knows this id already. Then its id as `GOOGLE_WEB` in `tool/site.js`.
 2. Apple: a Services ID (`com.rimal.rimal2.web`) that belongs to the app, with the domain `v7s7.github.io` and the same address as "return URL". The
    server gets it as the second one in `APPLE_IDS` (the app's own has to stay first) and is put online again. Then the id as `APPLE_WEB` in `tool/site.js`.
-3. `node tool/site.js publish`. A new address of the page has to be entered at both again.
+3. `node tool/site.js publish`.
 
 How it was switched on, on 25 December 2026:
 

@@ -101,7 +101,7 @@ Without these settings the server lets nobody sign in, and everything else works
 
 | Setting | Where | What |
 |---|---|---|
-| `APPLE_IDS` | `[vars]` in `wrangler.toml` | the bundle id of the app |
+| `APPLE_IDS` | `[vars]` in `wrangler.toml` | the bundle id of the app, always first, then the Services ID of the web page |
 | `GOOGLE_IDS` | `[vars]` in `wrangler.toml` | the client ids of Google, with commas: web and iPhone |
 | `APPLE_KEY`, `APPLE_KEY_ID`, `APPLE_TEAM` | `npx wrangler secret put …`, never in the repo | the key for telling Apple about a deleted account. Without it he is deleted all the same, only Apple does not hear it |
 
