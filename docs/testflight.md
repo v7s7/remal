@@ -101,11 +101,13 @@ changes with the owner's yes, see "The name" in `stores.md`.
    12 more pictures, the leaders as one list, shots up to the edge of the screen, `8.0.0+14` two friends on one road, upgrades
    without an end, the new headshot and walk, the page of the owner, `8.0.0+15` the big strikes and all that happens on the road,
    arrows that move like real ones, the name without the 2, `8.0.0+16` a calm start, fairer Twin Shot and Piercing, the clock for the
-   animals, "Add a friend", `8.0.0+17` one room for two friends, 1 against 1 live, the online prize, the caravan, the chest of the day, the win
+   animals, "Add a friend", `8.0.0+17` one room for two friends (also with a friend in a browser), 1 against 1 live, the online prize, the caravan, the chest of the day, the win
    streak, no arrow that hangs). The same number stands in `buildNumber`
    (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
-   --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`)
+   --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`,
+   the ones that begin with numbers: `GOOGLE_WEB=pretend` there is only for tests on this computer. The first try of build 17 had that one inside, and Google's
+   login would have failed). Before the upload look into the finished app: `strings` on `App.framework/App` has to find both ids and no line that is only `pretend`
 3. Give the archive the permission for Apple's login. It was built without a signature and has lost it, and then the login
    fails on every phone: `codesign -f -s - --entitlements ios/Runner/Runner.entitlements
    build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app`. Check the finished app with
