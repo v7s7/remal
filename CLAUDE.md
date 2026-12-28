@@ -118,6 +118,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The page for testers is built as WebAssembly and as JavaScript (`--wasm`, 28 December 2026; the owner: "it is not fast as on phone"). WebAssembly needs about half the work
   for a picture: 24 instead of 12 pictures a second on a computer slowed down six times, 57 to 60 instead of 32 to 40 in Safari of the iPhone simulator. `web/flutter_bootstrap.js`
   says who gets it: Chrome and Edge by themselves, Safari from 26.2 on. Everybody else gets the JavaScript, so look at both after a new Flutter version.
+- On an iPhone a game on the Home Screen has a memory of its own: it begins at zero, whatever he has in Safari. Only the login brings his progress there. Apple's window opens over it
+  and closes by itself (tried on the simulator with `server/pretend.js`).
 - iPhone, only on the Mac: `flutter build ios --release --no-codesign`, sign a copy outside the repo
   with the team's wildcard development profile, then `xcrun devicectl device install app`. For
   TestFlight: `flutter build ipa --release --no-codesign`, texts in `docs/testflight.md`. The Apple
