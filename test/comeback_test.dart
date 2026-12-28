@@ -9,6 +9,7 @@ import 'package:rimal/core/book.dart';
 import 'package:rimal/core/bot.dart';
 import 'package:rimal/core/daily.dart';
 import 'package:rimal/core/ladder.dart';
+import 'package:rimal/core/levels.dart';
 import 'package:rimal/core/profile.dart';
 import 'package:rimal/core/sim.dart';
 
@@ -84,28 +85,28 @@ void main() {
 
     test('three games a day, the first one double, and again tomorrow', () {
       var p = Profile();
-      expect([p.onlineOn(100), p.onlineRow], [0, [60, 30, 30]]);
-      expect([for (var i = 0; i < 5; i++) p.payOnline(100, 90)], [(60, 1), (30, 2), (30, 3), (0, 4), (0, 4)]);
-      expect(p.gold, 120);
+      expect([p.onlineOn(100), p.onlineRow], [0, [100, 50, 50]]);
+      expect([for (var i = 0; i < 5; i++) p.payOnline(100, 90)], [(100, 1), (50, 2), (50, 3), (0, 4), (0, 4)]);
+      expect(p.gold, 200);
       p = back(p);
-      expect([p.onlineOn(100), p.payOnline(100, 90), p.gold], [3, (0, 4), 120], reason: 'closing the game brings no new prizes');
-      expect([p.onlineOn(101), p.payOnline(101, 90)], [0, (60, 1)]);
+      expect([p.onlineOn(100), p.payOnline(100, 90), p.gold], [3, (0, 4), 200], reason: 'closing the game brings no new prizes');
+      expect([p.onlineOn(101), p.payOnline(101, 90)], [0, (100, 1)]);
     });
 
     test('a game that was hardly played does not count, and takes nothing away', () {
       final p = Profile();
-      expect([p.payOnline(100, onlineLeast - 1), p.onlineOn(100), p.payOnline(100, onlineLeast)], [(0, 0), 0, (60, 1)]);
+      expect([p.payOnline(100, onlineLeast - 1), p.onlineOn(100), p.payOnline(100, onlineLeast)], [(0, 0), 0, (100, 1)]);
     });
 
     test('it grows with him, and never above a level a day', () {
-      for (final level in [30, 100, 1000]) {
+      for (final level in [10, 16, 30, 100, 1000]) {
         final p = Profile();
         for (final u in Upgrade.values) {
           p.levels[u] = level;
         }
         final [first, second, third] = p.onlineRow;
-        expect([first > 60, second * 2 / first, second == third], [true, closeTo(1, 0.05), true], reason: 'level $level');
-        expect((first + second + third) / p.worth, inInclusiveRange(0.5, 0.7), reason: 'level $level');
+        expect([first > 100, second * 2 / first, second == third], [true, closeTo(1, 0.05), true], reason: 'level $level');
+        expect((first + second + third) / p.dayWorth, closeTo(1, 0.02), reason: 'level $level');
       }
     });
 
@@ -120,6 +121,154 @@ void main() {
       final j = Profile().toJson();
       expect(j.containsKey('online'), false);
       expect(Profile.fromJson({...jsonDecode(jsonEncode(j)) as Map<String, dynamic>, 'online': [100, 99]}).onlineOn(100), 3);
+    });
+  });
+
+  group('the caravan', () {
+    const hour = 3600000, t0 = 1000 * hour;
+
+    test('it gathers for eight hours, and not more', () {
+      final p = Profile();
+      expect([p.caravanGold(t0), p.caravanLeft(t0)], [40, 0], reason: 'the first one is full');
+      expect([p.takeCaravan(t0), p.gold, p.caravanGold(t0), p.takeCaravan(t0)], [40, 40, 0, 0]);
+      expect([for (final h in [2, 4, 8, 50]) p.caravanGold(t0 + h * hour)], [10, 20, 40, 40]);
+      expect([p.caravanLeft(t0 + 5 * hour), p.caravanLeft(t0 + 9 * hour)], [180, 0]);
+      // taking it early costs nothing: the rest comes later
+      expect([p.takeCaravan(t0 + 4 * hour), p.caravanGold(t0 + 8 * hour)], [20, 20]);
+      final q = Profile.fromJson(jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>);
+      expect(q.caravanAt, p.caravanAt);
+    });
+
+    test('it grows with him', () {
+      final loads = [for (final l in [0, 10, 16, 40, 1000]) (Profile()..levels.updateAll((_, _) => l)).caravanGold(t0) / upgradeCost(l)];
+      expect(loads.skip(1), everyElement(closeTo(0.35, 0.02)));
+    });
+
+    test('moving the clock forward and back brings nothing', () {
+      final p = Profile()..takeCaravan(t0);
+      p.takeCaravan(t0 + 1000 * hour);
+      final gold = p.gold;
+      expect(p.forgetFutureDays(1, t0), true);
+      expect([p.caravanGold(t0), p.caravanGold(t0 + 8 * hour), p.caravanLeft(t0)], [0, 0, 16 * 60]);
+      expect([p.caravanGold(t0 + 16 * hour), p.gold, p.forgetFutureDays(1, t0)], [40, gold, false]);
+    });
+
+    testWidgets('one tap on Home', (t) async {
+      final p = await Player.open(t, setup: (p) => p.reach(5)), pr = p.app.profile, load = pr.caravanGold(p.app.now), had = pr.gold;
+      await t.tap(find.text('+$load').last);
+      await p.run(0.6);
+      expect([pr.gold, pr.caravanGold(p.app.now)], [had + load, 0]);
+      await p.close();
+    });
+
+    testWidgets('not in his first minutes', (t) async {
+      final p = await Player.open(t, setup: (p) => p.reach(2));
+      expect(find.text(p.app.s.caravan), findsNothing);
+      await p.close();
+    });
+  });
+
+  group('the chest of the day', () {
+    Profile done(int day) => Profile()
+      ..claimGift(day)
+      ..dailyDay = day
+      ..countPlayed(day, 10)
+      ..countPlayed(day, 10)
+      ..countPlayed(day, 9);
+
+    test('all four things, once a day', () {
+      final p = done(100);
+      expect([for (final g in DayGoal.values) p.dayGoal(g, 100)], [(1, 1), (1, 1), (3, 3), (25, 25)]);
+      expect(p.chestReady(100), true);
+      final load = p.chestLoad, had = p.gold;
+      expect([load, p.takeChest(100), p.gold, p.takeChest(100), p.hasChest(100)], [80, 80, had + 80, 0, true]);
+      final q = Profile.fromJson(jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>);
+      expect([q.hasChest(100), q.takeChest(100), q.hasChest(101), q.chestReady(101)], [true, 0, false, false]);
+      expect([for (final g in DayGoal.values) q.dayGoal(g, 101).$1], [0, 0, 0, 0], reason: 'a new day begins with nothing');
+    });
+
+    test('one missing thing is enough to keep it shut', () {
+      expect((done(100)..playedRuns = 2).chestReady(100), false);
+      expect((done(100)..playedHeads = 24).chestReady(100), false);
+      expect((done(100)..dailyDay = 99).chestReady(100), false);
+      expect((done(100)..giftDay = 99).chestReady(100), false);
+    });
+
+    test('a clock that was ahead', () {
+      final p = done(200)..takeChest(200);
+      expect([p.hasChest(101), p.forgetFutureDays(101), p.playedDay], [true, true, 101], reason: 'no second one today');
+      p.countPlayed(102, 3);
+      expect([p.hasChest(102), p.playedRuns, p.playedHeads], [false, 1, 3]);
+    });
+
+    testWidgets('the red sign, and one tap in the window', (t) async {
+      final p = await Player.open(t, setup: (p) => p.reach(5)), pr = p.app.profile, day = p.app.today;
+      pr
+        ..claimGift(day)
+        ..dailyDay = day
+        ..playedDay = day
+        ..playedRuns = 3
+        ..playedHeads = 30;
+      p.app.changed();
+      await p.run(0.5);
+      await t.tap(find.text(p.app.s.missions).last);
+      await p.run(0.8);
+      final had = pr.gold, load = pr.chestLoad;
+      await t.tap(find.text('+$load').last);
+      await p.run(0.8);
+      expect([pr.gold, pr.hasChest(day)], [had + load, true]);
+      expect(find.text(p.app.s.chestGone), findsOneWidget);
+      await p.close();
+    });
+  });
+
+  group('new levels won one after the other', () {
+    Sim end(int i, Phase how, {bool hard = false}) => Sim.level(allLevels[i], loadout: const Loadout(), seed: 1, hard: hard)..phase = how;
+
+    test('each fills his big strike more, a loss ends it', () {
+      final p = Profile();
+      expect(rowCharge.first, chargeStart, reason: 'without a row nothing changes');
+      expect([
+        for (var i = 0; i < 5; i++) ...[p.chargeAt(i), () { p.payRun(end(i, Phase.won)); return p.winRow; }()],
+      ], [0.4, 1, 0.6, 2, 0.8, 3, 1.0, 4, 1.0, 5]);
+      expect(Profile.fromJson(jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>).winRow, 5);
+      p.payRun(end(5, Phase.lost));
+      expect([p.winRow, p.chargeAt(5)], [0, 0.4]);
+    });
+
+    test('a level he has won before neither helps nor hurts, and is not made easier', () {
+      final p = Profile();
+      for (var i = 0; i < 3; i++) {
+        p.payRun(end(i, Phase.won));
+      }
+      p.payRun(end(0, Phase.won));
+      expect(p.winRow, 3);
+      p.payRun(end(1, Phase.lost));
+      expect([p.winRow, p.chargeAt(1), p.chargeAt(3)], [3, 0.4, 1.0]);
+    });
+
+    test('beginning a new level again ends it, an old one or the road does not', () {
+      Profile three() => Profile()
+        ..reach(3)
+        ..winRow = 3;
+      expect((three()..payCollected(end(3, Phase.running)..kills = 4)).winRow, 0);
+      expect((three()..payCollected(end(3, Phase.running))).winRow, 3, reason: 'he has hardly begun');
+      expect((three()..payCollected(end(1, Phase.running)..kills = 4)).winRow, 3);
+      expect((three()..payCollected(Sim(era: eras[0], loadout: const Loadout(), seed: 1, endless: true)..kills = 4)).winRow, 3);
+    });
+
+    testWidgets('the next run begins with it, the road and an old level do not', (t) async {
+      final p = await Player.open(t, setup: (p) => p
+        ..reach(5)
+        ..winRow = 2), app = p.app;
+      app.newRun(seed: 3);
+      expect(app.sim!.charge, 0.8);
+      app.leaveRun();
+      app.playLevel(1);
+      expect(app.sim!.charge, chargeStart);
+      app.leaveRun();
+      await p.run(1);
+      await p.close();
     });
   });
 
@@ -195,7 +344,7 @@ void main() {
       expect((p.weekStarsOn(sunday), p.weekTakenOn(sunday), p.weekWon), (2, 0, (0, 0)));
       final gold = p.gold, stuff = p.stuff[0];
       final stars = p.payDaily(played(sunday + 1, 3));
-      final prize = weekPrize(0, p.erasUnlocked, p.worth);
+      final prize = weekPrize(0, p.erasUnlocked, p.dayWorth);
       expect((p.weekStars, p.weekTaken, p.weekWon), (5, 1, prize));
       expect(p.gold, gold + stars + prize.$1);
       expect(p.stuff[0], stuff + prize.$2);

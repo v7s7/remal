@@ -1047,9 +1047,24 @@ int giftAmount(int day, int erasUnlocked, int worth) => grownGold(giftDays[(day 
 /// The games with a friend, live, that pay on one day: the first one double. Both
 /// get theirs whoever wins, so nobody gains by losing, and three a day are the
 /// end of it, so two phones of one player are no gold mine.
-const onlinePrizes = [(60, 0.3), (30, 0.15), (30, 0.15)];
+const onlinePrizes = [(100, 0.5), (50, 0.25), (50, 0.25)];
 const double onlineLeast = 30;
 int onlineGold(int game, int erasUnlocked, int worth) => grownGold(onlinePrizes[game - 1].$1 * (1 + 0.5 * (erasUnlocked - 1)), onlinePrizes[game - 1].$2, worth);
+
+/// His caravan gathers gold while he is away, and is full after so many hours.
+const int caravanHours = 8;
+int caravanLoad(int erasUnlocked, int worth) => grownGold(40 * (1 + 0.5 * (erasUnlocked - 1)), 0.35, worth);
+
+/// The chest of the day: his gift, the challenge, a few runs and headshots. He sees
+/// what is in it before.
+enum DayGoal { gift, daily, runs, heads }
+
+const int dayRuns = 3, dayHeads = 25;
+int chestOfDay(int erasUnlocked, int worth) => grownGold(80 * (1 + 0.5 * (erasUnlocked - 1)), 0.4, worth);
+
+/// New levels won one after the other: how full his big strike is when the next new
+/// one begins. A loss there, or beginning again, ends the row.
+const rowCharge = [chargeStart, 0.6, 0.8, 1.0];
 int winBonus(int era) => 25 + 25 * era;
 int levelGold(int level, {required bool first}) => ((first ? 20 : 6) * (1 + 0.18 * level)).round();
 

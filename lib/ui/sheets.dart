@@ -55,7 +55,7 @@ class SheetWindow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stage = Stage.of(context), app = AppScope.of(context), s = app.s;
-    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.friends => 660.0, _ => 420.0 };
+    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.friends => 660.0, SheetKind.missions => 540.0, _ => 420.0 };
     return Stack(children: [
       Shade(onTap: onClose),
       Positioned(
@@ -104,11 +104,13 @@ class _Missions extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     return Column(mainAxisSize: MainAxisSize.min, children: [
+      const _DayChest(),
+      const SizedBox(height: 5),
       for (final m in app.profile.missions)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(children: [
-            Pic(missionPic(m.kind), width: 52, height: 52),
+            Pic(missionPic(m.kind), width: 44, height: 44),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -133,6 +135,77 @@ class _Missions extends StatelessWidget {
         Expanded(child: Words(app.s.chestRule, size: 14, color: Look.brown, lines: 3)),
       ]),
     ]);
+  }
+}
+
+/// Four small things a day, and a chest for all of them. What is in it stands there before.
+class _DayChest extends StatelessWidget {
+  const _DayChest();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), p = app.profile, s = app.s, today = app.today, had = p.hasChest(today), ready = p.chestReady(today);
+    Widget goal(DayGoal g) {
+      final (done, of) = p.dayGoal(g, today);
+      final ok = done >= of;
+      return Expanded(
+        child: Column(children: [
+          SizedBox(
+            height: 44,
+            child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+              Opacity(opacity: ok ? 0.45 : 1, child: Pic(switch (g) { DayGoal.gift => 'ic_gift', DayGoal.daily => 'ic_flag', DayGoal.runs => 'ic_journey', DayGoal.heads => 'ic_crit' }, width: 40, height: 40)),
+              if (ok) const SignIcon(Sign.check, size: 30, color: Color(0xFF6FA82F)),
+            ]),
+          ),
+          FittedBox(fit: BoxFit.scaleDown, child: Words(s.dayGoal(g), size: 13, weight: 600)),
+          SizedBox(height: 17, child: of > 1 && !ok ? Text('$done / $of', textDirection: TextDirection.ltr, style: rubik(12.5, weight: 600, color: Look.brown)) : null),
+        ]),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 7, 12, 5),
+      decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(14)),
+      child: Row(children: [
+        Expanded(
+          child: Column(children: [
+            Words(s.chestToday, size: 19, big: true),
+            const SizedBox(height: 2),
+            Row(children: [for (final g in DayGoal.values) goal(g)]),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 118,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Pic(had ? 'ic_chest_open' : 'ic_chest', width: 58, height: 52),
+            if (had)
+              Padding(padding: const EdgeInsets.only(top: 5, bottom: 9), child: FittedBox(fit: BoxFit.scaleDown, child: Words(s.chestGone, size: 14, weight: 700, color: Look.brown)))
+            else if (ready)
+              // the gold on the button itself, as with the caravan on Home
+              Chunky(
+                height: 38,
+                width: double.infinity,
+                radius: 13,
+                pulse: true,
+                quiet: true,
+                colors: Look.green,
+                pad: const EdgeInsets.symmetric(horizontal: 6),
+                label: s.claim,
+                onTap: () {
+                  p.takeChest(today);
+                  app.sfx.play('coins');
+                  app.buzz(2);
+                  app.changed();
+                },
+                child: FittedBox(fit: BoxFit.scaleDown, child: GoldText(p.chestLoad, size: 20, plus: true)),
+              )
+            else
+              SizedBox(height: 38, child: FittedBox(fit: BoxFit.scaleDown, child: GoldText(p.chestLoad, size: 20, plus: true))),
+          ]),
+        ),
+      ]),
+    );
   }
 }
 
@@ -177,7 +250,7 @@ class _Challenge extends StatelessWidget {
                   for (var k = 0; k < 3; k++) ...[Opacity(opacity: k <= i ? 1 : 0, child: StarMark(i < got, size: 25)), const SizedBox(width: 2)],
                   const SizedBox(width: 8),
                   Expanded(child: Words(s.metres(goal), size: 19, big: true)),
-                  if (i < got) const SignIcon(Sign.check, size: 23, color: Color(0xFF6FA82F)) else GoldText(dailyReward(i + 1, p.erasUnlocked, p.worth), size: 20, plus: true),
+                  if (i < got) const SignIcon(Sign.check, size: 23, color: Color(0xFF6FA82F)) else GoldText(dailyReward(i + 1, p.erasUnlocked, p.dayWorth), size: 20, plus: true),
                 ]),
               ),
             const SizedBox(height: 9),
@@ -229,7 +302,7 @@ class WeekBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s, stars = p.weekStarsOn(day), taken = p.weekTakenOn(day);
     final done = taken >= weekGoals.length, goal = weekGoals[done ? weekGoals.length - 1 : taken], from = taken == 0 ? 0 : weekGoals[taken - 1];
-    final next = done ? (0, 0) : weekPrize(taken, p.erasUnlocked, p.worth), shown = won.$1 > 0 ? won : next;
+    final next = done ? (0, 0) : weekPrize(taken, p.erasUnlocked, p.dayWorth), shown = won.$1 > 0 ? won : next;
     return Container(
       padding: const EdgeInsets.fromLTRB(7, 4, 8, 5),
       decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(11)),
@@ -278,7 +351,7 @@ class _Gift extends StatelessWidget {
       Row(children: [
         for (var d = 1; d <= 7; d++) ...[
           if (d > 1) const SizedBox(width: 6),
-          Expanded(child: _GiftDay(day: week + d, amount: giftAmount(d, p.erasUnlocked, p.worth), state: week + d < next || (week + d == next && !ready) ? 0 : (week + d == next ? 1 : 2))),
+          Expanded(child: _GiftDay(day: week + d, amount: giftAmount(d, p.erasUnlocked, p.dayWorth), state: week + d < next || (week + d == next && !ready) ? 0 : (week + d == next ? 1 : 2))),
         ],
       ]),
       const SizedBox(height: 14),
@@ -302,7 +375,7 @@ class _Gift extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             InkWords(s.claim, size: 25),
             const SizedBox(width: 12),
-            GoldText(giftAmount(next, p.erasUnlocked, p.worth), size: 24, plus: true),
+            GoldText(giftAmount(next, p.erasUnlocked, p.dayWorth), size: 24, plus: true),
           ]),
         )
       else

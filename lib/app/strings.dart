@@ -660,6 +660,17 @@ class S {
   String get versusLive => _t('Live, both at the same time', 'مباشر، في نفس الوقت');
   String get playVersus => _t('Play now', 'العبوا الحين');
   String get versusWord => _t('VS', 'ضد');
+  // what waits for him when he comes back
+  String get caravan => _t('Your caravan', 'قافلتك');
+  String get caravanFull => _t('Loaded with gold', 'محمّلة بالذهب');
+  String caravanIn(int minutes) => minutes >= 60 ? _t('Full in ${minutes ~/ 60} h ${minutes % 60} min', 'تمتلئ بعد ${minutes ~/ 60} س ${minutes % 60} د') : _t('Full in $minutes min', 'تمتلئ بعد $minutes د');
+  String get chestToday => _t("Today's chest", 'صندوق اليوم');
+  String dayGoal(DayGoal g) => switch (g) { DayGoal.gift => gift, DayGoal.daily => daily, DayGoal.runs => _t('$dayRuns runs', '$dayRuns جولات'), DayGoal.heads => _t('$dayHeads headshots', '$dayHeads في الرأس') };
+  String get chestGone => _t('A new one tomorrow', 'غدًا صندوق جديد');
+  String winRow(int n) => _t('Win streak: $n', 'سلسلة الفوز: $n');
+  String rowGives(double full) => full >= 1 ? _t('Next level: your big strike is ready at once', 'المرحلة القادمة: ضربتك الكبيرة جاهزة من البداية') : _t('Next level: your big strike starts ${(full * 100).round()}% full', 'المرحلة القادمة: ضربتك الكبيرة تبدأ من ${(full * 100).round()}%');
+  String rowOver(int n) => _t('Your win streak of $n is over', 'انتهت سلسلة الفوز ($n)');
+  String rowEnds(int n) => _t('Restarting ends your win streak of $n', 'الإعادة تنهي سلسلة الفوز ($n)');
   // what a game with a friend brings
   String get onlineTitle => _t('Online prize today', 'جائزة الأونلاين اليوم');
   String get onlineBoth => _t('For both, win or lose', 'لكما معًا، فزت أو خسرت');

@@ -239,7 +239,7 @@ the strength of the other (`teamLift`). A room has a code of six letters; the in
 (`#t=CODE`). No strangers, no chat. Both choose their power at the same moment while the run waits, 6 seconds at most
 (`teamChoose`), then the first card counts. Kills are counted for each, the way for both. When an enemy gets through,
 the run is over for both. No gold on the way, no medals, nothing for the lists: only "best together", kept on the phone for the
-last 30 friends. Both ways of the room pay the online prize (`Profile.payOnline`): three games a day, the first one double, the same for both. Each phone counts
+last 30 friends. Both ways of the room pay the online prize (`Profile.payOnline`): three games a day, the first one double, the same for both, as large as his own upgrades make it (`dayWorth`). Each phone counts
 its own day and the server knows nothing of it, so it can only be gold, which no list shows.
 
 **Why nobody sees lag.** Only what the two hands do goes over the line: the aim of every shot, the chosen powers and when a big strike begins, never
