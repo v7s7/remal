@@ -87,8 +87,9 @@ and Brazil, 12+ in South Korea, 15+ in Indonesia, with the sign "Users Interact"
 ## The closed test
 
 - Track "Alpha", all 178 countries (only people on the list can join, so their country never stands in the way), feedback to the mail group.
-- Testers: the list "Rimal testers", which belongs to this game only. The list "Internal testers" belongs to another app of the owner too: it is
-  allowed for the internal test, and for the closed test only when he says so. "Rimal testers" is ticked in both.
+- Testers: the list "Rimal testers", which belongs to this game only, and "Internal testers" (25 people), which belongs to another app of the owner too.
+  He allowed both for both tests (28 December 2026). New people for this game go into "Rimal testers", never into the other one.
+- While a review runs, every further change that is sent begins it again from the start. So nothing is sent before Google has answered.
 - Whoever has joined the internal test has to leave it (the same link) before he joins the closed one, or Google does not count him.
 - The link for joining appears under Closed testing → Alpha → Testers after the review.
 - The 14 days begin when 12 people have joined. It is better to have 15 to 20, because some leave.
