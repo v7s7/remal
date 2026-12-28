@@ -123,6 +123,9 @@ void main() {
     expect(find.text('${sim.metres} m'), findsWidgets);
     expect(p.app.profile.pairs, {'abcdefabcdef': sim.metres});
     expect([p.app.profile.road, p.app.profile.stars.every((s) => s == 0)], [0, true], reason: 'nothing for his own road');
+    // the road pays nothing, but playing with a friend does, the first time of a day double
+    expect(p.app.profile.onlineOn(p.app.today), sim.time >= onlineLeast ? 1 : 0);
+    expect(find.text(sim.time >= onlineLeast ? 'First online game today' : 'The online prize needs 30 seconds of play'), findsOneWidget);
 
     // once more
     await t.tap(find.text('Once more').last);
@@ -379,6 +382,8 @@ void main() {
     final d = p.app.duel!;
     expect([d.mine, d.theirs, d.cut], [sim.points + mine.rival.sim.given, mine.rival.sim.points + sim.given, false]);
     if (mine.rival.over && f.live.rival.over) expect([d.mine, d.theirs], [f.live.hisNow, f.live.mineNow], reason: 'both see the same result');
+    // the first game of the day with a friend pays, whoever has won, and he is told
+    expect([p.app.profile.onlineOn(p.app.today), find.text('First online game today').evaluate().isNotEmpty], [1, true]);
     // and once more, in the same room
     await t.tap(find.text('Once more').last);
     await p.run(0.5);
@@ -392,6 +397,7 @@ void main() {
     await p.run(0.5);
     expect(p.app.duel!.live!.left, true);
     p.app.leaveRun();
+    expect(p.app.profile.onlineOn(p.app.today), 1, reason: 'who leaves gets nothing');
     f.close();
     await p.run(0.5);
     await p.close();

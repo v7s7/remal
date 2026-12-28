@@ -27,7 +27,10 @@ import 'together.dart';
 
 /// What the results screen shows.
 class RunResult {
-  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0, this.prize, this.duel, this.week = (0, 0)});
+  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0, this.prize, this.duel, this.week = (0, 0), this.online});
+
+  /// Gold of a live game with a friend, and which one of the day it was ([Profile.payOnline]).
+  final (int gold, int game)? online;
 
   /// Gold and material from the week's prizes of the daily challenge.
   final (int, int) week;
@@ -402,6 +405,7 @@ class App extends ChangeNotifier {
 
   RunResult _endDuel(Sim s) {
     final d = duel!, rival = d.rival;
+    (int, int)? online;
     if (d.day != null) return _endDay(s);
     d.mine = s.points;
     if (d.live case final l?) {
@@ -409,6 +413,7 @@ class App extends ChangeNotifier {
         ..mine = l.mineNow
         ..theirs = l.hisNow;
       if (!d.cut) profile.payDuel(won: d.lead > 0);
+      online = profile.payOnline(today, s.time);
     } else if (rival != null) {
       d.theirs = rival.run.points;
       final (gold, frame) = profile.payDuel(won: d.lead > 0, step: d.step);
@@ -419,7 +424,7 @@ class App extends ChangeNotifier {
     // a new frame goes on at once when he has none
     if (d.frame != null && profile.frame == 0) profile.frame = d.frame!;
     store.saveProfile(profile);
-    return RunResult(s, bonus: 0, missions: [..._done], newBest: false, bestBefore: 0, duel: d);
+    return RunResult(s, bonus: 0, missions: [..._done], newBest: false, bestBefore: 0, duel: d, online: online);
   }
 
   /// His own side of the duel that is over, for the link.
@@ -620,12 +625,13 @@ class App extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// No gold and no medals: only how far the two of them came.
+  /// Nothing on the way pays and there are no medals: how far the two of them came, and the prize of the day for playing with a friend.
   RunResult _endTogether(Sim s) {
     final id = meeting?.mate?.id ?? '', before = s.loadout.bestRoad;
     if (id.isNotEmpty) profile.walkedWith(id, s.metres);
+    final online = profile.payOnline(today, s.time);
     store.saveProfile(profile);
-    return RunResult(s, bonus: 0, missions: [..._done], newBest: before > 0 && s.metres > before, bestBefore: before.toDouble());
+    return RunResult(s, bonus: 0, missions: [..._done], newBest: before > 0 && s.metres > before, bestBefore: before.toDouble(), online: online);
   }
 
   /// The words that go with the link to his room.

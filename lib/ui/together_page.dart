@@ -176,6 +176,8 @@ class _TogetherPageState extends State<TogetherPage> {
         if (far > 20) Positioned(left: middle - apart + 25, width: 2 * apart - 105, top: 12, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Pill(pad: const EdgeInsets.fromLTRB(16, 2, 16, 4), child: InkWords(s.pairBest(far), size: 17, color: Look.gold))))),
         // over the empty place: it is for him
         if (code != null && mate == null) Positioned(left: middle - apart * side - 98, width: 196, top: 12, child: PopIn(child: _Plate(code, label: s.roomCode, below: _sent ? s.linkCopied : null))),
+        // on the side of the list nobody stands: there is what a game brings today
+        if (!card) PositionedDirectional(end: s.ar ? room.left : room.right, top: 12, width: 164, child: const IgnorePointer(child: _Prizes())),
         if (card) Positioned(left: room.left, top: 14, width: 316, child: _card(app)),
         if (list) Positioned(left: s.ar ? null : room.left, right: s.ar ? room.right : null, top: 14, bottom: foot + 6, width: 190, child: _list(app, friends)),
         Positioned(
@@ -674,6 +676,98 @@ class RunNews extends StatelessWidget {
   }
 }
 
+// ---- what it brings ----
+
+/// The sign that a prize is double.
+class Twice extends StatelessWidget {
+  const Twice({super.key, this.size = 17});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.symmetric(horizontal: size * 0.36),
+        decoration: BoxDecoration(color: Look.red[1], borderRadius: BorderRadius.circular(size * 0.5), border: Border.all(color: Look.ink, width: 2)),
+        child: Text('×2', textDirection: TextDirection.ltr, style: lalezar(size, color: Look.cream).copyWith(height: 1.25)),
+      );
+}
+
+/// The prize of his next game with a friend. Nothing when he has all of today.
+class OnlineTag extends StatelessWidget {
+  const OnlineTag({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), p = app.profile, had = p.onlineOn(app.today);
+    if (had >= onlinePrizes.length) return const SizedBox();
+    return Pill(
+      pad: const EdgeInsets.fromLTRB(9, 1, 9, 2),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [if (had == 0) ...[const Twice(size: 14), const SizedBox(width: 7)], GoldText(p.onlineRow[had], size: 17, plus: true, short: true)]),
+    );
+  }
+}
+
+/// The three prizes of the day in the room, those he has with a tick.
+class _Prizes extends StatelessWidget {
+  const _Prizes();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), s = app.s, row = app.profile.onlineRow, had = app.profile.onlineOn(app.today);
+    return Pill(
+      pad: const EdgeInsets.fromLTRB(9, 5, 9, 7),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.onlineTitle, size: 15, width: 3)),
+        const SizedBox(height: 7),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (final (i, gold) in row.indexed)
+            SizedBox(
+              width: 47,
+              child: Column(children: [
+                Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                  Opacity(opacity: i < had ? 0.4 : 1, child: Pic('ic_coin', width: i == 0 ? 33 : 27, height: 33)),
+                  if (i < had) const SignIcon(Sign.check, size: 24, color: Color(0xFF8CC63F)) else if (i == 0) const PositionedDirectional(top: -7, end: -11, child: Twice(size: 13)),
+                ]),
+                FittedBox(fit: BoxFit.scaleDown, child: InkWords('+${brief(gold)}', size: 16, width: 3, color: i == had ? Look.gold : Look.cream)),
+              ]),
+            ),
+        ]),
+        const SizedBox(height: 1),
+        FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.onlineBoth, size: 13, width: 2.8)),
+      ]),
+    );
+  }
+}
+
+/// What the game that is over has brought him.
+class OnlineWon extends StatelessWidget {
+  const OnlineWon(this.online, {super.key});
+
+  final (int gold, int game) online;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context).s;
+    final (gold, game) = online;
+    if (game == 0) return Padding(padding: const EdgeInsets.only(top: 9), child: Words(s.onlineShort(onlineLeast.round()), size: 15, weight: 600, color: Look.brown));
+    if (gold == 0) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 3, 16, 4),
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFE68F), Color(0xFFF6B540)]), borderRadius: BorderRadius.circular(13), border: Border.all(color: Look.ink, width: 2.2)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Words(s.onlineGame(game, onlinePrizes.length), size: 16, weight: 700),
+          // beside the words and not beside the gold: the 60 are double already
+          if (game == 1) ...[const SizedBox(width: 8), const Twice()],
+          const SizedBox(width: 16),
+          GoldText(gold, size: 25, plus: true),
+        ]),
+      ),
+    );
+  }
+}
+
 // ---- the result ----
 
 /// How far the two came, and how many each of them has beaten.
@@ -739,6 +833,7 @@ class TeamResult extends StatelessWidget {
                     ]),
                     one(HeroView(hero: sim.me.loadout.hero, outfit: sim.me.loadout.outfit, arm: sim.me.loadout.arm, height: 150), myName(app)),
                   ]),
+                  if (result.online case final o?) OnlineWon(o),
                   if (gone) ...[const SizedBox(height: 8), Words(s.mateLeft(name), size: 16, weight: 600, color: Look.brown)],
                   const SizedBox(height: 14),
                   Row(children: [
