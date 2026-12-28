@@ -186,8 +186,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   him, with his points. Equal for both, whatever they own. Each has his own road, but what one does well comes to the other (the owner, 28 December 2026: "who kills more?
   … not just waiting"): three headshots in a row send an enemy to him, seen 1.6 s before at the edge; with a headshot he goes back. He brings no points. Whoever is reached is stunned
   for a moment, the other one gets 150, and nobody is out before the time is up. The last 30 seconds count double. Both have their big strike. Looked at: Tetris 99, Rush Royale, Clash Royale.
-  Thrown out: one shared road, because the faster phone would win every enemy. After a change of these numbers: `tool/versus.dart` (equal players win half each, a clearly better one
-  nearly always). Friends bring no gold, so nobody has a reason to lose to
+  Thrown out: one shared road, because the faster phone would win every enemy. After a change of these numbers: `tool/versus.dart all 80` (equal players win about half each, a
+  sharp one 70% against a middle one and 91% against a clumsy one; 16 games are too few to tell). Friends bring no gold, so nobody has a reason to lose to
   himself. Ten trainers for those who play alone: computer players, and the game says so.
 - Together («مع بعض», `lib/core/team.dart`): two friends walk one endless road, live, **each with his own weapon, upgrades and gear** (the owner, 28 December 2026: before, both
   had the same). Whoever is much weaker is lifted to half the strength of the other (`teamLift`), and the enemies take less when the two are not equal, so nobody comes less far for
