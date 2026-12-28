@@ -101,6 +101,8 @@ that answer nothing is saved. "Save as draft" of a release works only when the f
 
 ## With build 17
 
+Sent for the closed test on 28 December 2026, in the evening (one change, "Changes in review"). Testers keep build 16 until Google agrees, then 17 comes as an update.
+
 The apps have the rules of the web page again (`teamRules` 3), so a phone and a browser can meet in a live room. Tried on 28 December 2026: ten team runs and six
 live duels, played once as an app and once in the browser, had the same checksum at every point. Phones with build 16 meet only each other.
 
