@@ -15,7 +15,7 @@ part 'throw.dart';
 
 /// What his arms do at one moment. With a bow [at] is the share of the time between two shots: 0 right after a shot, 1 at the next.
 class Arms {
-  const Arms._(this.at, {this.isBow = true, this.quick = false, this.fan = const [0], this.stack = 1, this.slide = 1, this.kick = 0, this.far = 1, this.keeps, bool? spares}) : spares = spares ?? quick;
+  const Arms._(this.at, {this.isBow = true, this.quick = false, this.fan = const [0], this.stack = 1, this.slide = 1, this.kick = 0, this.far = 1, this.keeps, bool? holds}) : holds = holds ?? at >= (quick ? turnsOut : toQuiver - 0.03);
 
   /// [fresh]: at the very beginning his hand is at the quiver already. [fan]: how every arrow on the string is turned.
   ///
@@ -49,15 +49,18 @@ class Arms {
         fresh: fresh || f.fired == 0, rate: rate, fan: sim.fanOf(f), follow: f.followers, waiting: f.away ? 0 : f.waiting, next: f.nextFollowers, gap: f.gap * rate, pace: rate / (1 - busy));
   }
 
-  /// The same with his hand somewhere else on its way.
-  Arms to(double at) => Arms._(at, isBow: isBow, quick: quick, fan: fan, stack: stack, slide: slide, kick: kick, far: far, keeps: keeps, spares: spares);
+  /// The same with his hand somewhere else on its way. [holds]: whether the arrow is still in it.
+  Arms to(double at, {bool? holds}) => Arms._(at, isBow: isBow, quick: quick, fan: fan, stack: stack, slide: slide, kick: kick, far: far, keeps: keeps, holds: holds);
 
   final double at, kick;
   final bool isBow, quick;
   final List<double> fan;
 
-  /// He keeps arrows for the next shots in his hand, and how each of them is turned there.
-  final bool spares;
+  /// Whether the arrows of the next shot are in his hand.
+  final bool holds;
+
+  /// Only in the rain: the bundles come out of his hand, and how each arrow is turned that he keeps there for the next pull. Everywhere else
+  /// an arrow that hung in his hand looked like one that is stuck there (the owner saw it on a large screen).
   final List<double>? keeps;
 
   /// How many shots lie on the string, and how far those behind have moved up since the last one went.
@@ -67,8 +70,9 @@ class Arms {
   /// How far his hand goes back to the bow for the next arrow, 0-1: with the very fastest ones he only takes hold of the string again.
   final double far;
 
-  /// With a quick bow there is no time for the quiver: he keeps the next arrows in his hand.
-  static const quickRate = 2.35;
+  /// With a quick bow there is no time for the quiver: the next arrow points at us behind his fist, where nobody sees it, and from [turnsOut] on
+  /// he turns it out onto the string.
+  static const quickRate = 2.35, turnsOut = 0.06;
 
   /// When his hand is at the quiver, when the arrow is out of it, when it is on the string, when he begins to draw, and when he has drawn.
   static const toQuiver = 0.165, isOut = 0.265, onString = 0.52, draws = 0.56, drawn = 0.87;
@@ -364,8 +368,8 @@ class HeroPainter {
     final front = (grip.$1, grip.$2 + 2.6);
     ArmPose pose(double arrow, {double long = 1, bool behind = false, double fanned = 0, double slid = 0}) => ArmPose(front: front, back: back, shoulder: shoulder, elbow: (ex, ey), grip: grip, angle: _axis, arrow: arrow, long: long, behind: behind, fanned: fanned, slid: slid);
     if (t >= p.nocked) return pose(_axis, fanned: smooth((t - p.nocked) / 0.12));
-    // the next arrow is one of those in his hand: it turns onto the string
-    if (p.quick) return pose(_mix(_axis + spare, _axis, smooth((t - 0.12) / (p.nocked - 0.12))));
+    // the next arrow turns out of his hand onto the string; in the rain it is a bundle that he held already
+    if (p.quick) return pose(_mix(_axis + spare, _axis, smooth((t - 0.12) / (p.nocked - 0.12))), long: p.keeps != null ? 1 : ((t - Arms.turnsOut) / 0.3).clamp(0, 1));
     // it comes out from behind his shoulder: first it points into the quiver, then at us, then forward onto the string
     final into = math.atan2(a.mouth.$2 - a.quiver.$2, a.mouth.$1 - a.quiver.$1);
     if (t < _turns) {
@@ -379,7 +383,7 @@ class HeroPainter {
   /// When the arrow turns from behind his shoulder to the front, and how long it looks then.
   static const _turns = 0.275, _end = 0.36;
 
-  /// How the arrows hang that a quick archer keeps in his hand.
+  /// How an arrow is turned when it comes out of the hand of a quick archer, and how those hang that he keeps for the next pull of the rain.
   static const spare = 0.42;
 
   ArmPose _gunPose(double kick) {
@@ -531,12 +535,9 @@ class HeroPainter {
 
   /// The arrows in his hand, the last one on top.
   List<HeldArrow> arrowsOf(ArmPose m, Arms p) => [
-        // those he keeps for the next shots hang below the string
-        if (p.quick && p.spares)
-          for (final (i, more) in (p.keeps ?? (p.fan.length > 1 ? const [0.0] : const [0.17, 0.0])).indexed) HeldArrow(_axis + spare + more, m.long, m.slid - (p.keeps == Throw._more ? 0 : 0.6 * i), 0)
-        else if (p.spares)
-          for (final more in p.keeps ?? const [0.0]) HeldArrow(_mix(m.arrow, _axis + spare, m.fanned) + more, m.long, m.slid * (p.keeps == null ? 1 : math.max(m.long, 0.7)), 0),
-        if (p.at >= (p.quick ? 0.12 : Arms.toQuiver - 0.03))
+        // in the rain: those of the next pull hang below the string
+        for (final more in p.keeps ?? const <double>[]) HeldArrow((p.quick ? _axis + spare : _mix(m.arrow, _axis + spare, m.fanned)) + more, m.long, m.slid * math.max(m.long, 0.7), 0),
+        if (p.holds)
           for (var i = p.stack - 1; i >= 0; i--)
             // those that go later lie below the first one, and move up when it is gone
             for (final by in p.fan.reversed) HeldArrow(m.arrow - by * (p.fan == Throw.bundle ? math.max(0.35, m.fanned) : m.fanned), m.long, m.slid * math.max(m.long, 0.7), 2.7 * (i + 1 - p.slide) * m.fanned),

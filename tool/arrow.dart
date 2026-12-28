@@ -2,7 +2,7 @@
 //   flutter test tool/arrow.dart [--dart-define=HERO=0,4] [--dart-define=ARM=0] [--dart-define=RATE=0] [--dart-define=AIM=0.1]
 //   [--dart-define=SET=draw|fly|hit|strike] [--dart-define=FOE=hyena]   then look in renders/arrow
 // strike: his big strike, 1/60 s apart from the moment he presses the button (AT=0.4: how far he was with his next shot).
-// SKIP=40 begins that many pictures later, STEP=2 shows only every second one.
+// SKIP=40 begins that many pictures later, STEP=2 shows only every second one. TWIN=1 to 3: with Twin Shot. TABLET=true: on a large screen.
 // draw: one whole shot, 1/60 s apart where it is quick. fly: the first moments after the string. hit: the arrow meets an enemy or the sand.
 import 'dart:io';
 import 'dart:math' as math;
@@ -18,13 +18,13 @@ import '../test/support/harness.dart';
 
 const _heroes = String.fromEnvironment('HERO', defaultValue: '0'), _arm = int.fromEnvironment('ARM'), _rate = int.fromEnvironment('RATE');
 const _set = String.fromEnvironment('SET', defaultValue: 'draw'), _aim = String.fromEnvironment('AIM', defaultValue: '0.12'), _foe = String.fromEnvironment('FOE', defaultValue: 'hyena'), _at = String.fromEnvironment('AT', defaultValue: '0.4');
-const _back = bool.fromEnvironment('BACK'), _skip = int.fromEnvironment('SKIP'), _step = int.fromEnvironment('STEP', defaultValue: 1);
+const _back = bool.fromEnvironment('BACK'), _skip = int.fromEnvironment('SKIP'), _step = int.fromEnvironment('STEP', defaultValue: 1), _twin = int.fromEnvironment('TWIN'), _tablet = bool.fromEnvironment('TABLET');
 
 void main() {
   for (final hero in [for (final s in _heroes.split(',')) int.parse(s)]) {
     testWidgets('$hero', (t) async {
       Directory('renders/arrow').createSync(recursive: true);
-      final p = await Player.open(t, setup: (p) {
+      final p = await Player.open(t, size: _tablet ? const Size(1366, 1024) : const Size(844, 390), setup: (p) {
         p
           ..wins.fillRange(0, eras.length, 1)
           ..grant(arm: _arm, hero: hero)
@@ -48,6 +48,7 @@ void main() {
       sim
         ..powers.clear()
         ..foes.clear();
+      if (_twin > 0) sim.powers[Power.twin] = _twin;
       quiet();
       await p.run(1.4);
       Enemy? e;
@@ -113,7 +114,7 @@ void main() {
       final sheet = rec.endRecording();
       await t.runAsync(() async {
         final img = await sheet.toImage((cols * (wide * zoom + 5)).round(), (rows * (high * zoom + 5)).round());
-        File('renders/arrow/${_set}_${heroes[hero].id}_${_arm}_$_rate${_aim == '0.12' ? '' : '_$_aim'}${_set == 'hit' ? '_$_foe' : ''}${_set == 'strike' ? '_$_at' : ''}${_skip > 0 ? '_from$_skip' : ''}${_back ? '_back' : ''}.png').writeAsBytesSync((await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
+        File('renders/arrow/${_set}_${heroes[hero].id}_${_arm}_$_rate${_aim == '0.12' ? '' : '_$_aim'}${_set == 'hit' ? '_$_foe' : ''}${_set == 'strike' ? '_$_at' : ''}${_skip > 0 ? '_from$_skip' : ''}${_twin > 0 ? '_twin$_twin' : ''}${_tablet ? '_tablet' : ''}${_back ? '_back' : ''}.png').writeAsBytesSync((await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
       });
       await p.close();
     });
