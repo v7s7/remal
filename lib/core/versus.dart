@@ -15,13 +15,18 @@ const int liveLag = 90;
 
 /// Two friends against each other at the same moment: the same road, weapon and strength for both, 90 seconds, most points win.
 ///
-/// Each phone plays its own duel by the rules of every other duel, so nobody ever waits for the line. The aim of every shot and the
-/// powers go to the friend, and his phone plays them again beside him ([Rival]). So the points are counted and never told.
+/// Each has his own road ([Sim.clash]), so nobody ever waits for the line and nobody loses an enemy to a faster phone. But what one
+/// does well comes to the other: three headshots in a row send an enemy to him, and with a headshot he sends him back. Whoever is
+/// reached does not fall, the other one gets points for it.
+///
+/// The aim of every shot, the powers, the big strikes and the moment in which each sent enemy came go to the friend, and his phone plays
+/// them again beside him ([Rival]). So the points are counted and never told. When an enemy comes to somebody, his own phone decides:
+/// it sees in the friend's run that one was sent, and lets him come [clashWarn] later.
 class LiveDuel extends Shared {
   LiveDuel({required this.seat, required this.seed, required this.two}) {
     final me = two[seat], m = mate;
-    now = duelSim(seed, hero: me.hero, outfit: me.outfit, aimLine: me.aimLine);
-    rival = Rival(DuelRun(seed: seed, name: m.name, hero: m.hero, outfit: m.outfit, frame: m.frame, picks: <int>[], aims: <int>[]))..live = true;
+    now = duelSim(seed, hero: me.hero, outfit: me.outfit, aimLine: me.aimLine, clash: true);
+    rival = Rival(DuelRun(seed: seed, name: m.name, hero: m.hero, outfit: m.outfit, frame: m.frame, picks: <int>[], aims: <int>[]), live: true);
   }
 
   @override
@@ -38,12 +43,30 @@ class LiveDuel extends Shared {
 
   static bool _over(Sim s) => s.phase == Phase.won || s.phase == Phase.lost;
 
-  /// His own duel is over: he fell, or the time is up.
+  /// The points of both: his own, and what he got because enemies reached the other one.
+  int get mineNow => now.points + rival.sim.given;
+  int get hisNow => rival.sim.points + now.given;
+
+  /// Enemies that are on their way to him, with the seconds until each is there.
+  List<(int, double)> get nears => [for (var i = now.came; i < now.comes.length; i++) (now.comes[i].$2, math.max(0, (now.comes[i].$1 - now.tick) * duelStep))];
+
+  /// The friend has sent some: they come one after the other.
+  void _meets() {
+    final sent = rival.sim.sends;
+    for (; !mine && _met < sent.length; _met++) {
+      final soon = now.tick + (clashWarn / duelStep).round(), after = now.comes.isEmpty ? 0 : now.comes.last.$1 + (clashApart / duelStep).round();
+      now.comes.add((math.max(soon, after), sent[_met]));
+    }
+  }
+
+  int _met = 0;
+
+  /// His own duel is over: the time is up.
   bool get mine => _over(now);
 
-  /// It is decided: both are over, the friend is gone, or he fell and the friend has more points already.
+  /// It is decided: both are over, or the friend is gone.
   @override
-  bool get ended => mine && (rival.over || _gone || now.phase == Phase.lost && rival.sim.points > now.points);
+  bool get ended => mine && (rival.over || _gone);
 
   /// He left before it was over.
   bool left = false;
@@ -97,6 +120,7 @@ class LiveDuel extends Shared {
   @override
   int advance(int n, double dt) {
     _follow(n);
+    _meets();
     if (choosing) {
       _thought += dt;
       if (_thought >= liveChoose) choose(now.offer.first);
@@ -123,7 +147,20 @@ class LiveDuel extends Shared {
 
   // ---- words ----
 
-  int _aimsSent = 0, _picksSent = 0;
+  /// What the friend's phone needs to play his run again, each in its order. An enemy that comes is written as the step and his kind in
+  /// one number, a big strike as the step and the aim.
+  List<(String, String, List<int>, int)> _rows(List<int> aims, List<int> picks, List<(int, int)> comes, List<(int, int)> calls) => [
+        ('n', 'a', aims, 1024),
+        ('m', 'p', picks, Power.values.length),
+        ('o', 'g', [for (final (at, kind) in comes) at * 8 + kind], 8 * _most),
+        ('q', 'c', [for (final (at, aim) in calls) at * 1024 + aim], 1024 * _most),
+      ];
+
+  /// More steps than a duel has.
+  static const _most = 40000;
+  final _sent = {'a': 0, 'p': 0, 'g': 0, 'c': 0};
+  List<(String, String, List<int>, int)> get _ofMine => _rows(now.aims, now.picks, now.comes, now.me.calls);
+  List<(String, String, List<int>, int)> get _ofHis => _rows(rival.run.aims, rival.run.picks, rival.sim.comes, rival.sim.me.calls);
   double _sinceWord = 0, _sinceMore = 9;
   bool _hisEnd = false;
 
@@ -142,30 +179,27 @@ class LiveDuel extends Shared {
   void speak() {
     final tell = send;
     if (tell == null) return;
-    final aims = now.aims, picks = now.picks;
     _sinceWord = 0;
-    tell({
-      'k': 's',
-      't': now.tick,
-      'h': aimStep(now.aim),
-      'n': _aimsSent,
-      if (_aimsSent < aims.length) 'a': aims.sublist(_aimsSent),
-      'm': _picksSent,
-      if (_picksSent < picks.length) 'p': picks.sublist(_picksSent),
-      if (paused) 'z': 1,
-      if (mine) 'e': 1,
-    });
-    _aimsSent = aims.length;
-    _picksSent = picks.length;
+    final word = <String, dynamic>{'k': 's', 't': now.tick, 'h': aimStep(now.aim)};
+    for (final (from, key, row, _) in _ofMine) {
+      final n = _sent[key]!;
+      word[from] = n;
+      if (n < row.length) word[key] = row.sublist(n);
+      _sent[key] = row.length;
+    }
+    if (paused) word['z'] = 1;
+    if (mine) word['e'] = 1;
+    tell(word);
   }
 
   @override
-  Map<String, dynamic> get have => {'a': rival.run.aims.length, 'p': rival.run.picks.length};
+  Map<String, dynamic> get have => {for (final (_, key, row, _) in _ofHis) key: row.length};
 
   void _sayAgain(Map has) {
-    int n(String k, int most) => has[k] is int ? (has[k] as int).clamp(0, most) : 0;
-    _aimsSent = n('a', now.aims.length);
-    _picksSent = n('p', now.picks.length);
+    for (final (_, key, row, _) in _ofMine) {
+      final v = has[key];
+      _sent[key] = v is int ? v.clamp(0, row.length) : 0;
+    }
     speak();
   }
 
@@ -195,25 +229,30 @@ class LiveDuel extends Shared {
     if (!pause || !hisPause) quiet = 0;
     hisPause = pause;
     _gone = false;
-    final aims = rival.run.aims, picks = rival.run.picks, n = j['n'], m = j['m'], t = j['t'], h = j['h'];
-    if (n is! int || m is! int || n < 0 || m < 0 || t is! int) return;
-    if (n > aims.length || m > picks.length) {
-      // a word got lost on the way: he says it again
-      if (_sinceMore < 1) return;
-      _sinceMore = 0;
-      send?.call({'k': 'more', ...have});
-      return;
-    }
-    void more(List<int> to, int from, Object? list, int most) {
-      if (list is! List) return;
-      for (final v in list.skip(to.length - from)) {
-        if (v is! int || v < 0 || v >= most || to.length > 20000) return;
-        to.add(v);
+    final t = j['t'], h = j['h'], fresh = <String, List<int>>{};
+    if (t is! int || t < 0 || t > _most) return;
+    for (final (from, key, row, most) in _ofHis) {
+      final n = j[from] ?? row.length, list = j[key];
+      if (n is! int || n < 0) return;
+      if (n > row.length) {
+        // a word got lost on the way: he says it again
+        if (_sinceMore < 1) return;
+        _sinceMore = 0;
+        send?.call({'k': 'more', ...have});
+        return;
       }
+      if (list is! List) continue;
+      final more = <int>[];
+      for (final v in list.skip(row.length - n)) {
+        if (v is! int || v < 0 || v >= most || row.length + more.length > 20000) return;
+        more.add(v);
+      }
+      fresh[key] = more;
     }
-
-    more(aims, n, j['a'], 1024);
-    more(picks, m, j['p'], Power.values.length);
+    rival.run.aims.addAll(fresh['a'] ?? const []);
+    rival.run.picks.addAll(fresh['p'] ?? const []);
+    rival.sim.comes.addAll([for (final v in fresh['g'] ?? const <int>[]) (v ~/ 8, v % 8)]);
+    rival.sim.me.calls.addAll([for (final v in fresh['c'] ?? const <int>[]) (v ~/ 1024, v % 1024)]);
     _hisTick = math.max(_hisTick, t);
     _hisEnd = _hisEnd || j['e'] == 1;
     if (h is int && h >= 0 && h < 1024) rival.sim.aim = stepAim(h);

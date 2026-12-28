@@ -121,7 +121,7 @@ String cleanName(String s) {
 
 /// The other player in a duel. He walks the same road at the same moment.
 class Rival {
-  Rival(this.run) : sim = duelSim(run.seed, hero: run.hero, outfit: run.outfit, tape: run.aims);
+  Rival(this.run, {this.live = false}) : sim = duelSim(run.seed, hero: run.hero, outfit: run.outfit, tape: run.aims, clash: live);
 
   final DuelRun run;
   final Sim sim;
@@ -131,7 +131,7 @@ class Rival {
   bool get over => sim.phase == Phase.won || sim.phase == Phase.lost;
 
   /// He plays at this very moment: then he waits where it is not known yet what he chose.
-  bool live = false;
+  final bool live;
   bool get waits => live && sim.phase == Phase.choosing && _pick >= run.picks.length;
 
   /// One step of [duelStep]. His choices take no time.
@@ -142,6 +142,7 @@ class Rival {
       sim.choose(sim.offer.contains(p) ? p : sim.offer.first);
     }
     if (over) return;
+    if (live) sim.strikesAgain();
     sim.step(duelStep);
     sim.events.clear();
   }
@@ -162,9 +163,9 @@ const int duelArms = 8;
 int duelArm(int seed) => _kits[seed % _kits.length].$1;
 int duelEra(int seed) => seed ~/ _kits.length % duelWorlds;
 
-Sim duelSim(int seed, {required int hero, required int outfit, bool aimLine = true, List<int>? tape}) {
+Sim duelSim(int seed, {required int hero, required int outfit, bool aimLine = true, List<int>? tape, bool clash = false}) {
   final (arm, weapon, rate) = _kits[seed % _kits.length];
-  return Sim(era: eras[duelEra(seed)], seed: seed, duel: true, tape: tape, loadout: Loadout(weapon: weapon, rate: rate, arm: arm, hero: hero, outfit: outfit, aimLine: aimLine, fair: true));
+  return Sim(era: eras[duelEra(seed)], seed: seed, duel: true, clash: clash, tape: tape, loadout: Loadout(weapon: weapon, rate: rate, arm: arm, hero: hero, outfit: outfit, aimLine: aimLine, fair: true));
 }
 
 /// Ten trainers, from clumsy to sharp: computer players, and the game says so.

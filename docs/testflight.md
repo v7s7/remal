@@ -20,7 +20,7 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
-- جديد: «1 ضد 1» مباشر. من «ربعي» اضغط «العبوا الحين»، وادعُ صديقك إلى الغرفة. نفس الطريق ونفس القوة لكما، والأكثر نقاطًا يفوز. هل كانت سلسة عندكما؟
+- جديد: «1 ضد 1» مباشر. من «ربعي» اضغط «العبوا الحين»، وادعُ صديقك إلى الغرفة. نفس القوة لكما، والأكثر نقاطًا يفوز. ثلاث ضربات في الرأس ورا بعض ترسل عدوًا إلى صديقك، وإذا ضربه في الرأس يرجع لك. آخر 30 ثانية النقاط مضاعفة. هل كانت ممتعة وسلسة عندكما؟ سهلة أم صعبة؟
 - جديد: في «فريق واحد» كل واحد بسلاحه وتطويراته، ولكل واحد ضربته الكبيرة. اضغطا معًا فتصير أقوى. هل تحسّان أنكما فريق؟
 - جديد: الغرفة تبقى. أرسل الدعوة، واطلع وعدّل عتادك، ثم ارجع من علامة «1 من 2» في الأعلى. هل رجعت إلى نفس الغرفة؟
 - جديد: كل عدّ تنازلي مكتوب بجانبه ماذا سيحدث، وكل النوافذ في وسط الشاشة. هل بقي شيء غير واضح؟
@@ -44,7 +44,7 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
-- New: "1 against 1", live. In "My friends" tap "Play now" and invite a friend into the room. The same road and strength for both, most points win. Was it smooth on both phones?
+- New: "1 against 1", live. In "My friends" tap "Play now" and invite a friend into the room. The same strength for both, most points win. Three headshots in a row send an enemy to your friend, and his headshot sends it back to you. Points are double in the last 30 seconds. Was it fun, and smooth on both phones? Too easy or too hard?
 - New: in "One team" each has his own weapon and upgrades, and his own big strike. Press at the same moment and both are stronger. Does it feel like a team?
 - New: the room stays. Send the invite, leave to change your gear, then come back with the sign "1 of 2" at the top. Was it the same room?
 - New: every countdown says what happens at its end, and all windows stand in the middle. Is anything still unclear?

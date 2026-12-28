@@ -13,6 +13,7 @@ import '../core/sim.dart';
 import '../game/art.dart';
 import '../game/run_game.dart';
 import 'faces.dart';
+import 'figures.dart';
 import 'kit.dart';
 import 'pages.dart';
 
@@ -102,17 +103,47 @@ class DuelBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sim = game.sim, app = game.app, r = game.rival, left = math.max(0, (duelTime - sim.time).ceil()), mine = sim.points, theirs = r?.sim.points ?? 0;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
+    final sim = game.sim, app = game.app, r = game.rival, left = math.max(0, (duelTime - sim.time).ceil()), mine = game.mineNow, theirs = game.hisNow;
+    final last = sim.lastPart && sim.phase != Phase.won;
+    final row = Row(mainAxisSize: MainAxisSize.min, children: [
       _Side(picture: myAvatar(app, size: 36), name: myName(app), points: mine, pulse: game.minePulse, leads: r != null && mine > theirs, end: true),
       const SizedBox(width: 9),
       Pill(
         pad: const EdgeInsets.fromLTRB(11, 1, 11, 2),
-        child: SizedBox(width: 50, child: Center(child: InkWords('${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}', size: 25, color: left <= 10 && sim.phase == Phase.running ? const Color(0xFFFF8A5C) : Look.cream))),
+        child: SizedBox(width: 50, child: Center(child: InkWords('${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}', size: 25, color: (left <= 10 || last) && sim.phase == Phase.running ? const Color(0xFFFF8A5C) : Look.cream))),
       ),
       const SizedBox(width: 9),
       if (r != null) _Side(picture: Opacity(opacity: r.sim.phase == Phase.lost ? 0.5 : 1, child: Avatar.of(r.run, size: 36)), name: rivalName(app, r.run), points: theirs, pulse: game.theirsPulse, leads: theirs > mine),
     ]);
+    if (!sim.clash) return row;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      row,
+      const SizedBox(height: 2),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Transform.scale(scale: 1 + 0.16 * game.streakPulse, child: _ToSend(sim)),
+        if (last) ...[const SizedBox(width: 6), const Pill(pad: EdgeInsets.fromLTRB(8, 1, 8, 2), child: InkWords('×2', size: 17, color: Color(0xFFFF8A5C)))],
+      ]),
+    ]);
+  }
+}
+
+/// How many headshots in a row he has of the three that send an enemy to his friend, and which one it will be.
+class _ToSend extends StatelessWidget {
+  const _ToSend(this.sim);
+
+  final Sim sim;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = sim.streak % clashEvery, id = Sim.sentKind(sim.era, sim.nextKind);
+    return Pill(
+      pad: const EdgeInsets.fromLTRB(9, 2, 9, 2),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < clashEvery; i++) Padding(padding: const EdgeInsetsDirectional.only(end: 3), child: Opacity(opacity: i < has ? 1 : 0.32, child: const Pic('ic_crit', width: 21, height: 21))),
+        const SizedBox(width: 3),
+        SizedBox(width: 34, height: 24, child: FittedBox(child: FoePic(id, height: 40))),
+      ]),
+    );
   }
 }
 
@@ -541,13 +572,13 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                     builder: (context, _) {
                       final k = Curves.easeOut.transform(_count.value);
                       return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Expanded(child: _Player(myAvatar(app, size: 68), myName(app), (d.mine * k).round(), best: d.lead >= 0)),
+                        Expanded(child: _Player(myAvatar(app, size: 68), myName(app), (d.mine * k).round(), best: d.lead >= 0, sent: live?.now)),
                         if (run != null) ...[
                           Column(children: [
                             const Pic('ic_crit', width: 46, height: 46),
                             if (d.lead > 0 && !(live?.left ?? false)) Words('+${s.points(d.lead)}', size: 14, weight: 700, color: Look.brown),
                           ]),
-                          Expanded(child: _Player(Avatar.of(run, size: 68), rivalName(app, run), (d.theirs * k).round(), best: d.lead <= 0)),
+                          Expanded(child: _Player(Avatar.of(run, size: 68), rivalName(app, run), (d.theirs * k).round(), best: d.lead <= 0, sent: live?.rival.sim)),
                         ],
                       ]);
                     },
@@ -631,17 +662,21 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
 
 /// One player on the result: his picture, name and points.
 class _Player extends StatelessWidget {
-  const _Player(this.picture, this.name, this.points, {required this.best});
+  const _Player(this.picture, this.name, this.points, {required this.best, this.sent});
 
   final Widget picture;
   final String name;
   final int points;
   final bool best;
 
+  /// His run in a live duel: how many enemies he sent.
+  final Sim? sent;
+
   @override
   Widget build(BuildContext context) => Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(0, 14, 0, 27), child: picture),
+      Padding(padding: EdgeInsets.fromLTRB(0, 14, 0, sent == null ? 27 : 20), child: picture),
       FittedBox(fit: BoxFit.scaleDown, child: Words(name, size: 20, big: true)),
       InkWords('$points', size: 42, color: best ? Look.gold : Look.cream),
+      if (sent case final s?) Words('${AppScope.of(context).s.sentWord}: ${s.sends.length}', size: 14, weight: 600, color: Look.brown),
     ]);
 }

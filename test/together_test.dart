@@ -377,8 +377,8 @@ void main() {
     await p.run(5);
     expect(find.byType(DuelResult), findsOneWidget);
     final d = p.app.duel!;
-    expect([d.mine, d.theirs, d.cut], [sim.points, mine.rival.sim.points, false]);
-    if (mine.rival.over && f.live.rival.over) expect([d.mine, d.theirs], [f.live.rival.sim.points, f.live.now.points], reason: 'both see the same result');
+    expect([d.mine, d.theirs, d.cut], [sim.points + mine.rival.sim.given, mine.rival.sim.points + sim.given, false]);
+    if (mine.rival.over && f.live.rival.over) expect([d.mine, d.theirs], [f.live.hisNow, f.live.mineNow], reason: 'both see the same result');
     // and once more, in the same room
     await t.tap(find.text('Once more').last);
     await p.run(0.5);

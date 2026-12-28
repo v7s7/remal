@@ -258,7 +258,12 @@ class _Hud extends StatelessWidget {
       ),
       if (game.shared != null && !game.shared!.alone && !game.ended && sim.phase != Phase.choosing) Positioned(left: safe.left + 14, top: top + 58, child: TeamSigns(game)),
       if (sim.duel || sim.team)
-        Positioned(left: safe.left, right: safe.right, top: top + 3, child: IgnorePointer(child: Center(child: sim.team ? TeamBar(game) : DuelBar(game))))
+        Positioned(left: safe.left, right: safe.right, top: top + 3, child: IgnorePointer(child: Center(child: sim.team ? TeamBar(game) : AnimatedOpacity(
+          // the headline of the three cards stands in the same place
+          opacity: sim.phase == Phase.choosing ? 0 : 1,
+          duration: const Duration(milliseconds: 160),
+          child: DuelBar(game),
+        ))))
       else
       Positioned(
         left: stage.size.width / 2 - 140 + (safe.left - safe.right) / 2,
@@ -346,7 +351,7 @@ class _Hud extends StatelessWidget {
                 ]),
               ),
             ]),
-            if (sim.streak >= 2) ...[
+            if (sim.streak >= 2 && !sim.clash) ...[
               const SizedBox(height: 5),
               Transform.scale(scale: 1 + 0.2 * game.streakPulse, alignment: Alignment.centerRight, child: _Streak(sim: sim)),
             ],
@@ -792,10 +797,10 @@ class _Card extends StatelessWidget {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       ShotsChange(sim.volley(), sim.volley(1)),
                       Words(s.perShot(bow: sim.arm.isBow), size: 15, color: Look.brown),
-                      if (sim.lively) Words(s.volleyPower(sim.volleyShare(), sim.volleyShare(1)), size: 14, weight: 700, color: Look.green[2]),
+                      if (sim.armed) Words(s.volleyPower(sim.volleyShare(), sim.volleyShare(1)), size: 14, weight: 700, color: Look.green[2]),
                     ]),
                   )
-                : Words(power == Power.pierce && sim.lively ? s.pierceMore(pierceShare[math.min(has + 1, Power.pierce.max)]) : s.powerText(power, helper), size: 16, align: TextAlign.center, lines: 3, color: Look.brown),
+                : Words(power == Power.pierce && sim.armed ? s.pierceMore(pierceShare[math.min(has + 1, Power.pierce.max)]) : s.powerText(power, helper), size: 16, align: TextAlign.center, lines: 3, color: Look.brown),
           ),
         ),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -919,8 +924,8 @@ class _ChosenState extends State<_Chosen> {
   /// What the chosen power does now, with the numbers of this run.
   String _does(S s, Power p) {
     final sim = widget.sim;
-    if (p == Power.twin) return '${s.shotsNow(sim.volley(), bow: sim.arm.isBow)}${sim.lively ? '${s.ar ? '، ' : ', '}${s.volleyNow(sim.volleyShare())}' : ''}';
-    return p == Power.pierce && sim.lively ? s.pierceNow(sim.piercing) : s.powerText(p, _helper);
+    if (p == Power.twin) return '${s.shotsNow(sim.volley(), bow: sim.arm.isBow)}${sim.armed ? '${s.ar ? '، ' : ', '}${s.volleyNow(sim.volleyShare())}' : ''}';
+    return p == Power.pierce && sim.armed ? s.pierceNow(sim.piercing) : s.powerText(p, _helper);
   }
 
   @override
