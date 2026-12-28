@@ -28,14 +28,14 @@ daily challenge. It works offline and has no ads and no purchases.
 - جديد: في «فريق واحد» كل واحد بسلاحه وتطويراته، ولكل واحد ضربته الكبيرة. اضغطا معًا فتصير أقوى. هل تحسّان أنكما فريق؟
 - جديد: الغرفة تبقى. أرسل الدعوة، واطلع وعدّل عتادك، ثم ارجع من علامة «1 من 2» في الأعلى. هل رجعت إلى نفس الغرفة؟
 - جديد: كل عدّ تنازلي مكتوب بجانبه ماذا سيحدث، وكل النوافذ في وسط الشاشة. هل بقي شيء غير واضح؟
-- مهم: لا يلتقي جوالان إلا إذا كانت عندهما نفس النسخة. حدّثا معًا.
+- مهم: لا يلتقي جوالان إلا إذا كانت عندهما نفس النسخة. حدّثا معًا. وتقدر الآن تلعب مباشر مع صديق يفتح اللعبة في المتصفح.
 - جديد: البطل يبدأ كل جولة بمشي هادئ. هل ترى خطوات سريعة أو قفزة في أي مكان؟
 - جديد: الرمية المزدوجة والاختراق أضعف من قبل، والأرقام مكتوبة على البطاقة. هل صارت اللعبة عادلة؟
 - جديد: ساعة صغيرة بجانب زر الضربة تقول متى يرجع الصقر أو الشبكة أو الكلب. هل فهمتها؟
 - جديد: زر واحد «أضف صديقًا» في «ربعي» وفي المتصدرين. جرّب أن تضيف صديقًا. هل كان سهلًا؟
 - زر الضربة الكبيرة. يمتلئ وأنت تلعب، ولكل بطل ضربة مختلفة. هل تصل إليه بإصبعك بسهولة؟ وهل تحس بقوتها؟
 - جديد في الطريق: جرار تصيبها، وطائر يسرق كيسًا، وهجمة صغار، وصخرة تقع على رأس الزعيم إذا أصبتها وهو يرفعها. هل فهمت كل واحد منها من أول مرة؟
-- حركة السهام جديدة: يأخذ السهم من الجعبة ويشدّه ويطلقه، والسهم يثبت في العدو. جرّب كل الأبطال. هل ترى سهمًا أو يدًا في مكان غلط؟
+- حركة السهام جديدة: يأخذ السهم من الجعبة ويشدّه ويطلقه، والسهم يثبت في العدو. ولا يبقى سهم معلّق تحت القوس السريع. جرّب كل الأبطال. هل ترى سهمًا أو يدًا في مكان غلط؟
 - مطر السهام: يصوّب نحو السماء، والسهام نفسها تنزل على الأعداء. هل يبدو طبيعيًا؟
 - إصابة الرأس بلا كلام الآن، ويظهر رقم الضرر فقط.
 - السلاح والسرعة والدخل في الشاشة الرئيسية بلا حد أعلى. اضغط مطولًا حتى تشتري أكثر. هل الأسعار عادلة؟
@@ -56,7 +56,7 @@ daily challenge. It works offline and has no ads and no purchases.
 - New: in "One team" each has his own weapon and upgrades, and his own big strike. Press at the same moment and both are stronger. Does it feel like a team?
 - New: the room stays. Send the invite, leave to change your gear, then come back with the sign "1 of 2" at the top. Was it the same room?
 - New: every countdown says what happens at its end, and all windows stand in the middle. Is anything still unclear?
-- Important: two phones only meet when both have the same build. Update both.
+- Important: two phones only meet when both have the same build. Update both. Now you can also play live with a friend who opens the game in a browser.
 - New: the hero begins every run with a calm walk. Do you see quick steps or a jump anywhere?
 - New: Twin Shot and Piercing are weaker than before, and the card shows the numbers. Is the game fair now?
 - New: a small clock beside the strike says when the falcon, the net or the dog comes again. Did you understand it?
@@ -64,8 +64,8 @@ daily challenge. It works offline and has no ads and no purchases.
 - The button for the big strike. It fills while you play, and every hero has a different one. Can your thumb reach it easily? Does it feel strong?
 - New on the road: jars to hit, a bird that steals a purse, a rush of small enemies, and a boulder that falls on the boss when you hit it while he
   holds it up. Did you understand each of them at once?
-- Arrows move in a new way: he takes one out of the quiver, draws and lets go, and it stays in the enemy. Try every hero. Do you see an arrow or a
-  hand in a wrong place?
+- Arrows move in a new way: he takes one out of the quiver, draws and lets go, and it stays in the enemy. No arrow hangs below
+  a quick bow any more. Try every hero. Do you see an arrow or a hand in a wrong place?
 - The rain of arrows: he aims at the sky, and the same arrows come down on the enemies. Does it look real?
 - A headshot has no words any more, only the number of the damage.
 - Weapon, fire rate and income on Home have no highest level. Hold a button to buy more. Are the prices fair?
@@ -101,7 +101,8 @@ changes with the owner's yes, see "The name" in `stores.md`.
    12 more pictures, the leaders as one list, shots up to the edge of the screen, `8.0.0+14` two friends on one road, upgrades
    without an end, the new headshot and walk, the page of the owner, `8.0.0+15` the big strikes and all that happens on the road,
    arrows that move like real ones, the name without the 2, `8.0.0+16` a calm start, fairer Twin Shot and Piercing, the clock for the
-   animals, "Add a friend"). The same number stands in `buildNumber`
+   animals, "Add a friend", `8.0.0+17` one room for two friends, 1 against 1 live, the online prize, the caravan, the chest of the day, the win
+   streak, no arrow that hangs). The same number stands in `buildNumber`
    (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
    --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`)
