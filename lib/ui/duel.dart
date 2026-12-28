@@ -545,7 +545,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                         if (run != null) ...[
                           Column(children: [
                             const Pic('ic_crit', width: 46, height: 46),
-                            if (d.lead > 0) Words('+${s.points(d.lead)}', size: 14, weight: 700, color: Look.brown),
+                            if (d.lead > 0 && !(live?.left ?? false)) Words('+${s.points(d.lead)}', size: 14, weight: 700, color: Look.brown),
                           ]),
                           Expanded(child: _Player(Avatar.of(run, size: 68), rivalName(app, run), (d.theirs * k).round(), best: d.lead <= 0)),
                         ],
