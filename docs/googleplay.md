@@ -100,5 +100,6 @@ that answer nothing is saved. "Save as draft" of a release works only when the f
 
 ## With build 17
 
-`web/privacy.html` says one thing more than the page online: that a friend's phone also gets the weapon and the gear with their levels. That is true from
-build 17 on, so the page goes online together with it. On 28 December 2026 only the name on `privacy.html` and `help.html` was changed online.
+`web/privacy.html` is online with its newest text since 28 December 2026: it went out with the newest game on the web page. Its line about the weapon and the
+gear that a friend's phone also gets is true there already, and in the apps from build 17 on. Phones with build 16 and the web page cannot meet in a live room
+until then, because the rules are different (`teamRules` 2 and 3).
