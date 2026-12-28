@@ -4,26 +4,34 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
+import '../app/online.dart' show Ranked;
 import '../app/strings.dart';
 import '../app/together.dart';
+import '../core/balance.dart';
 import '../core/sim.dart';
 import '../core/team.dart';
 import '../game/run_game.dart';
 import 'duel.dart';
 import 'faces.dart';
-import 'figures.dart';
+import 'figures.dart' hide WeaponPic;
 import 'friends.dart' show sendText;
 import 'kit.dart';
+import 'numbers.dart';
 import 'pages.dart';
 
 String mateName(S s, Mate? m) => m == null || m.name.isEmpty ? s.friend : m.name;
 
-/// Where two friends meet before they walk one road together: first a room or a code, then the two of
-/// them side by side, until both are ready.
+/// Where two friends meet before they play: first a room, a code or a friend of the list, then the two of them side by side, until
+/// both are ready. As a team they stand behind each other, and against each other face to face.
+///
+/// The room stays when he closes the page, and only the button for it gives it up.
 class TogetherPage extends StatefulWidget {
-  const TogetherPage({super.key, required this.onBack});
+  const TogetherPage({super.key, required this.onBack, required this.onGear});
 
   final VoidCallback onBack;
+
+  /// To his gear, and back here after that.
+  final VoidCallback onGear;
 
   @override
   State<TogetherPage> createState() => _TogetherPageState();
@@ -59,14 +67,16 @@ class _TogetherPageState extends State<TogetherPage> {
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), m = app.meeting;
+    final app = AppScope.of(context), s = app.s, m = app.meeting;
     if (_inviting && m != null && (m.code != null || m.trouble != null)) {
       _inviting = false;
       if (m.code != null) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _send(app) : null);
     }
     return GamePage(
-      title: app.s.together,
+      title: s.together,
       onBack: widget.onBack,
+      end: m == null || m.trouble != null ? null : Pill(pad: const EdgeInsets.fromLTRB(13, 3, 13, 4), color: const Color(0xB3260E06), child: InkWords(s.ofTwo(m.count), size: 20, color: m.count == 2 ? const Color(0xFFB9F07A) : Look.cream)),
+      middle: m?.trouble != null ? null : PageTabs<bool>(now: app.versus, width: 150, onTap: app.setVersus, all: [(false, s.teamTab, null), (true, s.versusTab, null)]),
       scene: const Pic('bg_home', fit: BoxFit.cover, align: Alignment(0.3, 1)),
       child: m?.trouble != null ? _noRoom(app, m!.trouble!) : _desert(app, m),
     );
@@ -78,71 +88,102 @@ class _TogetherPageState extends State<TogetherPage> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Words(app.s.noRoom(why), size: 20, weight: 700, align: TextAlign.center),
             const SizedBox(height: 18),
-            SizedBox(width: 260, child: _wide(app.s.close, app.closeTogether, colors: Look.teal, size: 22)),
+            SizedBox(width: 260, child: _wide(app.s.close, app.cancelRoom, colors: Look.teal, size: 22)),
           ]),
         ),
       );
 
+  /// What the two of them wait for, in one line.
+  String _line(App app, Meeting? m, bool here, String name, String? lifted) {
+    final s = app.s, rule = app.versus ? s.versusRule : s.teamRule;
+    if (m == null) return rule;
+    if (!m.linked) return s.connecting;
+    if (m.left) return s.mateLeft(name);
+    if (m.mate == null) return app.sought.isEmpty ? s.roomStays : s.seeking(app.sought);
+    if (!here || m.ready && !m.mateReady) return s.waitsFor(name);
+    if (m.mateReady && !m.ready) return s.mateReady(name);
+    return lifted == null ? rule : s.lifted(lifted);
+  }
+
   /// The two stand in the evening sun: he himself in front, and behind him his friend, or the shadow of one who is missing.
   /// What he writes in stands on the left: on an upright phone the keyboard covers the right half.
   Widget _desert(App app, Meeting? m) {
-    final s = app.s, p = app.profile, code = m?.code, mate = m?.mate, here = m != null && m.there && !m.left, name = mateName(s, mate);
-    final best = p.pairs.values.fold(0, math.max), far = mate == null ? (m == null ? best : 0) : p.pairs[mate.id] ?? 0;
-    // one line at most: what the two of them wait for
-    final line = m == null || here && !(m.ready && !m.mateReady)
-        ? s.togetherRule
-        : (!m.linked ? s.connecting : (m.left ? s.mateLeft(name) : (mate == null ? s.waitsFriend : s.waitsFor(name))));
+    final s = app.s, p = app.profile, versus = app.versus, code = m?.code, mate = m?.mate, here = m != null && m.there && !m.left, name = mateName(s, mate);
+    final best = p.pairs.values.fold(0, math.max), far = versus ? 0 : (mate == null ? (m == null ? best : 0) : p.pairs[mate.id] ?? 0);
+    // each with his own weapon, and the weaker one is made stronger
+    final me = m?.me, both = me == null || mate == null ? null : teamLoadouts([me, mate]), lifted = both == null || versus ? -1 : both.indexWhere((l) => l.lift > 1.005);
+    final friends = m == null ? app.seekable : const <Ranked>[];
     return LayoutBuilder(builder: (context, box) {
-      final room = pageRoom(Stage.of(context)), w = box.maxWidth, h = box.maxHeight, foot = room.bottom + 88.0, tall = math.min(h - foot - 52, h * 0.62), card = m == null && (_writes || _nameless);
-      final middle = w / 2 + (card ? 150 : 0), apart = math.min(150.0, w * 0.17);
-      Widget stands(Key key, double x, Widget figure, Widget over) => AnimatedPositioned(
+      final room = pageRoom(Stage.of(context)), w = box.maxWidth, h = box.maxHeight, foot = room.bottom + 88.0, tall = math.min(h - foot - (versus ? 52 : 82), h * 0.6), card = m == null && (_writes || _nameless);
+      // the list stands on the side where he begins to read
+      final list = friends.isNotEmpty && !card, middle = w / 2 + (card ? 150 : (list ? (s.ar ? -76 : 76) : 0)), apart = math.min(150.0, w * 0.17), side = versus ? -1 : 1;
+      Widget stands(Key key, double x, Widget figure, Widget over, {bool turned = false, Loadout? kit}) => AnimatedPositioned(
             key: key,
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
             left: x - 110,
             width: 220,
             bottom: foot,
-            height: tall + 40,
+            height: tall + 70,
             child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
               // over his head, not over the end of his bow
-              Transform.translate(offset: Offset(-tall * 0.13, 0), child: SizedBox(height: 34, child: FittedBox(fit: BoxFit.scaleDown, child: over))),
+              Transform.translate(
+                offset: Offset(tall * (turned ? 0.13 : -0.13), 0),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(height: 34, child: FittedBox(fit: BoxFit.scaleDown, child: over)),
+                  if (!versus) SizedBox(height: 30, child: kit == null ? null : _Kit(kit)),
+                ]),
+              ),
               const SizedBox(height: 4),
-              Expanded(
+              SizedBox(
+                height: tall,
                 child: Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
                   Positioned(bottom: -5, child: Container(width: tall * 0.52, height: 13, decoration: const BoxDecoration(color: Color(0x553A1D0E), borderRadius: BorderRadius.all(Radius.elliptical(80, 7))))),
-                  figure,
+                  Transform.flip(flipX: turned, child: figure),
                 ]),
               ),
             ]),
           );
       Widget named(String name, bool ready) => Row(mainAxisSize: MainAxisSize.min, children: [InkWords(name, size: 23), if (ready) ...[const SizedBox(width: 9), PopIn(child: _Tick(s.ready))]]);
+      final waits = m != null && mate == null && m.linked;
       return Stack(fit: StackFit.expand, children: [
-        // his friend walks in from behind
+        // his friend walks in from behind, or from the other side
         stands(
           const ValueKey('friend'),
-          middle - apart,
+          middle - apart * side,
           mate == null
-              ? _Missing(hero: p.hero == 1 ? 0 : 1, height: tall, onTap: m == null ? () => _invite(app) : null)
+              ? _Missing(hero: p.hero == 1 ? 0 : 1, height: tall, seeks: waits, onTap: m == null ? () => _invite(app) : null)
               : TweenAnimationBuilder<double>(
                   key: ValueKey(mate.id),
                   tween: Tween(begin: 0, end: 1),
                   duration: const Duration(milliseconds: 520),
                   curve: Curves.easeOutCubic,
                   builder: (context, v, child) => Opacity(opacity: v * (here ? 1 : 0.45), child: Transform.translate(offset: Offset(-130 * (1 - v), 0), child: child)),
-                  child: HeroView(hero: mate.hero, outfit: mate.outfit, arm: 0, height: tall),
+                  child: HeroView(hero: mate.hero, outfit: mate.outfit, arm: versus ? 0 : mate.arm, height: tall),
                 ),
           mate == null ? const SizedBox() : named(name, m!.mateReady),
+          turned: versus,
+          kit: both?.last,
         ),
-        stands(const ValueKey('me'), middle + apart, HeroView(hero: m?.me.hero ?? p.hero, outfit: m?.me.outfit ?? p.outfits[p.hero], arm: p.arm, height: tall), named(myName(app), m?.ready ?? false)),
+        stands(
+          const ValueKey('me'),
+          middle + apart * side,
+          HeroView(hero: me?.hero ?? p.hero, outfit: me?.outfit ?? p.outfits[p.hero], arm: versus ? 0 : p.arm, height: tall),
+          named(myName(app), m?.ready ?? false),
+          kit: both?.first ?? me?.loadout() ?? p.loadout(0),
+        ),
+        if (versus) Positioned(left: middle - 40, width: 80, bottom: foot + tall * 0.3, child: IgnorePointer(child: PopIn(child: Column(mainAxisSize: MainAxisSize.min, children: [const Pic('ic_crit', width: 48, height: 48), InkWords(s.versusWord, size: 30, color: Look.gold)])))),
         if (far > 20) Positioned(left: middle - apart + 25, width: 2 * apart - 105, top: 12, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Pill(pad: const EdgeInsets.fromLTRB(16, 2, 16, 4), child: InkWords(s.pairBest(far), size: 17, color: Look.gold))))),
-        if (code != null && mate == null) Positioned(left: middle - apart + 14, width: 2 * apart - 96, top: 14, child: PopIn(child: _Plate(code, label: s.roomCode, below: _sent ? s.linkCopied : null))),
+        // over the empty place: it is for him
+        if (code != null && mate == null) Positioned(left: middle - apart * side - 98, width: 196, top: 12, child: PopIn(child: _Plate(code, label: s.roomCode, below: _sent ? s.linkCopied : null))),
         if (card) Positioned(left: room.left, top: 14, width: 316, child: _card(app)),
+        if (list) Positioned(left: s.ar ? null : room.left, right: s.ar ? room.right : null, top: 14, bottom: foot + 6, width: 190, child: _list(app, friends)),
         Positioned(
           left: room.left,
           right: room.right,
           bottom: room.bottom,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SizedBox(height: 26, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(line, size: 18.5, width: 3.6)))),
+            SizedBox(height: 26, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(_line(app, m, here, name, lifted < 0 ? null : (lifted == 0 ? myName(app) : name)), size: 18.5, width: 3.6)))),
             const SizedBox(height: 4),
             if (m == null)
               Row(mainAxisAlignment: MainAxisAlignment.center, textDirection: TextDirection.ltr, children: [
@@ -150,17 +191,60 @@ class _TogetherPageState extends State<TogetherPage> {
                 SizedBox(width: 300, child: _wide(s.invite, () => _invite(app), height: 54, pulse: !_writes)),
               ])
             else
-              SizedBox(
-                width: 340,
-                child: mate == null || m.left
-                    ? _wide(s.sendInvite, code == null ? null : () => _send(app), key: _button, height: 54, pulse: !_sent)
-                    : _wide(m.ready ? s.notReady : s.ready, () => m.setReady(!m.ready), height: 54, colors: m.ready ? Look.teal : Look.red, pulse: !m.ready && here),
-              ),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                SizedBox(width: 158, child: _wide(s.myGear, widget.onGear, colors: Look.amber, height: 54, size: 19)),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 300,
+                  child: mate == null || m.left
+                      // whoever has left for good keeps his chair in the old room: another friend needs a new one
+                      ? _wide(s.sendInvite, code == null ? null : () => m.left && !m.pair ? _invite(app) : _send(app), key: _button, height: 54, pulse: !_sent)
+                      : _wide(m.ready ? s.notReady : s.ready, () => m.setReady(!m.ready), height: 54, colors: m.ready ? Look.teal : Look.red, pulse: !m.ready && here),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(width: 158, child: _wide(s.cancelRoom, app.cancelRoom, colors: Look.teal, height: 54, size: 19)),
+              ]),
           ]),
         ),
       ]);
     });
   }
+
+  /// His friends: one tap, and both are in the same room as soon as the other one does it too.
+  Widget _list(App app, List<Ranked> friends) => Align(
+        alignment: Alignment.topCenter,
+        child: Slab(
+          pad: const EdgeInsets.fromLTRB(12, 7, 12, 10),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Center(child: Words(app.s.playWith, size: 18, big: true, color: Look.brown)),
+            const SizedBox(height: 4),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final f in friends)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Chunky(
+                        height: 46,
+                        colors: Look.teal,
+                        quiet: true,
+                        pad: const EdgeInsets.symmetric(horizontal: 9),
+                        onTap: () => app.seek(f),
+                        child: Row(children: [
+                          Avatar(hero: f.hero, outfit: f.outfit, frame: 0, face: f.face, size: 30),
+                          const SizedBox(width: 10),
+                          Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(f.name.isEmpty ? app.s.friend : f.name, size: 18)))),
+                        ]),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ]),
+        ),
+      );
 
   /// His name, when his friend would not see who it is, and the code he was sent.
   Widget _card(App app) {
@@ -185,6 +269,121 @@ class _TogetherPageState extends State<TogetherPage> {
           ],
         ]),
       ),
+    );
+  }
+}
+
+/// The weapon he brings along, and how much it does. An arrow up when it was made stronger for this road.
+class _Kit extends StatelessWidget {
+  const _Kit(this.kit);
+
+  final Loadout kit;
+
+  @override
+  Widget build(BuildContext context) {
+    final up = kit.lift > 1.005;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Pill(
+        pad: const EdgeInsets.fromLTRB(11, 1, 11, 2),
+        child: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+          SizedBox(height: 20, child: FittedBox(child: RotatedBox(quarterTurns: weapons[kit.arm].isBow ? 1 : 0, child: WeaponPic(kit.arm, 40)))),
+          const SizedBox(width: 8),
+          InkWords(statText(AppScope.of(context).s, Stat.damage, kit.stat(Stat.damage)), size: 18, color: up ? const Color(0xFFB9F07A) : Look.gold),
+          if (up) ...[const SizedBox(width: 5), Transform.rotate(angle: -math.pi / 2, child: const SignIcon(Sign.play, size: 12, color: Color(0xFFB9F07A)))],
+        ]),
+      ),
+    );
+  }
+}
+
+/// The room waits while he does something else: his picture, that of his friend or an empty place, and how many are there. One tap
+/// and he is back.
+class RoomPill extends StatelessWidget {
+  const RoomPill({super.key, this.height = 44});
+
+  final double height;
+
+  /// Whether there is a room to go back to.
+  static bool shows(App app) => app.meeting != null && !app.inRoom && !app.sharing;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), s = app.s, m = app.meeting;
+    if (m == null) return const SizedBox();
+    final full = m.count == 2, size = height * 0.52, mate = m.mate;
+    Widget face(Widget child) => SizedBox.square(dimension: size, child: Center(child: child));
+    return Chunky(
+      height: height,
+      radius: 14,
+      quiet: true,
+      pulse: full,
+      colors: full ? Look.green : Look.amber,
+      pad: const EdgeInsets.symmetric(horizontal: 11),
+      label: '${s.backToRoom}: ${s.ofTwo(m.count)}',
+      onTap: app.toRoom,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        face(myAvatar(app, size: size, frame: 0)),
+        const SizedBox(width: 5),
+        face(full && mate != null
+            ? Avatar(hero: mate.hero, outfit: mate.outfit, frame: 0, face: mate.face, size: size)
+            : Container(decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0x663A1D0E), border: Border.all(color: Look.ink, width: 1.8)), child: Center(child: InkWords('؟', size: size * 0.7, width: 2.4)))),
+        const SizedBox(width: 9),
+        InkWords(s.ofTwo(m.count), size: height * 0.44, width: 3.4),
+        if (m.mateReady) ...[const SizedBox(width: 6), SignIcon(Sign.check, size: size * 0.8)],
+      ]),
+    );
+  }
+}
+
+/// While he walks a road of his own: for a moment it is said that his friend has come. It is no button, a run has only one.
+class RoomNews extends StatefulWidget {
+  const RoomNews({super.key});
+
+  @override
+  State<RoomNews> createState() => _RoomNewsState();
+}
+
+class _RoomNewsState extends State<RoomNews> {
+  late final ValueNotifier<int> _news = AppScope.read(context).roomNews..addListener(_tell);
+  Timer? _on;
+
+  void _tell() {
+    _on?.cancel();
+    setState(() => _on = Timer(const Duration(seconds: 5), () => setState(() => _on = null)));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _news;
+  }
+
+  @override
+  void dispose() {
+    _news.removeListener(_tell);
+    _on?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), s = app.s, m = app.meeting, name = mateName(s, m?.mate);
+    return IgnorePointer(
+      child: Shown(_on == null || m == null || m.count < 2
+          ? null
+          : Align(
+              alignment: Alignment.topCenter,
+              child: PopIn(
+                child: Pill(
+                  pad: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Row(mainAxisSize: MainAxisSize.min, children: [InkWords(m.mateReady ? s.mateReady(name) : s.mateCame(name), size: 21, color: Look.gold), const SizedBox(width: 12), InkWords(s.ofTwo(2), size: 19)]),
+                    InkWords(s.pauseToGo, size: 14.5, width: 3.2),
+                  ]),
+                ),
+              ),
+            )),
     );
   }
 }
@@ -225,27 +424,87 @@ class _Plate extends StatelessWidget {
 
 /// The dark shape of a friend who is not there yet.
 class _Missing extends StatelessWidget {
-  const _Missing({required this.hero, required this.height, this.onTap});
+  const _Missing({required this.hero, required this.height, this.seeks = false, this.onTap});
 
   final int hero;
   final double height;
+
+  /// The room is open and waits for him.
+  final bool seeks;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Stack(alignment: const Alignment(-0.12, 0.05), children: [
+        child: Stack(alignment: const Alignment(-0.12, 0.05), clipBehavior: Clip.none, children: [
           Opacity(opacity: 0.42, child: ColorFiltered(colorFilter: const ColorFilter.mode(Color(0xFF3A1D0E), BlendMode.srcIn), child: HeroView(hero: hero, outfit: 0, arm: 0, height: height))),
-          Container(
-            width: height * 0.25,
-            height: height * 0.25,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: Look.gold, border: Border.all(color: Look.ink, width: 2.8)),
-            child: SignIcon(Sign.plus, size: height * 0.15, color: Look.ink),
-          ),
+          if (seeks)
+            _Seeking(height * 0.25)
+          else
+            Container(
+              width: height * 0.25,
+              height: height * 0.25,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: Look.gold, border: Border.all(color: Look.ink, width: 2.8)),
+              child: SignIcon(Sign.plus, size: height * 0.15, color: Look.ink),
+            ),
         ]),
       );
+}
+
+/// Rings that go out from the empty place: the room is open, and he is being waited for.
+class _Seeking extends StatefulWidget {
+  const _Seeking(this.size);
+
+  final double size;
+
+  @override
+  State<_Seeking> createState() => _SeekingState();
+}
+
+class _SeekingState extends State<_Seeking> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400), animationBehavior: AnimationBehavior.preserve);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    MediaQuery.disableAnimationsOf(context) ? _c.value = 0.4 : _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(widget.size), painter: _Rings(_c));
+}
+
+class _Rings extends CustomPainter {
+  _Rings(this.t) : super(repaint: t);
+
+  final Animation<double> t;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final at = s.center(Offset.zero), r = s.width / 2;
+    for (var i = 0; i < 3; i++) {
+      final k = (t.value + i / 3) % 1;
+      c.drawCircle(at, r * (0.7 + 1.9 * k), Paint()..style = PaintingStyle.stroke..strokeWidth = 4 * (1 - k) + 0.6..color = Look.gold.withValues(alpha: 0.85 * (1 - k)));
+    }
+    c.drawCircle(at, r * 0.72, Paint()..color = Look.ink);
+    c.drawCircle(at, r * 0.62, Paint()..color = Look.gold);
+    // three points that light up one after the other
+    for (var i = 0; i < 3; i++) {
+      final on = 0.5 + 0.5 * math.sin(2 * math.pi * (t.value * 2 - i * 0.16));
+      c.drawCircle(at + Offset((i - 1) * r * 0.34, 0), r * (0.09 + 0.05 * on), Paint()..color = Look.ink.withValues(alpha: 0.45 + 0.55 * on));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Rings old) => old.t != t;
 }
 
 class _Tick extends StatelessWidget {
@@ -332,7 +591,7 @@ class _TeamSignsState extends State<TeamSigns> {
       });
 
   void _say(int i) {
-    widget.game.team!.sign(i);
+    widget.game.shared!.sign(i);
     _open?.cancel();
     setState(() => _open = null);
   }
@@ -357,40 +616,61 @@ class _TeamSignsState extends State<TeamSigns> {
   }
 }
 
-/// What the friend does, or that nothing is heard of him: one line in the middle.
-class TeamNews extends StatelessWidget {
-  const TeamNews(this.game, {super.key});
+/// What the friend does, or that nothing is heard of him: one line in the middle. Whenever a number runs down, the words beside it
+/// say what happens then (his brother and he did not know what it meant, 28 December 2026).
+class RunNews extends StatelessWidget {
+  const RunNews(this.game, {super.key});
 
   final RunGame game;
 
   @override
   Widget build(BuildContext context) {
-    final t = game.team!, s = game.app.s, name = mateName(s, t.mate), linked = game.app.meeting?.linked ?? false;
-    final text = t.broken
-        ? s.runsDiffer
-        : t.outside
-            ? s.comingBack
-            : !linked && t.quiet > 2 && !t.alone
-                ? s.noLine
-                : t.hisPause && !t.alone
-                    ? s.matePaused(name)
-                    : (t.waiting || t.hisTurn) && t.quiet > 1 && !t.alone
-                        ? s.waitsFor(name)
-                        : t.hisTurn && !t.alone
-                            ? s.mateChooses(name)
-                            : null;
-    if (text == null) return const SizedBox();
-    return PopIn(
-      key: ValueKey(text),
-      child: Pill(
-        pad: const EdgeInsets.fromLTRB(22, 6, 22, 8),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          InkWords(text, size: 25),
-          // how long until he goes on alone
-          if ((t.waiting || t.hisTurn) && t.quiet > 1 && linked && !t.outside && !t.hisPause) InkWords('${(teamPatience - t.quiet).clamp(0, teamPatience).ceil()}', size: 30, color: Look.gold),
-        ]),
+    final p = game.shared!, t = game.team, l = game.live, s = game.app.s, name = mateName(s, p.mate), linked = game.app.meeting?.linked ?? false, left = p.patience.ceil();
+    final (String, String)? say;
+    if (t != null) {
+      say = t.broken
+          ? (s.runsDiffer, '')
+          : t.outside
+              ? (s.comingBack, '')
+              : t.alone
+                  ? null
+                  : !linked && t.quiet > 2
+                      ? (s.noLine, '')
+                      : t.hisPause
+                          ? (s.matePaused(name), left <= 20 ? s.aloneIn(left) : s.waitsStill(left))
+                          : (t.waiting || t.hisTurn) && t.quiet > 1
+                              ? (s.mateSilent(name), s.aloneIn(left))
+                              : t.hisTurn
+                                  ? (s.mateChooses(name), '')
+                                  : null;
+    } else if (game.waitsForHim) {
+      say = !linked
+          ? (s.noLine, '')
+          : l!.hisPause
+              ? (s.matePaused(name), s.waitsStill(left))
+              : l.quiet > 3
+                  ? (s.mateSilent(name), s.waitsStill(left))
+                  : (s.stillPlays(name), s.hisTime(l.hisSeconds));
+    } else {
+      say = l!.hisTurn ? (l.hisPause ? (s.matePaused(name), s.aloneIn(left)) : l.quiet > 2 ? (s.mateSilent(name), s.aloneIn(left)) : (s.mateChooses(name), '')) : null;
+    }
+    if (say == null) return const SizedBox();
+    final (text, under) = say;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      IgnorePointer(
+        child: PopIn(
+          key: ValueKey(text),
+          child: Pill(
+            pad: const EdgeInsets.fromLTRB(22, 6, 22, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [InkWords(text, size: 25), if (under.isNotEmpty) InkWords(under, size: 18.5, color: Look.gold, width: 3.6)]),
+          ),
+        ),
       ),
-    );
+      if (game.waitsForHim) ...[
+        const SizedBox(height: 10),
+        Chunky(height: 44, width: 190, colors: Look.teal, onTap: game.app.leaveRun, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.backToRoom, size: 19))),
+      ],
+    ]);
   }
 }
 
@@ -462,7 +742,7 @@ class TeamResult extends StatelessWidget {
                   if (gone) ...[const SizedBox(height: 8), Words(s.mateLeft(name), size: 16, weight: 600, color: Look.brown)],
                   const SizedBox(height: 14),
                   Row(children: [
-                    if (!gone) ...[Expanded(flex: 4, child: _TogetherPageState._wide(s.tryAgain, app.again, pulse: true)), const SizedBox(width: 10)],
+                    if (!gone) ...[Expanded(flex: 4, child: _TogetherPageState._wide(s.playAgain, app.again, pulse: true)), const SizedBox(width: 10)],
                     Expanded(flex: 2, child: _TogetherPageState._wide(s.home, app.closeResults, colors: Look.teal, size: 20)),
                   ]),
                 ]),

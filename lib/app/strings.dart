@@ -643,6 +643,26 @@ class S {
   // two friends on one road
   String get together => _t('Together', 'مع بعض');
   String get togetherRule => _t('One road. You two against them all', 'طريق واحد، وأنتما ضدهم جميعًا');
+  String get teamRule => _t('One road for both. Each brings his own weapon', 'طريق واحد للاثنين، وكل واحد بسلاحه وقوته');
+  String get versusRule => _t('90 seconds, the same weapon for both. Most points win', 'دقيقة ونصف، نفس السلاح للاثنين، والأكثر نقاطًا يفوز');
+  String get teamTab => _t('One team', 'فريق واحد');
+  String get versusTab => _t('1 against 1', '1 ضد 1');
+  String get versusLive => _t('Live, both at the same time', 'مباشر، في نفس الوقت');
+  String get playVersus => _t('Play now', 'العبوا الحين');
+  String get versusWord => _t('VS', 'ضد');
+  // the room that stays
+  String get room => _t('Room', 'الغرفة');
+  String ofTwo(int n) => _t('$n of 2', '$n من 2');
+  String get cancelRoom => _t('Close room', 'إلغاء الغرفة');
+  String get backToRoom => _t('Back to the room', 'ارجع للغرفة');
+  String get myGear => _t('My gear', 'عدّل عتادك');
+  String get roomStays => _t('Waiting for your friend. You can leave this page, the room stays', 'بانتظار صديقك. تقدر تطلع وترجع، الغرفة باقية');
+  String seeking(String name) => _t('Looking for ${_by(name)}. He has to open this page and tap your name', 'ندوّر على $name. لازم يفتح «مع بعض» ويضغط على اسمك');
+  String get playWith => _t('Play with', 'العب مع');
+  String mateReady(String name) => _t('${_by(name)} is ready and waits for you', '$name جاهز وينتظرك');
+  String mateCame(String name) => _t('${_by(name)} is in the room!', 'وصل $name إلى الغرفة!');
+  String get pauseToGo => _t('Pause to go to him', 'وقّف اللعبة عشان تروح له');
+  String lifted(String name) => _t('We made the weapon of ${_by(name)} stronger, so you can walk together', 'قوّينا سلاح $name عشان تمشون مع بعض');
   String get playTogether => _t('Play together', 'العبوا مع بعض');
   String get haveCode => _t('Got a code?', 'عندك رمز؟');
   String get codeHint => _t('Code or link', 'الرمز أو الرابط');
@@ -653,6 +673,8 @@ class S {
   String teamSign(int i) => switch (i) { 0 => _t('Well done!', 'كفو!'), 1 => _t("Let's go!", 'يلا!'), 2 => _t('Watch out!', 'انتبه!'), _ => _t('The head!', 'الراس!') };
   String get teamSigns => _t('Call to your friend', 'كلّم ربعك');
   String pairHits(int n) => _t('Together: $n', 'مع بعض: $n');
+  String get strikesJoined => _t('BOTH AT ONCE!', 'ضربة مع بعض!');
+  String get strikesJoinedText => _t('Both strikes are stronger', 'الضربتان أقوى');
   String get hitsTogether => _t('Hits together', 'ضربات مع بعض');
   String get beaten => _t('Beaten', 'هزم');
   String get headsHit => _t('Headshots', 'في الرأس');
@@ -673,6 +695,18 @@ class S {
   String mateLeft(String name) => _t('${_by(name)} has left', 'خرج $name');
   String mateChooses(String name) => _t('${_by(name)} is choosing', '$name يختار');
   String matePaused(String name) => _t('${_by(name)} has paused', '$name أوقف اللعبة');
+  String mateSilent(String name) => _t('We cannot hear ${_by(name)}', 'النت ضعيف عند $name');
+  String aloneIn(int n) => _t('You go on alone in $n s', 'تكمل وحدك ${inSeconds(n)}');
+  String waitsStill(int n) => _t('We wait for him $n s more', 'ننتظره ${count(n, 'ثانية واحدة', 'ثانيتين', 'ثوانٍ', 'ثانية', 'ثانية')}');
+  String stillPlays(String name) => _t('${_by(name)} is still playing', '$name ما زال يلعب');
+  String hisTime(int n) => _t('$n s left', 'بقي له ${count(n, 'ثانية واحدة', 'ثانيتان', 'ثوانٍ', 'ثانية', 'ثانية')}');
+  String hePauses(String name) => _t('Paused', 'موقّف');
+  String get cutOff => _t('Offline', 'انقطع');
+  String pickIn(int n) => _t('The game chooses in $n s', 'اللعبة تختار لك ${inSeconds(n)}');
+  String waitsAMinute(String name) => _t('${_by(name)} is waiting for you. After a minute he goes on alone', '$name ينتظرك، وبعد دقيقة يكمل وحده');
+  String get noWinner => _t('LINE BROKEN', 'انقطع الاتصال');
+  String get noWinnerText => _t('Nobody has won. Play again?', 'ما فاز أحد. تلعبون مرة ثانية؟');
+  String get playAgain => _t('Once more', 'مرة ثانية');
   String mateAway(String name) => _t('${_by(name)} is offline', 'انقطع $name');
   String get goAlone => _t('Go on alone for now', 'أكمل وحدك إلى أن يرجع');
   String mateBack(String name) => _t('${_by(name)} is back!', 'رجع $name!');
@@ -683,8 +717,10 @@ class S {
   String get leaveRoom => _t('Leave', 'اخرج');
   String mateWaits(String name) => _t('${_by(name)} is waiting for you', '$name ينتظرك');
   String roomMessage(String code) => ar ? 'رمال | تعال نلعب مع بعض 🏹\nطريق واحد، وأنا وأنت ضدهم كلهم. افتح الرابط، أو اكتب الرمز $code:' : 'Rimal | Come and play with me 🏹\nOne road, you and me against all of them. Open the link, or enter the code $code:';
+  String versusMessage(String code) => ar ? 'رمال | أتحداك 1 ضد 1 🏹\nمباشر، دقيقة ونصف، والأكثر نقاطًا يفوز. افتح الرابط، أو اكتب الرمز $code:' : 'Rimal | I challenge you, 1 against 1 🏹\nLive, 90 seconds, most points win. Open the link, or enter the code $code:';
   String get friends => _t('My friends', 'ربعي');
   String get withFriend => _t('Against a friend', 'ضد ربعك');
+  String get byLink => _t('Challenge by link', 'تحدي برابط، يلعبه بعدين');
   String against(String name) => _t('Against ${_by(name)}', 'ضد $name');
   String get playAndSend => _t('Play and send', 'العب وأرسل');
   String get pasteLink => _t('Got a link? Paste it', 'وصلك رابط؟ الصقه هنا');

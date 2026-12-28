@@ -116,6 +116,7 @@ class Player {
 
   Future<void> close() async {
     app.cloud?.dispose();
+    app.cancelRoom();
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 6));
   }

@@ -23,6 +23,9 @@ class LabPhone {
   /// What was shown: beaten, beaten and alive after all.
   int kills = 0, risen = 0, shotsShown = 0;
 
+  /// Every big strike that began on its screen.
+  final List<SimEvent> strikes = [];
+
   void frame(double dt, int steps) {
     if (held) return;
     if (play.choosing) {
@@ -39,6 +42,7 @@ class LabPhone {
     for (final e in play.now.events) {
       if (e.type == Ev.kill) kills++;
       if (e.type == Ev.shot) shotsShown++;
+      if (e.type == Ev.strike) strikes.add(e);
     }
     risen += play.risen.length;
     play.risen.clear();

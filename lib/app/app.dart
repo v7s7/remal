@@ -14,6 +14,7 @@ import '../core/levels.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
 import '../core/team.dart';
+import '../core/versus.dart';
 import 'cloud.dart';
 import 'live.dart';
 import 'online.dart';
@@ -58,7 +59,20 @@ class RunResult {
 
 /// One duel, on its way or over.
 class Duel {
-  Duel(this.seed, {DuelRun? run, this.step = 0, this.day, this.attempt = 0, this.self = false}) : rival = run == null ? null : Rival(run);
+  Duel(this.seed, {DuelRun? run, this.step = 0, this.day, this.attempt = 0, this.self = false})
+      : rival = run == null ? null : Rival(run),
+        live = null;
+
+  /// Against a friend who plays at this very moment.
+  Duel.live(LiveDuel this.live)
+      : seed = live.seed,
+        step = 0,
+        day = null,
+        attempt = 0,
+        self = false,
+        rival = live.rival;
+
+  final LiveDuel? live;
 
   final int seed;
 
@@ -83,7 +97,10 @@ class Duel {
   int? frame;
 
   /// Above 0 he won, below 0 he lost, 0 is a draw.
-  int get lead => rival == null ? 1 : mine - theirs;
+  int get lead => rival == null ? 1 : (live?.left ?? false ? math.max(1, mine - theirs) : mine - theirs);
+
+  /// The line to the friend broke before he was through: nobody has won.
+  bool get cut => live?.cut ?? false;
 }
 
 /// The one object that knows the player's progress and which screen is open.
@@ -102,6 +119,7 @@ class App extends ChangeNotifier {
     } else {
       this.cloud = null;
     }
+    if (canMeet) _backToRoom();
   }
 
   final Store store;
@@ -131,6 +149,10 @@ class App extends ChangeNotifier {
   /// old progress.
   void goOnWith(Profile p) {
     cloud?.dispose();
+    meeting
+      ?..removeListener(_roomMoved)
+      ..hang();
+    meeting = null;
     store
       ..owner = p
       ..saveProfile(p)
@@ -148,6 +170,18 @@ class App extends ChangeNotifier {
   /// The page where two friends meet is open, and the room he is in.
   bool together = false;
   Meeting? meeting;
+
+  /// He looks at the room at this moment. While he does not, a small sign at the top shows that it waits.
+  bool get inRoom => together && sim == null;
+
+  /// Counts up when something happens in the room while he does not look at it: his friend has come, or is ready.
+  final ValueNotifier<int> roomNews = ValueNotifier(0);
+
+  /// The friend for whom the room is, when he has chosen one of his list.
+  String sought = '';
+
+  /// The run on the screen is played with the friend of the room.
+  bool get sharing => sim != null && identical(sim, meeting?.play?.now);
 
   /// A group that he is asked to join, from a link.
   String? groupInvite;
@@ -213,6 +247,7 @@ class App extends ChangeNotifier {
 
   void changed() {
     store.saveProfile(profile);
+    meeting?.dress(_myself);
     notifyListeners();
   }
 
@@ -277,7 +312,10 @@ class App extends ChangeNotifier {
     final room = canMeet ? roomIn(text) : null;
     if (room != null) {
       // never out of a run that he plays with somebody
-      if (room != meeting?.code && sim?.team != true) meet(room);
+      if (sharing) return true;
+      // his own road is kept for later
+      if (sim case final s? when !s.duel) s.phase == Phase.won || s.phase == Phase.lost ? closeResults() : leaveRun();
+      meet(room);
       return true;
     }
     final code = online == null ? null : groupIn(text);
@@ -366,7 +404,10 @@ class App extends ChangeNotifier {
     final d = duel!, rival = d.rival;
     if (d.day != null) return _endDay(s);
     d.mine = s.points;
-    if (rival != null) {
+    if (d.live != null) {
+      d.theirs = rival!.sim.points;
+      if (!d.cut) profile.payDuel(won: d.lead > 0);
+    } else if (rival != null) {
       d.theirs = rival.run.points;
       final (gold, frame) = profile.payDuel(won: d.lead > 0, step: d.step);
       d
@@ -390,46 +431,190 @@ class App extends ChangeNotifier {
 
   // ---- with a friend ----
 
-  void openTogether() {
+  /// Opens the room he is in, or the page where he makes one.
+  /// [against]: he has chosen what they play, too.
+  void openTogether({bool? against}) {
+    if (meeting?.trouble != null) _leaveRoom();
+    if (against != null) setVersus(against);
     together = true;
     notifyListeners();
   }
 
-  /// Makes a room, or goes into the one with this [code].
+  /// What he wants to play in the next room, or in the one he is in: against each other, or as a team.
+  bool get versus => meeting?.versus ?? _versus;
+  bool _versus = false;
+  void setVersus(bool v) {
+    _versus = v;
+    meeting?.setVersus(v);
+    notifyListeners();
+  }
+
+  /// Back to the room from wherever he is. A road of his own is kept for later.
+  void toRoom() {
+    if (sharing) return;
+    if (sim case final s?) s.phase == Phase.won || s.phase == Phase.lost ? closeResults() : leaveRun();
+    openTogether();
+  }
+
+  /// Who he is for his friend, with his own weapon and what he wears now.
+  Mate get _myself {
+    final p = profile;
+    return Mate(
+      id: online?.me ?? '',
+      name: p.name,
+      hero: p.hero,
+      outfit: p.outfits[p.hero],
+      frame: p.frame,
+      face: p.face,
+      aimLine: p.aimLine,
+      arm: p.arm,
+      weapon: p.level(Upgrade.weapon),
+      rate: p.level(Upgrade.rate),
+      wears: [for (final i in p.wears.values) Mate.gearCode(i, p.gearStep[i])],
+    );
+  }
+
+  /// Makes a room, or goes into the one with this [code]. The one he is in stays when it is the same.
   void meet([String? code]) {
-    _leaveRoom();
-    final p = profile, hero = p.hero;
+    if (code != null && code == meeting?.wanted && meeting!.trouble == null) return openTogether();
+    _enterRoom(code: code, versus: code == null && _versus);
     together = true;
+    notifyListeners();
+  }
+
+  /// The group in which both of them are, or null.
+  String? _groupWith(String id) {
+    final all = [for (final g in online?.groups ?? const <Group>[]) if (g.friends.any((f) => f.id == id) && g.friends.any((f) => f.id == online!.me)) g.code]..sort();
+    return all.firstOrNull;
+  }
+
+  /// The friends he can look for without sending them a code.
+  List<Ranked> get seekable => canMeet ? [for (final f in online?.friends ?? const <Ranked>[]) if (f.id != online!.me && _groupWith(f.id) != null) f] : const [];
+
+  /// Goes into the room that he and this friend have for themselves. When the friend does the same, they meet there.
+  void seek(Ranked f) {
+    final group = _groupWith(f.id);
+    if (group == null) return;
+    final code = pairRoom(group, online!.me, f.id);
+    if (code != meeting?.wanted || meeting!.trouble != null) _enterRoom(code: code, pair: true, name: f.name, versus: _versus);
+    together = true;
+    notifyListeners();
+  }
+
+  void _enterRoom({String? code, bool? host, bool pair = false, bool versus = false, String name = ''}) {
+    _leaveRoom();
+    sought = name;
+    _seenCount = 1;
+    _seenReady = false;
     meeting = Meeting(
-      me: Mate(id: online?.me ?? '', name: p.name, hero: hero, outfit: p.outfits[hero], frame: p.frame, face: p.face, aimLine: p.aimLine),
+      me: _myself,
+      secret: _roomSecret,
       code: code,
+      host: host,
+      pair: pair,
+      versus: versus,
       dial: dial,
-      begin: _walkTogether,
-      bestWith: (m) => p.pairs[m.id] ?? 0,
+      begin: _startShared,
+      halt: _callOff,
+      bestWith: (m) => profile.pairs[m.id] ?? 0,
       back: () => back,
-    )..addListener(notifyListeners);
+    )..addListener(_roomMoved);
+    _keepRoom();
+  }
+
+  // ---- the room stays ----
+
+  String get _roomSecret {
+    final kept = store.loadRoom()?['secret'];
+    if (kept is String && kept.length > 20) return kept;
+    final fresh = newSecret();
+    store.saveRoom({'secret': fresh});
+    return fresh;
+  }
+
+  /// So long the server remembers a room in which nobody is.
+  static const roomHours = 3;
+  String _kept = '';
+
+  /// The phone may close the game while he sends the code to his friend: then he comes back into the same room.
+  void _keepRoom() {
+    final m = meeting, now = m == null ? '' : '${m.wanted} ${m.host} ${m.versus} $together';
+    if (now == _kept) return;
+    _kept = now;
+    store.saveRoom({
+      'secret': _roomSecret,
+      if (m != null) 'room': {'code': m.wanted, 'host': m.host, 'pair': m.pair, 'versus': m.versus, 'name': sought, 'open': together, 'at': _clock().millisecondsSinceEpoch},
+    });
+  }
+
+  void _backToRoom() {
+    final r = store.loadRoom()?['room'];
+    if (r is! Map) return;
+    final code = r['code'], at = r['at'], age = at is int ? _clock().millisecondsSinceEpoch - at : -1;
+    if (code is! String || roomIn(code) != code || age < 0 || age > roomHours * 3600000) return;
+    _enterRoom(code: code, host: r['host'] == true, pair: r['pair'] == true, versus: r['versus'] == true, name: r['name'] is String ? cleanName(r['name'] as String) : '');
+    together = r['open'] == true;
+    _keepRoom();
+  }
+
+  int _seenCount = 1;
+  bool _seenReady = false;
+
+  void _roomMoved() {
+    final m = meeting;
+    if (m == null) return;
+    // a room that is gone, or full, while he does not look at it: nothing to tell
+    if (m.trouble != null && m.trouble != NoRoom.old && !together) {
+      _leaveRoom();
+      return notifyListeners();
+    }
+    if (!inRoom && !sharing && (m.count > _seenCount || m.mateReady && !_seenReady)) {
+      sfx.play('pick', volume: 0.9);
+      buzz(2);
+      roomNews.value++;
+    }
+    _seenCount = m.count;
+    _seenReady = m.mateReady;
+    _keepRoom();
     notifyListeners();
   }
 
   void _leaveRoom() {
     meeting
-      ?..removeListener(notifyListeners)
+      ?..removeListener(_roomMoved)
       ..leave();
     meeting = null;
+    sought = '';
+    _keepRoom();
   }
 
-  /// Closes the page, and leaves the room.
-  void closeTogether() {
-    _leaveRoom();
+  /// Closes the page. The room stays, and his friend can come in, until he gives it up.
+  void hideTogether() {
     together = false;
-    if (sim?.team ?? false) sim = null;
+    if (meeting?.trouble != null) _leaveRoom();
+    meeting?.setReady(false);
+    _keepRoom();
     notifyListeners();
   }
 
-  void _walkTogether(TeamPlay p) {
+  /// He gives the room up: his friend is told.
+  void cancelRoom() {
+    _leaveRoom();
+    notifyListeners();
+  }
+
+  void _startShared(Shared p) {
     _done = [];
-    duel = null;
+    duel = p is LiveDuel ? Duel.live(p) : null;
+    together = true;
     sim = p.now;
+    notifyListeners();
+  }
+
+  /// The friend had turned away in the moment it began.
+  void _callOff() {
+    sim = null;
+    duel = null;
     notifyListeners();
   }
 
@@ -442,7 +627,7 @@ class App extends ChangeNotifier {
   }
 
   /// The words that go with the link to his room.
-  String get roomText => '${s.roomMessage(meeting!.code!)}\n${roomLink(meeting!.code!)}';
+  String get roomText => '${meeting!.versus ? s.versusMessage(meeting!.code!) : s.roomMessage(meeting!.code!)}\n${roomLink(meeting!.code!)}';
 
   /// Straight into a level, from the results.
   void playLevel(int i, {bool hard = false}) {
@@ -473,7 +658,13 @@ class App extends ChangeNotifier {
 
   void leaveRun() {
     final s = sim!;
-    if (s.team) return closeTogether();
+    if (sharing) {
+      // out of this run, and back in the room
+      sim = null;
+      duel = null;
+      together = true;
+      return meeting!.quit();
+    }
     saveRun();
     if (!s.duel) saved = Sim.fromJson(s.toJson(), s.loadout);
     sim = null;
@@ -542,9 +733,11 @@ class App extends ChangeNotifier {
   /// The same kind of run once more, from the results.
   void again() {
     final s = sim!;
-    if (s.team) {
+    if (sharing) {
       // back to the room, and he is ready there
       sim = null;
+      duel = null;
+      together = true;
       meeting?.setReady(true);
       return notifyListeners();
     }
@@ -556,7 +749,9 @@ class App extends ChangeNotifier {
   }
 
   void closeResults() {
-    if (sim?.team ?? false) return closeTogether();
+    // Home, and the room waits
+    together = false;
+    _keepRoom();
     sim = null;
     duel = null;
     notifyListeners();

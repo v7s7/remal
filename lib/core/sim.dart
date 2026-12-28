@@ -120,6 +120,9 @@ enum Ev {
 
   /// Somebody who ran is stopped, and stumbles.
   trip,
+
+  /// The big strikes of two friends fall together.
+  joined,
 }
 
 class SimEvent {
@@ -458,7 +461,7 @@ Helper? helperOf(int hero) => switch (hero) { falconer => Helper.falcon, nokhath
 
 /// Everything one run needs to know about the player's permanent progress.
 class Loadout {
-  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.marks = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn(), this.trained = const [], this.fair = false, this.lent = false});
+  const Loadout({this.weapon = 0, this.rate = 0, this.income = 0, this.best = 0, this.bestRoad = 0, this.marks = 0, this.aimLine = true, this.invincible = false, this.arm = 0, this.hero = 0, this.outfit = 0, this.worn = const Worn(), this.trained = const [], this.fair = false, this.lent = false, this.band = false, this.lift = 1});
 
   /// Upgrade levels.
   final int weapon, rate, income;
@@ -482,7 +485,13 @@ class Loadout {
 
   /// In a duel every hero is equally strong: his looks count, his gift does not.
   final bool fair;
-  bool _is(int h) => !fair && hero == h;
+
+  /// With a friend on one road: his own weapon and his own strength count, and his big strike, but not his falcon, net or dog.
+  final bool band;
+
+  /// With a friend who is much stronger he is lifted up to this many times his own strength ([teamLift]).
+  final double lift;
+  bool _is(int h) => !fair && !band && hero == h;
 
   /// The weapon is not his own: in the Daily Challenge everybody gets the same one.
   /// There, and in a duel, its power on the ladder does not count, so goals, old
@@ -491,25 +500,25 @@ class Loadout {
   bool get _ladder => !fair && !lent;
 
   /// The animal or the net of his hero.
-  Helper? get helper => fair ? null : helperOf(hero);
+  Helper? get helper => fair || band ? null : helperOf(hero);
 
   Loadout wearing({required int arm, required int hero, required int outfit}) =>
-      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn, trained: trained, fair: fair, lent: lent);
+      Loadout(weapon: weapon, rate: rate, income: income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn, trained: trained, fair: fair, lent: lent, band: band, lift: lift);
 
   /// The same hero with other upgrade levels or other gear, for "what would
   /// this change" on the screens.
   Loadout having({int? weapon, int? rate, int? income, Worn? worn, List<int>? trained}) => Loadout(
-      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn, trained: trained ?? this.trained, fair: fair, lent: lent);
+      weapon: weapon ?? this.weapon, rate: rate ?? this.rate, income: income ?? this.income, best: best, bestRoad: bestRoad, marks: marks, aimLine: aimLine, invincible: invincible, arm: arm, hero: hero, outfit: outfit, worn: worn ?? this.worn, trained: trained ?? this.trained, fair: fair, lent: lent, band: band, lift: lift);
 
   // The numbers of a run. The screens show the same ones, so what the player
   // reads is what he gets.
 
   /// Damage of one hit, before a headshot.
-  double get damage => weapons[arm].damage * (_ladder ? weapons[arm].might : 1) * weaponMul(weapon) * (1 + worn.damage) * _force;
+  double get damage => weapons[arm].damage * (_ladder ? weapons[arm].might : 1) * weaponMul(weapon) * (1 + worn.damage) * _force * lift;
 
   /// How strong he is, whatever weapon he holds: the damage of a second of plain hits. His big strike, the jars and the boulder
   /// count with it, so they stay as good as his weapon from the first level to the last.
-  double get strength => weapons[0].damage * weapons[0].rate * weaponMul(weapon) * (1 + worn.damage) * rateMul(rate) * (1 + worn.rate) * (_ladder ? weaponPower(arm) / weaponPower(0) * swiftMul(rate) : weapons[arm].raw);
+  double get strength => weapons[0].damage * weapons[0].rate * weaponMul(weapon) * (1 + worn.damage) * rateMul(rate) * (1 + worn.rate) * (_ladder ? weaponPower(arm) / weaponPower(0) * swiftMul(rate) : weapons[arm].raw) * lift;
 
   /// The training of the helper he has with him. It does not count where everybody gets the same.
   int get training => helper == null || lent || hero >= trained.length ? 0 : trained[hero];
@@ -557,15 +566,22 @@ class Loadout {
 class Hand {
   final List<int> aims = [], picks = [];
 
+  /// When he calls his big strike: the [Sim.tick], and where he aims then.
+  final List<(int, int)> calls = [];
+
+  /// Up to this [Sim.tick] all his calls are known. Without a connection they always are.
+  int known = 9007199254740991;
+
   /// The times he was away.
   final List<Gap> gaps = [];
 }
 
 /// He was gone from his shot [shot] and his choice [pick] on, until the other one's shot [back] (below 0: not known yet).
+/// Of his big strikes the first [call] had been called.
 class Gap {
-  Gap(this.shot, this.pick, [this.back = -1]);
+  Gap(this.shot, this.pick, this.call, [this.back = -1]);
 
-  final int shot, pick;
+  final int shot, pick, call;
   int back;
 }
 
@@ -593,6 +609,12 @@ class Fighter {
 
   /// Seconds he is still dizzy from a boulder.
   double stun = 0;
+
+  /// 0-1: how full his big strike is, the one that goes on now, and how many there were.
+  double charge = chargeStart;
+  Blow? blow;
+  int strikesDone = 0;
+  double _filledAt = -9;
   int fired = 0, landed = 0, headshots = 0, streak = 0, bestStreak = 0;
 
   /// How many he beat himself, and how many of them with a headshot. Only in a run with a friend.
@@ -620,7 +642,7 @@ class Fighter {
   // ---- with a friend ----
 
   /// How many shots and choices of his [hand] have been used, and how many of its gaps are over.
-  int pulls = 0, chosen = 0, _gaps = 0;
+  int pulls = 0, chosen = 0, called = 0, _gaps = 0;
 
   /// The aim of the shot that is in the air first, for those that follow it.
   double _held = 0;
@@ -632,6 +654,7 @@ class Fighter {
   int get gone => _gaps;
 
   int power(Power p) => powers[p] ?? 0;
+  WeaponDef get arm => weapons[loadout.arm];
   double get fireRate => loadout.handRate(power(Power.quick));
 
   // ---- for the picture of his hands; nothing in the rules asks for these ----
@@ -652,13 +675,20 @@ class Fighter {
   bool get _leavesCards => hand!.gaps.length > _gaps && chosen >= hand!.gaps[_gaps].pick;
 
   /// He shoots in the next step.
-  bool get _pullsNext => !away && stun <= 0 && reload + fireRate * duelStep >= 1;
+  bool get _pullsNext => !away && stun <= 0 && !(blow?.busy ?? false) && reload + fireRate * duelStep >= 1;
 
   void _take(Fighter o) {
     aim = o.aim;
     reload = o.reload;
     sinceShot = o.sinceShot;
     stun = o.stun;
+    charge = o.charge;
+    strikesDone = o.strikesDone;
+    _filledAt = o._filledAt;
+    called = o.called;
+    // the same strike stays the same one, so whoever draws it goes on with it
+    final b = o.blow;
+    blow = b == null ? null : ((b.n == blow?.n ? blow! : Blow(b.kind, b.aim, b.x, b.y, from: b.from, n: b.n)).._take(b));
     fired = o.fired;
     landed = o.landed;
     headshots = o.headshots;
@@ -716,6 +746,10 @@ class Sim {
         fighters = [Fighter(0, two[0], Rng.row(seed, 1), hands[0]), Fighter(1, two[1], Rng.row(seed, 9001), hands[1])],
         hitRng = Rng.row(seed, 2) {
     secondWinds = teamWinds;
+    for (final f in fighters) {
+      secondWinds += f.loadout.worn.winds;
+      f._more = f.loadout.worn.cards;
+    }
     _offerAll();
   }
 
@@ -867,11 +901,12 @@ class Sim {
 
   // ---- what he does himself, see action.dart ----
 
-  /// 0-1: how full his big strike is, the one that goes on now, and how many there were.
-  double charge = chargeStart;
-  Blow? blow;
-  int strikesDone = 0;
-  double _filledAt = -9;
+  double get charge => me.charge;
+  set charge(double v) => me.charge = v;
+  Blow? get blow => me.blow;
+  set blow(Blow? v) => me.blow = v;
+  int get strikesDone => me.strikesDone;
+  set strikesDone(int v) => me.strikesDone = v;
 
   /// Time that has gone by on the road, but is less than one step of its clock ([Action._clock]).
   double _due = 0;
@@ -881,7 +916,7 @@ class Sim {
   final List<Jar> jars = [];
   Thief? thief;
   bool _jarred = false;
-  int _rushes = 0, _thieves = 0;
+  int _rushes = 0, _thieves = 0, _jarsSet = 0;
 
   /// The dogs of the hunter. They are beside him again when a saved run goes on.
   late final List<Hound> hounds = [if (loadout.helper == Helper.hound) Hound(0)];
@@ -972,7 +1007,7 @@ class Sim {
   /// Where a shot starts for an aim, in stage units with y up from the ground line.
   (double, double) muzzle(double a, [Fighter? by]) {
     final f = by ?? me;
-    final (mx, my) = muzzleOf(f.loadout.hero, arm);
+    final (mx, my) = muzzleOf(f.loadout.hero, f.arm);
     final c = exact.cos(a), s = exact.sin(a);
     return (f.x + mx * c - my * s, groundAt(f.x) + waistY + mx * s + my * c);
   }
@@ -1047,13 +1082,16 @@ class Sim {
   void _leave(Fighter f) {
     f
       ..away = true
-      ..stun = 0;
+      ..stun = 0
+      ..blow = null
+      // what he called for later never happens
+      ..called = math.max(f.called, f.hand!.gaps[f._gaps].call);
     for (final e in foes) {
       e
-        ..hp /= teamHp
-        ..maxHp /= teamHp
-        ..shield /= teamHp
-        ..maxShield /= teamHp;
+        ..hp /= _crowdHp
+        ..maxHp /= _crowdHp
+        ..shield /= _crowdHp
+        ..maxShield /= _crowdHp;
     }
   }
 
@@ -1061,9 +1099,16 @@ class Sim {
   /// that is sure waits here (`team.dart`).
   bool get waits => switch (phase) {
         Phase.choosing => fighters.any((f) => f.offer.isNotEmpty && !f.away && f.chosen >= f.hand!.picks.length && !f._leavesCards),
-        Phase.running => fighters.any((f) => f._pullsNext && f.pulls >= f.hand!.aims.length && !f._leavesNow),
+        Phase.running => fighters.any((f) => !f._leavesNow && (f._pullsNext && !_throwsNext(f) || _letsGoFirst(f)) && f.pulls >= f.hand!.aims.length || !f.away && f.hand!.gaps.length == f._gaps && tick >= f.hand!.known),
         _ => false,
       };
+
+  /// He calls his big strike in the next step.
+  bool _callsNext(Fighter f) => !f.away && f.called < f.hand!.calls.length && f.hand!.calls[f.called].$1 <= tick + 1;
+
+  /// His string is nearly drawn when he calls it, so that arrow flies before.
+  bool _letsGoFirst(Fighter f) => _throwsNext(f) && _nearly(f);
+  bool _throwsNext(Fighter f) => _callsNext(f) && _ready(f) && strikeOf(f).busy > 0;
 
   /// The road of a level is walked and nobody is left on it: only the treasure
   /// lies there, and the level is won when he has it.
@@ -1113,6 +1158,7 @@ class Sim {
     final stands = stage != null && foes.any((e) => e.def.isBoss && e.x < stageW);
     pace += ((stands ? 0 : (_back ? -1 : 1)) - pace) * math.min(1, 3 * dt);
     ground += _comes * (calmRoad ? dt : fast);
+    if (team) _takeCalls();
     for (final f in fighters) {
       _reload(f, dt);
     }
@@ -1125,8 +1171,11 @@ class Sim {
       _help(dt);
     }
     if (lively && phase == Phase.running) {
-      _fill(chargeTime * dt);
-      _strikeOn(dt);
+      for (final f in fighters) {
+        if (!f.away) _fill(f, chargeTime * dt);
+        _strikeOn(f, dt);
+        if (phase != Phase.running) break;
+      }
       _moveJars(fast);
       _moveThief(dt);
     }
@@ -1164,7 +1213,7 @@ class Sim {
       return;
     }
     // both his hands are needed for the big strike
-    if (blow?.busy ?? false) return;
+    if (f.blow?.busy ?? false) return;
     if (f.away) {
       // he comes back with a shot of the other one, so both phones agree on the moment
       final g = f.hand!.gaps[f._gaps];
@@ -1178,12 +1227,12 @@ class Sim {
     if (f._again > 0 && (f._againIn -= dt) <= 0) {
       f._again--;
       f._againIn += f._gap;
-      _fire(f, more: true, extra: ++f._sent >= arm.burst);
+      _fire(f, more: true, extra: ++f._sent >= f.arm.burst);
     }
     final fireRate = f.fireRate;
     f.reload += fireRate * dt;
     bool passed(double t) => before < t && f.reload >= t;
-    if (arm.isBow) {
+    if (f.arm.isBow) {
       if (passed(0.20)) events.add(SimEvent(Ev.quiver, who: f.who));
       if (passed(0.45)) events.add(SimEvent(Ev.nock, who: f.who));
     } else {
@@ -1200,6 +1249,9 @@ class Sim {
   /// Set on the phone that plays: asked for the aim of a shot that nobody knows yet. Null means it is
   /// not known, and then this shot does not fly.
   int? Function(Fighter f)? asked;
+
+  /// Set on the phone that plays: the [tick] for which he calls his big strike now.
+  int? Function()? calling;
 
   /// The next shot of one of two friends: its aim is in his [Hand], or it is made now.
   void _pull(Fighter f) {
@@ -1244,7 +1296,7 @@ class Sim {
       f._owed += f.loadout.sent - 1;
       final extras = (f._owed + 1e-9).floor();
       f._owed -= extras;
-      f._again = arm.burst * (1 + extras) - 1;
+      f._again = f.arm.burst * (1 + extras) - 1;
       f._sent = 0;
       // all of them are out before the next pull
       f._againIn = f._gap = extras == 0 ? burstGap : math.min(burstGap, 0.8 / f.fireRate / (f._again + 1));
@@ -1256,7 +1308,7 @@ class Sim {
     }
     // with a friend only the aim of the pull is known on both phones, so the shots that follow keep it
     final aim = team ? f._held : f.aim;
-    final n = 1 + f.power(Power.twin), w = arm, light = w.ray > 0 && (f._volley + 1) % w.ray == 0;
+    final n = 1 + f.power(Power.twin), w = f.arm, light = w.ray > 0 && (f._volley + 1) % w.ray == 0;
     if (w.ray > 0) f._volley++;
     final fan = has(Combo.volley, f) ? volleyFan : twinFan, blow = !more && ++f._blows % hammerEvery == 0 && has(Combo.hammer, f);
     f.fired += n;
@@ -1284,7 +1336,7 @@ class Sim {
   void _add(EnemyDef def, double x, {bool called = false}) {
     final rng = !called ? this.rng : (team ? Rng.row(seed, 77000 + _called) : hitRng);
     final strong = (hard || endless && round > 1) && !def.isBoss && ++_came % strongEvery == 0;
-    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? duelHp(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent || team) * _crowd : era.hpMul) * (lively ? roadHandy : 1))) * (strong ? strongHp : 1);
+    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? duelHp(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent) * _crowd : era.hpMul) * (lively ? roadHandy : 1))) * (strong ? strongHp : 1);
     final e = Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, called && team ? 500000 + _called++ : _uid++, rng.next())
       ..shield = def.shield * hp
       ..maxShield = def.shield * hp
@@ -1300,7 +1352,13 @@ class Sim {
   }
 
   /// Two friends hit twice as often, so the enemies of their road take more, as long as both are there.
-  double get _crowd => team && !fighters.any((f) => f.away) ? teamHp : 1;
+  double get _crowd => team && !fighters.any((f) => f.away) ? _crowdHp : 1;
+
+  /// Beside somebody much stronger they take less than for two who are equal: nobody comes less far for walking with a beginner.
+  late final double _crowdHp = () {
+    final [a, b] = [for (final f in fighters) f.loadout.strength];
+    return teamHp * (a + b) / (2 * math.max(a, b));
+  }();
 
   /// The number of somebody who comes out of [from], or beside him. With a friend it follows from the
   /// number of [from], so that it is the same on both phones at every moment.
@@ -2099,7 +2157,8 @@ class Sim {
     if (_things(s, nx, ny)) return;
     for (final r in rocks) {
       if (r.hp <= 0 || _circle(s.x, s.y, nx, ny, r.x, r.y, r.r) == null) continue;
-      r.hp -= arm.pellets > 1 ? 0.7 : (arm.damage > 1.4 ? 2 : 1);
+      final w = fighters[s.who].arm;
+      r.hp -= w.pellets > 1 ? 0.7 : (w.damage > 1.4 ? 2 : 1);
       s.gone = true;
       if (r.hp > 0) {
         events.add(SimEvent(Ev.hit, x: r.x, y: r.y, id: 'rock', who: s.who, n: s.n));
@@ -2128,7 +2187,7 @@ class Sim {
       final ux = (nx - s.x) / len, uy = (ny - s.y) / len;
       final t0 = body ?? head!;
       final px = s.x + (nx - s.x) * t0, py = s.y + (ny - s.y) * t0;
-      final onHead = !ball && (_old || hx - e.def.headR < stageW) && (focused || head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null);
+      final onHead = !ball && (_old || hx - e.def.headR < stageW) && (_sees(fighters[s.who]) || head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null);
       found.add((math.min(head ?? 9, body ?? 9), e, onHead));
     }
     found.sort((a, b) => a.$1.compareTo(b.$1));
@@ -2146,7 +2205,7 @@ class Sim {
   /// It has gone through somebody. What comes after was not aimed at, so it leaves the row of headshots alone.
   void _weaker(Shot s) {
     s.side = true;
-    final n = math.min(++s.through - arm.pierce, pierceShare.length - 1);
+    final n = math.min(++s.through - fighters[s.who].arm.pierce, pierceShare.length - 1);
     if (n > 0 && !s.light) s.power *= pierceShare[n] / pierceShare[n - 1];
   }
 
@@ -2165,8 +2224,8 @@ class Sim {
     s
       ..x = x
       ..y = y
-      ..vx = exact.cos(a) * arm.speed
-      ..vy = exact.sin(a) * arm.speed
+      ..vx = exact.cos(a) * fighters[s.who].arm.speed
+      ..vy = exact.sin(a) * fighters[s.who].arm.speed
       ..bounce = s.bounce - 1
       ..power = s.power * bounceLeft
       ..side = true
@@ -2179,14 +2238,14 @@ class Sim {
     s.hit.add(e.uid);
     // an image of light: the shot has only found it out
     if (e.fake) return _pop(e);
-    final f = fighters[s.who], damage = f.loadout.damage;
+    final f = fighters[s.who], damage = f.loadout.damage, arm = f.arm;
     e.by = s.who;
     f.landed++;
     var dmg = damage * s.power;
     if (f.loadout._is(tracker) && !e.known) dmg *= trackerFirst;
     e.known = true;
     if (e.marked > 0) dmg *= 1 + markedMore;
-    if (focused) dmg *= focusHit;
+    if (_sees(f)) dmg *= focusHit * (f.blow!.joined ? 1 + joinMore : 1);
     if (_crowd > 1 && _pairs(s, e)) {
       dmg *= 1 + pairMore;
       pairs++;
@@ -2207,7 +2266,7 @@ class Sim {
         f.headshots++;
         f.streak++;
         f.bestStreak = math.max(f.bestStreak, f.streak);
-        if (lively) _headFills();
+        if (lively) _headFills(f);
         if (f.streak % 5 == 0) events.add(SimEvent(Ev.streak, value: f.streak.toDouble(), x: x, y: y, who: s.who, n: s.n));
         if (f.streak % streakForTreasure == 0 && paid) _drop(e.x, golden: true);
       }
@@ -2280,7 +2339,7 @@ class Sim {
     e.dead = true;
     kills++;
     if (head) headKills++;
-    if (lively) _fill(chargeKill);
+    if (lively) _fill(fighters[e.by], chargeKill);
     if (team) {
       fighters[e.by].kills++;
       if (head) fighters[e.by].headKills++;
@@ -2296,7 +2355,7 @@ class Sim {
     }
     final earned = !paid ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul * (e.strong ? strongGold : 1) * (head && has(Combo.prize) ? 1 + prizeGold : 1)).round()).toDouble();
     gold += earned;
-    xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold)) * (1 + loadout.worn.xp);
+    xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold)) * (1 + fighters[e.by].loadout.worn.xp);
     events.add(SimEvent(Ev.kill, x: e.x, y: enemyBase(e), value: duel ? won.toDouble() : earned, id: e.def.id, head: head, foe: e, who: e.by));
     if (e.def.isBoss) {
       bossKills++;
@@ -2306,7 +2365,9 @@ class Sim {
         era = eras[(_first + lap) % eras.length];
         time = era.length * lapStart;
         _due = 0;
-        _filledAt = time;
+        for (final f in fighters) {
+          f._filledAt = time;
+        }
         _rushes = _thieves = 0;
         // the new world begins the same for everybody, however long the boss took
         rng.state = Rng.row(seed, 2 + lap).state;
@@ -2399,8 +2460,15 @@ class Sim {
     bossKills = o.bossKills;
     secondWinds = o.secondWinds;
     marks = o.marks;
-    // the strike, the jars and the thief are never there in a run with a friend
-    charge = o.charge;
+    haste = o.haste;
+    _due = o._due;
+    _rushes = o._rushes;
+    _jarred = o._jarred;
+    _jarsSet = o._jarsSet;
+    // the thief is never there in a run with a friend
+    jars
+      ..clear()
+      ..addAll([for (final j in o.jars) Jar(j.x, j.n)..falls = j.falls..by = j.by]);
     _uid = o._uid;
     bossOut = o.bossOut;
     passedBest = o.passedBest;
@@ -2464,9 +2532,10 @@ class Sim {
     for (final r in rocks) {
       [r.x, r.y, r.hp].forEach(add);
     }
-    // never with a friend: there it would be a different number for a phone with an older version
     if (lively) {
-      [charge, haste, strikesDone, blow?.t ?? -1, thief?.x ?? -1].forEach(add);
+      for (final f in fighters) {
+        [f.charge, haste, f.strikesDone, f.blow?.t ?? -1, thief?.x ?? -1].forEach(add);
+      }
       for (final e in foes) {
         add(e.dizzy);
         add(e.skid);
@@ -2555,14 +2624,14 @@ class Sim {
         ..strikesDone = own[4] as int
         .._due = _d(own[5])
         ..haste = _d(own[6])
-        .._filledAt = s.time;
+        ..me._filledAt = s.time;
     }
     if (j['blow'] case final List b?) {
-      s.blow = Blow(s.strikeKind, _d(b[0]), _d(b[1]), _d(b[2]))
+      s.blow = Blow(s.strikeKind, _d(b[0]), _d(b[1]), _d(b[2]), from: heroX, n: s.strikesDone)
         ..t = _d(b[3])
         ..struck.addAll([for (final n in b.skip(4)) n as int]);
     }
-    s.jars.addAll([for (final k in j['jars'] as List? ?? const []) Jar(_d((k as List)[0]))..falls = _d(k[1])]);
+    s.jars.addAll([for (final k in j['jars'] as List? ?? const []) Jar(_d((k as List)[0]), s._jarsSet++)..falls = _d(k[1])]);
     if (j['thief'] case final List t?) s.thief = Thief(_d(t[0]))..t = _d(t[1]);
     s.felled.addAll((j['felled'] as Map? ?? const {}).cast<String, int>());
     for (final e in (j['powers'] as Map).entries) {

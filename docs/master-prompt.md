@@ -98,7 +98,7 @@ You are the lead developer, game designer, animator and artist of **Rimal / رم
 | 7 | Spice jars hang over the road: shoot one when enemies stand under it, they are hurt and dizzy for 2.6 s |
 | 10 | A boss lifts a boulder: hit the boulder and it falls on his own head |
 
-The strike button starts 40% full and fills with time (full in 60 s), 4% for every enemy beaten and 3.5% for a headshot (counted at most once a second). That makes about one strike in 25 seconds. **There is never a second button in a run.** None of this table exists in a duel or on the road with a friend. In the daily challenge all but the magpie.
+The strike button starts 40% full and fills with time (full in 60 s), 4% for every enemy beaten and 3.5% for a headshot (counted at most once a second). That makes about one strike in 25 seconds. **There is never a second button in a run.** None of this table exists in a duel. In the daily challenge and with a friend in a team all but the magpie.
 
 **Fairness.** After every loss the enemies of that level get 6% weaker, at most 60%, until he wins it, and he is told.
 
@@ -299,7 +299,11 @@ Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a 
 
 **Duel, 1 against 1, in a link.** 90 seconds, the same road, weapon and strength for both (heroes differ only in looks), most points win: a small one 10, a medium one 20, a bird 25, a big one 50, a giant 100, a headshot double, a row of headshots up to double again. He plays, and his run goes to a friend inside a link (`#d=…`, about 220 letters: only the aim of every shot and the chosen powers). The friend's phone plays that run again beside him, so points cannot be written in by hand. No server, no account, no gold. Ten trainers for those who play alone: computer players, and the game says so.
 
-**Together («مع بعض»), two friends on one road, live.** The same weapon and strength for both, each with his own hero. A room has a code of six letters and a link. No strangers, no chat, four fixed signs («كفو!» «يلا!» «انتبه!» «الراس!»). When both hit the same enemy within 0.35 s, the second hit is 60% stronger. No gold, no medals, only their best distance together. When a line breaks, the other goes on alone after 10 s and the friend can come back.
+**One room for two friends, live.** It has two ways, «فريق واحد» and «1 ضد 1», a code of six letters and a link; friends of one group need no code. It stays until he closes it («إلغاء الغرفة»), also while he changes his gear, plays a level or the phone closes the game (three hours), and a sign on every page says «1 من 2» or «2 من 2». Every countdown says what happens at its end.
+
+**1 against 1, live.** The duel above at the same moment: equal for both, whatever they own. The friend is seen pale beside him. Who leaves has lost; when only the line broke, nobody has won.
+
+**Together («مع بعض»), one team on one road.** Each with his own weapon, upgrades, gear and hero; the weaker one is lifted to half the strength of the other, and the enemies take 3 times the health for two equals. Both have their big strike, and two that begin within 1.5 s hurt 60% more. No strangers, no chat, four fixed signs («كفو!» «يلا!» «انتبه!» «الراس!»). When both hit the same enemy within 0.35 s, the second hit is 60% stronger. No gold, no medals, only their best distance together. When a line breaks, the other goes on alone after 10 s and the friend can come back.
 
 ## 11. Friends, lists, profile, countries
 
@@ -403,7 +407,7 @@ Bosses and arms are cut-out puppets: one painting is cut into parts along lines,
 - Own random numbers: `state = state × 48271 mod 2147483647`, in three separate rows (road, cards, hits). What a player hits never changes who comes next.
 - Sine, cosine, angles and powers come only from `exact.dart`, because those of `dart:math` differ a little between phones.
 - Duels and the road with a friend go in steps of exactly 1/360 s, without slow motion.
-- With a friend each phone plays the whole run itself. Only aims and choices go over the line. A late shot of the friend: the phone goes back to the last sure moment and plays the last moments again in the same picture, so his own shot never waits.
+- With a friend each phone plays the whole run itself. Only aims, choices and the moments of the big strikes go over the line. A late shot of the friend: the phone goes back to the last sure moment and plays the last moments again in the same picture, so his own shot never waits.
 - A new field of `Sim`, `Fighter` or `Enemy` has to be copied in `take` and counted in `print`. When a rule of a duel or of the team run changes, raise `duelRules` or `teamRules`. Old links must stay good, so new things are switched off there (`Sim.lively`).
 
 **Drawing for slow phones:** no `BlendMode.multiply`, `screen` or `overlay` in the run, no colour filter directly on `drawImageRect` or `RawImage`, only the pictures of the chosen hero and world are loaded, fewer effects on slow phones but never a lower resolution. In a browser at most 1.6 million pixels on a phone. Every screen that handles Back has a `PopScope`.
@@ -482,7 +486,7 @@ Finish and check each step before the next one. After every step the game must r
 9. **Duel in a link** and the ten trainers. From now on old links must stay good.
 10. **Worlds 4 to 7** with their tricks.
 11. **Server:** friends, week and month, countries, login and saved progress, limits, reports, privacy page.
-12. **Two friends on one road.**
+12. **Two friends in one room:** one team on one road, and 1 against 1, live.
 13. **Stores:** pictures, texts, forms, tests with real people.
 
 ## 22. Done means

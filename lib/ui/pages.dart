@@ -7,6 +7,7 @@ import '../app/app.dart';
 import '../core/lands.dart';
 import 'figures.dart';
 import 'kit.dart';
+import 'together_page.dart' show RoomPill;
 
 /// The free part of a page: beside a notch, and never right at the edge.
 EdgeInsets pageRoom(Stage stage) => EdgeInsets.fromLTRB(math.max(20, stage.safe.left + 6), stage.safe.top, math.max(20, stage.safe.right + 6), math.max(14, stage.safe.bottom + 4));
@@ -66,6 +67,8 @@ class GamePage extends StatelessWidget {
               BackButton(onBack),
               const SizedBox(width: 14),
               ConstrainedBox(constraints: BoxConstraints(maxWidth: middle == null ? 420 : 190), child: FittedBox(fit: BoxFit.scaleDown, child: Semantics(header: true, child: InkWords(title, size: 28)))),
+              // his room waits while he looks at something else
+              if (RoomPill.shows(AppScope.of(context))) const Padding(padding: EdgeInsetsDirectional.only(start: 12), child: RoomPill(height: 42)),
               const SizedBox(width: 12),
               Expanded(child: Center(child: middle)),
               if (end != null) ...[const SizedBox(width: 12), end!],
@@ -401,14 +404,31 @@ class QuietButton extends StatelessWidget {
       );
 }
 
+/// Holds a window in the middle. On an upright phone the keyboard covers the right half of the stage: only so long it goes to the left.
+class BesideKeys extends StatelessWidget {
+  const BesideKeys({super.key, required this.child, this.high = false});
+
+  final Widget child;
+
+  /// Something is written in it: at the top, over the keyboard.
+  final bool high;
+
+  @override
+  Widget build(BuildContext context) => AnimatedAlign(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment(Stage.of(context).upright && MediaQuery.viewInsetsOf(context).bottom > 0 ? -1 : 0, high ? -1 : 0),
+        child: child,
+      );
+}
+
 /// A small window over what is on the screen, for one question.
 class SmallWindow extends StatelessWidget {
   const SmallWindow({super.key, required this.child, this.width = 460, this.onClose, this.top = false});
 
   final Widget child;
 
-  /// Something is written in it: high up, and on an upright phone at the
-  /// left, because the keyboard covers the rest.
+  /// Something is written in it: high up, because the keyboard covers the rest ([BesideKeys]).
   final bool top;
   final double width;
   final VoidCallback? onClose;
@@ -420,8 +440,8 @@ class SmallWindow extends StatelessWidget {
       Shade(alpha: 0.72, onTap: onClose),
       Padding(
         padding: stage.safe + const EdgeInsets.all(12),
-        child: Align(
-          alignment: !top ? Alignment.center : (stage.upright ? Alignment.topLeft : Alignment.topCenter),
+        child: BesideKeys(
+          high: top,
           child: PopIn(
             from: 0.9,
             child: Container(

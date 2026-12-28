@@ -6,6 +6,7 @@ import 'package:rimal/app/together.dart';
 import 'package:rimal/core/bot.dart';
 import 'package:rimal/core/sim.dart';
 import 'package:rimal/core/team.dart';
+import 'package:rimal/core/versus.dart';
 
 /// The server of the rooms inside a test. It does the same as `server/rooms/room.js`, which has tests of its own.
 class Rooms {
@@ -120,17 +121,27 @@ class _Wire implements Line {
 
 /// A friend with the real code of the app but without a screen: a bot plays for him.
 class BotFriend {
-  BotFriend(Rooms rooms, {String? code, this.skill = 0.7, String name = 'Abood', int hero = 3, String id = 'abcdefabcdef', Dial? dial}) {
-    room = Meeting(me: Mate(id: id, name: name, hero: hero, outfit: 1), code: code, dial: dial ?? rooms.dial('friend'), begin: (p) {
-      run = p;
-      _bot = Bot(skill, 77);
-    });
+  BotFriend(Rooms rooms, {String? code, bool pair = false, bool versus = false, this.skill = 0.7, String name = 'Abood', int hero = 3, int arm = 0, int weapon = 1, int rate = 1, String id = 'abcdefabcdef', Dial? dial}) {
+    room = Meeting(
+        me: Mate(id: id, name: name, hero: hero, outfit: 1, arm: arm, weapon: weapon, rate: rate),
+        secret: newSecret(),
+        code: code,
+        pair: pair,
+        versus: versus,
+        dial: dial ?? rooms.dial('friend'),
+        begin: (p) {
+          run = p;
+          _bot = Bot(skill, 77);
+        },
+        halt: () => run = null);
     _frames = Timer.periodic(const Duration(microseconds: 16667), (_) => _frame());
   }
 
   final double skill;
   late final Meeting room;
-  TeamPlay? run;
+  Shared? run;
+  TeamPlay get team => run! as TeamPlay;
+  LiveDuel get live => run! as LiveDuel;
   late Bot _bot;
   late final Timer _frames;
   bool frozen = false;

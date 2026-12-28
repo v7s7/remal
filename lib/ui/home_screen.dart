@@ -96,7 +96,9 @@ class HomeScreenState extends State<HomeScreen> {
       return true;
     }
     if (app.together) {
-      app.closeTogether();
+      // to Home, where the sign of his room stands, and not into the window he came from
+      _open.remove(SheetKind.duel);
+      app.hideTogether();
       return true;
     }
     if (_reveal == null && _who == null && !_map && _open.isEmpty) return false;
@@ -223,6 +225,15 @@ class HomeScreenState extends State<HomeScreen> {
                 Chunky(label: s.settings, width: 48, height: 50, radius: 15, pad: EdgeInsets.zero, colors: Look.teal, onTap: () => show(SheetKind.settings), child: const SignIcon(Sign.gear, size: 26)),
               ]),
             ),
+            // his room waits: beside his picture, up where he begins to read
+            if (RoomPill.shows(app))
+              PositionedDirectional(
+                start: (s.ar ? right : left) + 238,
+                top: safe.top + 20,
+                width: math.max(96, size.width / 2 - logo * 0.86 - (s.ar ? right : left) - 238),
+                height: 46,
+                child: const Align(alignment: AlignmentDirectional.centerStart, child: FittedBox(fit: BoxFit.scaleDown, child: PopIn(child: RoomPill(height: 46)))),
+              ),
             // the three quick upgrades: one tap, without leaving home
             PositionedDirectional(end: s.ar ? left : right, bottom: foot + 15, width: _Upgrades.width, child: _Upgrades(onBuy: (u) => _buy(app, u))),
             PositionedDirectional(
@@ -275,12 +286,18 @@ class HomeScreenState extends State<HomeScreen> {
           ]),
         ),
         Shown(shown),
-        Shown(sheet == null ? null : SideSheet(kind: sheet, onClose: back, onWho: _meet, add: _add, onAdd: () => show(SheetKind.friends, add: true))),
+        Shown(sheet == null ? null : SheetWindow(kind: sheet, onClose: back, onWho: _meet, add: _add, onAdd: () => show(SheetKind.friends, add: true))),
         // from a page or from the sheet of the friends, so it lies above both
         Shown(_who == null ? null : OtherPage(_who!.$1, place: _who!.$2, onBack: back)),
         Shown(!_map ? null : LevelMap(level: _level, onClose: back)),
         Shown(app.cloud != null && idle && app.cloud!.asks ? KeepWindow(app.cloud!) : null),
-        Shown(!app.together ? null : TogetherPage(onBack: back)),
+        Shown(!app.together ? null : TogetherPage(
+            onBack: back,
+            onGear: () {
+              _open.remove(SheetKind.duel);
+              app.hideTogether();
+              _openBag(BagPage.gear);
+            })),
         Shown(app.invite == null && !app.oldInvite ? null : const DuelInvite()),
         Shown(app.groupInvite == null ? null : GroupInvite(onJoined: () => show(SheetKind.friends))),
         Shown(_reveal == null

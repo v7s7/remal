@@ -130,9 +130,14 @@ class Rival {
   /// He fell, or he stood until the end.
   bool get over => sim.phase == Phase.won || sim.phase == Phase.lost;
 
+  /// He plays at this very moment: then he waits where it is not known yet what he chose.
+  bool live = false;
+  bool get waits => live && sim.phase == Phase.choosing && _pick >= run.picks.length;
+
   /// One step of [duelStep]. His choices take no time.
   void step() {
     while (sim.phase == Phase.choosing) {
+      if (waits) return;
       final p = _pick < run.picks.length ? Power.values[run.picks[_pick++]] : sim.offer.first;
       sim.choose(sim.offer.contains(p) ? p : sim.offer.first);
     }

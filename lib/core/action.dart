@@ -2,9 +2,16 @@ part of 'sim.dart';
 
 /// The big strike while it lasts.
 class Blow {
-  Blow(this.kind, this.aim, this.x, this.y);
+  Blow(this.kind, this.aim, this.x, this.y, {required this.from, required this.n});
 
   final Strike kind;
+
+  /// Where he stands who does it, and which one of his strikes it is.
+  final double from;
+  final int n;
+
+  /// It falls together with the strike of his friend, so both are stronger.
+  bool joined = false;
 
   /// Where he aimed when it left his hand, and where it started from.
   double aim, x, y;
@@ -15,19 +22,34 @@ class Blow {
 
   /// How far it has come: the shield's push, a falcon or a dog, and the spear.
   double get push => (t - pushAt) * pushSpeed;
-  double bird(int i) => heroX - 190 + (t - swarmApart * i) * swarmSpeed;
-  double dog(int i) => heroX - 170 - packApart * i + t * packSpeed;
+  double bird(int i) => from - 190 + (t - swarmApart * i) * swarmSpeed;
+  double dog(int i) => from - 170 - packApart * i + t * packSpeed;
   double get spear => (t - spearAt) * spearSpeed;
 
   /// His hand has something else to do than to shoot.
   bool get busy => t < kind.busy;
+
+  void _take(Blow o) {
+    aim = o.aim;
+    x = o.x;
+    y = o.y;
+    t = o.t;
+    joined = o.joined;
+    struck
+      ..clear()
+      ..addAll(o.struck);
+  }
 }
 
 /// A spice jar on its post. It stands on the ground, so it comes and goes with it.
 class Jar {
-  Jar(this.x);
+  Jar(this.x, [this.n = 0]);
 
   double x;
+
+  /// Which one of the road it is, and who shot it.
+  final int n;
+  int by = 0;
 
   /// Seconds it still falls, or 0 while it hangs. Below 0 it has burst, and only the post is left.
   double falls = 0;
@@ -46,62 +68,99 @@ class Thief {
 /// What he does himself besides aiming: the big strike, the thief, the jars and the boulder over a boss's head, and a road
 /// that is never empty for long.
 extension Action on Sim {
-  /// Not in a duel and not with a friend: there both phones play the same run, and old links have to stay good.
-  bool get lively => !duel && !team;
+  /// Not in a duel: old links have to stay good.
+  bool get lively => !duel;
   bool _from(int level) => lively && (stage == null || stage!.index >= level);
 
-  Strike get strikeKind => Strike.values[loadout.hero];
+  Strike get strikeKind => strikeOf(me);
+  Strike strikeOf(Fighter f) => Strike.values[f.loadout.hero];
   bool get strikes => _from(strikeFrom);
 
   /// It is full, and there is somebody to strike.
-  bool get canStrike => strikes && charge >= 1 && blow == null && phase == Phase.running && foes.any((e) => !e.fake && e.front < stageW);
+  bool get canStrike => strikes && charge >= 1 && blow == null && phase == Phase.running && !me.away && (!team || me.called >= me.hand!.calls.length) && foes.any((e) => !e.fake && e.front < stageW);
 
-  /// He uses it. Returns whether it began.
+  /// He uses it. Returns whether it began. With a friend it is called for a moment that both phones know in time ([calling]).
   bool strike() {
     if (!canStrike) return false;
-    charge = 0;
-    strikesDone++;
-    if (strikeKind.busy > 0) {
+    if (!team) {
+      _begins(me, aim);
+      return true;
+    }
+    final at = calling == null ? tick + 1 : calling!();
+    if (at != null) me.hand!.calls.add((at, aimStep(aim)));
+    return at != null;
+  }
+
+  /// His arrow would leave the string in a moment anyway.
+  bool _nearly(Fighter f) => f.arm.isBow && f.reload > 0.72 && f.stun <= 0 && strikeOf(f).busy > 0;
+  bool _ready(Fighter f) => f.blow == null && f.charge > 0.9;
+
+  void _begins(Fighter f, double aim) {
+    final kind = strikeOf(f);
+    f
+      ..charge = 0
+      ..strikesDone += 1;
+    if (kind.busy > 0) {
       // a string that is nearly drawn he lets go first. Else the arrow goes back into the quiver
-      if (arm.isBow && me.reload > 0.72 && me.stun <= 0) _fire(me);
-      me
+      if (_nearly(f)) team ? _pull(f) : _fire(f);
+      if (f.away) return;
+      f
         .._again = 0
         .._sent = 0;
       // a loaded gun stays loaded in his other hand
-      if (arm.isBow || strikeKind == Strike.rain) me.reload = 0;
+      if (f.arm.isBow || kind == Strike.rain) f.reload = 0;
     }
-    final (x, y) = muzzle(aim);
-    blow = Blow(strikeKind, aim, x, y);
-    events.add(SimEvent(Ev.strike, x: x, y: y, angle: aim, id: strikeKind.name));
-    return true;
+    final (x, y) = muzzle(aim, f);
+    final b = f.blow = Blow(kind, aim, x, y, from: f.x, n: f.strikesDone);
+    events.add(SimEvent(Ev.strike, x: x, y: y, angle: aim, id: kind.name, who: f.who, n: b.n));
+    // two that fall together are stronger, both of them
+    if (!team) return;
+    final other = fighters[1 - f.who].blow;
+    if (other == null || other.joined || other.t > joinTime) return;
+    other.joined = b.joined = true;
+    events.add(SimEvent(Ev.joined, x: (f.x + fighters[1 - f.who].x) / 2, y: groundAt(heroX) + waistY, n: tick));
   }
 
-  void _fill(double by) {
-    if (!strikes || blow != null || charge >= 1) return;
-    charge = math.min(1, charge + by);
-    if (charge >= 1) events.add(SimEvent(Ev.ready, x: heroX, y: groundAt(heroX) + waistY));
+  /// With a friend: the strikes that were called for this step, by both.
+  void _takeCalls() {
+    for (final f in fighters) {
+      while (!f.away && f.called < f.hand!.calls.length && f.hand!.calls[f.called].$1 <= tick) {
+        final (_, aim) = f.hand!.calls[f.called++];
+        if (_ready(f)) _begins(f, stepAim(aim));
+      }
+    }
+  }
+
+  void _fill(Fighter f, double by) {
+    if (!strikes || f.blow != null || f.charge >= 1) return;
+    f.charge = math.min(1, f.charge + by);
+    if (f.charge >= 1) events.add(SimEvent(Ev.ready, x: f.x, y: groundAt(f.x) + waistY, who: f.who, n: f.strikesDone));
   }
 
   /// A headshot fills it, but shots that come faster do not fill it faster.
-  void _headFills() {
-    _fill(chargeHead * math.min(1, time - _filledAt));
-    _filledAt = time;
+  void _headFills(Fighter f) {
+    _fill(f, chargeHead * math.min(1, time - f._filledAt));
+    f._filledAt = time;
   }
 
-  bool get focused => blow?.kind == Strike.focus;
+  /// The calm eye of the tracker: everybody is slow for both friends, but only he himself hits every head.
+  bool get focused => fighters.any(_sees);
+  bool _sees(Fighter f) => f.blow?.kind == Strike.focus;
 
-  void _strikeOn(double dt) {
-    final b = blow;
+  void _strikeOn(Fighter f, double dt) {
+    final b = f.blow, arm = f.arm;
     if (b == null) return;
     final before = b.t;
     b.t += dt;
-    final hard = loadout.strength;
+    final hard = f.loadout.strength * (b.joined ? 1 + joinMore : 1);
+    var turn = 0;
     bool now(double at) => before < at && b.t >= at;
     // everybody the strike can reach now, each of them once for every wave, bird or dog
     void each(int wave, bool Function(Enemy e) reached, void Function(Enemy e) then) {
       for (final e in [...foes]) {
         if (e.dead || e.hidden || e.front > stageW - 6 || b.struck.contains(e.uid * 8 + wave) || !reached(e)) continue;
         b.struck.add(e.uid * 8 + wave);
+        turn = wave;
         if (e.fake) {
           _pop(e);
           continue;
@@ -114,8 +173,10 @@ extension Action on Sim {
     void hurt(Enemy e, double much) {
       if (e.dead) return;
       final dmg = much * hard;
-      e.flash = hitFlash;
-      events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: dmg, id: 'strike', foe: e));
+      e
+        ..flash = hitFlash
+        ..by = f.who;
+      events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: dmg, id: 'strike', foe: e, who: f.who, n: b.n * 8 + turn));
       _hurt(e, dmg);
     }
 
@@ -127,8 +188,8 @@ extension Action on Sim {
       events.add(SimEvent(Ev.shieldBreak, x: e.x, y: enemyBase(e) + e.def.h * 0.5, foe: e));
     }
 
-    if (now(switch (b.kind) { Strike.spear => spearAt, Strike.net => seineGo, _ => 99 })) {
-      // he aimed until the very moment it left his hand
+    if (!team && now(switch (b.kind) { Strike.spear => spearAt, Strike.net => seineGo, _ => 99 })) {
+      // he aimed until the very moment it left his hand. With a friend the other phone knows only where he aimed when he called it
       final (x, y) = muzzle(aim);
       b
         ..aim = aim
@@ -136,12 +197,12 @@ extension Action on Sim {
         ..y = y;
     }
     // after a throw his hand is at the quiver already, and he only needs the time to bring it back to the string
-    if (b.kind != Strike.rain && b.kind.busy > 0 && arm.isBow && now(b.kind.busy)) me.reload = math.max(me.reload, math.min(0.2, 1 - 0.2 * fireRate));
+    if (b.kind != Strike.rain && b.kind.busy > 0 && arm.isBow && now(b.kind.busy)) f.reload = math.max(f.reload, math.min(0.2, 1 - 0.2 * f.fireRate));
     switch (b.kind) {
       case Strike.rain:
         for (var i = 0; i < rainWaves; i++) {
           // his string or his gun has just let go
-          if (now(rainGo + rainEvery * i)) me.sinceShot = 0;
+          if (now(rainGo + rainEvery * i)) f.sinceShot = 0;
           if (!now(rainFirst + rainEvery * i)) continue;
           each(i, (_) => true, (e) {
             // what comes from so high throws him back a little, as every shot does
@@ -150,7 +211,7 @@ extension Action on Sim {
               ..shove = math.max(e.shove, e.def.isBoss ? 4 : 24);
             hurt(e, rainHit);
           });
-          events.add(SimEvent(Ev.rain, value: i.toDouble()));
+          events.add(SimEvent(Ev.rain, value: i.toDouble(), who: f.who, n: b.n * 8 + i));
         }
       case Strike.falcons:
         for (var i = 0; i < swarm; i++) {
@@ -173,7 +234,7 @@ extension Action on Sim {
           });
         }
       case Strike.push:
-        each(0, (e) => b.push >= e.front - heroX, (e) {
+        each(0, (e) => b.push >= e.front - b.from, (e) {
           bare(e);
           _halt(e);
           e
@@ -182,7 +243,7 @@ extension Action on Sim {
           hurt(e, pushHit);
         });
         for (final r in rocks) {
-          if (r.hp <= 0 || b.push < r.x - heroX) continue;
+          if (r.hp <= 0 || b.push < r.x - b.from) continue;
           r.hp = 0;
           events.add(SimEvent(Ev.rockBreak, x: r.x, y: r.y, id: r.light ? 'light' : '', n: r.n));
         }
@@ -213,13 +274,13 @@ extension Action on Sim {
       case Strike.focus:
     }
     foes.removeWhere((e) => e.dead);
-    if (b.t >= b.kind.time) blow = null;
+    if (b.t >= b.kind.time) f.blow = null;
   }
 
   // ---- a road that is never empty for long ----
 
   /// Nobody can be seen, and nothing lies or flies there.
-  bool get _empty => blow == null && !foes.any((e) => !e.fake && e.front < stageW) && rocks.isEmpty && chests.isEmpty && thief == null && !foes.any((e) => e.def.isBoss);
+  bool get _empty => fighters.every((f) => f.blow == null) && !foes.any((e) => !e.fake && e.front < stageW) && rocks.isEmpty && chests.isEmpty && thief == null && !foes.any((e) => e.def.isBoss);
 
   /// How long it takes until somebody can be seen, when he only walks.
   double get _wait {
@@ -282,7 +343,7 @@ extension Action on Sim {
         ..maxHp *= rushHp;
     }
     spawnIn = math.max(spawnIn, 2.2);
-    events.add(SimEvent(Ev.rush, id: era.weak, value: many.toDouble()));
+    events.add(SimEvent(Ev.rush, id: era.weak, value: many.toDouble(), n: lap * 4 + _rushes));
   }
 
   // ---- the thief ----
@@ -315,7 +376,7 @@ extension Action on Sim {
     if (!_from(jarFrom)) return;
     if (jars.isEmpty) {
       // the first one stands there already. The next one comes along the road, or from behind when he walks back
-      jars.add(Jar(!_jarred ? (_back ? 330 : jarAt) : (_back ? -150 : stageW + 90)));
+      jars.add(Jar(!_jarred ? (_back ? 330 : jarAt) : (_back ? -150 : stageW + 90), _jarsSet++));
       _jarred = true;
     }
     for (final j in jars) {
@@ -324,15 +385,16 @@ extension Action on Sim {
       j.falls -= dt;
       if (j.falls > 0) continue;
       j.falls = -1;
-      events.add(SimEvent(Ev.burst, x: j.x, y: groundAt(j.x)));
+      events.add(SimEvent(Ev.burst, x: j.x, y: groundAt(j.x), who: j.by, n: j.n));
       for (final e in foes) {
         if (e.dead || e.hidden || e.fake || (e.x - j.x).abs() > jarWide + e.def.w * 0.3 || e.alt > jarHigh) continue;
-        final dmg = jarHit * loadout.strength;
+        final dmg = jarHit * fighters[j.by].loadout.strength;
         _halt(e);
         e
+          ..by = j.by
           ..dizzy = math.max(e.dizzy, e.def.isBoss ? jarDizzyBoss : jarDizzy)
           ..flash = hitFlash;
-        events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: dmg, id: 'strike', foe: e));
+        events.add(SimEvent(Ev.hit, x: e.x, y: enemyBase(e) + e.def.h * 0.7, value: dmg, id: 'strike', foe: e, who: j.by, n: -1 - j.n));
         _hurt(e, dmg);
         if (phase != Phase.running) return;
       }
@@ -358,9 +420,11 @@ extension Action on Sim {
     }
     for (final j in jars) {
       if (!j.hangs || j.x > stageW - 8 || _circle(s.x, s.y, nx, ny, j.x, groundAt(j.x) + jarHigh, jarR) == null) continue;
-      j.falls = jarFall;
+      j
+        ..falls = jarFall
+        ..by = s.who;
       s.gone = true;
-      events.add(SimEvent(Ev.jar, x: j.x, y: groundAt(j.x) + jarHigh));
+      events.add(SimEvent(Ev.jar, x: j.x, y: groundAt(j.x) + jarHigh, who: s.who, n: j.n));
       return true;
     }
     final b = boss;
@@ -368,14 +432,16 @@ extension Action on Sim {
     final (x, y) = rockAt(b);
     if (_circle(s.x, s.y, nx, ny, x, y + 6, bonkR) == null) return false;
     s.gone = true;
+    final f = fighters[s.who];
     b
+      ..by = s.who
       ..act = throwEvery * lapGap(lap) * (b.angry ? angryPace : 1)
       ..dizzy = bonkDizzy;
-    final dmg = math.min(b.maxHp * 0.12, bonkHit * loadout.strength);
+    final dmg = math.min(b.maxHp * 0.12, bonkHit * f.loadout.strength);
     events
-      ..add(SimEvent(Ev.bonk, x: x, y: y, id: b.def.id, foe: b))
-      ..add(SimEvent(Ev.hit, x: b.x, y: enemyBase(b) + b.def.h * 0.8, value: dmg, id: 'strike', foe: b));
-    _fill(0.25);
+      ..add(SimEvent(Ev.bonk, x: x, y: y, id: b.def.id, foe: b, who: s.who, n: s.n))
+      ..add(SimEvent(Ev.hit, x: b.x, y: enemyBase(b) + b.def.h * 0.8, value: dmg, id: 'strike', foe: b, who: s.who, n: s.n));
+    _fill(f, 0.25);
     _hurt(b, dmg);
     return true;
   }

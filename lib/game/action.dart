@@ -72,10 +72,13 @@ class _Drop {
 
 /// What is seen of his big strike. It stays a moment longer than the strike itself.
 class _Show {
-  _Show(this.blow);
+  _Show(this.blow, this.who);
 
-  final Blow blow;
+  Blow blow;
   double t = 0;
+
+  /// Whose strike it is.
+  final int who;
 
   /// What his hands do for it, and where the spear or the net was when it left them: its middle, and how it was turned.
   Throw? act;
@@ -101,7 +104,12 @@ class _Show {
 extension ActionShow on RunGame {
   /// He pressed the button of the big strike.
   void strike() {
-    if (held || ended || lesson || !sim.strike()) return;
+    if (held || ended || lesson || (team?.outside ?? false) || (team?.waiting ?? false) || !sim.strike()) return;
+    // with a friend it begins a tenth of a second later, on both phones in the same moment
+    if (team != null) {
+      app.buzz(1);
+      app.sfx.play('tap', volume: 0.6);
+    }
     app.profile.told |= Told.strike;
     _hintFor = 0;
   }
@@ -113,7 +121,7 @@ extension ActionShow on RunGame {
     if (_hintFor > 0) {
       _hintFor -= dt;
       if (ended || sim.phase != Phase.running) _hintFor = 0;
-    } else if (!_hinted && !lesson && _bot == null && app.profile.told & Told.strike == 0 && sim.canStrike && sim.foes.any((e) => !e.fake && e.front < 640)) {
+    } else if (!_hinted && !lesson && _bot == null && team == null && app.profile.told & Told.strike == 0 && sim.canStrike && sim.foes.any((e) => !e.fake && e.front < 640)) {
       _hinted = true;
       _hintFor = 5;
     }
@@ -138,11 +146,22 @@ extension ActionShow on RunGame {
     final s = app.s;
     switch (e.type) {
       case Ev.ready:
+        // that of the friend is his own matter
+        if (e.who != sim.seat) break;
         app.sfx.play('combo', volume: 0.45);
         app.buzz(1);
         readyPulse = 1;
       case Ev.strike:
-        _beginStrike();
+        _beginStrike(sim.fighters[e.who]);
+      case Ev.joined:
+        // both at once: a wave of light over the two of them, and it is said
+        for (final f in sim.fighters) {
+          fx.ring(f.x, sim.groundAt(f.x) + 60, 20, 760, 0.5, const Color(0xFF7FF0DC));
+        }
+        _say(Shout.combo, s.strikesJoined, s.strikesJoinedText);
+        app.sfx.play('combo', volume: 0.9);
+        app.buzz(3);
+        _shake(3);
       case Ev.rain:
         app.sfx.oneOf('bow_release', 3, volume: 0.5);
         _shake(1.6);
@@ -171,7 +190,7 @@ extension ActionShow on RunGame {
         fx.word(s.gotAway, heroX - 20, 150, size: 22, color: const Color(0xFFFFF4DC));
         app.sfx.play('whoosh', volume: 0.4);
       case Ev.jar:
-        if (_bow) fx.glance(e.x, e.y, 0.1);
+        if (_armOf(e.who).isBow) fx.glance(e.x, e.y, 0.1);
         fx.specks(e.x, e.y, 7, const Color(0xFFE2925A), 130);
         app.sfx.play('crack', volume: 0.6);
         app.buzz(1);
@@ -195,23 +214,27 @@ extension ActionShow on RunGame {
     }
   }
 
-  void _beginStrike() {
-    final b = sim.blow!;
-    final v = _show = _Show(b);
-    _begun = b;
-    strikesSeen++;
-    app.buzz(3);
-    _punch.push(1);
-    _punchAt = Offset(sx(heroX), sy(sim.groundAt(heroX) + 60));
-    fx.ring(heroX, sim.groundAt(heroX) + 60, 16, 520, 0.4, const Color(0xFFFFE9A8));
+  void _beginStrike(Fighter f) {
+    final b = f.blow, his = _hisOf(f);
+    if (b == null || _begun[f.who] == b.n) return;
+    final v = _shows[f.who] = _Show(b, f.who);
+    _begun[f.who] = b.n;
+    strikesShown[f.who]++;
+    if (his == null) {
+      app.buzz(3);
+      _punch.push(1);
+      _punchAt = Offset(sx(f.x), sy(sim.groundAt(f.x) + 60));
+    }
+    fx.ring(f.x, sim.groundAt(f.x) + 60, 16, 520, 0.4, const Color(0xFFFFE9A8));
     // with a gun he shoots into the sky for the rain, and that needs no other hand
-    if (b.kind.busy > 0 && (_bow || b.kind != Strike.rain)) {
-      v.act = Throw(hero, b.kind, sim.me.fired != _shotsSeen ? _arms : _before ?? _arms);
-      if (b.kind != Strike.rain) _backAt = sim.me.fired;
+    if (b.kind.busy > 0 && (f.arm.isBow || b.kind != Strike.rain)) {
+      final now = his == null ? _arms : Arms.of(sim, f), before = his == null ? _before : his.before;
+      v.act = Throw(_painterOf(f), b.kind, f.fired != (his?.shots ?? _shotsSeen) ? now : before ?? now);
+      if (b.kind != Strike.rain) his == null ? _backAt = f.fired : his.backAt = f.fired;
     }
     switch (b.kind) {
       case Strike.rain:
-        if (_bow) app.sfx.play('bow_draw', volume: 0.6);
+        if (f.arm.isBow) app.sfx.play('bow_draw', volume: 0.6);
       case Strike.falcons:
         _voiceAt = _t;
         app.sfx.oneOf('falcon', 2, volume: 0.8);
@@ -227,61 +250,65 @@ extension ActionShow on RunGame {
         _voiceAt = _t;
         app.sfx.oneOf('dog', 2, volume: 0.9);
       case Strike.focus:
-        fx.ring(heroX, sim.groundAt(heroX) + 60, 30, 1300, 0.7, const Color(0xCCFFC94A));
+        fx.ring(f.x, sim.groundAt(f.x) + 60, 30, 1300, 0.7, const Color(0xCCFFC94A));
         app.sfx.play('combo', volume: 0.8);
     }
   }
 
   /// The arrows, the spear or the net leave his hand, or his shield pushes.
   void _letGoOf(_Show v) {
-    final b = v.blow;
+    final b = v.blow, f = sim.fighters[v.who], bow = f.arm.isBow, mine = v.who == sim.seat, much = mine ? 1.0 : 0.5, recoil = _recoilOf(f);
     switch (b.kind) {
       case Strike.rain:
         // every arrow of the bundle leaves from where it lies on the string, and the balls from the barrel
-        final (mx, my) = _barrel;
-        final ((hx, hy), line) = hero.letsGo(_raise);
-        final (hand, up) = _inWorld(hx, hy, line);
-        final from = _bow ? hand.dy + HeroPainter.arrowLong * math.sin(up) : my, sky = _Sky(from, baseY), go = rainGo + rainEvery * v.sent;
+        final (mx, my) = _barrelOf(f);
+        final ((hx, hy), line) = _painterOf(f).letsGo(_raiseOf(f));
+        final (hand, up) = _inWorld(f, hx, hy, line);
+        final from = bow ? hand.dy + HeroPainter.arrowLong * math.sin(up) : my, sky = _Sky(from, baseY), go = rainGo + rainEvery * v.sent;
         final way = [...Throw.bundle]..sort((a, b) => b.compareTo(a));
         for (final (i, by) in way.indexed) {
           final angle = up + by;
-          final (x, y) = _bow ? (hand.dx + HeroPainter.arrowLong * math.cos(angle), hand.dy + HeroPainter.arrowLong * math.sin(angle)) : (mx, my);
+          final (x, y) = bow ? (hand.dx + HeroPainter.arrowLong * math.cos(angle), hand.dy + HeroPainter.arrowLong * math.sin(angle)) : (mx, my);
           // the steepest one comes down next to him, the flattest one far away
-          final to = heroX + 90 + (stageW - heroX - 100) * (i + 0.2 + 0.6 * _some(v.sent * 31 + i)) / way.length;
+          final to = f.x + 90 + (stageW - f.x - 100) * (i + 0.2 + 0.6 * _some(v.sent * 31 + i)) / way.length;
           v.rain.add(_Drop(sky, x, y, angle, go, to, sim.groundAt(to) + 4, eager: 1 + 0.12 * _some(v.sent * 17 + i * 5), late: 0.12 * _some(v.sent * 13 + i * 3)));
         }
         v.sent++;
-        if (_bow) {
-          app.sfx.oneOf('bow_release', 3, volume: 0.9);
+        if (bow) {
+          app.sfx.oneOf('bow_release', 3, volume: 0.9 * much);
           fx.release(mx, my, rainUp);
-          _recoil.push(34);
-          _camera.push(16);
+          recoil.push(34);
+          if (mine) _camera.push(16);
         } else {
-          app.sfx.oneOf('musket_shot', 2, volume: 0.8);
+          app.sfx.oneOf('musket_shot', 2, volume: 0.8 * much);
           fx.muzzle(mx, my, rainUp);
-          _flashSeed = (_flashSeed + 0.618) % 1;
-          _recoil.push(130);
-          _rise.push(2.4);
-          _shake(1.2);
+          if (_hisOf(f) case final p?) {
+            p.flash = (p.flash + 0.618) % 1;
+          } else {
+            _flashSeed = (_flashSeed + 0.618) % 1;
+          }
+          recoil.push(130);
+          _riseOf(f).push(2.4);
+          if (mine) _shake(1.2);
         }
         if (v.sent == 1) app.sfx.play('whoosh', volume: 0.8);
       case Strike.net || Strike.spear:
         final act = v.act;
         if (act == null) return;
         final (x, y) = act.leaves;
-        final (at, angle) = _inWorld(x, y, act.lies(act.go).$1);
+        final (at, angle) = _inWorld(f, x, y, act.lies(act.go).$1);
         v
           ..gx = at.dx
           ..gy = at.dy
           ..ga = angle;
-        app.sfx.play('whoosh', volume: 1);
-        _recoil.push(-60);
-        _shake(b.kind == Strike.spear ? 3 : 1);
+        app.sfx.play('whoosh', volume: 0.4 + 0.6 * much);
+        recoil.push(-60);
+        _shake((b.kind == Strike.spear ? 3 : 1) * much);
       case Strike.push:
         app.sfx.play('clang', volume: 0.8);
         app.sfx.play('explosion', volume: 0.6);
-        _recoil.push(-90);
-        _shake(7);
+        recoil.push(-90);
+        _shake(7 * much);
       default:
     }
   }
@@ -289,16 +316,26 @@ extension ActionShow on RunGame {
   /// Moves what is seen of the strike, [dt] seconds of the run.
   void _moveShow(double dt) {
     readyPulse = math.max(0, readyPulse - dt * 1.6);
-    // a run he left in the middle of a strike goes on with it
-    if (_show == null && sim.phase == Phase.running && sim.blow != null && sim.blow != _begun) _beginStrike();
-    final v = _show;
+    for (final f in sim.fighters) {
+      // a run he left in the middle of a strike goes on with it
+      if (_shows[f.who] == null && sim.phase == Phase.running && f.blow != null) _beginStrike(f);
+      _moveShowOf(f, dt);
+    }
+  }
+
+  void _moveShowOf(Fighter f, double dt) {
+    final v = _shows[f.who], bow = f.arm.isBow;
     if (v == null || sim.phase == Phase.choosing || sim.phase == Phase.countdown || sim.freeze > 0) return;
+    // after the last moments were played again it is another object, but the same strike
+    final now = f.blow, on = now != null && now.n == v.blow.n;
+    if (on) v.blow = now;
     final b = v.blow, was = v.t;
-    // the same moment as in the rules, so that everybody falls when the picture reaches him
-    v.t = sim.blow == b ? b.t : v.t + dt;
-    if (sim.blow != b) b.t = v.t;
-    if (v.t > _Show.lasts[b.kind]! || (b.kind == Strike.focus && sim.blow != b)) {
-      _show = null;
+    // the same moment as in the rules, so that everybody falls when the picture reaches him. That of a friend may be heard of a little
+    // late: then his hands go faster until they have caught up, and do not jump
+    v.t = on ? (b.t - v.t > 0.05 && v.who != sim.seat ? math.min(b.t, v.t + 1.8 * dt) : b.t) : v.t + dt;
+    if (!on) b.t = v.t;
+    if (v.t > _Show.lasts[b.kind]! || (b.kind == Strike.focus && !on)) {
+      _shows[f.who] = null;
       return;
     }
     final go = switch (b.kind) { Strike.net => seineGo, Strike.push => pushAt, Strike.spear => spearAt, _ => 99.0 };
@@ -324,10 +361,10 @@ extension ActionShow on RunGame {
                 ..y = sim.enemyBase(foe) + d.oy;
             }
           }
-          if (was < d.lands && v.t >= d.lands && d.uid < 0) fx.specks(d.x, d.y, _bow ? 2 : 5, const Color(0xFFE2B47E), _bow ? 60 : 110);
+          if (was < d.lands && v.t >= d.lands && d.uid < 0) fx.specks(d.x, d.y, bow ? 2 : 5, const Color(0xFFE2B47E), bow ? 60 : 110);
           if (v.t > d.lands) d.x += _moved;
         }
-        v.rain.removeWhere((d) => v.t > d.lands + (d.uid < 0 && _bow ? _Drop.stays : 0));
+        v.rain.removeWhere((d) => v.t > d.lands + (d.uid < 0 && bow ? _Drop.stays : 0));
       case Strike.falcons:
         for (var i = 0; i < swarm; i++) {
           final x = b.bird(i);
@@ -336,7 +373,7 @@ extension ActionShow on RunGame {
             if (e.x > x - 10 && e.x < stageW && !e.hidden && (next == null || e.x < next.x)) next = e;
           }
           final to = x > stageW - 60 ? 330.0 : (next == null ? 96.0 + 30 * i : _middle(next).$2 + 10), last = v.high[i];
-          if (x < heroX - 200) continue;
+          if (x < b.from - 200) continue;
           v.high[i] += (to - last) * (1 - math.exp(-8 * dt));
           v.tilt[i] += ((last - v.high[i]) / (swarmSpeed * dt + 0.01) - v.tilt[i]) * (1 - math.exp(-14 * dt));
         }
@@ -350,8 +387,8 @@ extension ActionShow on RunGame {
         app.sfx.play('land', volume: 0.9);
         _shake(4);
       case Strike.push:
-        while (v.dust < b.push && v.dust < stageW - heroX) {
-          final x = heroX + 20 + v.dust;
+        while (v.dust < b.push && v.dust < stageW - b.from) {
+          final x = b.from + 20 + v.dust;
           fx.dust(x, sim.groundAt(x), 1.1);
           v.dust += light ? 150 : 75;
         }
@@ -401,13 +438,13 @@ extension ActionShow on RunGame {
   }
 
   /// The arrow of the rain that has just come down on this one. It stays in him.
-  (double, double)? _rainOn(Enemy foe) {
-    final v = _show;
+  (double, double)? _rainOn(Enemy foe, int who) {
+    final v = _shows[who], bow = _armOf(who).isBow;
     if (v == null || v.blow.kind != Strike.rain) return null;
     final d = v.rain.where((d) => d.uid == foe.uid).firstOrNull;
     if (d == null) return null;
     v.rain.remove(d);
-    if (_bow && d.holds) {
+    if (bow && d.holds) {
       final list = _inFoe.putIfAbsent(foe.uid, () => []);
       if (list.length > 3) list.removeAt(0);
       list.add(_Stuck(d.ox, d.oy, d.angle, _t, speed: d.speed));
@@ -416,14 +453,14 @@ extension ActionShow on RunGame {
   }
 
   /// The arrows of the rain that are in the air now: where the tip of each is, how it is turned, and how far it has come.
-  List<(double, double, double, double)> get rising => [
-        if (_show case final v?)
+  List<(double, double, double, double)> get rising => [if (_show case final v?) ..._rising(v)];
+  List<(double, double, double, double)> get falling => [if (_show case final v?) ..._falling(v)];
+  List<(double, double, double, double)> _rising(_Show v) => [
           for (final d in v.rain)
             if (d.rises(v.t))
               if (d.at(v.t) case (final x, final y, final a)) (x, y, a, d.sky.leaves * (v.t - d.go))
       ];
-  List<(double, double, double, double)> get falling => [
-        if (_show case final v?)
+  List<(double, double, double, double)> _falling(_Show v) => [
           for (final d in v.rain)
             if (d.falls(v.t))
               if (d.at(v.t) case (final x, final y, final a)) (x, y, a, 90)
@@ -494,9 +531,13 @@ extension ActionShow on RunGame {
 
   /// The strike itself. [behind]: what has to lie behind the enemies.
   void _drawShow(Canvas c, {bool behind = false}) {
-    final v = _show;
-    if (v == null) return;
-    final b = v.blow, t = v.t;
+    for (final v in _shows) {
+      if (v != null) _drawShowOf(c, v, behind: behind);
+    }
+  }
+
+  void _drawShowOf(Canvas c, _Show v, {required bool behind}) {
+    final b = v.blow, t = v.t, bow = _armOf(v.who).isBow;
     if (behind) {
       for (final d in v.rain) {
         if (t < d.lands || d.uid >= 0) continue;
@@ -518,8 +559,8 @@ extension ActionShow on RunGame {
       ..color = _air.withValues(alpha: alpha.clamp(0, 1));
     switch (b.kind) {
       case Strike.rain:
-        for (final (x, y, angle, come) in rising.followedBy(falling)) {
-          _streak(c, x, y, angle, math.min(90, 26 + come));
+        for (final (x, y, angle, come) in _rising(v).followedBy(_falling(v))) {
+          _streak(c, x, y, angle, math.min(90, 26 + come), bow);
         }
       case Strike.falcons:
         for (var i = 0; i < swarm; i++) {
@@ -550,14 +591,14 @@ extension ActionShow on RunGame {
         if (far > 0 && left > 0) {
           // a wall of air and sand runs over the road. It begins at the shield, as small as that, and grows
           for (var i = 0; i < 4; i++) {
-            final x = heroX + far - 34.0 * i;
-            if (x < heroX + 52) continue;
-            final low = sy(sim.groundAt(x)) + 4, high = 215.0 - 24 * i, on = smooth((x - heroX - 52) / 190), mid = low - 78, tail = 8 + 38 * on;
-            final a = mid + 24 + (low - mid - 24) * on, b = mid - 24 + (low - high - mid + 24) * on;
+            final x = b.from + far - 34.0 * i;
+            if (x < b.from + 52) continue;
+            final low = sy(sim.groundAt(x)) + 4, high = 215.0 - 24 * i, on = smooth((x - b.from - 52) / 190), mid = low - 78, tail = 8 + 38 * on;
+            final foot = mid + 24 + (low - mid - 24) * on, head = mid - 24 + (low - high - mid + 24) * on;
             c.drawPath(
                 Path()
-                  ..moveTo(sx(x) - tail, a)
-                  ..quadraticBezierTo(sx(x) + tail, (a + b) / 2, sx(x) - tail, b),
+                  ..moveTo(sx(x) - tail, foot)
+                  ..quadraticBezierTo(sx(x) + tail, (foot + head) / 2, sx(x) - tail, head),
                 line((13 - 2.6 * i) * (0.5 + 0.5 * on), (0.75 - 0.15 * i) * math.min(1, left * 3)));
           }
         }
@@ -605,10 +646,10 @@ extension ActionShow on RunGame {
 
   /// A quick arrow with its tail.
   /// An arrow of the rain, or with a gun a ball: [x], [y] is its tip.
-  void _streak(Canvas c, double x, double y, double angle, double long) {
+  void _streak(Canvas c, double x, double y, double angle, double long, bool bow) {
     if (sy(y) < -120) return;
     final at = Offset(sx(x), sy(y)), back = Offset(-math.cos(angle), math.sin(angle));
-    if (_bow) {
+    if (bow) {
       c.drawLine(at + back * 26, at + back * long, Paint()..strokeWidth = 3..strokeCap = StrokeCap.round..color = const Color(0x8CFFF6DC));
       return _arrow(c, at.dx, at.dy, angle);
     }

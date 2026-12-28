@@ -12,7 +12,6 @@ import '../app/strings.dart';
 import '../core/balance.dart';
 import '../core/ladder.dart';
 import '../core/sim.dart';
-import '../core/team.dart' show teamChoose;
 import '../game/run_game.dart';
 import 'duel.dart';
 import 'figures.dart' show FoePic, helperPic;
@@ -171,7 +170,7 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           child: ListenableBuilder(
             listenable: game.tick,
             builder: (context, _) => Stack(children: [
-              if (!game.ended) _Hud(game: game, onPause: pause),
+              if (!game.ended || game.waitsForHim) _Hud(game: game, onPause: pause),
               if (sim.strikes && !game.ended && !game.held && !game.lesson && sim.phase != Phase.choosing)
                 Positioned(
                   key: const ValueKey('strike'),
@@ -189,8 +188,11 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                   bottom: math.max(6, stage.safe.bottom * 0.5) + 7,
                   child: HelperClock(game),
                 ),
-              if (game.team != null && !game.ended && !game.held)
-                Positioned(key: const ValueKey('news'), left: 0, right: 0, top: stage.size.height * 0.36, child: IgnorePointer(child: Center(child: TeamNews(game)))),
+              if (game.shared != null && (!game.ended || game.waitsForHim) && !game.held)
+                Positioned(key: const ValueKey('news'), left: 0, right: 0, top: stage.size.height * 0.36, child: Center(child: RunNews(game))),
+              // a road of his own, and in the room somebody has come
+              if (game.shared == null && app.meeting != null && !game.held)
+                Positioned(key: const ValueKey('room'), left: 0, right: 0, top: stage.safe.top + 76, height: 60, child: const RoomNews()),
               if (sim.phase == Phase.countdown && !game.held) _Countdown(sim.countdown.ceil()),
               if (game.lesson && !game.held)
                 Positioned(key: const ValueKey('lesson'), left: 0, right: 0, top: stage.safe.top + 84, child: IgnorePointer(child: PopIn(child: InkWords(app.s.tutorial, size: 29)))),
@@ -198,12 +200,13 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               Positioned(key: const ValueKey('banner'), left: 0, right: 0, top: stage.size.height * 0.24, child: IgnorePointer(child: _BannerView(game))),
               Positioned.fill(
                 key: const ValueKey('cards'),
-                child: Shown(sim.phase == Phase.choosing && !game.held && (game.team?.choosing ?? true) ? _Cards(key: ValueKey(sim.level * 100 + sim.powers.values.fold<int>(0, (a, b) => a + b)), game: game) : null),
+                child: Shown(sim.phase == Phase.choosing && !game.held && (game.shared?.choosing ?? true) ? _Cards(key: ValueKey(sim.level * 100 + sim.powers.values.fold<int>(0, (a, b) => a + b)), game: game) : null),
               ),
             ]),
           ),
         ),
       Shown(game.held ? _PausePanel(game: game, onResume: resume) : null),
+      if (_result != null && RoomPill.shows(app)) Positioned(right: stage.safe.right + 14, top: stage.safe.top + 10, child: const RoomPill()),
       if (_result case final r?) r.sim.team ? TeamResult(result: r) : r.duel?.day != null ? DayResult(result: r) : (r.duel != null ? DuelResult(result: r) : Results(result: r)),
     ]));
   }
@@ -230,7 +233,8 @@ class _Hud extends StatelessWidget {
         left: safe.left + 14,
         top: top,
         child: Row(textDirection: TextDirection.ltr, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Chunky(onTap: onPause, width: 46, height: 48, radius: 15, pad: EdgeInsets.zero, colors: Look.amber, label: s.paused, child: const SignIcon(Sign.pause, size: 23)),
+          // nothing to pause any more while he waits for his friend to be through
+          if (!game.ended) Chunky(onTap: onPause, width: 46, height: 48, radius: 15, pad: EdgeInsets.zero, colors: Look.amber, label: s.paused, child: const SignIcon(Sign.pause, size: 23)),
           const SizedBox(width: 10),
           IgnorePointer(
             child: SizedBox(
@@ -252,7 +256,7 @@ class _Hud extends StatelessWidget {
           ),
         ]),
       ),
-      if (sim.team && !game.team!.alone && sim.phase != Phase.choosing) Positioned(left: safe.left + 14, top: top + 58, child: TeamSigns(game)),
+      if (game.shared != null && !game.shared!.alone && !game.ended && sim.phase != Phase.choosing) Positioned(left: safe.left + 14, top: top + 58, child: TeamSigns(game)),
       if (sim.duel || sim.team)
         Positioned(left: safe.left, right: safe.right, top: top + 3, child: IgnorePointer(child: Center(child: sim.team ? TeamBar(game) : DuelBar(game))))
       else
@@ -597,7 +601,7 @@ class _CardsState extends State<_Cards> {
     app.buzz(1);
     setState(() => _picked = p);
     _go = Timer(const Duration(milliseconds: 220), () {
-      final t = widget.game.team;
+      final t = widget.game.shared;
       t == null ? widget.game.sim.choose(p) : t.choose(p);
       app.saveRun();
     });
@@ -627,7 +631,10 @@ class _CardsState extends State<_Cards> {
           PopIn(child: InkWords(_level == 1 ? s.chooseTitle : s.levelUp(_level), size: 38, gradient: const [Color(0xFFFFF7C2), Color(0xFFF5B93A)])),
           if (_level > 1 && !_anyCombo) InkWords(s.chooseTitle, size: 20),
           // with a friend the run waits for both, but not for ever
-          if (widget.game.team?.chooseLeft case final left?) Padding(padding: const EdgeInsets.only(top: 6), child: SizedBox(width: 220, child: InkBar(value: left / teamChoose, height: 11, colors: Look.amber))),
+          if (widget.game.shared case final t? when t.chooseLeft != null) ...[
+            Padding(padding: const EdgeInsets.only(top: 6), child: SizedBox(width: 220, child: InkBar(value: t.chooseLeft! / t.chooseMost, height: 11, colors: Look.amber))),
+            InkWords(s.pickIn(t.chooseLeft!.ceil()), size: 16, width: 3.4),
+          ],
           SizedBox(height: h * (_anyCombo ? 0.015 : 0.035)),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (final (i, (p, _)) in _offer.indexed)
@@ -965,7 +972,7 @@ class _PausePanel extends StatelessWidget {
                   GoalLine(s.goalNear(level.near), on: near, gone: !near),
                   const SizedBox(height: 9),
                 ],
-                if (game.team case final t?) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.mateWaits(mateName(s, t.mate)), size: 15.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 2)),
+                if (game.shared case final t? when !t.alone) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.waitsAMinute(mateName(s, t.mate)), size: 15.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 3)),
                 if (counted) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.tryCounts(d.attempt, ladderTries), size: 14.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 3)),
                 const SwitchList(),
               ]),
@@ -980,10 +987,12 @@ class _PausePanel extends StatelessWidget {
                   onTap: onResume,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [const SignIcon(Sign.play, size: 24), const SizedBox(width: 10), InkWords(s.resume, size: 28)]),
                 ),
-                if (!sim.team) const SizedBox(height: 10),
-                if (!sim.team) Chunky(height: 48, width: double.infinity, colors: Look.amber, onTap: app.restartRun, child: InkWords(counted && app.profile.ladder.triesLeft(d.day!) == 0 ? s.practice : s.restart, size: 21)),
+                if (game.shared == null) const SizedBox(height: 10),
+                if (game.shared == null) Chunky(height: 48, width: double.infinity, colors: Look.amber, onTap: app.restartRun, child: InkWords(counted && app.profile.ladder.triesLeft(d.day!) == 0 ? s.practice : s.restart, size: 21)),
                 const SizedBox(height: 10),
-                Chunky(height: 48, width: double.infinity, colors: Look.teal, onTap: app.leaveRun, child: InkWords(sim.team ? s.leaveRoom : s.home, size: 21)),
+                Chunky(height: 48, width: double.infinity, colors: Look.teal, onTap: app.leaveRun, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(game.shared != null ? s.backToRoom : s.home, size: 21))),
+                // his own road is kept for later
+                if (RoomPill.shows(app)) ...[const SizedBox(height: 12), const FittedBox(fit: BoxFit.scaleDown, child: RoomPill(height: 48))],
               ]),
             ),
           ]),

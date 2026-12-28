@@ -15,6 +15,7 @@ import '../core/duel.dart';
 import '../core/profile.dart';
 import '../core/sim.dart';
 import '../core/team.dart';
+import '../core/versus.dart';
 import 'art.dart';
 import 'creature.dart';
 import 'effects.dart';
@@ -200,15 +201,23 @@ class _Late {
 
 /// The friend of a run for two, as he is drawn.
 class _Partner {
-  _Partner(Art art, this.play) : painter = HeroPainter(art, hero: play.mate.hero, outfit: play.mate.outfit, arm: play.now.arm.id, small: true);
+  _Partner(Art art, this.play) : painter = HeroPainter(art, hero: play.mate.hero, outfit: play.mate.outfit, arm: play.now.fighters[play.other].arm.id, small: true);
 
   final TeamPlay play;
   final HeroPainter painter;
   Fighter get at => play.now.fighters[play.other];
   final Spring recoil = Spring(620, 30), rise = Spring(420, 27);
 
+  /// His arms in the steps before, how many shots he had let go, and after which of them his hand came from his back.
+  Arms? arms, before;
+  int shots = 0, backAt = -1;
+  double flash = 0;
+
   /// Where his weapon points in the picture, and how much of him is there: he is pale while his phone is gone.
   double turned = 0, there = 1;
+
+  /// How much of his name is seen: not while his hands are over his head with a big strike.
+  double named = 1;
 
   /// His shots as they are drawn: since when, and those that hit before they were seen.
   final Map<int, double> seen = {};
@@ -224,7 +233,7 @@ class RunGame extends Game {
         _slid = sim.slid,
         fx = Effects(art, sim.groundAt),
         hero = HeroPainter(art, hero: sim.loadout.hero, outfit: sim.loadout.outfit, arm: sim.loadout.arm, small: true),
-        team = sim.team ? app.meeting?.play : null,
+        shared = app.sharing ? app.meeting!.play : null,
         _bot = app.newBot() {
     _turned = hero.turn(_back);
     _nextWorld();
@@ -242,7 +251,11 @@ class RunGame extends Game {
   late final HeroPainter? _ghost = rival == null ? null : HeroPainter(art, hero: rival!.run.hero, outfit: rival!.run.outfit, arm: sim.loadout.arm, small: true);
 
   /// Set in a run with a friend, live: both runs behind [sim], and the friend himself.
-  final TeamPlay? team;
+  final Shared? shared;
+  late final TeamPlay? team = shared is TeamPlay ? shared! as TeamPlay : null;
+
+  /// Set in a duel against a friend who plays at this very moment.
+  late final LiveDuel? live = shared is LiveDuel ? shared! as LiveDuel : null;
   late final _Partner? _partner = team == null ? null : _Partner(art, team!);
 
   /// Where he himself stands: with a friend he may be the one behind.
@@ -305,7 +318,7 @@ class RunGame extends Game {
   bool _held = false;
   set held(bool v) {
     _held = v;
-    team?.paused = v;
+    shared?.paused = v;
     if (!v && paused) resumeEngine();
   }
 
@@ -375,11 +388,14 @@ class RunGame extends Game {
   final List<Saluki> _dogs = [];
 
   /// What is seen of his big strike, 1-0 after it got full, and how long he is still shown the button for the first time.
-  _Show? _show;
+  final List<_Show?> _shows = [null, null];
+  _Show? get _show => _shows[sim.seat];
 
-  /// The strike that was begun last, and how many were: a picture that ends before its strike does not begin again.
-  Blow? _begun;
-  int strikesSeen = 0;
+  /// The number of the strike that was begun last, for each of the two, and how many were: a picture that ends before its strike does
+  /// not begin again.
+  final List<int> _begun = [-1, -1];
+  final List<int> strikesShown = [0, 0];
+  int get strikesSeen => strikesShown[sim.seat];
   double readyPulse = 0, _hintFor = 0, _struckAt = -9, _saidAt = -9;
   bool _hinted = false;
 
@@ -390,7 +406,13 @@ class RunGame extends Game {
   bool get light => fx.light;
   set light(bool v) => fx.light = v;
   bool get _bow => sim.arm.isBow;
+
+  /// With a friend each has a weapon of his own.
+  WeaponDef _armOf(int who) => who < sim.fighters.length ? sim.fighters[who].arm : sim.arm;
   bool get ended => sim.phase == Phase.won || sim.phase == Phase.lost;
+
+  /// A live duel: he is through, and his friend still plays.
+  bool get waitsForHim => live != null && ended && _result == null;
   Machines get _machines => Machines(art, scenery.air);
   Creature _creature(String id) => _creatures.putIfAbsent(id, () {
         final d = enemies[id] ?? houndDef;
@@ -448,9 +470,9 @@ class RunGame extends Game {
       if (keyAim != 0) _turn(keyAim * 0.95 * dt);
       if (_bot != null && _reported == false) {
         // with a friend he thinks for a second, like somebody who reads the cards
-        final t = team;
+        final t = shared;
         if (t != null && sim.phase == Phase.choosing) {
-          if ((t.chooseLeft ?? teamChoose) < teamChoose - 1.2) t.choose(sim.offer.first);
+          if ((t.chooseLeft ?? t.chooseMost) < t.chooseMost - 1.2) t.choose(sim.offer.first);
         } else {
           _bot.play(sim, dt);
         }
@@ -491,11 +513,21 @@ class RunGame extends Game {
           if (sim.me.fired != _shotsSeen) _inHand = 0;
           _shotsSeen = sim.me.fired;
           _shown = (_before = _arms).at;
+          if (_partner case final p?) {
+            p
+              ..shots = p.at.fired
+              ..before = p.arms
+              ..arms = Arms.of(sim, p.at, fresh: p.backAt == p.at.fired);
+          }
           _letGo = math.max(0, _letGo - step / 0.3);
           _corrected = false;
           left -= step;
           go = left > 1e-6;
         }
+      }
+      if (live case final l? when waitsForHim) {
+        l.advance((dt / duelStep).round(), dt);
+        if (l.ended) _decide();
       }
       if (sim.duel) _moveRival(dt);
       if (team != null) _movePartner(dt);
@@ -534,7 +566,7 @@ class RunGame extends Game {
     _headsSeen = sim.headKills;
     headPulse = math.max(0, headPulse - dt * 4);
     pairPulse = math.max(0, pairPulse - dt * 4);
-    if (team case final t?) {
+    if (shared case final t?) {
       for (final (who, i) in t.said) {
         _calls[who] = (i, 0);
         app.sfx.play(who == t.seat ? 'tap' : 'pick', volume: 0.8);
@@ -574,7 +606,7 @@ class RunGame extends Game {
       n = (_rest / duelStep).floor();
       _rest -= n * duelStep;
     }
-    if (team case final t?) return t.advance(n, dt) * duelStep;
+    if (shared case final t?) return t.advance(n, dt) * duelStep;
     final other = rival;
     for (var i = 0; i < n && sim.phase == Phase.running; i++) {
       sim.step(duelStep);
@@ -597,7 +629,7 @@ class RunGame extends Game {
     final shots = r.run.aims, next = r.sim.aims.length, want = next < shots.length ? stepAim(shots[next]) : r.sim.aim;
     _ghostAim += (want - _ghostAim) * (1 - math.exp(-7 * dt));
     _ghostTurned = _ghost!.turn(_ghostAim);
-    if (r.sim.phase != Phase.lost) return;
+    if (r.sim.phase != Phase.lost && !ended) return;
     _ghostThere = math.max(0, _ghostThere - dt / 0.7);
     if (_rivalFell || ended) return;
     _rivalFell = true;
@@ -644,7 +676,7 @@ class RunGame extends Game {
     if (sim.phase == Phase.running) _known += dt;
     p.recoil.move(dt);
     p.rise.move(dt);
-    p.turned = p.painter.turn(f.aim);
+    p.turned = p.painter.turn(_backOf(f));
     if (f.away != _wasAway) {
       _wasAway = f.away;
       final name = p.play.mate.name.isEmpty ? app.s.friend : p.play.mate.name;
@@ -652,6 +684,7 @@ class RunGame extends Game {
       app.sfx.play(f.away ? 'knock' : 'pick', volume: 0.7);
     }
     p.there = (p.there + (f.away ? -dt : dt) * 2).clamp(0.0, 1.0);
+    p.named = (p.named + (f.blow?.busy ?? false ? -dt * 9 : dt * 3)).clamp(0.0, 1.0);
     for (final uid in p.play.risen) {
       // a shot of the friend changed it: he stands after all
       _bodies.removeWhere((b) => b.uid == uid);
@@ -772,10 +805,14 @@ class RunGame extends Game {
 
   /// Everything the screen says about the friend.
   int get _teamHash {
+    final l = live, m = app.meeting;
+    if (l != null) {
+      return Object.hash(l.hisTurn, l.hisPause, l.alone, l.choosing, l.chooseLeft?.ceil(), waitsForHim ? Object.hash(l.hisSeconds, l.patience.ceil(), l.quiet > 3) : l.quiet > 4, m?.linked);
+    }
     final t = team;
     if (t == null) return 0;
     final (a, b) = (sim.fighters[0], sim.fighters[1]);
-    return Object.hash(a.kills, b.kills, sim.pairs, (pairPulse * 5).ceil(), (t.waiting || t.hisTurn) && t.quiet > 1, t.hisPause, t.alone, t.outside, t.broken, t.choosing, t.hisTurn, t.chooseLeft?.ceil(), t.waiting || t.hisTurn ? t.quiet.floor() : 0);
+    return Object.hash(a.kills, b.kills, sim.pairs, (pairPulse * 5).ceil(), (t.waiting || t.hisTurn) && t.quiet > 1, t.hisPause, t.alone, t.outside, t.broken, t.choosing, t.hisTurn, t.chooseLeft?.ceil(), t.waiting || t.hisTurn || t.hisPause ? t.patience.ceil() : 0, m?.linked);
   }
 
   void _checkLesson() {
@@ -821,7 +858,7 @@ class RunGame extends Game {
         continue;
       }
       switch (e.type) {
-        case Ev.ready || Ev.strike || Ev.rain || Ev.rush || Ev.thief || Ev.purse || Ev.gone || Ev.jar || Ev.burst || Ev.bonk:
+        case Ev.ready || Ev.strike || Ev.rain || Ev.rush || Ev.thief || Ev.purse || Ev.gone || Ev.jar || Ev.burst || Ev.bonk || Ev.joined:
           _hearAction(e);
         case Ev.quiver:
           app.sfx.play(_bow ? 'bow_quiver' : 'pump_back', volume: _bow ? 0.55 : 0.6);
@@ -915,12 +952,12 @@ class RunGame extends Game {
           if (!e.foe!.def.flies && e.foe!.alt <= 0) fx.dust(e.x - e.foe!.def.w * 0.25, e.y, 0.7);
         case Ev.clang:
           fx.specks(e.x, e.y, 6, const Color(0xFFFFE28A), 130);
-          if (_bow && (e.n > 0 || e.angle != 0)) fx.glance(e.x, e.y, e.angle);
+          if (_armOf(e.who).isBow && (e.n > 0 || e.angle != 0)) fx.glance(e.x, e.y, e.angle);
           _feel[e.foe!.uid]?.shield.push(5);
           app.sfx.play('clang', volume: 0.7);
         case Ev.shieldBreak:
           fx.crumbs(e.x, e.y);
-          if (_bow && (e.n > 0 || e.angle != 0)) fx.glance(e.x, e.y, e.angle);
+          if (_armOf(e.who).isBow && (e.n > 0 || e.angle != 0)) fx.glance(e.x, e.y, e.angle);
           app.sfx.play('crack', volume: 0.8);
           app.buzz(1);
           _shake(1.4);
@@ -1054,7 +1091,7 @@ class RunGame extends Game {
             fx.specks(e.x, e.y, 16, Machines.sky, 200);
           } else {
             fx.stones(e.x, e.y, 16);
-            if (_bow) fx.glance(e.x - 8, e.y, 0.2);
+            if (_armOf(e.who).isBow) fx.glance(e.x - 8, e.y, 0.2);
           }
           if (e.value > 0) {
             fx.word('+${brief(e.value.round())}', e.x, e.y + 18);
@@ -1107,7 +1144,7 @@ class RunGame extends Game {
           app.buzz(2);
           coinPulse = 1;
         case Ev.stuck:
-          if (_bow && _stuck.length < 24) {
+          if (_armOf(e.who).isBow && _stuck.length < 24) {
             _stuck.add(_Stuck(e.x, e.y, e.angle, _t));
           }
           fx.specks(e.x, e.y, 3, const Color(0xFFE2B47E), 70);
@@ -1134,7 +1171,7 @@ class RunGame extends Game {
           _shake(9);
           _look(1.13, e.x - 60, sim.groundAt(e.x) + 40);
         case Ev.lose:
-          _result = app.finishRunAfter(() {});
+          if (live == null) _result = app.finishRunAfter(() {});
           app.sfx.play('gameover', volume: 0.8);
           app.buzz(3);
           _shake(6);
@@ -1160,7 +1197,7 @@ class RunGame extends Game {
     if (e.type == Ev.combo) return fx.ring(e.x, e.y, 10, 300, 0.45, const Color(0xFFFFC94A));
     if (e.type != Ev.shot) return;
     final soft = e.value == 3 ? 0.35 : 1.0;
-    if (_bow) {
+    if (p.at.arm.isBow) {
       p.recoil.push(26 * soft);
       fx.release(e.x, e.y, e.angle);
       app.sfx.oneOf('bow_release', 3, volume: 0.35 * math.sqrt(soft));
@@ -1168,6 +1205,7 @@ class RunGame extends Game {
       p.recoil.push(190 * soft);
       p.rise.push(4.6 * soft);
       fx.muzzle(e.x, e.y, e.angle);
+      p.flash = (p.flash + 0.618) % 1;
       app.sfx.oneOf('musket_shot', 2, volume: 0.35 * math.sqrt(soft));
     }
   }
@@ -1191,28 +1229,35 @@ class RunGame extends Game {
   /// The clock of a duel has run out and he still stands. Whoever is left on the
   /// road is gone in a cloud of dust.
   void _timeUp() {
-    _result = app.finishRunAfter(() {});
     for (final f in sim.foes) {
       fx.dust(f.x, sim.enemyBase(f) + f.def.h * 0.3, 1);
     }
     sim.foes.clear();
     sim.shots.clear();
-    _say(Shout.best, app.s.timeUp);
-    app.sfx.play(duel!.lead >= 0 ? 'win' : 'gameover', volume: 0.85);
+    final l = live;
+    _say(Shout.best, l != null && l.left ? app.s.mateLeft(l.mate.name.isEmpty ? app.s.friend : l.mate.name) : app.s.timeUp);
     app.buzz(3);
     _shake(3);
+    l == null ? _decide() : app.sfx.play('knock', volume: 0.8);
+  }
+
+  /// Both are through: now it is known who has won.
+  void _decide() {
+    _result = app.finishRunAfter(() {});
+    // whoever fell has heard it already
+    if (sim.phase == Phase.won || live != null && duel!.lead > 0) app.sfx.play(duel!.lead >= 0 ? 'win' : 'gameover', volume: 0.85);
   }
 
   void _hit(SimEvent e, {bool his = false}) {
     if (e.id == 'rock') {
       fx.stones(e.x, e.y, 5);
-      if (_bow) fx.glance(e.x - 8, e.y, 0.2);
+      if (_armOf(e.who).isBow) fx.glance(e.x - 8, e.y, 0.2);
       return;
     }
     final foe = e.foe;
     if (e.id == 'strike' && foe != null) {
       // many at once: one number for each that grows, and not a rattle of sounds
-      final (x, y) = _rainOn(foe) ?? (e.x, e.y);
+      final (x, y) = _rainOn(foe, e.who) ?? (e.x, e.y);
       fx.hit(x, y, crit: true);
       fx.headTag(foe.uid, e.value, e.x, sim.enemyBase(foe) + foe.def.h + 30, 1);
       _feel.putIfAbsent(foe.uid, _Feel.new).lean.push(3.4 * (foe.def.isBoss ? 0.4 : 60 / math.max(60, foe.def.h)));
@@ -1235,8 +1280,8 @@ class RunGame extends Game {
     // damage is shown ten times as large, here as on every page
     if (e.crit && !e.head) fx.word('${brief((e.value * 10).round())}!', e.x, e.y + 16, size: 21, color: const Color(0xFFFF8A3D));
     // a shot that jumps on or a shell of quills keeps no arrow
-    if (sim.arm.bounce == 0) _stickIn(e);
-    if (sim.arm.sticky > 0) fx.specks(e.x, e.y, 5, const Color(0xFFF0A93A), 90);
+    if (_armOf(e.who).bounce == 0) _stickIn(e);
+    if (_armOf(e.who).sticky > 0) fx.specks(e.x, e.y, 5, const Color(0xFFF0A93A), 90);
     if (his) return;
     if (e.head) _mission(MissionKind.headshots, 1);
     if (sim.streak > 0) _mission(MissionKind.streak, sim.streak);
@@ -1262,7 +1307,7 @@ class RunGame extends Game {
   /// Where the arrow of this hit meets the painted body: he is hit by the rules at the edge of a box around him.
   (double, double) _meets(SimEvent e) {
     final f = e.foe;
-    if (!_bow || f == null || e.id != f.def.id) return (e.x, e.y);
+    if (!_armOf(e.who).isBow || f == null || e.id != f.def.id) return (e.x, e.y);
     final base = sim.enemyBase(f), p = Outline.of(f.def).meets(e.x - f.x, e.y - base, e.angle);
     return p == null ? (e.x, e.y) : (f.x + p.$1, base + p.$2);
   }
@@ -1270,13 +1315,13 @@ class RunGame extends Game {
   void _stickIn(SimEvent e) {
     final f = e.foe;
     // one that flies on through him, or to the next one, does not stay in him
-    if (!_bow || f == null || sim.shots.any((s) => s.n == e.n && s.who == e.who && !s.gone)) return;
+    if (!_armOf(e.who).isBow || f == null || sim.shots.any((s) => s.n == e.n && s.who == e.who && !s.gone)) return;
     final x = e.x - f.x, y = e.y - sim.enemyBase(f), p = Outline.of(f.def).meets(x, y, e.angle);
     // between his legs or over his back: it finds no hold
     if (p == null) return fx.glance(e.x, e.y, e.angle);
     final list = _inFoe.putIfAbsent(f.uid, () => []);
     if (list.length > 3) list.removeAt(0);
-    list.add(_Stuck(p.$1, p.$2, e.angle, _t, dx: p.$1 - x, dy: p.$2 - y, speed: sim.arm.speed));
+    list.add(_Stuck(p.$1, p.$2, e.angle, _t, dx: p.$1 - x, dy: p.$2 - y, speed: _armOf(e.who).speed));
   }
 
   void _fall(SimEvent e) {
@@ -1414,10 +1459,11 @@ class RunGame extends Game {
       }
       sim.rocks.clear();
     }
-    _endT += dt;
+    // against a friend who still plays, nobody cheers yet
+    _endT = waitsForHim ? math.min(_endT + dt, sim.phase == Phase.won ? 0.4 : 1.7) : _endT + dt;
     if (_endT > 1.9) _look(1);
     if (sim.phase == Phase.won && _endT > 0.5 && _endT < 2.2) _pourCoins(dt);
-    if (!_reported && _endT > (sim.phase == Phase.won ? 3.0 : 2.3)) {
+    if (!_reported && _result != null && _endT > (sim.phase == Phase.won ? 3.0 : 2.3)) {
       _reported = true;
       onEnd(_result!);
     }
@@ -1493,9 +1539,10 @@ class RunGame extends Game {
     for (final s in sim.shots) {
       _drawShot(c, s);
     }
+    final hisBow = _partner?.at.arm.isBow ?? true;
     for (final l in _partner?.late ?? const <_Late>[]) {
       final k = l.t / _Late.time, a = Offset(sx(l.x), sy(l.y)), b = Offset(sx(l.tx), sy(l.ty)), from = Offset.lerp(a, b, smooth(k * 1.4 - 0.4))!, to = Offset.lerp(a, b, math.min(1, k * 1.6))!;
-      c.drawLine(from, to, Paint()..strokeWidth = 3.4..strokeCap = StrokeCap.round..color = (_bow ? const Color(0xFFFFF6DC) : const Color(0xFFFFC05A)).withValues(alpha: 0.75 * (1 - k)));
+      c.drawLine(from, to, Paint()..strokeWidth = 3.4..strokeCap = StrokeCap.round..color = (hisBow ? const Color(0xFFFFF6DC) : const Color(0xFFFFC05A)).withValues(alpha: 0.75 * (1 - k)));
     }
     for (final r in sim.rocks) {
       if (r.light) {
@@ -1603,9 +1650,8 @@ class RunGame extends Game {
   static const _fire = Color(0xFFFFB24A);
 
   void _drawShot(Canvas c, Shot s) {
-    final a = math.atan2(s.vy, s.vx), k = _bow ? 1.0 : (sim.arm.pellets > 1 ? 0.6 : 1.0);
-    final len = _bow ? 104.0 : 130.0 * k, half = (_bow ? 2.6 : 3.1 * k) * (s.hammer ? 2 : 1);
-    final by = sim.fighters[s.who];
+    final by = sim.fighters[s.who], bow = by.arm.isBow, a = math.atan2(s.vy, s.vx), k = bow ? 1.0 : (by.arm.pellets > 1 ? 0.6 : 1.0);
+    final len = bow ? 104.0 : 130.0 * k, half = (bow ? 2.6 : 3.1 * k) * (s.hammer ? 2 : 1);
     // a tail that gets thinner, never longer than the way flown
     final (mx, my) = sim.muzzle(by.aim, by);
     var x = s.x, y = s.y;
@@ -1620,7 +1666,7 @@ class RunGame extends Game {
     c.rotate(-a);
     if (s.hammer) c.scale(1.45);
     final flown = math.min(len, math.sqrt((x - mx) * (x - mx) + (y - my) * (y - my)));
-    final from = _bow ? -30.0 : -2.0;
+    final from = bow ? -30.0 : -2.0;
     if (s.light) {
       _machines.tail(c, math.min(230, math.sqrt((x - mx) * (x - mx) + (y - my) * (y - my))));
     } else if (flown > 6 - from) {
@@ -1632,11 +1678,11 @@ class RunGame extends Game {
       c.drawPath(
         tail,
         Paint()
-          ..blendMode = _bow ? BlendMode.srcOver : BlendMode.plus
-          ..shader = Gradient.linear(Offset(-flown, 0), Offset(from, 0), [const Color(0x00FFFFFF), s.hammer ? const Color(0xE6FFC94A) : _bow ? const Color(0xB3FFF6DC) : const Color(0xE6FFC05A)]),
+          ..blendMode = bow ? BlendMode.srcOver : BlendMode.plus
+          ..shader = Gradient.linear(Offset(-flown, 0), Offset(from, 0), [const Color(0x00FFFFFF), s.hammer ? const Color(0xE6FFC94A) : bow ? const Color(0xB3FFF6DC) : const Color(0xE6FFC05A)]),
       );
     }
-    if (_bow) {
+    if (bow) {
       _arrow(c, 0, 0, 0);
     } else {
       scenery.air.spot(c, -3, 0, 17 * k, 11 * k, _fire.withValues(alpha: 0.75), blend: BlendMode.plus);
@@ -2067,8 +2113,8 @@ class RunGame extends Game {
 
   /// How far the string of [f] still trembles.
   double _twang(Sim of, Fighter f) {
-    final t = f.sinceOut(of.arm.burst);
-    return _bow && f.waiting == 0 && t < 0.4 ? 3.4 * math.exp(-t * 11) * math.sin(t * 95) : 0;
+    final t = f.sinceOut(f.arm.burst);
+    return f.arm.isBow && f.waiting == 0 && t < 0.4 ? 3.4 * math.exp(-t * 11) * math.sin(t * 95) : 0;
   }
 
   /// He puts his feet together at [_cheer], jumps three times and stands.
@@ -2115,7 +2161,7 @@ class RunGame extends Game {
   /// falls.
   void _drawRival(Canvas c) {
     final r = rival, g = _ghost;
-    if (r == null || g == null || _ghostThere <= 0 || ended) return;
+    if (r == null || g == null || _ghostThere <= 0) return;
     const at = heroX - 66;
     final x = sx(at), here = sim.groundAt(at), y = sy(here) + 2, bob = 1.2 * _walk * -math.cos(4 * math.pi * (_phase + 0.25));
     _shadow(c, at, 50, 0.13 * _ghostThere);
@@ -2136,33 +2182,70 @@ class RunGame extends Game {
   /// How far his upper body goes up with his steps and his breath.
   double get _bob => 1.2 * _walk * -math.cos(4 * math.pi * _phase) + 0.8 * (1 - _walk) * math.sin(_t * 2.2);
 
-  /// Where he looks: where he aims, and up into the sky when he lets the arrows rain.
-  double get _gaze => sim.aim + (rainUp - sim.aim) * _up;
+  /// Where one of the two looks: where he aims, and up into the sky when he lets the arrows rain.
+  double _gazeOf(Fighter f) => f.aim + (rainUp - f.aim) * _upOf(f);
 
   /// How far his back goes with that, and how far his arms lift the weapon above it.
-  double get _back => sim.aim + (HeroPainter.leansBack - sim.aim) * _up;
-  double get _raise => (rainUp - HeroPainter.leansBack) * _up;
+  double _backOf(Fighter f) => f.aim + (HeroPainter.leansBack - f.aim) * _upOf(f);
+  double get _back => _backOf(sim.me);
+  double _raiseOf(Fighter f) => (rainUp - HeroPainter.leansBack) * _upOf(f);
 
   /// Where a shot leaves the barrel now, without the kick.
-  (double, double) get _barrel {
-    if (_raise == 0) return sim.muzzle(_gaze);
-    final (x, y) = hero.mouth(_raise);
-    final (at, _) = _inWorld(x, y, 0);
-    return (at.dx + _recoil.at, at.dy);
+  (double, double) _barrelOf(Fighter f) {
+    final raise = _raiseOf(f);
+    if (raise == 0) return sim.muzzle(_gazeOf(f), f);
+    final (x, y) = _painterOf(f).mouth(raise);
+    final (at, _) = _inWorld(f, x, y, 0);
+    return (at.dx + _recoilOf(f).at, at.dy);
   }
-  double get _up {
-    final v = _show;
+
+  double _upOf(Fighter f) {
+    final v = _shows[f.who];
     return v == null || v.blow.kind != Strike.rain ? 0 : Throw.up(v.t);
   }
 
+  /// He himself, or the friend beside him.
+  _Partner? _hisOf(Fighter f) => f.who == sim.seat ? null : _partner;
+  HeroPainter _painterOf(Fighter f) => _hisOf(f)?.painter ?? hero;
+  Spring _recoilOf(Fighter f) => _hisOf(f)?.recoil ?? _recoil;
+  Spring _riseOf(Fighter f) => _hisOf(f)?.rise ?? _rise;
+  double _bobOf(Fighter f) => _hisOf(f) == null ? _bob : 1.2 * _walk * -math.cos(4 * math.pi * (_phase + 0.25)) + 0.8 * (1 - _walk) * math.sin(_t * 2.2 + 1);
+
   /// How his upper body is moved, and how it is turned after that.
-  Offset get _lifted => Offset(-_recoil.at * math.cos(_gaze), -_bob - _inSand + _recoil.at * math.sin(_gaze));
-  double get _leaned => _turned - _rise.at + (sim.stun > 0 && !ended ? 0.07 * math.sin(_t * 11) : 0);
+  Offset _liftedOf(Fighter f) {
+    final back = _recoilOf(f).at, a = _gazeOf(f);
+    return Offset(-back * math.cos(a), -_bobOf(f) - _inSand + back * math.sin(a));
+  }
+
+  double _leanedOf(Fighter f) => (_hisOf(f)?.turned ?? _turned) - _riseOf(f).at + (f.stun > 0 && !ended ? 0.07 * math.sin(_t * 11) : 0);
 
   /// A place on his upper body, measured from his sash with y down, and an angle there, on the road.
-  (Offset, double) _inWorld(double x, double y, double angle) {
-    final up = _lifted, l = _leaned, ca = math.cos(l), sa = math.sin(l);
-    return (Offset(myX + up.dx + x * ca - y * sa, sim.groundAt(myX) - 2 + waistY - up.dy - x * sa - y * ca), -l - angle);
+  (Offset, double) _inWorld(Fighter f, double x, double y, double angle) {
+    final up = _liftedOf(f), l = _leanedOf(f), ca = math.cos(l), sa = math.sin(l);
+    return (Offset(f.x + up.dx + x * ca - y * sa, sim.groundAt(f.x) - 2 + waistY - up.dy - x * sa - y * ca), -l - angle);
+  }
+
+  /// His upper body with everything his hands do at this moment.
+  void _upper(Canvas c, Fighter f, Arms arms, double t) {
+    final up = _liftedOf(f), lean = _leanedOf(f), v = _shows[f.who], act = v?.act, busy = act != null && v!.t < act.over;
+    c.translate(up.dx, up.dy);
+    c.rotate(lean);
+    _painterOf(f).body(c, arms, twang: _twang(sim, f), t: t, lean: lean, up: up, act: busy ? act : null, s: v?.t ?? 0, raise: _raiseOf(f));
+  }
+
+  /// The fire at the barrel of his gun, right after a shot.
+  void _muzzleFire(Canvas c, Fighter f, double seed) {
+    final since = f.sinceOut(f.arm.burst);
+    if (f.arm.isBow || since >= _flashTime || sim.time <= 0 || ended || f.away) return;
+    final (mx, my) = _barrelOf(f);
+    final (fw, fh) = spriteSize['fx_muzzle']!;
+    final t = since / _flashTime, k = (0.95 + 0.35 * seed) * (0.8 + 0.5 * math.sqrt(t)), left = math.min(1.0, (1 - t) * 2.2);
+    c.save();
+    c.translate(sx(mx) - _recoilOf(f).at, sy(my));
+    c.rotate(-_gazeOf(f) + 0.12 * (seed - 0.5));
+    if (seed > 0.5) c.scale(1, -1);
+    _image(c, 'fx_muzzle', Rect.fromLTWH(-6, -fh * k / 2, fw * k * 1.15, fh * k), alpha: left);
+    c.restore();
   }
 
   void _drawArcher(Canvas c, double x, double y) {
@@ -2172,26 +2255,11 @@ class RunGame extends Game {
     c.save();
     c.translate(x, y - waistY);
     hero.legs(c, _phase, _walk, (dx) => sim.groundAt(myX + dx) - here, step: _legs.stride, way: _legs.way);
-    final up = _lifted, lean = _leaned;
-    c.translate(up.dx, up.dy);
-    c.rotate(lean);
-    final v = _show, act = v?.act, busy = act != null && v!.t < act.over;
-    hero.body(c, _arms, twang: _twang(sim, sim.me), t: _t, lean: lean, up: up, act: busy ? act : null, s: v?.t ?? 0, raise: _raise);
+    _upper(c, sim.me, _arms, _t);
     c.restore();
     _drawGlint(c);
     if (dizzy) _stars(c, x, y - 108);
-    final since = sim.me.sinceOut(sim.arm.burst);
-    if (!_bow && since < _flashTime && sim.time > 0 && !ended) {
-      final (mx, my) = _barrel;
-      final (fw, fh) = spriteSize['fx_muzzle']!;
-      final t = since / _flashTime, k = (0.95 + 0.35 * _flashSeed) * (0.8 + 0.5 * math.sqrt(t)), left = math.min(1.0, (1 - t) * 2.2);
-      c.save();
-      c.translate(sx(mx) - _recoil.at, sy(my));
-      c.rotate(-_gaze + 0.12 * (_flashSeed - 0.5));
-      if (_flashSeed > 0.5) c.scale(1, -1);
-      _image(c, 'fx_muzzle', Rect.fromLTWH(-6, -fh * k / 2, fw * k * 1.15, fh * k), alpha: left);
-      c.restore();
-    }
+    _muzzleFire(c, sim.me, _flashSeed);
   }
 
   /// Stars around the head of somebody who was hit by a boulder: [y] is where they turn.
@@ -2210,7 +2278,7 @@ class RunGame extends Game {
     final f = p.at, at = f.x, x = sx(at), here = sim.groundAt(at), y = sy(here) + 2;
     if (sim.phase == Phase.lost && !f.away) return _drawLoss(c, at, p.painter, f.loadout.hero, math.max(0, _endT - 0.18));
     if (p.there <= 0 && ended) return;
-    final there = 0.35 + 0.65 * p.there, bob = 1.2 * _walk * -math.cos(4 * math.pi * (_phase + 0.25)) + 0.8 * (1 - _walk) * math.sin(_t * 2.2 + 1), dizzy = f.stun > 0 && !ended;
+    final there = 0.35 + 0.65 * p.there, dizzy = f.stun > 0 && !ended;
     _shadow(c, at, 56, 0.26 * there);
     if (there < 0.99) {
       c.saveLayer(Rect.fromLTRB(x - 80, y - 150, x + 100, y + 10), Paint()..color = Color.fromRGBO(0, 0, 0, there));
@@ -2219,35 +2287,32 @@ class RunGame extends Game {
     }
     c.translate(x, y - waistY);
     p.painter.legs(c, _phase + 0.25, _walk, (dx) => sim.groundAt(at + dx) - here, step: _legs.stride, way: _legs.way);
-    final back = p.recoil.at, ca = math.cos(f.aim), sa = math.sin(f.aim);
-    final up = Offset(-back * ca, -bob - _inSand + back * sa), lean = p.turned - p.rise.at + (dizzy ? 0.07 * math.sin(_t * 11) : 0);
-    c.translate(up.dx, up.dy);
-    c.rotate(lean);
-    p.painter.body(c, Arms.of(sim, f), twang: _twang(sim, f), t: _t + 1.7, lean: lean, up: up);
+    _upper(c, f, Arms.of(sim, f, fresh: p.backAt == f.fired), _t + 1.7);
     c.restore();
     if (dizzy) _stars(c, x, y - 108);
-    final since = f.sinceOut(sim.arm.burst);
-    if (!_bow && since < _flashTime && sim.time > 0 && !ended && !f.away) {
-      final (mx, my) = sim.muzzle(f.aim, f);
-      final (fw, fh) = spriteSize['fx_muzzle']!;
-      final t = since / _flashTime, k = 0.95 * (0.8 + 0.5 * math.sqrt(t));
-      c.save();
-      c.translate(sx(mx) - back, sy(my));
-      c.rotate(-f.aim);
-      _image(c, 'fx_muzzle', Rect.fromLTWH(-6, -fh * k / 2, fw * k * 1.15, fh * k), alpha: math.min(1, (1 - t) * 2.2));
-      c.restore();
-    }
+    _muzzleFire(c, f, p.flash);
   }
 
   /// The friend's name stays over him. His own only shows him at the start which of the two he is.
   void _drawNames(Canvas c) {
+    if (live case final l? when !ended) {
+      // against each other: his name over the pale one beside him, and what they call to each other
+      final at = Offset(sx(heroX - 66), sy(sim.groundAt(heroX - 66)) - 116), i = _calls[1 - l.seat], mine = _calls[l.seat];
+      if (i == null) {
+        fx.label(c, l.mate.name.isEmpty ? app.s.friend : l.mate.name, at, 14, const Color(0xFFFFF4DC), 0.75 * _ghostThere);
+      } else if (_ghostThere > 0) {
+        _bubble(c, app.s.teamSign(i.$1), at + const Offset(0, 4), i.$2, mine: false, aside: -16);
+      }
+      if (mine != null) _bubble(c, app.s.teamSign(mine.$1), Offset(sx(heroX), sy(sim.groundAt(heroX)) - 112), mine.$2, mine: true, aside: 16);
+      return;
+    }
     final p = _partner;
     if (p == null || ended) return;
     void name(Fighter f, String text, Color color, double alpha) {
       if (alpha > 0 && _calls[f.who] == null) fx.label(c, text, Offset(sx(f.x), sy(sim.groundAt(f.x)) - 116), 15, color, alpha);
     }
 
-    name(p.at, p.play.mate.name.isEmpty ? app.s.friend : p.play.mate.name, const Color(0xFFFFF4DC), 0.5 + 0.5 * p.there);
+    name(p.at, p.play.mate.name.isEmpty ? app.s.friend : p.play.mate.name, const Color(0xFFFFF4DC), (0.5 + 0.5 * p.there) * p.named);
     name(sim.me, app.s.you, const Color(0xFFFFC94A), 1 - smooth((_known - 5) / 1.2));
     for (final f in sim.fighters) {
       if (_calls[f.who] case (final i, final t) when !f.away) _bubble(c, app.s.teamSign(i), Offset(sx(f.x), sy(sim.groundAt(f.x)) - 112), t, mine: f.who == sim.seat, aside: f.who == 0 ? 16 : -16);
@@ -2279,7 +2344,7 @@ class RunGame extends Game {
   /// after the evening light, so it shines brighter the later it is.
   void _drawLights(Canvas c) {
     if (_bow || sim.sinceShot >= 0.2 || sim.time <= 0 || ended) return;
-    final (mx, my) = _barrel;
+    final (mx, my) = _barrelOf(sim.me);
     final k = math.pow(1 - sim.sinceShot / 0.2, 1.6).toDouble(), x = sx(mx), air = scenery.air;
     air.spot(c, x + 14, sy(my), 170, 130, _fire.withValues(alpha: 0.42 * k), blend: BlendMode.plus);
     air.spot(c, x + 6, sy(my), 46, 40, const Color(0xFFFFF1C4).withValues(alpha: 0.8 * k), blend: BlendMode.plus);
@@ -2338,9 +2403,9 @@ class RunGame extends Game {
       }
     }
     // the weapon slips out of his hands and comes to rest in front of him
-    final k = math.min(1.0, t / 0.7), lie = _bow ? math.pi / 2 : 0.0;
+    final bow = who.arm.isBow, k = math.min(1.0, t / 0.7), lie = bow ? math.pi / 2 : 0.0;
     c.save();
-    c.translate(x + 26 + 34 * k, y - 80 * (1 - k * k) - 26 * math.sin(math.pi * k) - (_bow ? 4 : 3) * k);
+    c.translate(x + 26 + 34 * k, y - 80 * (1 - k * k) - 26 * math.sin(math.pi * k) - (bow ? 4 : 3) * k);
     c.rotate(lie * k + 2 * math.pi * k);
     who.loose(c);
     c.restore();
@@ -2364,7 +2429,7 @@ class RunGame extends Game {
     final (mx, my) = sim.muzzle(sim.aim);
     final a = sim.aim, len = 215 * (1 + 0.75 * sim.power(Power.eagle)), bob = _bob;
     // they show the way of his next shot, and there is none while he looks into the sky
-    final seen = 1 - _up;
+    final seen = 1 - _upOf(sim.me);
     if (seen <= 0.01) return;
     for (var d = 14.0; d < len; d += 14) {
       final x = mx + math.cos(a) * d, y = my + math.sin(a) * d;

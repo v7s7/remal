@@ -23,7 +23,7 @@ class Store {
   ///
   /// The game was called Rimal 2 once. This name stays, or everybody loses his progress.
   static final _slot = hook.isEmpty ? 'rimal2' : 'rimal2.test';
-  static final _profile = '$_slot.profile', _run = '$_slot.run', _lists = '$_slot.lists', _cloud = '$_slot.cloud', _live = '$_slot.live';
+  static final _profile = '$_slot.profile', _run = '$_slot.run', _lists = '$_slot.lists', _cloud = '$_slot.cloud', _live = '$_slot.live', _room = '$_slot.room';
 
   /// Whose progress this is. After progress came from another phone, nothing
   /// that is still on its way may write the old one again.
@@ -72,6 +72,10 @@ class Store {
   /// How the owner has set the game, see `live.dart`.
   Map<String, dynamic>? loadLive() => _read(_live, (j) => j);
   Future<void> saveLive(Map<String, dynamic> j) => _prefs.setString(_live, jsonEncode(j));
+
+  /// The room where he waits for a friend. It belongs to this phone and not to his progress.
+  Map<String, dynamic>? loadRoom() => _read(_room, (j) => j);
+  Future<void> saveRoom(Map<String, dynamic> j) => _prefs.setString(_room, jsonEncode(j));
 
   /// The last answer of the server, to show without internet.
   Map<String, dynamic>? loadLists() => _read(_lists, (j) => j);

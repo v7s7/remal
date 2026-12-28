@@ -20,6 +20,11 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
+- جديد: «1 ضد 1» مباشر. من «ربعي» اضغط «العبوا الحين»، وادعُ صديقك إلى الغرفة. نفس الطريق ونفس القوة لكما، والأكثر نقاطًا يفوز. هل كانت سلسة عندكما؟
+- جديد: في «فريق واحد» كل واحد بسلاحه وتطويراته، ولكل واحد ضربته الكبيرة. اضغطا معًا فتصير أقوى. هل تحسّان أنكما فريق؟
+- جديد: الغرفة تبقى. أرسل الدعوة، واطلع وعدّل عتادك، ثم ارجع من علامة «1 من 2» في الأعلى. هل رجعت إلى نفس الغرفة؟
+- جديد: كل عدّ تنازلي مكتوب بجانبه ماذا سيحدث، وكل النوافذ في وسط الشاشة. هل بقي شيء غير واضح؟
+- مهم: لا يلتقي جوالان إلا إذا كانت عندهما نفس النسخة. حدّثا معًا.
 - جديد: البطل يبدأ كل جولة بمشي هادئ. هل ترى خطوات سريعة أو قفزة في أي مكان؟
 - جديد: الرمية المزدوجة والاختراق أضعف من قبل، والأرقام مكتوبة على البطاقة. هل صارت اللعبة عادلة؟
 - جديد: ساعة صغيرة بجانب زر الضربة تقول متى يرجع الصقر أو الشبكة أو الكلب. هل فهمتها؟
@@ -29,7 +34,6 @@ daily challenge. It works offline and has no ads and no purchases.
 - حركة السهام جديدة: يأخذ السهم من الجعبة ويشدّه ويطلقه، والسهم يثبت في العدو. جرّب كل الأبطال. هل ترى سهمًا أو يدًا في مكان غلط؟
 - مطر السهام: يصوّب نحو السماء، والسهام نفسها تنزل على الأعداء. هل يبدو طبيعيًا؟
 - إصابة الرأس بلا كلام الآن، ويظهر رقم الضرر فقط.
-- «مع بعض»: من زر «ربعي» في الشاشة الرئيسية ادعُ صديقك، وامشوا على طريق واحد في نفس اللحظة. هل كانت اللعبة سلسة عندكما؟
 - السلاح والسرعة والدخل في الشاشة الرئيسية بلا حد أعلى. اضغط مطولًا حتى تشتري أكثر. هل الأسعار عادلة؟
 - صفحة المتصدرين قائمة واحدة من الأول إلى الأخير. هل رقم نجومك صحيح؟
 - كل مساعد له عمل مختلف: الصقر ينقضّ، والشبكة تمسك، والكلب يحرس. درّبهم من صفحة الأبطال.
@@ -40,6 +44,11 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
+- New: "1 against 1", live. In "My friends" tap "Play now" and invite a friend into the room. The same road and strength for both, most points win. Was it smooth on both phones?
+- New: in "One team" each has his own weapon and upgrades, and his own big strike. Press at the same moment and both are stronger. Does it feel like a team?
+- New: the room stays. Send the invite, leave to change your gear, then come back with the sign "1 of 2" at the top. Was it the same room?
+- New: every countdown says what happens at its end, and all windows stand in the middle. Is anything still unclear?
+- Important: two phones only meet when both have the same build. Update both.
 - New: the hero begins every run with a calm walk. Do you see quick steps or a jump anywhere?
 - New: Twin Shot and Piercing are weaker than before, and the card shows the numbers. Is the game fair now?
 - New: a small clock beside the strike says when the falcon, the net or the dog comes again. Did you understand it?
@@ -51,7 +60,6 @@ daily challenge. It works offline and has no ads and no purchases.
   hand in a wrong place?
 - The rain of arrows: he aims at the sky, and the same arrows come down on the enemies. Does it look real?
 - A headshot has no words any more, only the number of the damage.
-- «Together»: tap "My friends" on Home, invite a friend, and walk one road at the same moment. Was it smooth on both phones?
 - Weapon, fire rate and income on Home have no highest level. Hold a button to buy more. Are the prices fair?
 - Leaders is one list, from the first to the last. Is the number of your stars right?
 - Every helper has a job of its own: the falcon strikes, the net holds, the dog guards. Train them on the heroes page.
@@ -67,8 +75,8 @@ daily challenge. It works offline and has no ads and no purchases.
   the phone. The lists are optional: only when a player makes or joins a group of friends, or chooses a country for the
   lists by country ("Leaders" on the home screen), does the game send his chosen nickname, his character and his scores to our own
   small server. Names go through a word filter, and any name can be reported in the game; three reports hide it. There is no chat. "Together" lets two friends
-  who share a room code walk one road at the same time over a second small server of ours: the friend sees the nickname and the character, and the
-  only messages are four fixed words. To try it, open "My friends" on the home screen on two devices; one makes the room, the other types its code. Signing in with Apple or
+  who share a room code play at the same time, as a team or against each other, over a second small server of ours: the friend sees the nickname, the character and
+  the weapon, and the only messages are four fixed words. To try it, open "My friends" on the home screen on two devices; one makes the room, the other types its code. Signing in with Apple or
   Google is optional too (tap the picture on the home screen, then "Save my progress"): it only keeps a copy of his progress,
   and we store no email and no real name. "Delete my account and data" on the same page removes all of it from our
   server. No contacts, location or tracking. Level 1 starts with the Play button.
