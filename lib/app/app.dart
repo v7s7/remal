@@ -27,7 +27,10 @@ import 'together.dart';
 
 /// What the results screen shows.
 class RunResult {
-  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0, this.prize, this.duel, this.week = (0, 0), this.online});
+  RunResult(this.sim, {required this.bonus, required this.missions, required this.newBest, required this.bestBefore, this.opened = const [], this.starsBefore = 0, this.prize, this.duel, this.week = (0, 0), this.online, this.row = (0, 0)});
+
+  /// New levels won one after the other, before this run and after it.
+  final (int, int) row;
 
   /// Gold of a live game with a friend, and which one of the day it was ([Profile.payOnline]).
   final (int gold, int game)? online;
@@ -220,6 +223,7 @@ class App extends ChangeNotifier {
 
   S get s => S(profile.lang == 'ar');
   int get today => dayNumber(_clock());
+  int get now => _clock().millisecondsSinceEpoch;
   Bot? newBot() => botSkill == null ? null : Bot(botSkill!, 5);
 
   /// Yesterday's challenge is over, and days from a wrong clock are forgotten.
@@ -232,7 +236,7 @@ class App extends ChangeNotifier {
       store.clearRun();
     }
     // after paying: an old run must not bring the wrong day back
-    if (profile.forgetFutureDays(today)) store.saveProfile(profile);
+    if (profile.forgetFutureDays(today, now)) store.saveProfile(profile);
     profile.ladder.tidy(today);
   }
 
@@ -304,6 +308,8 @@ class App extends ChangeNotifier {
     _dropSaved();
     final road = profile.endless && profile.roadOpen, n = seed ?? _clock().microsecondsSinceEpoch % 0x7fffffff, level = allLevels[profile.stage];
     sim = road ? Sim(era: eras[0], loadout: profile.loadout(0), seed: n, endless: true) : Sim.level(level, loadout: profile.loadout(level.world), seed: n, ease: profile.ease(level.index, hard: profile.hard), hard: profile.hard);
+    // new levels won one after the other give him a head start
+    if (!road) sim!.charge = profile.chargeAt(level.index, hard: profile.hard);
     changed();
   }
 
@@ -696,19 +702,20 @@ class App extends ChangeNotifier {
   /// [first] counts the last missions of the run.
   RunResult finishRunAfter(VoidCallback first) {
     first();
+    profile.countPlayed(today, sim!.team ? sim!.me.headKills : sim!.headshots);
     if (sim!.duel) return _endDuel(sim!);
     if (sim!.team) return _endTogether(sim!);
     final s = sim!, day = s.daily, stars = day == null ? 0 : profile.starsOn(day);
     final before = day != null ? profile.bestOn(day).toDouble() : (s.endless ? profile.road.toDouble() : (s.stage == null ? profile.best[s.era.id] : 0.0)), now = s.endless ? s.metres.toDouble() : s.distance;
     if (s.stage != null && s.phase == Phase.won) countMission(MissionKind.levels, 1);
     final firstWin = !s.endless && s.phase == Phase.won && (s.stage?.last ?? true) && profile.wins[s.era.id] == 0;
-    final bonus = profile.payRun(s);
+    final row = profile.winRow, bonus = profile.payRun(s);
     _walked(s);
     // new stars for his country
     if (profile.land.isNotEmpty) online?.sync();
     store.saveProfile(profile);
     store.clearRun();
-    return RunResult(s, bonus: bonus, missions: [..._done], newBest: now > before && before > 0.02, bestBefore: before, opened: firstWin ? _openedBy(s.era.id) : const [], starsBefore: stars, prize: s.stage == null ? null : profile.prize, week: day == null ? (0, 0) : profile.weekWon);
+    return RunResult(s, bonus: bonus, missions: [..._done], newBest: now > before && before > 0.02, bestBefore: before, opened: firstWin ? _openedBy(s.era.id) : const [], starsBefore: stars, prize: s.stage == null ? null : profile.prize, week: day == null ? (0, 0) : profile.weekWon, row: (row, profile.winRow));
   }
 
   /// What the first win of a world brings.

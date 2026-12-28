@@ -287,7 +287,10 @@ Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a 
 - **Gift of the day:** 20, 30, 45, 60, 80, 110, 160 gold on days 1 to 7, plus 50% for every further world he has opened. Two rest days protect the row, every seventh gift brings one back. Never for sale.
 - **Three missions** at a time: enemies, headshots, a row of headshots, levels, bosses, power level.
 - **Enemy book:** a page for each of the 55 enemies with three prizes: beat 30, 150, 500 of a small one or a bird, 20, 100, 350 of a medium one, 10, 50, 150 of a big one, 1, 5, 20 of a giant or boss.
-- When his three upgrades are past level 22 on average, the daily prizes become a share of what a level costs him. The seventh gift is a whole level.
+- Every prize that comes once a day is a share of what a level of his upgrades costs him now (average of the three), from the first level on, and at least the fixed amount above. The seventh gift is a whole level, all three stars of the challenge 0.9, the caravan 0.35, the chest of the day 0.4. Missions, medals and road flags stay fixed until level 22, because they can be earned again and again.
+- **The caravan («قافلتك»):** gold gathers while he is away, full after 8 hours (at least 40, plus 50% for every further world). A strip on Home from level 3 on with the camel, a bar, the time left, and a green button with the gold. He may take it early and loses nothing.
+- **The chest of the day («صندوق اليوم»):** take the gift, play today's challenge, 3 runs, 25 headshots (at least 80 gold). On top of the missions window, with its gold shown before.
+- **The win streak («سلسلة الفوز»):** new levels won one after the other start the next one with the big strike 60, 80, then 100% full (40% without a streak). A loss or a restart ends it, and the pause screen says so first.
 - **Pictures for the profile:** 28, of them 19 for gold (100 to 20,000) and 9 for a clear deed. They change nothing in a run.
 - Sharing, following or inviting never pays anything.
 
@@ -305,7 +308,7 @@ Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a 
 
 **Together («مع بعض»), one team on one road.** Each with his own weapon, upgrades, gear and hero; the weaker one is lifted to half the strength of the other, and the enemies take 3 times the health for two equals. Both have their big strike, and two that begin within 1.5 s hurt 60% more. No strangers, no chat, four fixed signs («كفو!» «يلا!» «انتبه!» «الراس!»). When both hit the same enemy within 0.35 s, the second hit is 60% stronger. No gold on the way, no medals, only their best distance together. When a line breaks, the other goes on alone after 10 s and the friend can come back.
 
-**The online prize.** Three live games a day with a friend pay gold, as a team or 1 against 1: 60 for the first one (double), 30 for the second and the third, plus 50% for every further world he has opened; past level 22 it is 30, 15 and 15% of what a level costs him. Both get the same whoever wins, so nobody loses on purpose. A game counts from 30 seconds on, and who leaves gets nothing. He sees it before he plays: a red «×2» on «ربعي» on Home, the prize on both cards there, and the three coins of the day in the room.
+**The online prize.** Three live games a day with a friend pay gold, as a team or 1 against 1: 50% of what a level costs him for the first one (double), 25% for the second and the third, and at least 100, 50 and 50, plus 50% for every further world he has opened. Both get the same whoever wins, so nobody loses on purpose. A game counts from 30 seconds on, and who leaves gets nothing. He sees it before he plays: a red «×2» on «ربعي» on Home, the prize on both cards there, and the three coins of the day in the room.
 
 ## 11. Friends, lists, profile, countries
 
@@ -344,7 +347,7 @@ Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a 
 **Screens**
 
 - **Loading:** logo and bar on brown, drawn before the game has started, the same picture on web and phone.
-- **Home:** his picture at the top, a row with the gift, today's challenge and the missions, the world card, one big red Play button, the hero with his helper, the three quick upgrades on the end side (one tap each), and a leather bar with shop, gear, weapons, leaders, levels.
+- **Home:** his picture at the top, a row with the gift, today's challenge and the missions, the world card, one big red Play button, the hero with his helper, the three quick upgrades on the end side (one tap each), and the caravan above them, and a leather bar with shop, gear, weapons, leaders, levels.
 - **Level map**, **bag** (gear, heroes, weapons, enemy book), **shop** (weapons, heroes, outfits, pictures), **leaders**, **profile**, **settings**, **save my progress**: full pages that lie on each other, Back goes one step back.
 - **Run:** the way bar at the top (in Arabic it fills from the right), the strike button, a small clock beside it that says when his helper comes again (no button), pause.
 - **Result:** what he won, what is missing for the next star or upgrade, one red button for the next round, and sharing as a picture.

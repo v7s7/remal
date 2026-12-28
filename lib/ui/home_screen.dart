@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../app/app.dart';
 import '../app/online.dart';
 import '../core/balance.dart';
+import '../core/faces.dart';
 import '../core/lands.dart';
 import '../core/levels.dart';
 import '../core/sim.dart';
@@ -235,7 +237,16 @@ class HomeScreenState extends State<HomeScreen> {
                 child: const Align(alignment: AlignmentDirectional.centerStart, child: FittedBox(fit: BoxFit.scaleDown, child: PopIn(child: RoomPill(height: 46)))),
               ),
             // the three quick upgrades: one tap, without leaving home
-            PositionedDirectional(end: s.ar ? left : right, bottom: foot + 15, width: _Upgrades.width, child: _Upgrades(onBuy: (u) => _buy(app, u))),
+            PositionedDirectional(
+              end: s.ar ? left : right,
+              bottom: foot + 15,
+              width: _Upgrades.width,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // not in his first minutes
+                if (p.stars[2] > 0) ...[const _Caravan(), const SizedBox(height: 9)],
+                _Upgrades(onBuy: (u) => _buy(app, u)),
+              ]),
+            ),
             PositionedDirectional(
               start: s.ar ? right : left,
               top: safe.top + 12,
@@ -258,7 +269,7 @@ class HomeScreenState extends State<HomeScreen> {
                             _Round('ic_gift', s.gift, bang: p.giftReady(app.today), onTap: () => show(SheetKind.gift)),
                             // a new road every day: the sign stays until he has walked today's
                             _Round('ic_flag', s.daily, bang: p.dailyDay != app.today, onTap: () => show(SheetKind.daily)),
-                            _Round('ic_scroll', s.missions, onTap: () => show(SheetKind.missions)),
+                            _Round('ic_scroll', s.missions, bang: p.chestReady(app.today), onTap: () => show(SheetKind.missions)),
                             // the first game with a friend pays double, every day. Not in his first minutes
                             if (app.canMeet) _Round('ic_twin', s.friends, twice: p.stars[2] > 0 && p.onlineOn(app.today) == 0, onTap: () => show(SheetKind.duel)),
                           ]),
@@ -512,6 +523,104 @@ class _Upgrades extends StatelessWidget {
   }
 }
 
+/// Gold that gathers while he is away.
+class _Caravan extends StatefulWidget {
+  const _Caravan();
+
+  @override
+  State<_Caravan> createState() => _CaravanState();
+}
+
+class _CaravanState extends State<_Caravan> {
+  // the gold and the minutes go on while he looks at them
+  late final Timer _tick = Timer.periodic(const Duration(seconds: 5), (_) => setState(() {}));
+
+  @override
+  void initState() {
+    super.initState();
+    _tick;
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), p = app.profile, s = app.s, now = app.now, fill = p.caravanFill(now), gold = p.caravanGold(now), full = fill >= 1;
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      decoration: BoxDecoration(color: const Color(0xD94A2412), borderRadius: BorderRadius.circular(16), border: Border.all(color: Look.ink, width: 2.4)),
+      child: Row(children: [
+        ClipOval(child: SizedBox.square(dimension: 45, child: FacePic(faces.indexWhere((f) => f.id == 'camel') + 1))),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(height: 21, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.caravan, size: 17, width: 3.2))),
+            if (!full) Padding(padding: const EdgeInsets.only(top: 1, bottom: 2), child: InkBar(value: fill, colors: Look.amber, height: 11, fromRight: s.ar)),
+            SizedBox(height: 16, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(full ? s.caravanFull : s.caravanIn(p.caravanLeft(now)), size: 12.5, width: 2.8, color: const Color(0xFFFFE9A0)))),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Chunky(
+          height: 44,
+          width: 92,
+          radius: 13,
+          pulse: full,
+          quiet: true,
+          colors: gold < 1 ? Look.grey : Look.green,
+          pad: const EdgeInsets.symmetric(horizontal: 6),
+          onTap: gold < 1
+              ? null
+              : () {
+                  p.takeCaravan(app.now);
+                  app.sfx.play('coins');
+                  app.buzz(2);
+                  app.changed();
+                },
+          child: FittedBox(fit: BoxFit.scaleDown, child: GoldText(gold, size: 19, plus: true, short: true)),
+        ),
+      ]),
+    );
+  }
+}
+
+/// New levels won one after the other: three marks, and then his strike is ready from the start.
+class RowMarks extends StatelessWidget {
+  const RowMarks(this.row, {super.key, this.size = 18});
+
+  final int row;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 1; i < rowCharge.length; i++) Opacity(opacity: i <= row ? 1 : 0.3, child: Pic('ic_crit', width: size, height: size)),
+      ]);
+}
+
+/// His row on top of the button that goes on with it. What it is good for stands on the result.
+class _RowSign extends StatelessWidget {
+  const _RowSign(this.row);
+
+  final int row;
+
+  @override
+  Widget build(BuildContext context) => row < 1
+      ? const SizedBox.shrink()
+      : Positioned(
+          top: -12,
+          child: IgnorePointer(
+            child: Pill(
+              pad: const EdgeInsets.fromLTRB(11, 0, 11, 1),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [InkWords(AppScope.of(context).s.winRow(row), size: 14.5, width: 3, color: Look.gold), const SizedBox(width: 7), RowMarks(row, size: 17)]),
+            ),
+          ),
+        );
+}
+
 /// The leather bar along the bottom: the way to every page.
 class _Bar extends StatelessWidget {
   const _Bar(this.items);
@@ -656,35 +765,43 @@ class _Play extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), p = app.profile, s = app.s, run = app.saved, road = page == roadPage;
+    // a new level that he left half way: his row goes on there, and ends when he begins another run
+    final waits = run?.stage != null && p.isNew(run!.stage!.index, hard: run.hard);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       if (run != null) ...[
-        Chunky(
-          height: tight ? 43 : 46,
-          width: double.infinity,
-          colors: Look.teal,
-          pad: const EdgeInsets.symmetric(horizontal: 9),
-          onTap: app.continueRun,
-          child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(run.daily != null ? s.continueDaily(run.metres) : run.endless ? s.continueRoad(run.metres) : (run.stage != null ? s.continueLevel(run.stage!.index) : s.continueRun(run.era.id, (run.progress * 100).floor())), size: 18)),
-        ),
+        Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+          Chunky(
+            height: tight ? 43 : 46,
+            width: double.infinity,
+            colors: Look.teal,
+            pad: const EdgeInsets.symmetric(horizontal: 9),
+            onTap: app.continueRun,
+            child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(run.daily != null ? s.continueDaily(run.metres) : run.endless ? s.continueRoad(run.metres) : (run.stage != null ? s.continueLevel(run.stage!.index) : s.continueRun(run.era.id, (run.progress * 100).floor())), size: 18)),
+          ),
+          if (waits) _RowSign(p.winRow),
+        ]),
         SizedBox(height: tight ? 7 : 9),
       ],
-      Chunky(
-        height: run == null ? 98 : (tight ? 65 : 80),
-        width: double.infinity,
-        radius: 20,
-        pulse: open,
-        onTap: open ? app.newRun : null,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              InkWords(run == null ? s.play : s.newRun, size: run != null ? (tight ? 26 : 31) : (road || !open ? 46 : 41)),
-              if (!road && open) Transform.translate(offset: const Offset(0, -4), child: InkWords(s.levelName(p.stage, hard: p.hard), size: run != null && tight ? 17 : 20, color: const Color(0xFFFFE9A0), width: 3)),
+      Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+        Chunky(
+          height: run == null ? 98 : (tight ? 65 : 80),
+          width: double.infinity,
+          radius: 20,
+          pulse: open,
+          onTap: open ? app.newRun : null,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Column(mainAxisSize: MainAxisSize.min, children: [
+                InkWords(run == null ? s.play : s.newRun, size: run != null ? (tight ? 26 : 31) : (road || !open ? 46 : 41)),
+                if (!road && open) Transform.translate(offset: const Offset(0, -4), child: InkWords(s.levelName(p.stage, hard: p.hard), size: run != null && tight ? 17 : 20, color: const Color(0xFFFFE9A0), width: 3)),
+              ]),
+              if (run == null) ...[const SizedBox(width: 18), open ? Transform.flip(flipX: s.ar, child: const SignIcon(Sign.play, size: 32)) : const SignIcon(Sign.lock, size: 32)],
             ]),
-            if (run == null) ...[const SizedBox(width: 18), open ? Transform.flip(flipX: s.ar, child: const SignIcon(Sign.play, size: 32)) : const SignIcon(Sign.lock, size: 32)],
-          ]),
+          ),
         ),
-      ),
+        if (!road && open && p.stage > 1 && p.isNew(p.stage, hard: p.hard) && !waits) _RowSign(p.winRow),
+      ]),
     ]);
   }
 }

@@ -979,6 +979,7 @@ class _PausePanel extends StatelessWidget {
                 ],
                 if (game.shared case final t? when !t.alone) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.waitsAMinute(mateName(s, t.mate)), size: 15.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 3)),
                 if (counted) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.tryCounts(d.attempt, ladderTries), size: 14.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 3)),
+                if (level != null && app.profile.winRow > 0 && app.profile.isNew(level.index, hard: sim.hard)) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.rowEnds(app.profile.winRow), size: 14.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center)),
                 const SwitchList(),
               ]),
             ),

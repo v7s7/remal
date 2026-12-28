@@ -1503,6 +1503,75 @@ void main() {
 
   // what calls him back: the flag at his best, the headshots in a row, the
   // sign on today's challenge and the star prize on the result
+  // what waits for him: the caravan, the chest of the day, and his row of won levels
+  if (_set == 'return') {
+    const only = String.fromEnvironment('ONLY');
+    for (final (name, lang, size) in [('ar', 'ar', const Size(844, 390)), ('en', 'en', const Size(844, 390)), ('tab', 'ar', const Size(1024, 768)), ('up', 'en', const Size(390, 844)), ('se', 'en', const Size(667, 375))]) {
+      if (only.isNotEmpty && only != name) continue;
+      testWidgets('return $name', (t) async {
+        final now = DateTime(2026, 12, 25, 18), today = dayNumber(now);
+        final p = await Player.open(t, bot: 1, size: size, now: now, setup: (p) => p
+          ..lang = lang
+          ..reach(6)
+          ..levels[Upgrade.weapon] = 12
+          ..levels[Upgrade.rate] = 9
+          ..levels[Upgrade.income] = 9
+          ..winRow = 2
+          ..gold = 340
+          ..playedDay = today
+          ..playedRuns = 1
+          ..playedHeads = 18
+          ..dailyDay = today
+          ..caravanAt = now.millisecondsSinceEpoch - 4 * 3600000 - 1200000);
+        Future<void> look(String what) => p.shot('return_${what}_$name');
+        await look('home');
+        final home = t.state<HomeScreenState>(find.byType(HomeScreen)), pr = p.app.profile;
+        home.show(SheetKind.missions);
+        await p.run(1);
+        await look('chest0');
+        pr
+          ..claimGift(today)
+          ..playedRuns = 3
+          ..playedHeads = 40
+          ..caravanAt = 0;
+        p.app.changed();
+        await p.run(0.5);
+        await look('chest1');
+        home.back();
+        await p.run(0.5);
+        await look('full');
+        home.show(SheetKind.missions);
+        await p.run(0.5);
+        await t.tap(find.text('+${brief(pr.chestLoad)}').last);
+        await p.run(0.5);
+        await look('chest2');
+        home.back();
+        p.app.newRun(seed: 5);
+        await p.run(1.5);
+        await look('run');
+        p.screen.pause();
+        await p.run(0.8);
+        await look('pause');
+        p.app.leaveRun();
+        await p.run(1.5);
+        await look('waits');
+        p.app.continueRun();
+        await p.run(1);
+        await p.run(200, until: () => p.game.ended);
+        await p.run(5);
+        await look('result');
+        pr.winRow = 4;
+        p.app.newRun(seed: 6);
+        await p.run(3);
+        p.app.sim!.foes.add(Enemy(enemies['hyena']!, heroX + 30, 0, 9999, 9999, 900, 0.1));
+        await p.run(60, until: () => p.game.ended);
+        await p.run(5);
+        await look('over');
+        await p.close();
+      });
+    }
+  }
+
   if (_set == 'back') {
     for (final lang in ['ar', 'en']) {
       testWidgets('flag and streak $lang', (t) async {

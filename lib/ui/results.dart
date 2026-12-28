@@ -9,6 +9,7 @@ import '../core/profile.dart';
 import '../core/sim.dart';
 import 'figures.dart' show FoePic;
 import 'gear_tab.dart';
+import 'home_screen.dart' show RowMarks;
 import 'kit.dart';
 import 'level_map.dart';
 import 'share_sheet.dart';
@@ -135,6 +136,18 @@ class _ResultsState extends State<Results> with SingleTickerProviderStateMixin {
               if (prize != null && prize.stars > 0) ...[
                 const SizedBox(height: 9),
                 _Prizes(prize, stage!.world),
+              ],
+              // (not after level 1: he does not know the big strike yet)
+              if (r.row.$2 > r.row.$1 && stage != null && stage.index > 0) ...[
+                const SizedBox(height: 8),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  RowMarks(r.row.$2, size: 23),
+                  const SizedBox(width: 9),
+                  Flexible(child: Words(s.rowGives(rowCharge[math.min(r.row.$2, rowCharge.length - 1)]), size: 15.5, weight: 700, lines: 1)),
+                ]),
+              ] else if (r.row.$1 > 1 && r.row.$2 == 0) ...[
+                const SizedBox(height: 8),
+                Words(s.rowOver(r.row.$1), size: 15.5, weight: 600, color: Look.brown),
               ],
               if (r.opened.isNotEmpty) ...[
                 const SizedBox(height: 8),

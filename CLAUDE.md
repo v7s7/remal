@@ -46,7 +46,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Check: `flutter analyze` and `flutter test`. `test/app_test.dart` plays the real app. Two `flutter test`
   runs must not start in the same second: they fight over one built file and one of them stops.
 - Pictures for checking the design: `flutter test tool/shots.dart --dart-define=SET=home`
-  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `team`, `pause`, `notes`, `friends`, `login`, `pages`, `quick`, `train`), then look in `renders/shots`.
+  (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `team`, `pause`, `notes`, `friends`, `login`, `pages`, `quick`, `train`, `return`), then look in `renders/shots`.
   `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
   `pages` shows every full page; `--dart-define=ONLY=ar` (or `en`, `tab`, `up` for an upright phone) takes one part of it.
@@ -54,6 +54,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `quick` shows Home on six kinds of screens: a new player without gold, and one with everything high and a run he left halfway.
   `door` shows the star door half open and the three power cards. `cards` shows the cards for the falcon, the dog and the net, pairs of
   powers, and what they do.
+  `return` shows the caravan, the chest of the day and the win streak on five screens.
   `back` shows what calls a player back: the flags, the headshots in a row, the road marks, the week's prize, the sign on today's challenge and the star prize on a result.
   `first` shows the first minutes, the numbers and the share card. `golem` shows the first boss walking, lifting and throwing.
   `motion` saves 24 pictures, 1/30 s apart, around a bow shot and a gun shot.
@@ -149,9 +150,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   the first one, at most three for one pull of the trigger (`Loadout.sent`), then as more damage of each (`Loadout.damage`). The screens show
   only shots that really fly, so from then on the row of the fire rate on Home shows damage. It counts in levels and on his own Endless Road,
   never in a duel or in the Daily Challenge.
-- Prizes of every day (gift, stars of the challenge, prize of the week, missions, medals) are fixed gold on the way through the levels. When his three
-  upgrades are past level 22 on average, they become a share of what a level costs him (`levelWorth`, `grownGold`): the seventh gift is a
-  whole level. Else they would be nothing to somebody who pays 100,000 for a level.
+- All prizes that come once a day (gift, stars of the challenge, prize of the week, a game with a friend, caravan, chest of the day) are a share of what a level of his three upgrades
+  costs him (`Profile.dayWorth`, `grownGold`), **from the first level on** (the owner, 28 December 2026: "60 seems low, make it more if accounts getting more"), and at least a fixed amount: the
+  seventh gift is a whole level. What can be earned again and again (missions, medals, flags of the road) grows only past level 22 (`levelWorth`), or the levels would get too easy.
+  All prizes of a day together are about three levels. `tool/balance.dart whole day` plays the game with every one of them: 10 to 18% shorter, no more.
 - Three stars for a level: win, enough enemies beaten with a headshot, nobody came too close. Check
   the goals with `tool/balance.dart stars`: weak and very strong players must both reach them. 10, 20 and 30 stars of a
   world bring gold and material.
@@ -196,10 +198,19 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   the boulder come too, but no falcon, net or dog of their own. It opens from «ربعي» on Home, and it is hidden in a build without the address of the rooms
   (`ROOMS=wss://rimal-rooms.rimal2.workers.dev`, online since 27 December 2026, from build 14 on). How it works: `docs/online.md`, part 6.
 - The online prize (the owner, 28 December 2026: "maybe the online 2x points or something to make users want to play online"): three live games a day with a friend pay, in a team or
-  1 against 1, the first one double (`onlinePrizes` in `balance.dart`, 60, 30 and 30, later a share of a level like all prizes of a day). **Both get the same, whoever wins**, and three are the
+  1 against 1, the first one double (`onlinePrizes` in `balance.dart`: half of a level and twice a quarter, at least 100, 50 and 50). **Both get the same, whoever wins**, and three are the
   end of it: so nobody loses on purpose, and two phones of one player are no gold mine. A game counts from 30 seconds on (`onlineLeast`); whoever leaves it gets nothing. Gold and not points: the
   points of the lists have to stay fair for those whose friend has no time. Shown before he plays: a «×2» on «ربعي» on Home (after level 3, until the first game of the day), on the two cards
-  there, the three prizes in the room, and on the result. «×2» stands beside the words, never beside the gold, because the 60 are double already.
+  there, the three prizes in the room, and on the result. «×2» stands beside the words, never beside the gold, because the first prize is double already.
+- What brings him back (the owner, 28 December 2026: "like Subway, Candy Crush, Survivor.io"; looked at all three, and only what fits the halal rules was taken: nothing by chance, nothing for
+  money, every prize seen before):
+  - **The caravan** («قافلتك», `caravanLoad`, after Survivor.io): gold gathers while he is away and is full after 8 hours, about a third of a level. A strip above the three upgrades on Home, from the third
+    level on. One tap, also before it is full, and nothing is lost by it. The clock moved forward and back brings nothing (`forgetFutureDays`).
+  - **The chest of the day** («صندوق اليوم», `DayGoal`, after the word hunt of Subway Surfers and the daily tasks of Survivor.io): his gift, the challenge, three runs of any kind and 25 headshots, never
+    anything that needs a friend. It stands on top of the missions with its gold, and the missions have the red sign when it is ready. No new button on Home.
+  - **The win streak** («سلسلة الفوز», `rowCharge`, after Candy Crush): new levels won one after the other fill his big strike at the start of the next one, 40, 60, 80, then 100%. A loss or beginning again ends it, and
+    the pause screen says so before. Levels he has won before neither count nor hurt. It only helps in levels, never where people are compared.
+  Thrown out: energy or waiting before he may play, a wheel or a chest with unknown content, saving a streak for money, and a sign that never goes away.
 - The owner sets for all players at once, while they play, whether the hero walks forward or back (`lib/app/live.dart`, `server/live.js`), and sees how
   many play. His page stands in his settings; the server decides who is an admin, since 27 December 2026 the two Apple accounts he named (`docs/online.md`, part 7). Both ways of walking
   have to look right in everything new: `Sim.back`, `groundRun`.

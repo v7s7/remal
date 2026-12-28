@@ -150,6 +150,16 @@ class Profile {
   /// Trainers he has beaten (he meets them in order), and his duels.
   int trainer = 0, duelsWon = 0, duelsPlayed = 0;
 
+  /// New levels won one after the other ([rowCharge]).
+  int winRow = 0;
+
+  /// When he last took the gold of his caravan, in milliseconds. 0: never, and it is full.
+  int caravanAt = 0;
+
+  /// What he did on the last day he played, and whether its chest is his.
+  int playedDay = 0, playedRuns = 0, playedHeads = 0;
+  bool chestTaken = false;
+
   /// The last day he played with a friend, live, and how many games of it have paid.
   int onlineDay = 0, onlineGames = 0;
 
@@ -347,9 +357,16 @@ class Profile {
   }
 
   /// Pays what winning a level brings. Returns the new piece and the material.
+  /// He has not won it yet: only such a level counts for his row, and is made easier by it.
+  bool isNew(int i, {bool hard = false}) => hard ? medals[i] == 0 : stars[i] == 0;
+
+  /// How full his big strike is when he begins a level.
+  double chargeAt(int i, {bool hard = false}) => isNew(i, hard: hard) ? rowCharge[math.min(winRow, rowCharge.length - 1)] : chargeStart;
+
   LevelPrize _payLevel(Sim s) {
     final l = s.stage!, before = stars[l.index], now = s.stars, w = l.world;
     if (now == 0) {
+      if (isNew(l.index, hard: s.hard)) winRow = 0;
       losses.update(_lossAt(l.index, s.hard), (n) => n + 1, ifAbsent: () => 1);
       return const LevelPrize();
     }
@@ -357,6 +374,7 @@ class Profile {
     final first = before == 0, better = math.max(0, now - before);
     stars[l.index] = math.max(before, now);
     final medal = s.hard && medals[l.index] == 0;
+    if (s.hard ? medal : first) winRow++;
     if (medal) medals[l.index] = 1;
     final add = (medal ? stuffMedal : (s.hard ? stuffHard : (first ? stuffFirst : stuffAgain))) + better * stuffStar;
     stuff[w] += add;
@@ -503,7 +521,11 @@ class Profile {
   int cost(Upgrade u) => upgradeCost(level(u));
   bool canBuy(Upgrade u) => gold >= cost(u);
 
-  /// What the prizes of the day are measured by.
+  /// What the prizes that come once a day are measured by: a level of his upgrades, from
+  /// the first on. A day has only a few of them, so they cannot make the levels easy.
+  int get dayWorth => upgradeCost((level(Upgrade.weapon) + level(Upgrade.rate) + level(Upgrade.income)) ~/ 3);
+
+  /// What all other prizes are measured by.
   int get worth => levelWorth(level(Upgrade.weapon), level(Upgrade.rate), level(Upgrade.income));
 
   /// Returns the weapon that came with this level, if there is one.
@@ -575,23 +597,26 @@ class Profile {
       rest = math.min(maxRest, rest + 1);
       earnFrame(silkFrame);
     }
-    final amount = giftAmount(giftStreak, erasUnlocked, worth);
+    final amount = giftAmount(giftStreak, erasUnlocked, dayWorth);
     gold += amount;
     return amount;
   }
 
-  int giftTomorrow(int today) => giftAmount(giftNext(today) + 1, erasUnlocked, worth);
+  int giftTomorrow(int today) => giftAmount(giftNext(today) + 1, erasUnlocked, dayWorth);
 
   /// A phone clock that was once ahead must not lock the gift and the daily
   /// until that day comes: such a day counts as today, already claimed.
   /// Returns true when something changed.
-  bool forgetFutureDays(int today) {
-    final gift = giftDay > today + 1, challenge = dailyDay > today + 1, week = weekId > weekOf(today + 1), online = onlineDay > today + 1;
+  bool forgetFutureDays(int today, [int now = 0]) {
+    final caravan = now > 0 && caravanAt > now + _caravanTime, played = playedDay > today + 1, gift = giftDay > today + 1, challenge = dailyDay > today + 1, week = weekId > weekOf(today + 1), online = onlineDay > today + 1;
     if (gift) giftDay = today;
     if (challenge) dailyDay = today;
     if (week) weekId = weekOf(today);
     if (online) onlineDay = today;
-    return gift || challenge || week || online;
+    if (played) playedDay = today;
+    // not back to now: whoever moves the clock forward and back again wins nothing by it
+    if (caravan) caravanAt = now + _caravanTime;
+    return gift || challenge || week || online || played || caravan;
   }
 
   // ---- duels ----
@@ -612,6 +637,57 @@ class Profile {
     return (prize, f != null && earnFrame(f) ? f : null);
   }
 
+  // ---- the caravan ----
+
+  static const _caravanTime = caravanHours * 3600000;
+  double caravanFill(int now) => caravanAt == 0 ? 1 : ((now - caravanAt) / _caravanTime).clamp(0.0, 1.0);
+
+  /// Minutes until it is full.
+  int caravanLeft(int now) => caravanAt == 0 ? 0 : math.max(0, ((caravanAt + _caravanTime - now) / 60000).ceil());
+  int caravanGold(int now) => (caravanLoad(erasUnlocked, dayWorth) * caravanFill(now)).floor();
+  int takeCaravan(int now) {
+    final load = caravanGold(now);
+    if (load < 1) return 0;
+    caravanAt = now;
+    gold += load;
+    return load;
+  }
+
+  // ---- the chest of the day ----
+
+  /// Counts a run that is over, of any kind.
+  void countPlayed(int today, int heads) {
+    if (today < playedDay) return;
+    if (today > playedDay) {
+      playedDay = today;
+      playedRuns = playedHeads = 0;
+      chestTaken = false;
+    }
+    playedRuns++;
+    playedHeads += heads;
+  }
+
+  (int done, int of) dayGoal(DayGoal g, int today) {
+    final on = playedDay == today;
+    return switch (g) {
+      DayGoal.gift => (giftReady(today) ? 0 : 1, 1),
+      DayGoal.daily => (dailyDay == today ? 1 : 0, 1),
+      DayGoal.runs => (on ? math.min(playedRuns, dayRuns) : 0, dayRuns),
+      DayGoal.heads => (on ? math.min(playedHeads, dayHeads) : 0, dayHeads),
+    };
+  }
+
+  bool hasChest(int today) => playedDay >= today && chestTaken;
+  bool chestReady(int today) => playedDay == today && !chestTaken && DayGoal.values.every((g) => dayGoal(g, today).$1 >= dayGoal(g, today).$2);
+  int get chestLoad => chestOfDay(erasUnlocked, dayWorth);
+  int takeChest(int today) {
+    if (!chestReady(today)) return 0;
+    chestTaken = true;
+    final load = chestLoad;
+    gold += load;
+    return load;
+  }
+
   // ---- with a friend, live ----
 
   /// How many games of this day have paid him. A day that is not over yet by a clock
@@ -619,7 +695,7 @@ class Profile {
   int onlineOn(int today) => onlineDay == today ? onlineGames : (onlineDay > today ? onlinePrizes.length : 0);
 
   /// What each game of this day pays him.
-  List<int> get onlineRow => [for (var i = 1; i <= onlinePrizes.length; i++) onlineGold(i, erasUnlocked, worth)];
+  List<int> get onlineRow => [for (var i = 1; i <= onlinePrizes.length; i++) onlineGold(i, erasUnlocked, dayWorth)];
 
   /// Pays a game with a friend, a team or against each other. Returns the gold and
   /// which game of the day it was: 0 when it was too short to count, and above the
@@ -654,7 +730,7 @@ class Profile {
     weekStars += stars;
     var g = 0, m = 0;
     while (weekTaken < weekGoals.length && weekStars >= weekGoals[weekTaken]) {
-      final (more, material) = weekPrize(weekTaken++, erasUnlocked, worth);
+      final (more, material) = weekPrize(weekTaken++, erasUnlocked, dayWorth);
       g += more;
       m += material;
     }
@@ -679,7 +755,7 @@ class Profile {
       dailyStars++;
       allStars++;
       won++;
-      paid += dailyReward(dailyStars, erasUnlocked, worth);
+      paid += dailyReward(dailyStars, erasUnlocked, dayWorth);
     }
     if (won > 0) _payWeek(d.day, won);
     gold += paid;
@@ -732,6 +808,8 @@ class Profile {
   /// Pays only what was collected (restarting, or replacing a saved run).
   void payCollected(Sim s) {
     _count(s);
+    // whoever begins a new level again has not won it
+    if (s.stage case final l? when s.kills > 0 && isNew(l.index, hard: s.hard)) winRow = 0;
     if (s.daily != null) {
       payDaily(s);
       return;
@@ -767,7 +845,7 @@ class Profile {
     endless = false;
     arm = hero = road = marksTaken = 0;
     dailyDay = dailyBest = dailyStars = allStars = allKills = allHeads = allBosses = longestStreak = 0;
-    weekId = weekStars = weekTaken = 0;
+    weekId = weekStars = weekTaken = winRow = 0;
     frames
       ..clear()
       ..add(0);
@@ -800,6 +878,7 @@ class Profile {
         'name': name, 'frame': frame, 'frames': [...frames], 'face': face, 'faces': [..._boughtFaces], 'duels': [trainer, duelsWon, duelsPlayed],
         'daily': [dailyDay, dailyBest, dailyStars],
         if (onlineDay > 0) 'online': [onlineDay, onlineGames],
+        'row': winRow, 'caravan': caravanAt, 'played': [playedDay, playedRuns, playedHeads, chestTaken ? 1 : 0],
         if (pairs.isNotEmpty) 'pairs': pairs,
         'ladder': ladder.toJson(), 'land': [land, landDay], 'hidden': hidden,
         'week': [weekId, weekStars, weekTaken],
@@ -889,6 +968,15 @@ class Profile {
         ..trainer = t.clamp(0, trainers)
         ..duelsWon = w
         ..duelsPlayed = n;
+    }
+    p.winRow = math.max(0, j['row'] as int? ?? 0);
+    p.caravanAt = math.max(0, j['caravan'] as int? ?? 0);
+    if (j['played'] case [final int day, final int runs, final int heads, final int taken]) {
+      p
+        ..playedDay = day
+        ..playedRuns = runs
+        ..playedHeads = heads
+        ..chestTaken = taken > 0;
     }
     if (j['online'] case [final int day, final int games]) {
       p

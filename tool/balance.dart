@@ -27,6 +27,7 @@ import 'package:rimal/core/sim.dart';
 /// dart run tool/balance.dart whole    the whole game: how many tries every level takes
 ///                                     (whole free: for players who never buy a gun)
 ///                                     (whole weapon, whole rate, whole income: for players who never buy that upgrade)
+///                                     (whole day: for players who take every prize of a day, after every 14 runs)
 /// dart run tool/balance.dart endless  the three upgrades far beyond the last level: what a run on the endless road pays,
 ///                                     what a level costs, and the hours of play to come there
 /// dart run tool/balance.dart spend    is every upgrade worth its gold? Twenty hours of play with seven ways to spend it
@@ -87,7 +88,7 @@ Future<void> main(List<String> args) async {
     return;
   }
   if (what == 'whole') {
-    final lines = await Future.wait([for (final skill in [0.0, 0.3, 0.7, 1.0]) Isolate.run(() => _whole(skill, free: args.contains('free'), without: Upgrade.values.where((u) => args.contains(u.name)).firstOrNull))]);
+    final lines = await Future.wait([for (final skill in [0.0, 0.3, 0.7, 1.0]) Isolate.run(() => _whole(skill, free: args.contains('free'), day: args.contains('day'), without: Upgrade.values.where((u) => args.contains(u.name)).firstOrNull))]);
     lines.forEach(print);
     return;
   }
@@ -246,21 +247,27 @@ String _spent(String name, List<int> way) {
 /// tries every level takes, and how far they get on the endless road after it.
 /// They take the strongest weapon they own, and buy the next stronger gun as soon
 /// as they have the gold, unless they play [free].
-String _whole(double skill, {bool hard = false, bool free = false, Upgrade? without}) {
+String _whole(double skill, {bool hard = false, bool free = false, bool day = false, Upgrade? without}) {
   const players = 16, most = 30;
   final tries = [for (final _ in allLevels) <int>[]], near = [for (final _ in allLevels) <double>[]], stars = [for (final _ in allLevels) <int>[]], heads = [for (final _ in allLevels) <int>[]], arms = [for (final _ in allLevels) <int>[]], power = [for (final _ in allLevels) <int>[]];
   final minutes = <double>[], early = <double>[], first = <int>[], tenth = <int>[], weapon = <int>[];
   var walls = 0;
   for (var i = 0; i < players; i++) {
     final p = Profile(seed: i + 1);
-    var seed = i * 977 + 11, time = 0.0;
+    var seed = i * 977 + 11, time = 0.0, runs = 0;
     Sim run({LevelDef? level, bool hard = false}) {
       final era = level?.world ?? 0;
       p.useArm(p.bestArm);
       final load = p.loadout(era).wearing(arm: p.arm, hero: 0, outfit: 0);
       seed += 31;
-      final s = runToEnd(level != null ? Sim.level(level, loadout: load, seed: seed, ease: p.ease(level.index, hard: hard), hard: hard) : Sim(era: eras[0], loadout: load, seed: seed, endless: true), Bot(skill, seed * 7 + 13), 1500);
+      final sim = level != null ? Sim.level(level, loadout: load, seed: seed, ease: p.ease(level.index, hard: hard), hard: hard) : Sim(era: eras[0], loadout: load, seed: seed, endless: true);
+      if (level != null) sim.charge = p.chargeAt(level.index, hard: hard);
+      final s = runToEnd(sim, Bot(skill, seed * 7 + 13), 1500);
       p.payRun(s);
+      if (day && ++runs % 14 == 0) {
+        final e = p.erasUnlocked, w = p.dayWorth;
+        p.gold += giftAmount(runs ~/ 14, e, w) + dailyReward(1, e, w) + dailyReward(2, e, w) + p.onlineRow.reduce((a, b) => a + b) + 2 * caravanLoad(e, w) + p.chestLoad;
+      }
       for (var w = 0; w < eras.length; w++) {
         p.takeStars(w);
       }
