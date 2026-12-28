@@ -21,7 +21,7 @@ After a change of a screen: make them again, before a new version is sent. The n
 
 The owner named the game **رمال / Rimal** on 27 December 2026, without the 2. The apps say so from the next build on (after 14).
 
-- Still «رمال 2» until the owner says yes: App Store Connect, Google Play Console and the window of the Google login.
+- Google Play says رمال / Rimal since 28 December 2026. Still «رمال 2» until the owner says yes: App Store Connect and the window of the Google login.
 - Apple allows every name once. "Rimal" alone is already a lifestyle app of somebody else, and there are games called "Rimal: Desert Blocks" and
   "Rimal: Rise Of Lost Land". So the store name probably needs a second part. Under the icon it says only رمال or Rimal.
 
