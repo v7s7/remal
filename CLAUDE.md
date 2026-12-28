@@ -234,7 +234,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   (`server/backup.mjs`) lies in `~/Rimal2-Backups` on the Mac and never goes into the repo.
 - Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. A small window asks once, after the
   first boss, and "Later" ends it. It is on since build 10:
-  the button is there only with `APPLE_LOGIN`, `GOOGLE_WEB` and `GOOGLE_IOS` in the build command, never on the web page. How
+  the button is there only with `APPLE_LOGIN`, `GOOGLE_WEB` and `GOOGLE_IOS` in the build command. The web page has a way of its own (`away.dart`, the page goes to Google or Apple and comes
+  back), with its ids in `tool/site.js`. How
   it works and what is missing: `docs/online.md`. Anything new in `Profile.toJson` that belongs to one phone or is secret goes into
   `_ofPhone` in `cloud.dart`.
 - The app uses the iPhone and Android parts of `google_sign_in` and not the package itself: its browser part loads a script of

@@ -79,7 +79,7 @@ a new phone starts from zero, and loses his groups and medals.
   the settings, and after the first boss a small window that asks once and goes away with "Later". Apple's rule 5.1.1 also wants a game
   without a wall at the door.
 - **Apple and Google, no email and password.** On the iPhone both (rule 4.8: who offers Google must offer an equal private
-  way, and that is Apple), on Android Google. Passwords need emails, resets and support. On the web page there is none.
+  way, and that is Apple), on Android Google. Passwords need emails, resets and support. On the web page both (next part).
 - **No Firebase.** The phone gets a signed letter from Apple or Google, and our own server checks it with their public
   keys: 0.06 ms on the M1, of 10 ms allowed. One service instead of two, and no limit of monthly players.
 - **We keep** a SHA-256 of the number Apple or Google gives this game for him, and his save (1 to 3 KB). No email and no real
@@ -99,6 +99,27 @@ a new phone starts from zero, and loses his groups and medals.
   When nobody plays them any more, take that exception out of `server/login.js`.
 - Code: `lib/app/cloud.dart` (saving), `lib/app/sign_in.dart` (the windows of Apple and Google), `lib/ui/keep_page.dart`,
   `server/login.js`. Tests: `test/login_test.dart`, `server/login.test.js`. Pictures: `SET=login`.
+
+**On the web page** (the owner, 28 December 2026: "how to treat them like real users"; built, not switched on yet). Without a login a web player is a player like any
+other: he has his name, his friends, his country and the live rooms. But all of it is only in this browser, and Safari throws away what a page
+has stored when nobody opens it for seven days. With the login he is the same player on his phone and on the page.
+
+- The page itself goes to Google or Apple and comes back with the signed letter behind the # of its address (`lib/app/away.dart`). So no script of
+  Google or Apple is loaded for everybody, no window can be blocked, and Google is asked only for `openid`: no name and no email.
+- The letter leaves the address before the game starts (`web/index.html`). Only the answer to the question this browser asked counts, for a
+  quarter of an hour: a link that somebody else has made signs nobody in.
+- Inside Instagram, Snapchat and the like Google lets nobody in: there its button is missing.
+- Deleting the account on the page removes everything here, but Apple does not hear of it: that would take one more way to Apple and back.
+- Try it on this computer: `node server/dev.js 8787 login`, a page built with `--dart-define=HOOK=true --dart-define=API=http://localhost:8787
+  --dart-define=GOOGLE_WEB=pretend --dart-define=APPLE_WEB=pretend`, and `?screen=account&login=http://localhost:8787/pretend` in its address.
+
+To switch it on, each needs the owner's yes:
+
+1. Google: in the project `rimal-2`, at the client id for the web, enter `https://v7s7.github.io/remal/` as an "authorized redirect URI" (exactly
+   like this, with the last `/`). The server knows this id already. Then its id as `GOOGLE_WEB` in `tool/site.js`.
+2. Apple: a Services ID (`com.rimal.rimal2.web`) that belongs to the app, with the domain `v7s7.github.io` and the same address as "return URL". The
+   server gets it as the second one in `APPLE_IDS` (the app's own has to stay first) and is put online again. Then the id as `APPLE_WEB` in `tool/site.js`.
+3. `node tool/site.js publish`. A new address of the page has to be entered at both again.
 
 How it was switched on, on 25 December 2026:
 

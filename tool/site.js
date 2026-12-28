@@ -8,6 +8,9 @@ const { execFileSync } = require('child_process'), fs = require('fs'), os = requ
 const root = path.resolve(__dirname, '..'), out = path.join(root, 'build', 'site');
 const win = process.platform === 'win32', flutter = process.env.FLUTTER || 'flutter';
 const api = process.env.API ?? 'https://rimal-lists.rimal2.workers.dev', rooms = process.env.ROOMS ?? 'wss://rimal-rooms.rimal2.workers.dev';
+// signing in on the page (lib/app/away.dart). Only when the address of the page is entered at Google and Apple (docs/online.md):
+// before that their windows show an error. Empty: the button is not there
+const logins = { GOOGLE_WEB: process.env.GOOGLE_WEB ?? '', APPLE_WEB: process.env.APPLE_WEB ?? '' };
 const run = (cmd, args, cwd = root, show = false) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: show ? 'inherit' : 'pipe', shell: win && cmd === flutter });
 const git = (args, cwd) => (run('git', args, cwd) || '').trim();
 
@@ -19,7 +22,7 @@ if (!/\b3\.50\.4\b/.test(run(flutter, ['--version', '--no-version-check']))) thr
 
 fs.rmSync(out, { recursive: true, force: true });
 // WebAssembly needs about half the work for a picture. A browser that does not know it gets the JavaScript, which is built too
-run(flutter, ['--no-version-check', 'build', 'web', '--release', '--wasm', '--base-href', `/${repo}/`, `--dart-define=API=${api}`, `--dart-define=ROOMS=${rooms}`, '-o', out], root, true);
+run(flutter, ['--no-version-check', 'build', 'web', '--release', '--wasm', '--base-href', `/${repo}/`, `--dart-define=API=${api}`, `--dart-define=ROOMS=${rooms}`, ...Object.entries(logins).map(([k, v]) => `--dart-define=${k}=${v}`), '-o', out], root, true);
 // the browser gets the drawing engine from Google's servers, so 36 MB stay out of the branch
 fs.rmSync(path.join(out, 'canvaskit'), { recursive: true, force: true });
 for (const f of ['flutter.js.map', '.last_build_id']) fs.rmSync(path.join(out, f), { force: true });

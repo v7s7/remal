@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rimal/app/away.dart';
 import 'package:rimal/app/cloud.dart';
 import 'package:rimal/app/sign_in.dart';
 import 'package:rimal/core/levels.dart';
@@ -70,6 +71,73 @@ void main() {
     final j = jsonDecode(saveText(far(5, 1))) as Map<String, dynamic>;
     (j['stars'] as List).addAll([1, 2, 3]);
     expect(() => readSave(jsonEncode(j), Profile(seed: 1)), throwsA(isA<NewerSave>()));
+  });
+
+  test('the web page: the question to Google and Apple asks for no name and no email', () {
+    final g = Uri.parse(question(Way.google, id: 'web.apps', home: 'https://x.io/remal/', hash: 'h', state: 's')), a = question(Way.apple, id: 'game.web', home: 'https://x.io/remal/', hash: 'h', state: 's');
+    expect((g.host, g.path), ('accounts.google.com', '/o/oauth2/v2/auth'));
+    expect(g.queryParameters, {'client_id': 'web.apps', 'redirect_uri': 'https://x.io/remal/', 'response_type': 'id_token', 'scope': 'openid', 'prompt': 'select_account', 'state': 's', 'nonce': 'h'});
+    expect(Uri.parse(a).queryParameters, {'client_id': 'game.web', 'redirect_uri': 'https://x.io/remal/', 'response_type': 'code id_token', 'response_mode': 'fragment', 'state': 's', 'nonce': 'h'});
+    expect(a, contains('response_type=code%20id_token'));
+  });
+
+  test('the web page takes only the answer to its own question', () {
+    final at = DateTime(2026, 12, 28, 18), kept = jsonEncode({'way': 'apple', 'nonce': 'n1', 'state': 's1', 'at': at.millisecondsSinceEpoch}), soon = at.add(const Duration(minutes: 2));
+    final (way, pass) = readAnswer('#state=s1&code=c1&id_token=a.b.c', kept, soon)!;
+    expect((way, pass!.token, pass.nonce, pass.code), (Way.apple, 'a.b.c', 'n1', 'c1'));
+    // he tapped "Cancel" there
+    expect(readAnswer('#error=user_cancelled_authorize&state=s1', kept, soon), (Way.apple, null));
+    // a link that somebody has sent him, an old one, a broken one
+    for (final (text, was, then) in [('#state=s2&id_token=a.b.c', kept, soon), ('#state=s1&id_token=a.b.c', null, soon), ('#state=s1&id_token=a.b.c', kept, at.add(const Duration(minutes: 16))), ('#state=s1&id_token=a.b.c', kept, at.subtract(const Duration(minutes: 1))), ('#state=s1&id_token=a.b.c', '{', soon), ('#id_token=a.b.c', kept, soon), ('#state=%', kept, soon)]) {
+      expect(readAnswer(text, was, then), isNull, reason: '$text $then');
+    }
+  });
+
+  test('the web page shows only what is switched on and works there', () {
+    const both = {Way.google: 'g', Way.apple: 'a'}, safari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) Version/26.5 Safari/604.1';
+    expect(waysOnPage(appleFirst: true, agent: safari, ids: both), [Way.apple, Way.google]);
+    expect(waysOnPage(appleFirst: false, agent: safari, ids: both), [Way.google, Way.apple]);
+    expect(waysOnPage(appleFirst: false, agent: safari, ids: const {Way.google: 'g', Way.apple: ''}), [Way.google]);
+    expect(waysOnPage(appleFirst: true, agent: '$safari Instagram 400.0', ids: both), [Way.apple], reason: 'Google lets nobody in there');
+    expect(waysOnPage(appleFirst: true, agent: safari), isEmpty, reason: 'off without the ids in the build command');
+  });
+
+  for (final (what, level) in [('new here', 0), ('played here', 4)]) {
+    testWidgets('back on the web page, $what: his account opens and he is signed in', (w) async {
+      final lists = FakeLists();
+      saved(lists, far(14, 800));
+      Answer? answer = (Way.apple, const Pass('aziz', nonce: 'n'));
+      final p = await Player.open(w, online: lists.call, cloud: (app) {
+        app.answer = answer;
+        answer = null;
+        return lists.keep(app);
+      }, setup: (p) {
+        p.lang = 'en';
+        if (level > 0) p.reach(level, step: 1);
+      });
+      await p.run(0.6);
+      expect(lists.signed, isEmpty, reason: 'he is not asked a second time');
+      if (level > 0) {
+        expect(find.text(p.app.s.whichOne), findsWidgets);
+        expect(p.app.next, isNull);
+      } else {
+        p.app = p.app.next!;
+        await p.run(0.5);
+        expect((p.app.profile.gold, p.app.cloud!.on), (800, true));
+        expect(find.text('800'), findsWidgets);
+      }
+      await p.close();
+    });
+  }
+
+  testWidgets('back on the web page without a letter: his account is open, and nothing has changed', (w) async {
+    final lists = FakeLists();
+    final p = await Player.open(w, online: lists.call, cloud: (app) => lists.keep(app..answer = (Way.google, null)), setup: (p) => p.lang = 'en');
+    await p.run(0.6);
+    expect(find.byType(LoginButton), findsNWidgets(2));
+    expect((p.app.cloud!.on, p.app.cloud!.trouble, p.app.cloud!.busy), (false, null, false));
+    expect(lists.asked, isEmpty);
+    await p.close();
   });
 
   testWidgets('nobody is asked: without the settings nothing is there', (w) async {

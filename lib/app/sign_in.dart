@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import 'away.dart';
+
 /// Who says that it is him. The first letter is what the server calls it.
 enum Way { apple, google }
 
@@ -32,19 +34,22 @@ typedef Signer = Future<Pass?> Function(Way way);
 const _apple = bool.fromEnvironment('APPLE_LOGIN'), _web = String.fromEnvironment('GOOGLE_WEB'), _ios = String.fromEnvironment('GOOGLE_IOS');
 
 /// What this phone can do. On an iPhone Apple stands first (rule 4.8), and
-/// Google is never there alone.
+/// Google is never there alone. A browser has ways of its own (`away.dart`).
 List<Way> get waysHere => kIsWeb
-    ? const []
+    ? waysOnPage(appleFirst: defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS)
     : switch (defaultTargetPlatform) {
         TargetPlatform.iOS => [if (_apple) Way.apple, if (_apple && _web.isNotEmpty && _ios.isNotEmpty) Way.google],
         TargetPlatform.android => [if (_web.isNotEmpty) Way.google],
         _ => const [],
       };
 
+String _number(math.Random r) => base64Url.encode([for (var i = 0; i < 24; i++) r.nextInt(256)]);
+
 Future<Pass?> signInWith(Way way) async {
   // made for this one try. Its SHA-256 is signed into the letter, and only the server hears the number itself: a letter
   // that somebody steals on the way is worth nothing
-  final r = math.Random.secure(), nonce = base64Url.encode([for (var i = 0; i < 24; i++) r.nextInt(256)]), hash = '${sha256.convert(utf8.encode(nonce))}';
+  final r = math.Random.secure(), nonce = _number(r), hash = '${sha256.convert(utf8.encode(nonce))}';
+  if (kIsWeb) return goAndAsk(way, nonce: nonce, hash: hash, state: _number(r));
   if (way == Way.apple) {
     try {
       final a = await SignInWithApple.getAppleIDCredential(scopes: const [], nonce: hash);
