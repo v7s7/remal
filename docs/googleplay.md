@@ -101,6 +101,10 @@ that answer nothing is saved. "Save as draft" of a release works only when the f
 
 ## With build 17
 
-`web/privacy.html` is online with its newest text since 28 December 2026: it went out with the newest game on the web page. Its line about the weapon and the
-gear that a friend's phone also gets is true there already, and in the apps from build 17 on. Phones with build 16 and the web page cannot meet in a live room
-until then, because the rules are different (`teamRules` 2 and 3).
+The apps have the rules of the web page again (`teamRules` 3), so a phone and a browser can meet in a live room. Tried on 28 December 2026: ten team runs and six
+live duels, played once as an app and once in the browser, had the same checksum at every point. Phones with build 16 meet only each other.
+
+The words for "Release notes" (at most 500 letters for each language):
+
+- ar: جديد: العب مباشرة مع صديقك في غرفة واحدة، فريق واحد أو 1 ضد 1، ومعها ذهب لأول ثلاث ألعاب كل يوم. قافلة تجمع لك الذهب وأنت بعيد، وصندوق اليوم، وسلسلة الفوز. وحركة القوس والأسهم صارت أجمل.
+- en-US: New: play live with a friend in one room, as a team or 1 against 1, with gold for the first three games a day. A caravan gathers gold while you are away, and there is a chest of the day and a win streak. Bow and arrows move better.

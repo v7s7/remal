@@ -6,7 +6,7 @@ One prompt that holds the whole game. Give it to any AI that can write code (Cla
 - **With the project folder:** the AI reads the real files first and goes on from there. This is the best way.
 - **Without it:** the AI can build the same game again from zero, in the order of part 21.
 - **Too long for the chat box?** Attach this file instead and write: "Read this file completely and work as it says."
-- The numbers are those of build 16 (version 8.0.0, 27 December 2026). When the code says something else, the code is right.
+- The numbers are those of build 17 (version 8.0.0, 28 December 2026). When the code says something else, the code is right.
 - Nothing secret is in here: no keys, no passwords, no team IDs, no private links. Keep it that way.
 
 ---
