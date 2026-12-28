@@ -1,6 +1,6 @@
 // Two friends on one road, close up and slow: the big strike of the friend behind him, picture by picture, over a real (slow) line.
 //   flutter test tool/pair.dart [--dart-define=HERO=0,4] [--dart-define=ARM=0] [--dart-define=BOTH=true] [--dart-define=BACK=true]
-//   [--dart-define=STEP=2] [--dart-define=SKIP=0] [--dart-define=WIDE=true]   then look in renders/pair
+//   [--dart-define=STEP=2] [--dart-define=SKIP=0] [--dart-define=WIDE=true] [--dart-define=RATE=22] (his fire rate)   then look in renders/pair
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -14,7 +14,7 @@ import 'package:rimal/game/run_game.dart';
 import '../test/support/harness.dart';
 import '../test/support/rooms.dart';
 
-const _heroes = String.fromEnvironment('HERO', defaultValue: '0,1,2,3,4,5,6'), _arm = int.fromEnvironment('ARM'), _step = int.fromEnvironment('STEP', defaultValue: 2), _skip = int.fromEnvironment('SKIP');
+const _heroes = String.fromEnvironment('HERO', defaultValue: '0,1,2,3,4,5,6'), _arm = int.fromEnvironment('ARM'), _step = int.fromEnvironment('STEP', defaultValue: 2), _skip = int.fromEnvironment('SKIP'), _rate = int.fromEnvironment('RATE', defaultValue: 1);
 const _both = bool.fromEnvironment('BOTH'), _back = bool.fromEnvironment('BACK'), _all = bool.fromEnvironment('WIDE');
 
 void main() {
@@ -31,7 +31,7 @@ void main() {
         ..tryBack = _back
         ..meet();
       await p.run(1);
-      final f = BotFriend(rooms, code: p.app.meeting!.code, hero: hero, arm: _arm, name: 'عبود');
+      final f = BotFriend(rooms, code: p.app.meeting!.code, hero: hero, arm: _arm, rate: _rate, name: 'عبود');
       await p.run(1);
       p.app.meeting!.setReady(true);
       f.room.setReady(true);

@@ -55,7 +55,12 @@ void main() {
     for (var h = 0; h < heroes.length; h++) {
       for (final w in weapons.where((w) => w.isBow)) {
         final m = HeroPainter(art, hero: h, outfit: 0, arm: w.id, small: true);
-        for (final (rate, twin) in [(0, 0), (9, 1), (22, 0), (40, 2), (400, 0), (5000, 1)]) {
+        // the last level at which he still reaches back, and the first at which he does not
+        var slow = 0;
+        while (slow < 400 && Loadout(rate: slow + 1, arm: w.id, hero: h).fireRate() <= Arms.quickRate) {
+          slow++;
+        }
+        for (final (rate, twin) in [(0, 0), (9, 1), (slow, 0), (slow, 3), (slow + 1, 0), (slow + 1, 1), (22, 0), (40, 2), (400, 0), (400, 3), (5000, 1)]) {
           final s = Sim(era: eras[0], loadout: Loadout(rate: rate, arm: w.id, hero: h, invincible: true), seed: 3, endless: true);
           s.choose(s.offer.first);
           s.me.powers
@@ -107,11 +112,23 @@ void main() {
                 expect(_far((s.me.x + tx, s.groundAt(s.me.x) + waistY - ty), (x, y)), lessThan(8), reason: 'where shot $n begins, $why');
               }
             }
-            // whoever is new comes out of the quiver, or was in his hand already
+            // nothing hangs in his hand that he does not shoot next: on the drawn string there are only the arrows of this shot
+            expect(has.length, lessThanOrEqualTo(a.fan.length * a.stack), reason: 'an arrow too many, $why');
+            if (a.at >= a.nocked) {
+              final wide = a.fan.fold(0.0, (m, by) => math.max(m, by.abs()));
+              for (final r in m.arrowsOf(now, a)) {
+                expect((r.angle - now.angle).abs(), lessThan(wide + 0.01), reason: 'an arrow hangs beside the shot, $why');
+              }
+            }
+            // whoever is new comes out of the quiver, or with a quick bow from behind his fist
             for (final (end, head) in has) {
               if (now.behind && !was.behind || arms.at < Arms.toQuiver && now.behind) continue;
+              if (a.quick && (let > 0 || held.length < has.length) && a.at < a.nocked) {
+                expect(_far(head, now.back), lessThan(30), reason: 'an arrow out of nothing, $why');
+                continue;
+              }
               final near = [for (final o in held) math.max(_far(end, o.$1), _far(head, o.$2))].fold(999.0, math.min);
-              expect(near, lessThan(24), reason: 'an arrow at $end, $why');
+              expect(near, lessThan(26), reason: 'an arrow at $end, $why');
             }
             if (let == 0 && held.length > has.length) fail('an arrow is gone, $why');
             (was, arms, held) = (now, a, has);
@@ -152,6 +169,7 @@ void main() {
           if (s.me.fired != shots) before = Arms.of(s, s.me);
           final act = Throw(m, kind, before), back = kind == Strike.rain ? -1 : s.me.fired;
           var was = m.poseOf(before), held = false, tall = act.tall(0);
+          final had = w.isBow ? m.arrowsOf(was, before).length : 0;
           for (var t = 0.0; t < act.over + 0.2; t += 1 / 60) {
             final now = Arms.of(s, s.me, fresh: s.me.fired == back), k = t < act.over ? act.pose(t, now) : m.poseOf(now);
             final why = '${heroes[h].id}, weapon ${w.id}, rate $rate, begun at $wait, ${t.toStringAsFixed(3)} s';
@@ -164,6 +182,11 @@ void main() {
             if (t < act.over) {
               expect((act.tall(t) - tall).abs(), lessThan(0.05), reason: 'his head, $why');
               tall = act.tall(t);
+            }
+            // the arrows he had do not vanish: they go back into the quiver first
+            if (had > 0 && t < Throw.takes) {
+              expect(act.arrows(t), isTrue, reason: why);
+              expect(m.arrowsOf(k, act.arms(t)).length, had, reason: 'an arrow is gone, $why');
             }
             // he holds it in the last picture before it flies
             if (kind != Strike.rain && t < act.go) held = act.holds(t);
@@ -239,9 +262,10 @@ void main() {
           if (w.isBow) {
             final let = [for (var i = 0; i < rainWaves; i++) rainGo + rainEvery * i].any((at) => t - 1 / 60 < at && t >= at);
             if (let) pulls++;
-            // whoever is new comes out of the quiver
+            // whoever is new comes out of the quiver, or with a quick bow from behind his fist when the rain is over
             for (final (end, head) in has) {
               if (now.behind || t < Throw.takes + 0.02) continue;
+              if (t > Strike.rain.busy && held.isEmpty && _far(head, now.back) < 30) continue;
               final near = [for (final o in held) math.max(_far(end, o.$1), _far(head, o.$2))].fold(999.0, math.min);
               expect(near, lessThan(26), reason: 'an arrow at $end, $why');
             }

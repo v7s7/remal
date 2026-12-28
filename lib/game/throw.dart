@@ -93,14 +93,15 @@ class Throw {
   /// How bow and string are at [s].
   Arms arms(double s) {
     if (kind == Strike.rain && s >= takes) {
-      if (s < go) return Arms._(Arms.toQuiver + (1 - Arms.toQuiver) * (s - takes) / (go - takes), fan: bundle, spares: true, keeps: _more);
+      if (s < go) return Arms._(Arms.toQuiver + (1 - Arms.toQuiver) * (s - takes) / (go - takes), fan: bundle, keeps: _more);
       // all of them came out of the quiver together, and he pulls again and again without reaching back
-      final n = math.min(rainWaves - 2, ((s - go) / rainEvery + 1e-9).floor()), at = math.min(1.0, (s - go) / rainEvery - n), more = n < rainWaves - 2 || at < 0.12;
-      return Arms._(math.max(0, at), quick: true, fan: bundle, spares: more || start.quick, keeps: more ? _more : (start.fan.length > 1 ? const [0] : const [0.17, 0]));
+      final n = math.min(rainWaves - 2, ((s - go) / rainEvery + 1e-9).floor()), at = math.min(1.0, (s - go) / rainEvery - n), turns = at >= 0.12;
+      return Arms._(math.max(0, at), quick: true, fan: bundle, holds: turns, keeps: n < rainWaves - 2 || !turns ? _more : const []);
     }
     // the string goes back to its place, and nobody holds it any more
-    if (!start.isBow || start.at < start.nocked) return start.to(0.1);
-    return s < _let ? start.to(_mix(start.at, start.nocked, smooth(s / _let))) : start.to(0.1);
+    if (!start.isBow) return start.to(0.1);
+    // and the arrow he had stays in his hand until it is back in the quiver
+    return s < _let ? start.to(_mix(start.at, start.nocked, smooth(s / _let)), holds: _full) : start.to(0.1, holds: _full);
   }
 
   /// How far he looks up into the sky for the rain, 0-1, [s] seconds after he began.
@@ -130,7 +131,7 @@ class Throw {
       elbow = _mix2(elbow, now.isBow ? to.elbow : (to.back.$1 - 15, to.back.$2 + 6), k);
       final out = math.min(1.0, k / 0.3);
       return ArmPose(front: start.isBow ? (_mix(grip.$1, to.grip.$1, k), _mix(grip.$2, to.grip.$2, k) + 2.6) : to.front, back: hand, shoulder: _mix2(_shoulder(elbow, s), now.isBow ? to.shoulder : _shoulder(elbow, s), k), elbow: elbow,
-          grip: start.isBow ? _mix2(grip, to.grip, k) : to.grip, angle: to.angle, arrow: _mix(_into + 0.12, to.arrow, k), long: to.long * _mix(HeroPainter._end, 1, out), behind: to.behind || out < 1 && now.quick, slid: math.max(to.slid, 9 * (1 - k)), fanned: to.fanned * k);
+          grip: start.isBow ? _mix2(grip, to.grip, k) : to.grip, angle: to.angle, arrow: _mix(_into + 0.12, to.arrow, k), long: (now.quick ? 1 : to.long) * _mix(HeroPainter._end, 1, out), behind: to.behind || out < 1 && now.quick, slid: math.max(to.slid, 9 * (1 - k)), fanned: to.fanned * k);
     }
     return ArmPose(front: start.isBow ? (grip.$1, grip.$2 + 2.6) : _first.front, back: hand, shoulder: _shoulder(elbow, s), elbow: _kept(elbow, hand), grip: grip, angle: _first.angle, arrow: arrow, long: long, behind: behind, slid: slid, fanned: fanned);
   }
