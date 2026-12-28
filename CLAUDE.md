@@ -115,6 +115,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   builds it into `build/site`, always without the test hook. Try it with
   `node tool/serve.js 8322 build/site /remal/`, then `node tool/site.js publish` puts it online.
   Set `FLUTTER` to the 3.50.4 program when plain `flutter` is another version.
+- The page for testers is built as WebAssembly and as JavaScript (`--wasm`, 28 December 2026; the owner: "it is not fast as on phone"). WebAssembly needs about half the work
+  for a picture: 24 instead of 12 pictures a second on a computer slowed down six times, 57 to 60 instead of 32 to 40 in Safari of the iPhone simulator. `web/flutter_bootstrap.js`
+  says who gets it: Chrome and Edge by themselves, Safari from 26.2 on. Everybody else gets the JavaScript, so look at both after a new Flutter version.
 - iPhone, only on the Mac: `flutter build ios --release --no-codesign`, sign a copy outside the repo
   with the team's wildcard development profile, then `xcrun devicectl device install app`. For
   TestFlight: `flutter build ipa --release --no-codesign`, texts in `docs/testflight.md`. The Apple

@@ -18,7 +18,8 @@ if (publish && git(['status', '--porcelain', '--', 'lib', 'assets', 'web', 'pubs
 if (!/\b3\.50\.4\b/.test(run(flutter, ['--version', '--no-version-check']))) throw new Error('This needs Flutter 3.50.4. Set FLUTTER to its program.');
 
 fs.rmSync(out, { recursive: true, force: true });
-run(flutter, ['--no-version-check', 'build', 'web', '--release', '--base-href', `/${repo}/`, `--dart-define=API=${api}`, `--dart-define=ROOMS=${rooms}`, '-o', out], root, true);
+// WebAssembly needs about half the work for a picture. A browser that does not know it gets the JavaScript, which is built too
+run(flutter, ['--no-version-check', 'build', 'web', '--release', '--wasm', '--base-href', `/${repo}/`, `--dart-define=API=${api}`, `--dart-define=ROOMS=${rooms}`, '-o', out], root, true);
 // the browser gets the drawing engine from Google's servers, so 36 MB stay out of the branch
 fs.rmSync(path.join(out, 'canvaskit'), { recursive: true, force: true });
 for (const f of ['flutter.js.map', '.last_build_id']) fs.rmSync(path.join(out, f), { force: true });
