@@ -50,8 +50,8 @@ On a computer set to Arabic, Java writes `classes٢.dex` with an Arabic digit an
 ## What is filled in (28 December 2026)
 
 All setup forms are done; the owner said yes to the last ones on 28 December 2026. The same day everything went to Google for its first review,
-together with build 16 in the closed test (18 changes). Google says up to 7 days, sometimes longer. What stands under "Publishing overview → Changes in
-review" is what the reviewer sees. "Managed publishing" is off: once Google agrees, the closed test opens by itself, for the people on the list only.
+together with build 16 in the closed test (18 changes). **Google agreed on the same day, and the closed test has been open since 28 December 2026.** What stands under
+"Publishing overview → Changes in review" is what a reviewer sees. "Managed publishing" is off: once Google agrees, the closed test opens by itself, for the people on the list only.
 The button for sending stays locked until a release with a file lies in the closed test.
 
 | Form | Answer |
@@ -91,8 +91,9 @@ and Brazil, 12+ in South Korea, 15+ in Indonesia, with the sign "Users Interact"
   He allowed both for both tests (28 December 2026). New people for this game go into "Rimal testers", never into the other one.
 - While a review runs, every further change that is sent begins it again from the start. So nothing is sent before Google has answered.
 - Whoever has joined the internal test has to leave it (the same link) before he joins the closed one, or Google does not count him.
-- The link for joining appears under Closed testing → Alpha → Testers after the review.
-- The 14 days begin when 12 people have joined. It is better to have 15 to 20, because some leave.
+- The link for joining stands under Closed testing → Alpha → Testers ("Join on the web"). For an address that is on no list it says "App not available".
+- The 14 days begin when 12 people have joined. It is better to have 15 to 20, because some leave. How many there are stands on the dashboard of the
+  app, under "Production" (0 on 28 December 2026, in the evening).
 
 Tips for the console: pictures land in the list in the order in which they arrive. To sort them, take them off, mark them in the library in the right
 order and press the paper clip. "Send app for review" stands only on the page "Publishing overview". Many pages ask a second time after "Save": without
