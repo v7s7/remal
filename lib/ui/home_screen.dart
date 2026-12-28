@@ -259,7 +259,8 @@ class HomeScreenState extends State<HomeScreen> {
                             // a new road every day: the sign stays until he has walked today's
                             _Round('ic_flag', s.daily, bang: p.dailyDay != app.today, onTap: () => show(SheetKind.daily)),
                             _Round('ic_scroll', s.missions, onTap: () => show(SheetKind.missions)),
-                            if (app.canMeet) _Round('ic_twin', s.friends, onTap: () => show(SheetKind.duel)),
+                            // the first game with a friend pays double, every day. Not in his first minutes
+                            if (app.canMeet) _Round('ic_twin', s.friends, twice: p.stars[2] > 0 && p.onlineOn(app.today) == 0, onTap: () => show(SheetKind.duel)),
                           ]),
                         ),
                       ),
@@ -423,11 +424,11 @@ class _PressState extends State<_Press> {
 
 /// A picture on a cream tile with its name below, one of three in a row.
 class _Round extends StatelessWidget {
-  const _Round(this.pic, this.text, {required this.onTap, this.bang = false});
+  const _Round(this.pic, this.text, {required this.onTap, this.bang = false, this.twice = false});
 
   final String pic, text;
   final VoidCallback onTap;
-  final bool bang;
+  final bool bang, twice;
 
   @override
   Widget build(BuildContext context) => Expanded(child: _Press(
@@ -448,6 +449,7 @@ class _Round extends StatelessWidget {
               child: Pic(pic),
             ),
             if (bang) const PositionedDirectional(top: -8, end: -8, child: _Bang()),
+            if (twice) const PositionedDirectional(top: -9, end: -11, child: Twice()),
           ]),
           const SizedBox(height: 1),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: 16, width: 3.2))),

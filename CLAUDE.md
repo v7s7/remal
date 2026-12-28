@@ -187,14 +187,19 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   … not just waiting"): three headshots in a row send an enemy to him, seen 1.6 s before at the edge; with a headshot he goes back. He brings no points. Whoever is reached is stunned
   for a moment, the other one gets 150, and nobody is out before the time is up. The last 30 seconds count double. Both have their big strike. Looked at: Tetris 99, Rush Royale, Clash Royale.
   Thrown out: one shared road, because the faster phone would win every enemy. After a change of these numbers: `tool/versus.dart all 80` (equal players win about half each, a
-  sharp one 70% against a middle one and 91% against a clumsy one; 16 games are too few to tell). Friends bring no gold, so nobody has a reason to lose to
+  sharp one 70% against a middle one and 91% against a clumsy one; 16 games are too few to tell). A win over a friend brings no gold, so nobody has a reason to lose to
   himself. Ten trainers for those who play alone: computer players, and the game says so.
 - Together («مع بعض», `lib/core/team.dart`): two friends walk one endless road, live, **each with his own weapon, upgrades and gear** (the owner, 28 December 2026: before, both
   had the same). Whoever is much weaker is lifted to half the strength of the other (`teamLift`), and the enemies take less when the two are not equal, so nobody comes less far for
-  walking with a beginner. No strangers, no chat (four fixed signs over the hero's head), no gold, no medals, only their best distance together. When both hit the same enemy
+  walking with a beginner. No strangers, no chat (four fixed signs over the hero's head), no gold on the way, no medals, only their best distance together. When both hit the same enemy
   within a moment, the hit is stronger; both have their big strike, and two that begin within 1.5 s fall together and hurt 60% more (`joinTime`, `joinMore`). Jars, a rush and
   the boulder come too, but no falcon, net or dog of their own. It opens from «ربعي» on Home, and it is hidden in a build without the address of the rooms
   (`ROOMS=wss://rimal-rooms.rimal2.workers.dev`, online since 27 December 2026, from build 14 on). How it works: `docs/online.md`, part 6.
+- The online prize (the owner, 28 December 2026: "maybe the online 2x points or something to make users want to play online"): three live games a day with a friend pay, in a team or
+  1 against 1, the first one double (`onlinePrizes` in `balance.dart`, 60, 30 and 30, later a share of a level like all prizes of a day). **Both get the same, whoever wins**, and three are the
+  end of it: so nobody loses on purpose, and two phones of one player are no gold mine. A game counts from 30 seconds on (`onlineLeast`); whoever leaves it gets nothing. Gold and not points: the
+  points of the lists have to stay fair for those whose friend has no time. Shown before he plays: a «×2» on «ربعي» on Home (after level 3, until the first game of the day), on the two cards
+  there, the three prizes in the room, and on the result. «×2» stands beside the words, never beside the gold, because the 60 are double already.
 - The owner sets for all players at once, while they play, whether the hero walks forward or back (`lib/app/live.dart`, `server/live.js`), and sees how
   many play. His page stands in his settings; the server decides who is an admin, since 27 December 2026 the two Apple accounts he named (`docs/online.md`, part 7). Both ways of walking
   have to look right in everything new: `Sim.back`, `groundRun`.

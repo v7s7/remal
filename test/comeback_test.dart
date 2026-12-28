@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 // What calls a player back: the star prize on the result, the sign on today's
 // challenge, and the count of headshots in a row.
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +77,50 @@ void main() {
     await p.run(0.1);
     expect(find.text('×7'), findsNothing, reason: 'a body hit ends it');
     await p.close();
+  });
+
+  group('the prize of the day for playing with a friend', () {
+    Profile back(Profile p) => Profile.fromJson(jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>);
+
+    test('three games a day, the first one double, and again tomorrow', () {
+      var p = Profile();
+      expect([p.onlineOn(100), p.onlineRow], [0, [60, 30, 30]]);
+      expect([for (var i = 0; i < 5; i++) p.payOnline(100, 90)], [(60, 1), (30, 2), (30, 3), (0, 4), (0, 4)]);
+      expect(p.gold, 120);
+      p = back(p);
+      expect([p.onlineOn(100), p.payOnline(100, 90), p.gold], [3, (0, 4), 120], reason: 'closing the game brings no new prizes');
+      expect([p.onlineOn(101), p.payOnline(101, 90)], [0, (60, 1)]);
+    });
+
+    test('a game that was hardly played does not count, and takes nothing away', () {
+      final p = Profile();
+      expect([p.payOnline(100, onlineLeast - 1), p.onlineOn(100), p.payOnline(100, onlineLeast)], [(0, 0), 0, (60, 1)]);
+    });
+
+    test('it grows with him, and never above a level a day', () {
+      for (final level in [30, 100, 1000]) {
+        final p = Profile();
+        for (final u in Upgrade.values) {
+          p.levels[u] = level;
+        }
+        final [first, second, third] = p.onlineRow;
+        expect([first > 60, second * 2 / first, second == third], [true, closeTo(1, 0.05), true], reason: 'level $level');
+        expect((first + second + third) / p.worth, inInclusiveRange(0.5, 0.7), reason: 'level $level');
+      }
+    });
+
+    test('a clock that goes back or was ahead', () {
+      final p = Profile()..payOnline(100, 90);
+      expect([p.onlineOn(99), p.payOnline(99, 90)], [3, (0, 4)], reason: 'yesterday is over');
+      p.payOnline(200, 90);
+      expect([p.forgetFutureDays(101), p.onlineOn(101), p.onlineOn(102)], [true, 1, 0]);
+    });
+
+    test('an old save and nonsense in it', () {
+      final j = Profile().toJson();
+      expect(j.containsKey('online'), false);
+      expect(Profile.fromJson({...jsonDecode(jsonEncode(j)) as Map<String, dynamic>, 'online': [100, 99]}).onlineOn(100), 3);
+    });
   });
 
   group('marks of the endless road', () {

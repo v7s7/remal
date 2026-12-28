@@ -16,6 +16,7 @@ import 'faces.dart';
 import 'figures.dart';
 import 'kit.dart';
 import 'pages.dart';
+import 'together_page.dart' show OnlineTag, OnlineWon;
 
 // ---- a player's picture ----
 
@@ -220,6 +221,7 @@ class _DuelMenuState extends State<DuelMenu> {
                   const SizedBox(width: 22),
                   Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 2) % heroes.length, outfit: 0, size: 54)),
                 ]),
+                online: true,
                 title: s.together,
                 about: Words(s.togetherRule, size: 14.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
                 button: Chunky(height: 54, width: double.infinity, pulse: true, onTap: () => app.openTogether(against: false), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playTogether, size: 25))),
@@ -234,6 +236,7 @@ class _DuelMenuState extends State<DuelMenu> {
                 Padding(padding: EdgeInsets.symmetric(horizontal: app.canMeet ? 12 : 20), child: const Pic('ic_crit', width: 34, height: 34)),
                 Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 1) % heroes.length, outfit: 0, size: 54)),
               ]),
+              online: app.canMeet,
               title: s.withFriend,
               about: Words(app.canMeet ? s.versusLive : s.duelRule, size: 14.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
               button: Chunky(height: 54, width: double.infinity, pulse: !app.canMeet, onTap: app.canMeet ? () => app.openTogether(against: true) : app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(app.canMeet ? s.playVersus : s.playAndSend, size: 25))),
@@ -298,13 +301,17 @@ class AddFriend extends StatelessWidget {
 
 /// Somebody to play against: who, one thing to know, one button.
 class _Choice extends StatelessWidget {
-  const _Choice({required this.picture, required this.title, required this.about, required this.button});
+  const _Choice({required this.picture, required this.title, required this.about, required this.button, this.online = false});
+
+  /// Live with a friend: his prize for it stands on the upper edge.
+  final bool online;
 
   final Widget picture, about, button;
   final String title;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+        Container(
         padding: const EdgeInsets.fromLTRB(13, 8, 13, 12),
         decoration: BoxDecoration(color: const Color(0x33C98A2E), borderRadius: BorderRadius.circular(14)),
         child: Column(children: [
@@ -313,7 +320,9 @@ class _Choice extends StatelessWidget {
           Expanded(child: Center(child: about)),
           button,
         ]),
-      );
+      ),
+        if (online) const Positioned(top: -2, child: OnlineTag()),
+      ]);
 }
 
 /// A bow stands upright, a gun lies across.
@@ -594,6 +603,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                       ]),
                     ),
                   ],
+                  if (r.online case final o?) OnlineWon(o),
                   for (final m in r.missions.take(1))
                     Padding(
                       padding: const EdgeInsets.only(top: 8),

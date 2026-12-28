@@ -150,6 +150,9 @@ class Profile {
   /// Trainers he has beaten (he meets them in order), and his duels.
   int trainer = 0, duelsWon = 0, duelsPlayed = 0;
 
+  /// The last day he played with a friend, live, and how many games of it have paid.
+  int onlineDay = 0, onlineGames = 0;
+
   /// The last day he played the daily challenge, his metres and his stars on it.
   int dailyDay = 0, dailyBest = 0, dailyStars = 0;
 
@@ -583,11 +586,12 @@ class Profile {
   /// until that day comes: such a day counts as today, already claimed.
   /// Returns true when something changed.
   bool forgetFutureDays(int today) {
-    final gift = giftDay > today + 1, challenge = dailyDay > today + 1, week = weekId > weekOf(today + 1);
+    final gift = giftDay > today + 1, challenge = dailyDay > today + 1, week = weekId > weekOf(today + 1), online = onlineDay > today + 1;
     if (gift) giftDay = today;
     if (challenge) dailyDay = today;
     if (week) weekId = weekOf(today);
-    return gift || challenge || week;
+    if (online) onlineDay = today;
+    return gift || challenge || week || online;
   }
 
   // ---- duels ----
@@ -596,8 +600,8 @@ class Profile {
   bool earnFrame(int f) => frames.add(f);
 
   /// Counts a duel. The first win over a trainer pays its gold and may bring a
-  /// frame: both were shown before the duel. Friends bring neither, so nobody
-  /// has a reason to lose to himself.
+  /// frame: both were shown before the duel. A win over a friend brings neither, so
+  /// nobody has a reason to lose to himself ([payOnline] pays both the same).
   (int gold, int? newFrame) payDuel({required bool won, int step = 0}) {
     duelsPlayed++;
     if (won) duelsWon++;
@@ -606,6 +610,29 @@ class Profile {
     final prize = trainerGold(step), f = trainerFrame(step);
     gold += prize;
     return (prize, f != null && earnFrame(f) ? f : null);
+  }
+
+  // ---- with a friend, live ----
+
+  /// How many games of this day have paid him. A day that is not over yet by a clock
+  /// that was set back has nothing left.
+  int onlineOn(int today) => onlineDay == today ? onlineGames : (onlineDay > today ? onlinePrizes.length : 0);
+
+  /// What each game of this day pays him.
+  List<int> get onlineRow => [for (var i = 1; i <= onlinePrizes.length; i++) onlineGold(i, erasUnlocked, worth)];
+
+  /// Pays a game with a friend, a team or against each other. Returns the gold and
+  /// which game of the day it was: 0 when it was too short to count, and above the
+  /// last prize when he has them all.
+  (int gold, int game) payOnline(int today, double seconds) {
+    if (seconds < onlineLeast) return (0, 0);
+    final game = onlineOn(today) + 1;
+    if (game > onlinePrizes.length) return (0, game);
+    final won = onlineRow[game - 1];
+    onlineDay = today;
+    onlineGames = game;
+    gold += won;
+    return (won, game);
   }
 
   // ---- daily challenge ----
@@ -772,6 +799,7 @@ class Profile {
         'giftStreak': giftStreak, 'giftDay': giftDay, 'rest': rest,
         'name': name, 'frame': frame, 'frames': [...frames], 'face': face, 'faces': [..._boughtFaces], 'duels': [trainer, duelsWon, duelsPlayed],
         'daily': [dailyDay, dailyBest, dailyStars],
+        if (onlineDay > 0) 'online': [onlineDay, onlineGames],
         if (pairs.isNotEmpty) 'pairs': pairs,
         'ladder': ladder.toJson(), 'land': [land, landDay], 'hidden': hidden,
         'week': [weekId, weekStars, weekTaken],
@@ -861,6 +889,11 @@ class Profile {
         ..trainer = t.clamp(0, trainers)
         ..duelsWon = w
         ..duelsPlayed = n;
+    }
+    if (j['online'] case [final int day, final int games]) {
+      p
+        ..onlineDay = day
+        ..onlineGames = games.clamp(0, onlinePrizes.length);
     }
     p.ladder.load(j['ladder']);
     if (j['hidden'] case final List ids) p.hidden.addAll(ids.whereType<String>().take(50));

@@ -655,12 +655,16 @@ class S {
   String lastSeconds(int n) => _t('Last $n seconds', 'آخر $n ثانية');
   String get allDouble => _t('All points count double', 'كل النقاط مضاعفة');
   String get sentWord => _t('Enemies sent', 'أعداء أرسلهم');
-  String get reachedWord => _t('Times reached', 'مرات وصلوا إليه');
   String get teamTab => _t('One team', 'فريق واحد');
   String get versusTab => _t('1 against 1', '1 ضد 1');
   String get versusLive => _t('Live, both at the same time', 'مباشر، في نفس الوقت');
   String get playVersus => _t('Play now', 'العبوا الحين');
   String get versusWord => _t('VS', 'ضد');
+  // what a game with a friend brings
+  String get onlineTitle => _t('Online prize today', 'جائزة الأونلاين اليوم');
+  String get onlineBoth => _t('For both, win or lose', 'لكما معًا، فزت أو خسرت');
+  String onlineGame(int n, int of) => n == 1 ? _t('First online game today', 'أول لعبة أونلاين اليوم') : _t('Online game $n of $of today', 'لعبة أونلاين $n من $of اليوم');
+  String onlineShort(int seconds) => _t('The online prize needs $seconds seconds of play', 'جائزة الأونلاين تحتاج $seconds ثانية لعب');
   // the room that stays
   String get room => _t('Room', 'الغرفة');
   String ofTwo(int n) => _t('$n of 2', '$n من 2');

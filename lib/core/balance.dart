@@ -1044,6 +1044,12 @@ int grownGold(num fixed, double share, int worth) => math.max(fixed.round(), _ti
 
 const giftDays = [(20, 0.1), (30, 0.15), (45, 0.2), (60, 0.25), (80, 0.3), (110, 0.4), (160, 1.0)];
 int giftAmount(int day, int erasUnlocked, int worth) => grownGold(giftDays[(day - 1) % 7].$1 * (1 + 0.5 * (erasUnlocked - 1)), giftDays[(day - 1) % 7].$2, worth);
+/// The games with a friend, live, that pay on one day: the first one double. Both
+/// get theirs whoever wins, so nobody gains by losing, and three a day are the
+/// end of it, so two phones of one player are no gold mine.
+const onlinePrizes = [(60, 0.3), (30, 0.15), (30, 0.15)];
+const double onlineLeast = 30;
+int onlineGold(int game, int erasUnlocked, int worth) => grownGold(onlinePrizes[game - 1].$1 * (1 + 0.5 * (erasUnlocked - 1)), onlinePrizes[game - 1].$2, worth);
 int winBonus(int era) => 25 + 25 * era;
 int levelGold(int level, {required bool first}) => ((first ? 20 : 6) * (1 + 0.18 * level)).round();
 

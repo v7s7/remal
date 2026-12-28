@@ -1250,6 +1250,7 @@ void main() {
           ..reach(6));
         Future<void> look(String what) => p.shot('versus_${what}_$name');
         final home = t.state<HomeScreenState>(find.byType(HomeScreen));
+        await look('home');
         for (final k in [SheetKind.gift, SheetKind.missions, SheetKind.daily, SheetKind.duel]) {
           home.show(k);
           await p.run(1);
@@ -1291,6 +1292,8 @@ void main() {
         await p.run(1.5);
         await look('result');
         p.app.again();
+        await p.run(1);
+        await look('again');
         f.room.setReady(true);
         await p.run(8);
         f.room.quit();
