@@ -11,11 +11,11 @@ import 'team_lab.dart';
 /// Runs with a friend, played by two bots.
 ///
 ///     dart run tool/team.dart net 20 60,120     two phones and a slow connection: do both see the same?
-///     dart run tool/team.dart weapons 20 0,1,2  how far two of equal skill come with these weapons
-///     dart run tool/team.dart alone             how much more the enemies may take for two
+///     dart run tool/team.dart pairs 20          how far two come, equally strong or not, and how many each of them beats
+///     dart run tool/team.dart alone 10 new      how much more the enemies may take for two ([teamHp]); the names stand in [kits]
 void main(List<String> a) => switch (a.firstOrNull) {
-      'weapons' => _weapons(int.parse(a.elementAtOrNull(1) ?? '24'), some(a, [for (var k = 0; k < teamKits.length; k++) k])),
-      'alone' => _alone(int.parse(a.elementAtOrNull(1) ?? '40')),
+      'pairs' => _pairs(int.parse(a.elementAtOrNull(1) ?? '24')),
+      'alone' => a.length > 2 ? _alone(int.parse(a[1]), a.sublist(2)) : _alone(int.parse(a.elementAtOrNull(1) ?? '20')),
       _ => _net(int.parse(a.elementAtOrNull(1) ?? '20'), some(a, const [30, 60, 120, 200, 300])),
     };
 
@@ -48,8 +48,8 @@ void _net(int games, List<int> delays) {
 }
 
 /// Two bots on one road, without a connection.
-Sim pairRun(int seed, double a, double b, {double most = 900}) {
-  final hands = [Hand(), Hand()], s = teamSim(seed, const [Mate(), Mate()], hands), bots = [Bot(a, seed), Bot(b, seed + 9)], r = math.Random(seed);
+Sim pairRun(int seed, double a, double b, {double most = 900, List<Mate> two = const [Mate(), Mate()]}) {
+  final hands = [Hand(), Hand()], s = teamSim(seed, two, hands), bots = [Bot(a, seed), Bot(b, seed + 9)], r = math.Random(seed);
   s.asked = (f) => aimStep(f.aim);
   for (var i = 0; s.phase != Phase.lost && s.time + 60 * s.lap < most * 4 && s.tick < most / duelStep; i++) {
     if (s.phase == Phase.choosing) {
@@ -68,31 +68,30 @@ Sim pairRun(int seed, double a, double b, {double most = 900}) {
   return s;
 }
 
-void _weapons(int games, List<int> which) {
-  print('weapon        clumsy (0.4)             sharp (0.8)     metres, seconds');
-  for (final k in which) {
-    final row = StringBuffer('${teamKits[k]}'.padRight(12));
-    for (final skill in [0.4, 0.8]) {
-      final all = [for (var g = 0; g < games; g++) pairRun(k + teamKits.length * (40 + g * 7), skill, skill)]..sort((a, b) => a.metres - b.metres);
-      row.write('${'${all[games ~/ 4].metres}'.padLeft(5)} ${'${all[games ~/ 2].metres}'.padLeft(5)} ${'${all[games * 3 ~/ 4].metres}'.padLeft(5)} ${_n(all.fold(0.0, (n, s) => n + s.tick * duelStep) / games).padLeft(4)}s  ');
-    }
-    print(row);
+/// Players from the first day to a long time later: weapon, its level and the level of the fire rate.
+const kits = {'new': (0, 0, 0), 'world 3': (2, 12, 11), 'world 7': (8, 22, 22), 'level 100': (12, 100, 100), 'level 1000': (12, 1000, 1000)};
+Mate _kit(String k, [int hero = 0]) => Mate(arm: kits[k]!.$1, weapon: kits[k]!.$2, rate: kits[k]!.$3, hero: hero);
+
+List<int> _metres(Iterable<Sim> all) => [for (final s in all) s.metres]..sort();
+String _mid(List<int> m) => '${m[m.length ~/ 4]} ${m[m.length ~/ 2]} ${m[m.length * 3 ~/ 4]}'.padRight(18);
+
+void _pairs(int games) {
+  print('who                        metres             lifted   beaten by the first, the second   strikes  minutes');
+  for (final (a, b) in [('new', 'new'), ('world 3', 'world 3'), ('world 7', 'world 7'), ('level 100', 'level 100'), ('new', 'world 3'), ('new', 'world 7'), ('world 3', 'level 100'), ('new', 'level 1000')]) {
+    final two = [_kit(a), _kit(b, 4)], all = [for (var g = 0; g < games; g++) pairRun(6000 + g * 41, 0.6, 0.6, two: two, most: 1500)];
+    int sum(int Function(Sim s) of) => all.fold(0, (n, s) => n + of(s));
+    final (x, y) = (sum((s) => s.fighters[0].kills), sum((s) => s.fighters[1].kills));
+    final row = '${'$a + $b'.padRight(26)} ${_mid(_metres(all))} x${_n(teamLoadouts(two)[0].lift, 1).padRight(6)} ${_n(100 * x / (x + y))}% ${_n(100 * y / (x + y))}%';
+    print('${row.padRight(90)}${_n(sum((s) => s.fighters.fold(0, (n, f) => n + f.strikesDone)) / games, 1)}   ${_n(all.fold(0.0, (n, s) => n + s.tick * duelStep) / games / 60, 1)}');
   }
 }
 
-void _alone(int games) {
-  for (final k in const [0.3, 0.6, 0.9]) {
-    final m = [
-      for (var g = 0; g < games; g++)
-        () {
-          final (arm, weapon, rate) = teamKits[(5000 + g * 37) % teamKits.length];
-          return runToEnd(Sim(era: eras[0], loadout: Loadout(weapon: weapon, rate: rate, arm: arm, lent: true), seed: 5000 + g * 37, endless: true, daily: 1), Bot(k, g), 900).metres;
-        }(),
-    ]..sort();
-    print('alone, skill $k: ${m[games ~/ 4]} ${m[games ~/ 2]} ${m[games * 3 ~/ 4]} metres');
-  }
-  for (final (a, b) in [(0.3, 0.3), (0.6, 0.6), (0.9, 0.9), (0.8, 0.2)]) {
-    final m = [for (var g = 0; g < games; g++) pairRun(5000 + g * 37, a, b).metres]..sort();
-    print('two, skill $a and $b: ${m[games ~/ 4]} ${m[games ~/ 2]} ${m[games * 3 ~/ 4]} metres');
+/// The same player on his own road and with a friend who is as strong and as good: the two should come a little further.
+void _alone(int games, [List<String> who = const ['new', 'world 3', 'world 7', 'level 100']]) {
+  for (final k in who) {
+    for (final skill in const [0.3, 0.6, 0.9]) {
+      final own = [for (var g = 0; g < games; g++) runToEnd(Sim(era: eras[0], loadout: _kit(k).loadout(), seed: 5000 + g * 37, endless: true), Bot(skill, g), 1500)];
+      print('${k.padRight(10)} skill $skill   alone ${_mid(_metres(own))}  two ${_mid(_metres([for (var g = 0; g < games; g++) pairRun(5000 + g * 37, skill, skill, two: [_kit(k), _kit(k)], most: 1500)]))}');
+    }
   }
 }

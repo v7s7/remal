@@ -227,20 +227,21 @@ Why 3 tries: computer players (skill 0.8 against 0.6) played a week 6,000 times.
 3 tries for both and the best 5 days of 7, he won 64% by metres and 84% by points. Missing two days costs
 almost nothing (85% with all seven days).
 
-## 6. Two friends on one road, live (built 26 December 2026, the server is online since 27 December)
+## 6. Two friends in one room, live: one team, or 1 against 1 (built 26 December 2026, the server is online since 27 December)
 
 The owner wanted a team: "one goes in with another one, and both play together", smooth and without lag when they shoot.
 The button stays hidden in every build without the address of the rooms (`ROOMS`, `roomsAddress` in
 `lib/app/together.dart`).
 
-**How it plays.** Both walk the same endless road, the friend 46 units behind. The same weapon at the same level for
-both (`teamKits`), each with his own hero and outfit. A room has a code of six letters; the invite is a link with it
+**How it plays.** Both walk the same endless road, the friend 46 units behind, each with his own weapon, upgrades, gear and
+hero (since 28 December 2026; before, the same for both). Nobody is weaker than with level 4, and whoever is much weaker is lifted to half
+the strength of the other (`teamLift`). A room has a code of six letters; the invite is a link with it
 (`#t=CODE`). No strangers, no chat. Both choose their power at the same moment while the run waits, 6 seconds at most
 (`teamChoose`), then the first card counts. Kills are counted for each, the way for both. When an enemy gets through,
 the run is over for both. No gold, no medals, nothing for the lists: only "best together", kept on the phone for the
 last 30 friends.
 
-**Why nobody sees lag.** Only what the two hands do goes over the line: the aim of every shot and the chosen powers, never
+**Why nobody sees lag.** Only what the two hands do goes over the line: the aim of every shot, the chosen powers and when a big strike begins, never
 a place of an enemy. Each phone plays the whole run itself (`lib/core/team.dart`):
 
 - `sure` is the run as far as the hands of both are known, `now` is the one on the screen. His own shot leaves at once.
@@ -262,13 +263,25 @@ missed part of the run in fast motion from the words of the other one. An app th
 into its place: the key to it is only in the memory. Every word says how much was sent before it, so a lost one is noticed
 and said again.
 
-**The enemies** have 2.3 times the health (`teamHp`). Two bots then come about 1370 m, one alone comes about 730 to 1000.
+**The enemies** have 3 times the health when both are equally strong (`teamHp`), less when they are not. Two bots then come about
+965 m, one of them alone about 520.
 
 **What makes it a team** (27 December 2026). When both hit the same enemy within 0.35 s, the second hit is 60% stronger
 (`pairMore`, once in six seconds for one enemy), and the result counts these hits. A small button at the left edge has four fixed
 signs (`TeamPlay.signs`: «كفو!» «يلا!» «انتبه!» «الراس!»), seen over the hero on both phones for two seconds, one in 1.5 s
-at most; that is all they can say. One tap on "invite" makes the room and opens the list of whom to send it to. They
+at most; that is all they can say. Both have the big strike of their hero (28 December 2026). It begins a tenth of a second after the button (`teamCall`),
+so that the other phone hears of it in time and nothing has to be taken back; two that begin within 1.5 s fall together and hurt 60% more. One tap on "invite" makes the room and opens the list of whom to send it to. They
 walk forward or back together: the phone that chooses the road puts it into the number of the road (`teamBack`).
+
+**The room stays** (28 December 2026). The owner had sent an invite, went to change his gear, and came back into a new room. Now there is one room until
+«إلغاء الغرفة»: it is kept while he is on other pages or plays a level, and the phone remembers it for three hours (`_keepRoom` in `app.dart`), as long as the server does. The key to
+his seat is made from a secret of the phone and the code (`roomKey`), so he sits on his own chair again. A sign on every page says «1 من 2» or «2 من 2». Two friends of
+one group need no code: theirs is made from the group and both numbers (`pairRoom`), so whoever taps first waits for the other. All of it works with the server as it is.
+
+**1 against 1, live** (`lib/core/versus.dart`, 28 December 2026). The same room; both choose «1 ضد 1». Each phone plays its own duel by the rules of the duel in a link, equal
+for both whatever they own, so nobody ever waits for the line. The aims and powers go to the other phone, which plays them again beside him, a quarter of a second later.
+The points are counted there and never told. It ends when both are through, or when he fell and the friend is ahead already. Who leaves has lost; when a line breaks for 15 seconds (60 with
+a pause), nobody has won.
 
 **What it costs: nothing, up to a point.** A phone says about 5.4 words a second. Cloudflare counts 20 incoming words of a
 socket as one request, and outgoing ones not at all, so a run of ten minutes is about 325 of the 100,000 free requests a

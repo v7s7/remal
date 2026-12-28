@@ -3,32 +3,50 @@ import 'dart:math' as math;
 import 'balance.dart';
 import 'duel.dart' show cleanName, frameNames;
 import 'faces.dart';
+import 'gear.dart';
 import 'sim.dart';
 
 /// Two friends walk one endless road together, live. Both phones play the same run by the same rules,
-/// in the same steps, and only tell each other the aim of every shot and the powers they chose.
+/// in the same steps, and only tell each other the aim of every shot, the powers they chose and when they call their big strike.
 ///
 /// Raise this whenever a number or a rule changes that such a run uses: two phones with different rules
 /// must not play together. `test/team_test.dart` fails when it was forgotten.
-const int teamRules = 2;
+const int teamRules = 3;
 
 /// Seconds to choose a power before the first card is taken, and how long the run waits for a friend
 /// whose phone is silent before the other one goes on alone.
 const double teamChoose = 6, teamPatience = 10;
 
+/// So many steps after he pressed the button his big strike begins: a tenth of a second, in which the friend's phone hears of it.
+const int teamCall = 36;
+
 /// How far the picture may run ahead of what is known of the friend, in steps: a second and a half.
 const int _leash = 540;
 
-/// Who he is: what the other phone needs to draw him.
+/// Who he is: what the other phone needs to draw him, and to count with his strength.
 class Mate {
-  const Mate({this.id = '', this.name = '', this.hero = 0, this.outfit = 0, this.frame = 0, this.face = 0, this.aimLine = true});
+  const Mate({this.id = '', this.name = '', this.hero = 0, this.outfit = 0, this.frame = 0, this.face = 0, this.aimLine = true, this.arm = 0, this.weapon = teamLeast, this.rate = teamLeast, this.wears = const []});
 
   /// The number of his account in the lists, or ''. Only to remember how far these two came.
   final String id, name;
   final int hero, outfit, frame, face;
   final bool aimLine;
 
-  Map<String, dynamic> toJson() => {'id': id, 'n': name, 'h': hero, 'o': outfit, 'f': frame, 'p': face, if (!aimLine) 'l': 0};
+  /// His own weapon with his own upgrades, and the pieces he wears, each with its step ([gearCode]).
+  final int arm, weapon, rate;
+  final List<int> wears;
+  static int gearCode(int piece, int step) => piece * 16 + step;
+
+  /// How strong he is on this road. Nobody is weaker than with [teamLeast].
+  Loadout loadout({int best = 0, double lift = 1}) {
+    final steps = List.filled(gear.length, 0), on = [for (final g in wears) g ~/ 16]..sort();
+    for (final g in wears) {
+      steps[g ~/ 16] = g % 16;
+    }
+    return Loadout(weapon: math.max(teamLeast, weapon), rate: math.max(teamLeast, rate), arm: arm, hero: hero, outfit: outfit, worn: Worn.of(steps, on), aimLine: aimLine, bestRoad: best, band: true, lift: lift);
+  }
+
+  Map<String, dynamic> toJson() => {'id': id, 'n': name, 'h': hero, 'o': outfit, 'f': frame, 'p': face, if (!aimLine) 'l': 0, 'a': arm, 'w': weapon, 'r': rate, if (wears.isNotEmpty) 'g': wears};
 
   /// Whatever another phone sends, this gives somebody the game can draw.
   static Mate fromJson(Object? v) {
@@ -43,13 +61,112 @@ class Mate {
       frame: at('f', frameNames.length),
       face: at('p', faces.length + 1),
       aimLine: j['l'] != 0,
+      arm: at('a', weapons.length),
+      weapon: at('w', 1000000000),
+      rate: at('r', 1000000000),
+      wears: _pieces(j['g']),
     );
+  }
+
+  /// One piece for every place at most, and no step that does not exist.
+  static List<int> _pieces(Object? v) {
+    final worn = <Slot, int>{};
+    for (final g in v is List ? v : const []) {
+      if (g is int && g >= 0 && g ~/ 16 < gear.length && g % 16 <= gearSteps) worn[gear[g ~/ 16].slot] = g;
+    }
+    return worn.values.toList();
   }
 }
 
-/// The weapon of a road and the levels of both: everybody is equally strong, so somebody who plays for a
-/// year and somebody who began today can walk together. Measured so that all of them come about equally far.
-const teamKits = [(0, 4, 4), (4, 5, 4), (1, 4, 4), (2, 5, 4), (5, 4, 4), (3, 4, 5), (6, 5, 4), (7, 4, 4), (8, 2, 3), (9, 2, 4), (10, 5, 5), (12, 3, 4)];
+/// What two friends play in a room, each on his own phone: one road for both ([TeamPlay]), or a duel at the same moment
+/// (`LiveDuel` in versus.dart). The room only passes their words on.
+abstract class Shared {
+  /// His place in the room, the road, and who the two are.
+  int get seat;
+  int get seed;
+  List<Mate> get two;
+  Mate get mate => two[1 - seat];
+
+  /// The run on his screen.
+  Sim get now;
+
+  /// It is over, on both phones.
+  bool get ended;
+
+  /// The friend is gone, and he plays on alone.
+  bool get alone;
+
+  /// Seconds since the last word of the friend, who may have paused.
+  double get quiet;
+  bool get hisPause;
+
+  /// Seconds until he does not wait any longer for a friend who is silent or has paused.
+  double get patience;
+  abstract bool paused;
+
+  /// He has to choose a power, and so many seconds are left of how many. Or he has chosen, and the friend has not.
+  bool get choosing;
+  double? get chooseLeft;
+  double get chooseMost;
+  bool get hisTurn;
+  void choose(Power p);
+
+  /// Goes on by [n] steps of [duelStep], as far as he can. Returns how many it went.
+  int advance(int n, double dt);
+
+  /// Hands a word to the other phone. Null while there is no connection.
+  abstract void Function(Map<String, dynamic>)? send;
+
+  /// Called often, also while the game stands still. [linked]: the server answers this phone.
+  void beat(double dt, {bool linked});
+
+  /// A word of the friend. Whatever is in it, the game goes on.
+  void hear(Map<String, dynamic> j);
+
+  /// How much he has of the friend's hand, and the friend is there again and says how much he [has].
+  Map<String, dynamic> get have;
+  void resume(Object? has);
+
+  /// The friend was silent for too long, or he left this run.
+  void goOn();
+  void leaves();
+
+  // ---- signs ----
+
+  /// The few things two friends can say to each other. There is no other chat.
+  static const signs = 4;
+
+  /// What was said and is not on the screen yet: whose seat, and which one.
+  final List<(int, int)> said = [];
+  final _saidAt = [-9.0, -9.0];
+  double _clock = 0;
+
+  /// Seconds until he may say something again.
+  double get signIn => math.max(0, 1.5 - (_clock - _saidAt[seat]));
+
+  void sign(int i) {
+    if (signIn > 0 || alone || i < 0 || i >= signs) return;
+    _saidAt[seat] = _clock;
+    said.add((seat, i));
+    send?.call({'k': 'sign', 'i': i});
+  }
+
+  void hearSign(Object? i) {
+    // somebody else's program may send as many as it likes: one in a second is seen
+    if (i is! int || i < 0 || i >= signs || _clock - _saidAt[1 - seat] < 1) return;
+    _saidAt[1 - seat] = _clock;
+    said.add((1 - seat, i));
+  }
+
+  void ages(double dt) => _clock += dt;
+}
+
+/// How strong the two are together: each with his own weapon, and whoever is much weaker is lifted ([teamLift]), so that he too
+/// beats somebody himself.
+List<Loadout> teamLoadouts(List<Mate> two, {int best = 0}) {
+  final own = [for (final m in two) m.loadout().strength], most = own.reduce(math.max);
+  return [for (final (i, m) in two.indexed) m.loadout(best: best, lift: math.max(1, teamLift * most / own[i]))];
+}
 
 /// From this number on both of them walk back on their road: who chooses the road chooses that too, so the two phones
 /// never differ. Below it they walk forward.
@@ -57,8 +174,7 @@ const int teamBack = 0x20000000;
 int teamRoad(math.Random r, bool back) => 1 + r.nextInt(teamBack - 2) + (back ? teamBack : 0);
 
 Sim teamSim(int seed, List<Mate> two, List<Hand> hands, {int seat = 0, int best = 0}) {
-  final (arm, weapon, rate) = teamKits[seed % teamKits.length];
-  final s = Sim.team([for (final m in two) Loadout(weapon: weapon, rate: rate, arm: arm, hero: m.hero, outfit: m.outfit, aimLine: m.aimLine, bestRoad: best, fair: true)], hands, seed: seed, seat: seat);
+  final s = Sim.team(teamLoadouts(two, best: best), hands, seed: seed, seat: seat);
   return s..back = seed >= teamBack;
 }
 
@@ -68,28 +184,37 @@ Sim teamSim(int seed, List<Mate> two, List<Hand> hands, {int seat = 0, int best 
 /// right. The one on the screen ([now]) goes on to this moment without waiting for anybody: a shot of the
 /// friend that is still on its way does not fly in it yet. When it arrives, [now] becomes the sure one
 /// again and plays the last moments once more. His own shots never wait.
-class TeamPlay {
+class TeamPlay extends Shared {
   TeamPlay({required this.seat, required this.seed, required this.two, this.best = 0}) {
+    _his.known = 0;
     sure = teamSim(seed, two, hands, best: best);
-    now = teamSim(seed, two, hands, seat: seat, best: best)..asked = _ask;
+    now = teamSim(seed, two, hands, seat: seat, best: best)
+      ..asked = _ask
+      ..calling = _call;
   }
 
   /// His place: 0 in front, 1 behind.
-  final int seat, seed, best;
+  @override
+  final int seat, seed;
+  final int best;
+  @override
   final List<Mate> two;
   final List<Hand> hands = [Hand(), Hand()];
-  late final Sim sure, now;
+  late final Sim sure;
+  @override
+  late final Sim now;
   int get other => 1 - seat;
+  @override
   Mate get mate => two[other];
   Hand get _mine => hands[seat];
   Hand get _his => hands[other];
 
-  /// Hands a message to the other phone. Null while there is no connection.
+  @override
   void Function(Map<String, dynamic>)? send;
 
   // ---- what the screen asks ----
 
-  /// The run is over, on both phones.
+  @override
   bool get ended => sure.phase == Phase.lost;
 
   /// The two phones played different runs. That should never happen: they stop.
@@ -97,10 +222,13 @@ class TeamPlay {
 
   /// He stands still because nothing was heard of the friend, and for how long nothing was.
   bool waiting = false;
+  @override
   double quiet = 0;
 
   /// The friend has paused, or is gone and the other one goes on alone.
+  @override
   bool hisPause = false;
+  @override
   bool get alone => now.fighters[other].away;
 
   /// His own phone was gone for so long that the friend went on without him. He watches until he is
@@ -109,11 +237,16 @@ class TeamPlay {
   bool _behind = false;
 
   /// Seconds left to choose, or null when he has nothing to choose.
+  @override
   double? get chooseLeft => choosing ? math.max(0, teamChoose - _thought) : null;
+  @override
+  double get chooseMost => teamChoose;
   double _thought = 0;
 
   /// He has cards to choose from, and he has chosen but the friend has not.
+  @override
   bool get choosing => now.phase == Phase.choosing && now.me.offer.isNotEmpty && !now.me.away && _mine.picks.length <= now.me.chosen;
+  @override
   bool get hisTurn => now.phase == Phase.choosing && !choosing;
 
   /// Those that were beaten on the screen and are alive after all, since the last look.
@@ -142,7 +275,14 @@ class TeamPlay {
 
   int? _ask(Fighter f) => f.who == seat && !f.away ? aimStep(now.me.aim) : null;
 
-  /// Goes on by [n] steps, as far as he can. Returns how many it went.
+  /// The last moment the friend has heard of. No strike may ever begin before it: his sure run has gone past that already.
+  int _toldTick = 0;
+  int? _call() => outside ? null : math.max(now.tick + teamCall, _toldTick + 1);
+
+  /// He has pressed the button, and it begins in a moment.
+  bool get strikesSoon => !outside && now.me.called < _mine.calls.length;
+
+  @override
   int advance(int n, double dt) {
     final from = now.tick;
     waiting = false;
@@ -286,7 +426,7 @@ class TeamPlay {
   // ---- what happens is shown once ----
 
   /// These happen once and never again, however often the last moments are played.
-  static const _once = {Ev.shot, Ev.hit, Ev.kill, Ev.leave, Ev.boss, Ev.lap, Ev.levelUp, Ev.rock, Ev.rockBreak, Ev.rockLand, Ev.stuck, Ev.bounce, Ev.clang, Ev.shieldBreak, Ev.splash, Ev.combo, Ev.streak, Ev.angry, Ev.mirage, Ev.pop, Ev.newBest, Ev.pair};
+  static const _once = {Ev.shot, Ev.hit, Ev.kill, Ev.leave, Ev.boss, Ev.lap, Ev.levelUp, Ev.rock, Ev.rockBreak, Ev.rockLand, Ev.stuck, Ev.bounce, Ev.clang, Ev.shieldBreak, Ev.splash, Ev.combo, Ev.streak, Ev.angry, Ev.mirage, Ev.pop, Ev.newBest, Ev.pair, Ev.ready, Ev.strike, Ev.rain, Ev.rush, Ev.jar, Ev.burst, Ev.bonk, Ev.joined};
 
   /// Too late these are worth nothing any more.
   static const _small = {Ev.quiver, Ev.nock, Ev.stomp, Ev.land};
@@ -307,6 +447,7 @@ class TeamPlay {
 
   // ---- his choice ----
 
+  @override
   void choose(Power p) {
     if (!choosing || !now.me.offer.contains(p)) return;
     _mine.picks.add(p.index);
@@ -316,46 +457,21 @@ class TeamPlay {
     speak();
   }
 
-  // ---- signs ----
-
-  /// The few things two friends can say to each other. There is no other chat.
-  static const signs = 4;
-
-  /// What was said and is not on the screen yet: who, and which one.
-  final List<(int, int)> said = [];
-  final _saidAt = [-9.0, -9.0];
-  double _clock = 0;
-
-  /// Seconds until he may say something again.
-  double get signIn => math.max(0, 1.5 - (_clock - _saidAt[seat]));
-
-  void sign(int i) {
-    if (signIn > 0 || alone || i < 0 || i >= signs) return;
-    _saidAt[seat] = _clock;
-    said.add((seat, i));
-    send?.call({'k': 'sign', 'i': i});
-  }
-
-  void _hearSign(Object? i) {
-    // somebody else's program may send as many as it likes: one in a second is seen
-    if (i is! int || i < 0 || i >= signs || _clock - _saidAt[other] < 1) return;
-    _saidAt[other] = _clock;
-    said.add((other, i));
-  }
-
   // ---- words ----
 
-  int _aimsSent = 0, _picksSent = 0;
+  int _aimsSent = 0, _picksSent = 0, _callsSent = 0;
   double _sinceWord = 0, _sinceMore = 9, _still = 0;
-  bool paused = false, _linked = true;
+  @override
+  bool paused = false;
+  bool _linked = true;
 
-  /// Called often, also while the game stands still. [linked]: the server answers this phone.
+  @override
   void beat(double dt, {bool linked = true}) {
-    _clock += dt;
+    ages(dt);
     _sinceWord += dt;
     _sinceMore += dt;
     quiet += dt;
-    if (_sinceWord >= 0.2 || _aimsSent < _mine.aims.length || _picksSent < _mine.picks.length) speak();
+    if (_sinceWord >= 0.2 || _aimsSent < _mine.aims.length || _picksSent < _mine.picks.length || _callsSent < _mine.calls.length) speak();
     // his own line was dead: the friend gets a moment to say that he is still there
     if (linked && !_linked) quiet = math.min(quiet, teamPatience / 2);
     _linked = linked;
@@ -365,15 +481,19 @@ class TeamPlay {
     }
     // he still says something, but he does not move: a long pause, or a game that nobody looks at
     _still = waiting || hisTurn ? _still + dt : 0;
-    if ((quiet > teamPatience * (hisPause ? 6 : (linked ? 1 : 3)) || _still > teamPatience * 6) && !alone && !outside && !ended) goOn();
+    if (patience <= 0 && !alone && !outside && !ended) goOn();
   }
+
+  @override
+  double get patience => math.min(teamPatience * (hisPause ? 6 : (_linked ? 1 : 3)) - quiet, teamPatience * 6 - _still);
 
   /// Tells the friend everything he has not heard yet.
   void speak() {
     final tell = send;
     if (tell == null) return;
-    final aims = _mine.aims, picks = _mine.picks, check = _prints.isEmpty ? 0 : _prints.keys.last;
+    final aims = _mine.aims, picks = _mine.picks, calls = _mine.calls, check = _prints.isEmpty ? 0 : _prints.keys.last;
     _sinceWord = 0;
+    _toldTick = math.max(_toldTick, now.tick);
     tell({
       'k': 's',
       't': now.tick,
@@ -384,28 +504,33 @@ class TeamPlay {
       if (_aimsSent < aims.length) 'a': aims.sublist(_aimsSent, math.min(aims.length, _aimsSent + _most)),
       'm': _picksSent,
       if (_picksSent < picks.length) 'p': picks.sublist(_picksSent),
+      'q': _callsSent,
+      if (_callsSent < calls.length) 'b': [for (final (at, aim) in calls.skip(_callsSent)) ...[at, aim]],
       if (paused) 'z': 1,
       if (check > _told) 'c': [check, _prints[check]],
     });
     _told = check;
     _aimsSent = math.min(aims.length, _aimsSent + _most);
     _picksSent = picks.length;
+    _callsSent = calls.length;
     if (_aimsSent < aims.length) speak();
   }
 
   static const _most = 400;
 
-  /// How much he has of the friend's hand: the first word after the connection is back.
-  Map<String, dynamic> get have => {'a': _his.aims.length, 'p': _his.picks.length, 'g': _his.gaps.length};
+  /// The first word after the connection is back.
+  @override
+  Map<String, dynamic> get have => {'a': _his.aims.length, 'p': _his.picks.length, 'q': _his.calls.length, 'g': _his.gaps.length};
 
   /// The next word begins where the friend has nothing more.
   void _sayAgain(Map has) {
     int n(String k, int most) => has[k] is int ? (has[k] as int).clamp(0, most) : 0;
     _aimsSent = n('a', _mine.aims.length);
     _picksSent = n('p', _mine.picks.length);
+    _callsSent = n('q', _mine.calls.length);
   }
 
-  /// The friend is there again and says how much he [has].
+  @override
   void resume(Object? has) {
     _sayAgain(has is Map ? has : const {});
     quiet = 0;
@@ -417,7 +542,7 @@ class TeamPlay {
     if (_asked && _mine.gaps.last.back < 0) send?.call({'k': 'back'});
   }
 
-  /// A word of the friend. Whatever is in it, the game goes on.
+  @override
   void hear(Map<String, dynamic> j) {
     quiet = 0;
     switch (j['k']) {
@@ -426,7 +551,7 @@ class TeamPlay {
       case 'g':
         _hearGap(j);
       case 'sign':
-        _hearSign(j['i']);
+        hearSign(j['i']);
       case 'back':
         _letIn();
       case 'more':
@@ -456,8 +581,8 @@ class TeamPlay {
       return;
     }
     // a word got lost on the way: he says it again
-    bool hole(String k, List<int> of) => j[k] is int && (j[k] as int) > of.length;
-    if (_sinceMore > 1 && (hole('n', _his.aims) || hole('m', _his.picks))) {
+    bool hole(String k, List of) => j[k] is int && (j[k] as int) > of.length;
+    if (_sinceMore > 1 && (hole('n', _his.aims) || hole('m', _his.picks) || hole('q', _his.calls))) {
       _sinceMore = 0;
       send?.call({'k': 'more', ...have});
     }
@@ -466,6 +591,7 @@ class TeamPlay {
     _more(_his.aims, j['n'], j['a'], 1024);
     // some of the new ones should have flown already
     if (_his.aims.length > had && now.fighters[other].pulls > had) _stale = true;
+    _moreCalls(j['q'], j['b'], t);
     if (j['c'] case [final int tick, final int print]) {
       _hisPrints[tick] = print;
       _compare(tick);
@@ -483,12 +609,31 @@ class TeamPlay {
     }
   }
 
+  /// The big strikes he has called. When none is missing, his hand is known up to the moment [t] of this word.
+  void _moreCalls(Object? from, Object? list, Object? t) {
+    final calls = _his.calls;
+    if (from is! int || from < 0 || from > calls.length || t is! int) return;
+    if (list is List) {
+      for (var i = 2 * (calls.length - from); i + 1 < list.length; i += 2) {
+        final at = list[i], aim = list[i + 1];
+        if (at is! int || aim is! int || aim < 0 || aim >= 1024 || at < _his.known || calls.isNotEmpty && at <= calls.last.$1 || calls.length > 4000) return;
+        calls.add((at, aim));
+        if (at <= now.tick && !alone) _stale = true;
+      }
+    }
+    _his.known = math.max(_his.known, t);
+  }
+
   // ---- one of them is gone ----
 
+  @override
+  void leaves() => goOn();
+
   /// Nothing was heard of the friend for too long, or he left: the other one goes on alone.
+  @override
   void goOn() {
     if (alone || ended || _his.gaps.length > now.fighters[other].gone) return;
-    _his.gaps.add(Gap(_his.aims.length, _his.picks.length));
+    _his.gaps.add(Gap(_his.aims.length, _his.picks.length, _his.calls.length));
     // what he counted was a run in which he was still there
     _hisPrints.clear();
     _tellGap(_his.gaps.length - 1);
@@ -497,7 +642,7 @@ class TeamPlay {
 
   void _tellGap(int i) {
     final g = _his.gaps[i];
-    send?.call({'k': 'g', 'i': i, 'g': [g.shot, g.pick, g.back], 't': now.tick});
+    send?.call({'k': 'g', 'i': i, 'g': [g.shot, g.pick, g.back, g.call], 't': now.tick});
   }
 
   /// The friend went on without this phone from there, or lets it back in.
@@ -505,19 +650,21 @@ class TeamPlay {
     final i = j['i'], gaps = _mine.gaps;
     // he has to know how far the friend is, or he believes that he has caught up already
     if (j['t'] case final int t) _hisTick = math.max(_hisTick, t);
-    if (j['g'] case [final int shot, final int pick, final int back] when i is int && i >= 0 && i <= gaps.length && shot >= 0 && pick >= 0) {
+    if (j['g'] case [final int shot, final int pick, final int back, final int call] when i is int && i >= 0 && i <= gaps.length && shot >= 0 && pick >= 0 && call >= 0) {
       if (i < gaps.length) {
         gaps[i].back = back;
         return;
       }
       // each of them went on without the other: two runs that never meet again
       if (_his.gaps.length > now.fighters[other].gone || alone) return;
-      gaps.add(Gap(shot, pick, back));
+      gaps.add(Gap(shot, pick, call, back));
       // what he did after that never happened
       if (_mine.aims.length > shot) _mine.aims.length = shot;
       if (_mine.picks.length > pick) _mine.picks.length = pick;
+      if (_mine.calls.length > call) _mine.calls.length = call;
       _aimsSent = math.min(_aimsSent, shot);
       _picksSent = math.min(_picksSent, pick);
+      _callsSent = math.min(_callsSent, call);
       _rebuild = true;
       _asked = false;
     }

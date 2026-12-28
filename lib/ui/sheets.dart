@@ -12,8 +12,9 @@ import 'figures.dart';
 import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
+import 'pages.dart';
 
-/// Everything that opens over Home. The first ones are sheets from the side,
+/// Everything that opens over Home. The first ones are windows in the middle of the screen,
 /// the others are pages of their own.
 enum SheetKind {
   missions,
@@ -37,9 +38,9 @@ enum SheetKind {
   final bool page;
 }
 
-/// A sheet that slides in from the side. Tapping outside closes it.
-class SideSheet extends StatelessWidget {
-  const SideSheet({super.key, required this.kind, required this.onClose, required this.onWho, required this.onAdd, this.add = false});
+/// A window in the middle of the screen, over Home. Tapping outside closes it.
+class SheetWindow extends StatelessWidget {
+  const SheetWindow({super.key, required this.kind, required this.onClose, required this.onWho, required this.onAdd, this.add = false});
 
   final SheetKind kind;
   final VoidCallback onClose;
@@ -60,14 +61,11 @@ class SideSheet extends StatelessWidget {
       Positioned(
         top: stage.safe.top + (kind == SheetKind.friends ? 16 : 28),
         bottom: stage.safe.bottom + 14,
-        left: stage.safe.left + 24,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 1, end: 0),
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-          builder: (context, t, child) => Transform.translate(offset: Offset(-t * (width + 60), 0), child: child),
-          child: Align(
-            alignment: Alignment.topCenter,
+        left: stage.safe.left + 12,
+        right: stage.safe.right + 12,
+        child: PopIn(
+          from: 0.92,
+          child: BesideKeys(
             child: Stack(clipBehavior: Clip.none, children: [
               Panel(
                 width: width,

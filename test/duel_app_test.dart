@@ -273,11 +273,17 @@ void main() {
             await t.tap(find.bySemanticsLabel(p.app.s.yourName).last);
             await p.run(0.5);
             expect(t.takeException(), isNull, reason: '$size $lang name');
-            // a keyboard takes a bit less than the lower half of an upright phone:
-            // the place where his twelve letters stand must be above it
+            // without a keyboard the window stands in the middle; one that takes a bit less than the lower half
+            // of an upright phone sends it out of its way: the place where his twelve letters stand must be above it
+            if (upright) {
+              expect(t.getRect(find.byType(NameField)).center.dy, closeTo(size.height / 2, 90), reason: '$size $lang');
+              t.view.viewInsets = FakeViewPadding(bottom: size.height * 0.45);
+              await p.run(0.5);
+            }
             final field = t.getRect(find.byType(NameField));
             expect((Offset.zero & size).contains(field.center), true);
             if (upright) expect(lang == 'ar' ? field.bottom : field.top + field.height * 0.6, lessThan(size.height * 0.55), reason: '$size $lang');
+            t.view.resetViewInsets();
           }
           home.back();
           await p.run(0.4);

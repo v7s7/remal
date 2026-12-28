@@ -21,6 +21,7 @@ import 'package:rimal/game/art.dart';
 import 'package:rimal/game/golem.dart';
 import 'package:rimal/game/hero.dart';
 import 'package:rimal/ui/gear_tab.dart';
+import 'package:rimal/ui/duel.dart' show DuelResult;
 import 'package:rimal/ui/home_screen.dart';
 import 'package:rimal/ui/kit.dart';
 import 'package:rimal/ui/sheets.dart';
@@ -1147,6 +1148,8 @@ void main() {
           ..name = ar ? 'عزيز' : 'Aziz'
           ..trainer = 3
           ..pairs['abcdefabcdef'] = 312
+          ..levels[Upgrade.weapon] = 8
+          ..levels[Upgrade.rate] = 6
           ..reach(6));
         Future<void> look(String what) => p.shot('team_${what}_$name');
         final home = t.state<HomeScreenState>(find.byType(HomeScreen));
@@ -1163,7 +1166,16 @@ void main() {
         await t.tap(find.text(p.app.s.invite).last);
         await p.run(1.2);
         await look('room');
-        final f = BotFriend(rooms, code: p.app.meeting!.code, name: ar ? 'عبود' : 'Abood', skill: 0.8);
+        await t.tap(find.text(p.app.s.myGear).last);
+        await p.run(1);
+        await look('gear');
+        home.back();
+        await p.run(0.8);
+        await look('homewaits');
+        final f = BotFriend(rooms, code: p.app.meeting!.code, name: ar ? 'عبود' : 'Abood', skill: 0.8, arm: 4, weapon: 14, rate: 9);
+        await p.run(1.2);
+        await look('homefull');
+        p.app.toRoom();
         await p.run(1.2);
         p.app.meeting!.setReady(true);
         await p.run(0.8);
@@ -1217,6 +1229,77 @@ void main() {
         f.close();
         await p.run(0.7);
         await look('left');
+        p.app.closeResults();
+        await p.run(0.5);
+        await p.close();
+      });
+    }
+  }
+
+  // 1 against 1 at the same time, and everything a friend sees of it
+  if (_set == 'versus') {
+    const only = String.fromEnvironment('ONLY');
+    for (final (name, lang, size) in [('ar', 'ar', const Size(844, 390)), ('en', 'en', const Size(844, 390)), ('tab', 'ar', const Size(1024, 768)), ('up', 'ar', const Size(390, 844))]) {
+      if (only.isNotEmpty && only != name) continue;
+      testWidgets('versus $name', (t) async {
+        final rooms = Rooms(delay: const Duration(milliseconds: 60)), ar = lang == 'ar';
+        Meeting.clock = () => t.binding.clock.now().microsecondsSinceEpoch / 1e6;
+        final p = await Player.open(t, bot: 0.5, size: size, dial: rooms.dial('me'), setup: (p) => p
+          ..lang = lang
+          ..name = ar ? 'عزيز' : 'Aziz'
+          ..reach(6));
+        Future<void> look(String what) => p.shot('versus_${what}_$name');
+        final home = t.state<HomeScreenState>(find.byType(HomeScreen));
+        for (final k in [SheetKind.gift, SheetKind.missions, SheetKind.daily, SheetKind.duel]) {
+          home.show(k);
+          await p.run(1);
+          await look('window_${k.name}');
+          if (k != SheetKind.duel) home.back();
+        }
+        p.app.openTogether(against: true);
+        await p.run(1.2);
+        await look('start');
+        await t.tap(find.text(p.app.s.invite).last);
+        await p.run(1.2);
+        await look('room');
+        final f = BotFriend(rooms, code: p.app.meeting!.code, name: ar ? 'عبود' : 'Abood', skill: 0.9);
+        await p.run(1.2);
+        f.room.setReady(true);
+        await p.run(0.6);
+        await look('ready');
+        p.app.meeting!.setReady(true);
+        await p.run(4, until: () => p.app.sim?.offer.isNotEmpty ?? false);
+        await p.run(0.8);
+        await look('cards');
+        final sim = p.app.sim!;
+        await p.run(60, until: () => sim.phase == Phase.running && sim.time > 9 && sim.foes.where((e) => e.x < 640).length > 1 && sim.shots.isNotEmpty);
+        f.live.sign(3);
+        await p.run(0.4);
+        await look('run');
+        p.screen.pause();
+        await p.run(1);
+        await look('pause');
+        p.screen.resume();
+        // the friend stood still for some seconds, so he is through later
+        f.frozen = true;
+        await p.run(7);
+        f.frozen = false;
+        await p.run(200, until: () => p.game.waitsForHim || p.game.ended);
+        await p.run(1.4);
+        await look('waits');
+        await p.run(100, until: () => find.byType(DuelResult).evaluate().isNotEmpty);
+        await p.run(1.5);
+        await look('result');
+        p.app.again();
+        f.room.setReady(true);
+        await p.run(8);
+        f.room.quit();
+        await p.run(1);
+        await look('left');
+        await p.run(200, until: () => find.byType(DuelResult).evaluate().isNotEmpty);
+        await p.run(1.5);
+        await look('left_result');
+        f.close();
         p.app.closeResults();
         await p.run(0.5);
         await p.close();

@@ -15,6 +15,7 @@ import 'duel.dart';
 import 'faces.dart';
 import 'kit.dart';
 import 'medal.dart';
+import 'pages.dart';
 
 const _red = Color(0xFFB02B17);
 
@@ -417,12 +418,11 @@ class _FriendsSheetState extends State<FriendsSheet> {
         ]),
       );
 
-  /// His name, or the name of a new group: at the top and, on an upright phone,
-  /// at the left, where no keyboard covers it.
+  /// His name, or the name of a new group: at the top, where no keyboard covers it.
   Widget _writing(App app) {
     final s = app.s, name = _page == _Page.name, t = app.online!.trouble;
-    return Align(
-      alignment: Stage.of(context).upright ? Alignment.topLeft : Alignment.topCenter,
+    return BesideKeys(
+      high: true,
       child: SizedBox(
         width: 390,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -573,12 +573,13 @@ class _GroupInviteState extends State<GroupInvite> {
     final s = AppScope.of(context).s, c = _card, t = _trouble, stage = Stage.of(context);
     return Stack(children: [
       const Shade(alpha: 0.66),
-      Positioned(
-        top: stage.safe.top + (_nameless ? 14 : 70),
-        left: stage.upright ? stage.safe.left + 16 : 0,
-        right: stage.upright ? null : 0,
-        child: Center(
-          widthFactor: stage.upright ? 1 : null,
+      Positioned.fill(
+        top: stage.safe.top + 14,
+        bottom: stage.safe.bottom + 14,
+        left: stage.safe.left + 16,
+        right: stage.safe.right + 16,
+        child: BesideKeys(
+          high: _nameless,
           child: PopIn(
             child: Panel(
               width: 440,

@@ -43,7 +43,7 @@ class Arms {
   /// [fresh]: his hand comes from his back.
   factory Arms.of(Sim sim, Fighter f, {bool fresh = false}) {
     final rate = f.fireRate, sent = f.loadout.sent;
-    if (!sim.arm.isBow) return Arms.gun(f.away ? 9 : f.sinceOut(sim.arm.burst), 1 / rate);
+    if (!f.arm.isBow) return Arms.gun(f.away ? 9 : f.sinceOut(f.arm.burst), 1 / rate);
     final most = (sent - 1 - 1e-9).ceil(), busy = most * math.min(burstGap * rate, 0.8 / (most + 1));
     return Arms.bow(f.away ? 0 : f.reload,
         fresh: fresh || f.fired == 0, rate: rate, fan: sim.fanOf(f), follow: f.followers, waiting: f.away ? 0 : f.waiting, next: f.nextFollowers, gap: f.gap * rate, pace: rate / (1 - busy));

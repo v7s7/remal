@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../core/balance.dart';
 import '../core/levels.dart';
 import '../core/sim.dart' show helperOf;
+import '../core/versus.dart';
 import 'app.dart';
 
 /// Test hook, only in builds made with `--dart-define=HOOK=true`. It reads the
@@ -18,7 +19,7 @@ import 'app.dart';
 /// `settings`, `duel`, `profile`, `shop`, `leaders`, `land`, `account`), `today`, which starts the daily challenge, or `fight`, a duel
 /// against `trainer=3`. `name`, `frame`, `face` and
 /// `trainers` set his profile. `rooms=ws://localhost:8790` is another server for the rooms, `room=new` makes a room there and
-/// `room=K7PQ2M` goes into one; then he is always ready, and the console tells the code and how every run ended. A page with any of these keeps
+/// `room=K7PQ2M` goes into one (`against=1`: 1 against 1); then he is always ready, and the console tells the code and how every run ended. A page with any of these keeps
 /// its own save, so a test never touches real progress.
 const hookOn = bool.fromEnvironment('HOOK');
 
@@ -73,19 +74,21 @@ void applyHook(App app) {
 
 /// Two pages meet and walk without a hand on them.
 void _meet(App app, String room) {
+  if (hook['against'] == '1') app.setVersus(true);
   app.meet(room == 'new' ? null : room);
   String? told;
   void tell(String what) => what == told ? null : debugPrint('rooms: ${told = what}');
   Timer.periodic(const Duration(milliseconds: 500), (t) {
-    final m = app.meeting, p = m?.play;
+    final m = app.meeting, p = m?.team;
     if (m == null) return t.cancel();
     if (m.trouble != null) return tell('${m.trouble}');
     if (m.mate != null && m.there && !m.ready && app.sim == null) m.setReady(true);
+    if (m.play case final LiveDuel l) return tell(l.ended ? 'duel ${l.seed} mine ${l.now.points} his ${l.rival.sim.points} left ${l.left} cut ${l.cut}' : 'duel ${l.seed} goes on');
     if (p == null) return tell('code ${m.code}');
     if (p.ended && app.sim != null) tell('end ${p.seed} print ${p.sure.print} ${p.sure.metres} m kills ${[for (final f in p.sure.fighters) f.kills]} broken ${p.broken} returns ${p.returns} again ${p.again} gaps ${[for (final h in p.hands) h.gaps.length]}');
   });
   Timer.periodic(const Duration(seconds: 5), (t) {
-    final p = app.meeting?.play;
+    final p = app.meeting?.team;
     if (app.meeting == null) return t.cancel();
     if (p != null && !p.ended) debugPrint('rooms: at ${p.now.tick} sure ${p.sure.tick} ${p.now.metres} m linked ${app.meeting!.linked} quiet ${p.quiet.toStringAsFixed(1)} delay ${p.delay.toStringAsFixed(2)} alone ${p.alone} outside ${p.outside}');
   });

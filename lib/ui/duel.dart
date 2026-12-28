@@ -14,6 +14,7 @@ import '../game/art.dart';
 import '../game/run_game.dart';
 import 'faces.dart';
 import 'kit.dart';
+import 'pages.dart';
 
 // ---- a player's picture ----
 
@@ -179,7 +180,7 @@ class _DuelMenuState extends State<DuelMenu> {
       SizedBox(
         height: 236,
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // both on one road, live. Only where there is a server for the rooms
+          // both at once, live. Only where there is a server for the rooms
           if (app.canMeet) ...[
             Expanded(
               child: _Choice(
@@ -190,7 +191,7 @@ class _DuelMenuState extends State<DuelMenu> {
                 ]),
                 title: s.together,
                 about: Words(s.togetherRule, size: 14.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
-                button: Chunky(height: 54, width: double.infinity, pulse: true, onTap: app.openTogether, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playTogether, size: 25))),
+                button: Chunky(height: 54, width: double.infinity, pulse: true, onTap: () => app.openTogether(against: false), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playTogether, size: 25))),
               ),
             ),
             SizedBox(width: gap),
@@ -203,8 +204,8 @@ class _DuelMenuState extends State<DuelMenu> {
                 Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 1) % heroes.length, outfit: 0, size: 54)),
               ]),
               title: s.withFriend,
-              about: Words(s.duelRule, size: 14.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
-              button: Chunky(height: 54, width: double.infinity, colors: app.canMeet ? Look.amber : Look.red, pulse: !app.canMeet, onTap: app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playAndSend, size: 25))),
+              about: Words(app.canMeet ? s.versusLive : s.duelRule, size: 14.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
+              button: Chunky(height: 54, width: double.infinity, pulse: !app.canMeet, onTap: app.canMeet ? () => app.openTogether(against: true) : app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(app.canMeet ? s.playVersus : s.playAndSend, size: 25))),
             ),
           ),
           SizedBox(width: gap),
@@ -227,8 +228,10 @@ class _DuelMenuState extends State<DuelMenu> {
       ),
       const SizedBox(height: 12),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (widget.onAdd != null) ...[AddFriend(onTap: widget.onAdd!, width: 220, height: 44), const SizedBox(width: 12)],
-        Chunky(height: 44, width: 270, colors: Look.teal, onTap: () => _paste(app), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(_noLink ? s.noLink : s.pasteLink, size: 17))),
+        if (widget.onAdd != null) ...[AddFriend(onTap: widget.onAdd!, width: app.canMeet ? 178 : 220, height: 44), const SizedBox(width: 10)],
+        // he plays now and his friend later, from a link
+        if (app.canMeet) ...[Chunky(height: 44, width: 212, colors: Look.teal, onTap: app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.byLink, size: 17))), const SizedBox(width: 10)],
+        Chunky(height: 44, width: app.canMeet ? 178 : 270, colors: Look.teal, onTap: () => _paste(app), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(_noLink ? s.noLink : s.pasteLink, size: 17))),
       ]),
     ]);
   }
@@ -515,7 +518,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s, r = widget.result, d = r.duel!, rival = d.rival, run = rival?.run, won = rival != null && d.lead > 0, trainer = d.step > 0;
+    final app = AppScope.of(context), s = app.s, r = widget.result, d = r.duel!, rival = d.rival, run = rival?.run, won = rival != null && d.lead > 0 && !d.cut, trainer = d.step > 0, live = d.live;
     final next = trainer && won && d.step < trainers;
     Widget send(List<Color> colors, String text, {bool main = false}) => Chunky(key: _button, height: 56, colors: colors, pulse: main && !_sent, onTap: _send, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: main ? 25 : 20)));
     Widget button(String text, VoidCallback tap, {List<Color> colors = Look.red, bool main = false}) => Chunky(height: 56, colors: colors, pulse: main, onTap: tap, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: main ? 25 : 20)));
@@ -528,7 +531,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              InkWords(rival == null ? s.duelFirst : (d.lead == 0 ? s.duelDraw : (won ? s.duelWon : s.duelLost)), size: 50, gradient: won || rival == null ? const [Color(0xFFFFF7C2), Color(0xFFF29A1F)] : const [Color(0xFFFFFFFF), Color(0xFFE2C9A0)]),
+              InkWords(d.cut ? s.noWinner : rival == null ? s.duelFirst : (d.lead == 0 ? s.duelDraw : (won ? s.duelWon : s.duelLost)), size: 50, gradient: won || rival == null ? const [Color(0xFFFFF7C2), Color(0xFFF29A1F)] : const [Color(0xFFFFFFFF), Color(0xFFE2C9A0)]),
               Panel(
                 width: 580,
                 pad: const EdgeInsets.fromLTRB(26, 20, 26, 20),
@@ -571,11 +574,14 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                         GoldText(m.reward(AppScope.of(context).profile.worth), size: 17, plus: true),
                       ]),
                     ),
-                  if (rival != null && d.lead < 0) ...[const SizedBox(height: 9), Words(s.behind(-d.lead), size: 18, weight: 700, color: const Color(0xFFB02B17))],
-                  if (rival == null || won && !trainer) ...[const SizedBox(height: 9), Words(s.sendNow, size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center)],
+                  if (live != null && (d.cut || live.left)) ...[const SizedBox(height: 9), Words(d.cut ? s.noWinnerText : s.mateLeft(rivalName(app, run!)), size: 17, weight: 700, color: Look.brown)] else if (rival != null && d.lead < 0) ...[const SizedBox(height: 9), Words(s.behind(-d.lead), size: 18, weight: 700, color: const Color(0xFFB02B17))],
+                  if (rival == null || won && !trainer && live == null) ...[const SizedBox(height: 9), Words(s.sendNow, size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center)],
                   const SizedBox(height: 13),
                   Row(children: [
-                    if (rival == null || !trainer && d.lead >= 0) ...[
+                    // live: back into the room, and he is ready there for the next one
+                    if (live != null) ...[
+                      Expanded(flex: 4, child: button(app.meeting?.left ?? true ? s.backToRoom : s.playAgain, app.meeting?.left ?? true ? app.toRoom : app.again, main: true)),
+                    ] else if (rival == null || !trainer && d.lead >= 0) ...[
                       Expanded(flex: 4, child: send(Look.red, rival == null ? s.sendFriends : s.sendBack, main: true)),
                       const SizedBox(width: 10),
                       Expanded(flex: 3, child: button(s.tryAgain, app.again, colors: Look.amber)),
@@ -597,13 +603,12 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
           ? null
           : Stack(children: [
               Shade(onTap: () => setState(() => _naming = false)),
-              // away from the keyboard
-              Positioned(
+              Positioned.fill(
                 top: Stage.of(context).safe.top + 16,
-                left: Stage.of(context).upright ? Stage.of(context).safe.left + 16 : 0,
-                right: Stage.of(context).upright ? null : 0,
-                child: Center(
-                  widthFactor: Stage.of(context).upright ? 1 : null,
+                left: Stage.of(context).safe.left + 16,
+                right: Stage.of(context).safe.right + 16,
+                child: BesideKeys(
+                  high: true,
                   child: Panel(
                     width: 470,
                     pad: const EdgeInsets.fromLTRB(24, 16, 24, 16),

@@ -780,8 +780,16 @@ const double duelTime = 90, duelStep = 1 / 360;
 
 /// How much more the enemies take when two friends walk one road, and how often the two get up again at
 /// the start. Measured with `tool/team.dart alone`.
-const double teamHp = 2.3;
+const double teamHp = 3;
 const int teamWinds = 1;
+
+/// With a friend each walks with his own weapon and his own upgrades. Nobody is weaker than with these levels, and the weaker of
+/// the two is lifted to this share of the other one's strength: whoever began yesterday still beats somebody himself.
+const int teamLeast = 4;
+const double teamLift = 0.5;
+
+/// Two big strikes that begin within [joinTime] seconds fall together, and each of them hurts [joinMore] more.
+const double joinTime = 1.5, joinMore = 0.6;
 
 /// Two friends who hit the same enemy within [pairTime] seconds of each other: the second hit hurts [pairMore] more.
 /// Then this enemy has peace from it for [pairRest] seconds: once for a small one, now and then for a boss, so that it stays
@@ -882,7 +890,7 @@ const double bossXp = 12;
 // ---- what he does himself, besides aiming ----
 //
 // The owner: "don't make him just wait till he wins". Each of these gives him something to decide, and they join in one after
-// the other. Never in a duel or in a run with a friend: there both phones have to agree on everything.
+// the other. Never in a duel, so that old links stay good.
 
 /// The first level (counted from 0) with each of them: the big strike, a rush of small ones, the thief and the spice jars.
 const int strikeFrom = 1, rushFrom = 2, thiefFrom = 4, jarFrom = 6;

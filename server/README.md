@@ -87,7 +87,8 @@ one Durable Object that passes words from one phone to the other and sleeps whil
     flutter build web --dart-define=HOOK=true --dart-define=ROOMS=ws://localhost:8790
 
 Then two pages play without a hand on them: `http://localhost:8321/?rooms=ws://localhost:8791&room=new&bot=0.6&tutorial=0`, and with
-the code from its console `…&room=CODE&bot=0.5`. When a run ends, both consoles tell the same number behind `print`.
+the code from its console `…&room=CODE&bot=0.5`. When a run ends, both consoles tell the same number behind `print`. With `&against=1` on both pages they play 1 against 1, and
+each console tells the points of both.
 
 After a change, only after the owner says yes: `cd server/rooms`, `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`, `npx
 wrangler whoami`, `npx wrangler deploy`, then `measure.mjs` with the new `wss://` address, and
