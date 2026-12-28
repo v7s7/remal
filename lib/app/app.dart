@@ -404,8 +404,10 @@ class App extends ChangeNotifier {
     final d = duel!, rival = d.rival;
     if (d.day != null) return _endDay(s);
     d.mine = s.points;
-    if (d.live != null) {
-      d.theirs = rival!.sim.points;
+    if (d.live case final l?) {
+      d
+        ..mine = l.mineNow
+        ..theirs = l.hisNow;
       if (!d.cut) profile.payDuel(won: d.lead > 0);
     } else if (rival != null) {
       d.theirs = rival.run.points;

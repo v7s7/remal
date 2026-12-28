@@ -123,6 +123,13 @@ enum Ev {
 
   /// The big strikes of two friends fall together.
   joined,
+
+  /// A live duel: he sends an enemy to the other one ([SimEvent.n] is 1 when it goes back), one from the other comes onto his road,
+  /// an enemy has reached him, and the last seconds begin.
+  sends,
+  sent,
+  caught,
+  last,
 }
 
 class SimEvent {
@@ -157,6 +164,9 @@ class Enemy {
 
   /// Seconds he still hangs in the net, and a boss's time to his next attack.
   double net = 0, act = 4;
+
+  /// In a live duel: which kind the other player sent, or -1 for everybody who comes by himself.
+  int sent = -1;
 
   /// Seconds he is still dizzy, from spice powder or his own boulder.
   double dizzy = 0;
@@ -625,6 +635,9 @@ class Fighter {
   /// The aim of every shot and every power he chose in a duel.
   final List<int> aims = [], picks = [];
 
+  /// His big strikes in a live duel: the step of each and where he aimed, and once more when a spear or a net left his hand.
+  final List<(int, int)> calls = [];
+
   /// Powers he may still choose at once.
   int _more = 0;
 
@@ -721,12 +734,12 @@ class Fighter {
 /// The rules of one run. It knows nothing about pictures, sound or screens, so
 /// a bot can play thousands of runs in a test.
 class Sim {
-  Sim({required this.era, required Loadout loadout, required this.seed, this.endless = false, this.daily, this.stage, this.ease = 1, this.hard = false, this.duel = false, this.tape, int? first})
+  Sim({required this.era, required Loadout loadout, required this.seed, this.endless = false, this.daily, this.stage, this.ease = 1, this.hard = false, this.duel = false, this.clash = false, this.tape, int? first})
       : rng = Rng.row(seed, 0),
         fighters = [Fighter(0, loadout, Rng.row(seed, 1))],
         hitRng = Rng.row(seed, 2),
         _first = first ?? era.id {
-    secondWinds = (duel || loadout._is(guard) ? 1 : 0) + loadout.worn.winds;
+    secondWinds = (duel && !clash || loadout._is(guard) && !clash ? 1 : 0) + loadout.worn.winds;
     me._more = loadout.worn.cards;
     _offer(me);
   }
@@ -741,6 +754,7 @@ class Sim {
         ease = 1,
         hard = false,
         duel = false,
+        clash = false,
         tape = null,
         rng = Rng.row(seed, 0),
         fighters = [Fighter(0, two[0], Rng.row(seed, 1), hands[0]), Fighter(1, two[1], Rng.row(seed, 9001), hands[1])],
@@ -837,6 +851,53 @@ class Sim {
   /// one with more points wins.
   final bool duel;
   int points = 0;
+
+  /// A duel that both play at the same moment (`versus.dart`). Good shots send enemies to the other one, nobody falls for good, and he
+  /// has his big strike. A duel by link knows nothing of it, so old links stay good.
+  final bool clash;
+
+  /// The kinds of enemies he sent, in their order, and how many of them only went back to where they came from.
+  final List<int> sends = [];
+  int returned = 0;
+
+  /// Those that come to him: the [tick] at which each one is there and its kind. `versus.dart` fills it.
+  final List<(int, int)> comes = [];
+  int came = 0;
+
+  /// What the other one got because enemies reached him, and how often they did.
+  int given = 0, falls = 0;
+  bool get lastPart => clash && time >= duelTime - clashLast;
+  int get _twice => lastPart ? 2 : 1;
+
+  /// The five kinds that can be sent, from the smallest to the biggest.
+  static String sentKind(EraDef era, int kind) => [era.weak, era.medium, era.jumper, era.shielded, era.tank][kind.clamp(0, 4)];
+
+  /// Which one the next three headshots in a row send.
+  int get nextKind => lastPart ? 4 : (time < duelTime - 2 * clashLast ? 1 : 2 + (sends.length.isEven ? 1 : 0));
+  void _send(int kind, {Enemy? back, required double x, required double y}) {
+    sends.add(kind);
+    if (back != null) returned++;
+    events.add(SimEvent(Ev.sends, x: x, y: y, id: sentKind(era, kind), value: kind.toDouble(), n: back == null ? 0 : 1));
+  }
+
+  void _takeSent() {
+    while (came < comes.length && comes[came].$1 <= tick) {
+      final kind = comes[came++].$2, e = _add(enemies[sentKind(era, kind)]!, spawnX, called: true, tough: clashTough)
+        ..sent = kind
+        ..strong = true;
+      events.add(SimEvent(Ev.sent, x: e.x, id: e.def.id, foe: e));
+    }
+  }
+
+  /// An enemy has reached him: in a live duel that costs him points and a moment, and the road is pushed back.
+  void _caught(Enemy by) {
+    final pay = clashFall * _twice;
+    falls++;
+    given += pay;
+    streak = 0;
+    stun = clashStun;
+    events.add(SimEvent(Ev.caught, x: heroX, y: groundAt(heroX) + waistY, value: pay.toDouble(), id: by.def.id));
+  }
 
   /// When set, the shots of this run follow another one: its aims.
   final List<int>? tape;
@@ -959,6 +1020,7 @@ class Sim {
   /// need it. A run with a friend has no old links.
   bool get _old => loadout.fair && !team;
   bool get oldGround => _old;
+  bool get _oldHits => _old && !clash;
   Enemy? get boss {
     for (final e in foes) {
       if (e.def.isBoss) return e;
@@ -1163,6 +1225,10 @@ class Sim {
       _reload(f, dt);
     }
     lively ? _clock(fast) : _spawn(fast);
+    if (clash) {
+      _takeSent();
+      if (lastPart && time - fast < duelTime - clashLast) events.add(const SimEvent(Ev.last));
+    }
     _moveShots(dt);
     _moveFoes(focused ? slow : fast);
     if (phase == Phase.running) {
@@ -1170,12 +1236,14 @@ class Sim {
       _moveRocks(slow);
       _help(dt);
     }
-    if (lively && phase == Phase.running) {
+    if (armed && phase == Phase.running) {
       for (final f in fighters) {
         if (!f.away) _fill(f, chargeTime * dt);
         _strikeOn(f, dt);
         if (phase != Phase.running) break;
       }
+    }
+    if (lively && phase == Phase.running) {
       _moveJars(fast);
       _moveThief(dt);
     }
@@ -1278,7 +1346,7 @@ class Sim {
   /// second and third enemy that Piercing takes it through. 1 is one whole shot.
   double volleyShare([int more = 0]) {
     final n = math.min(power(Power.twin) + more, Power.twin.max) + 1;
-    return lively ? twinShare.take(n).reduce((a, b) => a + b) : n.toDouble();
+    return armed ? twinShare.take(n).reduce((a, b) => a + b) : n.toDouble();
   }
 
   List<double> get piercing => [for (var i = 1; i <= power(Power.pierce) && i < pierceShare.length; i++) pierceShare[i]];
@@ -1319,8 +1387,8 @@ class Sim {
       final mid = aim + (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * fan;
       for (var k = 0; k < w.pellets; k++) {
         final a = mid + (k == 0 ? 0 : (k.isOdd ? 1 : -1) * ((k + 1) ~/ 2) * pelletSpread);
-        final shot = Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + f.power(Power.pierce), side: k > 0 || lively && i > 0, bounce: w.bounce, light: light, hammer: blow);
-        if (lively) shot.power *= twinShare[i];
+        final shot = Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + f.power(Power.pierce), side: k > 0 || armed && i > 0, bounce: w.bounce, light: light, hammer: blow);
+        if (armed) shot.power *= twinShare[i];
         shots.add(shot
           ..who = f.who
           ..n = first + i * 8 + k);
@@ -1333,10 +1401,10 @@ class Sim {
 
   /// [called] by a boss: when he does that depends on the player, so those take
   /// nothing from the row of the enemies.
-  void _add(EnemyDef def, double x, {bool called = false}) {
+  Enemy _add(EnemyDef def, double x, {bool called = false, double tough = 1}) {
     final rng = !called ? this.rng : (team ? Rng.row(seed, 77000 + _called) : hitRng);
     final strong = (hard || endless && round > 1) && !def.isBoss && ++_came % strongEvery == 0;
-    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? duelHp(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent) * _crowd : era.hpMul) * (lively ? roadHandy : 1))) * (strong ? strongHp : 1);
+    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? (clash ? clashHp : duelHp)(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent) * _crowd : era.hpMul) * (lively ? roadHandy : 1))) * (strong ? strongHp : 1) * tough;
     final e = Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, called && team ? 500000 + _called++ : _uid++, rng.next())
       ..shield = def.shield * hp
       ..maxShield = def.shield * hp
@@ -1349,6 +1417,7 @@ class Sim {
     // not all of them dig or roll at the same moment
     e.clock = e.seed * 1.4;
     foes.add(e);
+    return e;
   }
 
   /// Two friends hit twice as often, so the enemies of their road take more, as long as both are there.
@@ -1452,7 +1521,7 @@ class Sim {
     }
     spawnIn -= dt;
     if (spawnIn > 0) return;
-    spawnIn = math.max(1.0, 3.1 - 2.3 * p) * rng.range(0.8, 1.2);
+    spawnIn = math.max(1.0, clash ? clashGap(p) : 3.1 - 2.3 * p) * rng.range(0.8, 1.2);
     final n = rng.next();
     final id = switch (n) {
       _ when p > 0.45 && n < 0.13 => era.tank,
@@ -1576,14 +1645,14 @@ class Sim {
         e.x += 260;
         continue;
       }
-      if (secondWinds > 0 || loadout.knows(Lesson.rescue) && !rescued) {
-        final saved = loadout.knows(Lesson.rescue) && !rescued;
-        saved ? rescued = true : secondWinds--;
+      if (clash || secondWinds > 0 || loadout.knows(Lesson.rescue) && !rescued) {
+        final saved = loadout.knows(Lesson.rescue) && !rescued, falls = clash && secondWinds == 0;
+        saved ? rescued = true : (falls ? _caught(e) : secondWinds--);
         for (final f in foes) {
-          f.x = math.min(spawnX, math.max(f.x + 160, heroX + 330 + f.def.w / 2 + 60 * f.seed));
+          f.x = math.min(spawnX, math.max(f.x + 160, heroX + 330 + f.def.w / 2 + (falls ? 210 : 60) * f.seed));
           f.slow = 1;
         }
-        events.add(SimEvent(saved ? Ev.rescue : Ev.secondWind, x: heroX));
+        if (!falls) events.add(SimEvent(saved ? Ev.rescue : Ev.secondWind, x: heroX));
         return;
       }
       phase = Phase.lost;
@@ -2127,7 +2196,7 @@ class Sim {
     for (final s in shots) {
       final nx = s.x + s.vx * dt, ny = s.y + s.vy * dt;
       // never past the edge of the screen: no unseen kills
-      final edge = _old ? double.infinity : stageW;
+      final edge = _oldHits ? double.infinity : stageW;
       if (phase == Phase.running && s.x < stageW) {
         final cut = nx > edge ? (edge - s.x) / (nx - s.x) : 1.0;
         _sweep(s, s.x + (nx - s.x) * cut, s.y + (ny - s.y) * cut);
@@ -2174,7 +2243,7 @@ class Sim {
       if (e.dead || e.hidden || s.hit.contains(e.uid) || e.left > nx + 5) continue;
       final (hx, hy) = headOf(e);
       // not on the screen yet: in a duel that means his head, else all of him
-      if (_old ? hx > stageW - 12 : e.left + e.def.box.$1 * e.def.w > stageW) continue;
+      if (_oldHits ? hx > stageW - 12 : e.left + e.def.box.$1 * e.def.w > stageW) continue;
       final ball = e.rolled, head = ball ? null : _circle(s.x, s.y, nx, ny, hx, hy, e.def.headR);
       final base = enemyBase(e), b = e.def.box, w = e.def.w, h = e.def.h;
       // whoever hits the small one under a lantern hits the lantern
@@ -2187,7 +2256,7 @@ class Sim {
       final ux = (nx - s.x) / len, uy = (ny - s.y) / len;
       final t0 = body ?? head!;
       final px = s.x + (nx - s.x) * t0, py = s.y + (ny - s.y) * t0;
-      final onHead = !ball && (_old || hx - e.def.headR < stageW) && (_sees(fighters[s.who]) || head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null);
+      final onHead = !ball && (_oldHits || hx - e.def.headR < stageW) && (_sees(fighters[s.who]) || head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null);
       found.add((math.min(head ?? 9, body ?? 9), e, onHead));
     }
     found.sort((a, b) => a.$1.compareTo(b.$1));
@@ -2198,7 +2267,7 @@ class Sim {
         return;
       }
       s.pierce--;
-      if (lively) _weaker(s);
+      if (armed) _weaker(s);
     }
   }
 
@@ -2266,7 +2335,9 @@ class Sim {
         f.headshots++;
         f.streak++;
         f.bestStreak = math.max(f.bestStreak, f.streak);
-        if (lively) _headFills(f);
+        if (armed) _headFills(f);
+        // the calm eye of the tracker hits every head by itself: that sends nobody
+        if (clash && !_sees(f) && f.streak % clashEvery == 0) _send(nextKind, x: x, y: y);
         if (f.streak % 5 == 0) events.add(SimEvent(Ev.streak, value: f.streak.toDouble(), x: x, y: y, who: s.who, n: s.n));
         if (f.streak % streakForTreasure == 0 && paid) _drop(e.x, golden: true);
       }
@@ -2282,7 +2353,7 @@ class Sim {
       e.sting = 3;
       e.stingDps = damage * thornShare * f.power(Power.thorns);
     }
-    if (!lively || !e.runs) e.slow = 0.12;
+    if (!armed || !e.runs) e.slow = 0.12;
     e.flash = hitFlash;
     final heavy = (1 + 1.3 * f.power(Power.heavy)) * (s.hammer ? hammerPush : 1);
     e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy * arm.push;
@@ -2339,12 +2410,14 @@ class Sim {
     e.dead = true;
     kills++;
     if (head) headKills++;
-    if (lively) _fill(fighters[e.by], chargeKill);
+    if (armed) _fill(fighters[e.by], chargeKill);
+    // who was sent brings nothing. With a headshot he goes back
+    if (e.sent >= 0 && head) _send(e.sent, back: e, x: e.x, y: enemyBase(e) + e.def.h / 2);
     if (team) {
       fighters[e.by].kills++;
       if (head) fighters[e.by].headKills++;
     }
-    final won = duel ? (e.def.points * (head ? 2 : 1) * streakMul).round() : 0;
+    final won = duel && e.sent < 0 ? (e.def.points * (head ? (clash && !_sees(fighters[e.by]) ? clashHead : 2) : 1) * streakMul).round() * _twice : 0;
     points += won;
     felled[e.def.page] = (felled[e.def.page] ?? 0) + 1;
     for (final id in e.def.leaves) {

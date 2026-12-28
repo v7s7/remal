@@ -70,11 +70,14 @@ class Thief {
 extension Action on Sim {
   /// Not in a duel: old links have to stay good.
   bool get lively => !duel;
+
+  /// The big strike and the newer rules of a hit: everywhere but in a duel by link.
+  bool get armed => !duel || clash;
   bool _from(int level) => lively && (stage == null || stage!.index >= level);
 
   Strike get strikeKind => strikeOf(me);
   Strike strikeOf(Fighter f) => Strike.values[f.loadout.hero];
-  bool get strikes => _from(strikeFrom);
+  bool get strikes => clash || _from(strikeFrom);
 
   /// It is full, and there is somebody to strike.
   bool get canStrike => strikes && charge >= 1 && blow == null && phase == Phase.running && !me.away && (!team || me.called >= me.hand!.calls.length) && foes.any((e) => !e.fake && e.front < stageW);
@@ -83,7 +86,9 @@ extension Action on Sim {
   bool strike() {
     if (!canStrike) return false;
     if (!team) {
-      _begins(me, aim);
+      // his friend's phone plays it again from these numbers, so his own does too
+      if (clash) me.calls.add((tick, aimStep(aim)));
+      _begins(me, clash ? stepAim(aimStep(aim)) : aim);
       return true;
     }
     final at = calling == null ? tick + 1 : calling!();
@@ -119,6 +124,20 @@ extension Action on Sim {
     if (other == null || other.joined || other.t > joinTime) return;
     other.joined = b.joined = true;
     events.add(SimEvent(Ev.joined, x: (f.x + fighters[1 - f.who].x) / 2, y: groundAt(heroX) + waistY, n: tick));
+  }
+
+  /// A live duel: the strike of the other player, played again.
+  void strikesAgain() {
+    while (me.called < me.calls.length && me.calls[me.called].$1 <= tick) {
+      final (_, aim) = me.calls[me.called++];
+      if (_ready(me)) _begins(me, stepAim(aim));
+    }
+  }
+
+  /// Where he aims when the spear or the net leaves his hand. The other phone reads it from the same row as the strikes.
+  double _letsGo(Fighter f) {
+    if (tape == null) f.calls.add((tick, aimStep(f.aim)));
+    return stepAim(tape == null ? f.calls.last.$2 : (f.called < f.calls.length ? f.calls[f.called++].$2 : aimStep(f.aim)));
   }
 
   /// With a friend: the strikes that were called for this step, by both.
@@ -190,9 +209,10 @@ extension Action on Sim {
 
     if (!team && now(switch (b.kind) { Strike.spear => spearAt, Strike.net => seineGo, _ => 99 })) {
       // he aimed until the very moment it left his hand. With a friend the other phone knows only where he aimed when he called it
-      final (x, y) = muzzle(aim);
+      final at = clash ? _letsGo(f) : aim;
+      final (x, y) = muzzle(at);
       b
-        ..aim = aim
+        ..aim = at
         ..x = x
         ..y = y;
     }

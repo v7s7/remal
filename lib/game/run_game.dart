@@ -33,6 +33,7 @@ import 'spring.dart';
 import 'steps.dart';
 
 part 'action.dart';
+part 'clash.dart';
 
 enum Shout { combo, boss, best, wind, treasure, mission, head, world, fresh }
 
@@ -269,6 +270,16 @@ class RunGame extends Game {
   /// of him is there, his steps and where he aims.
   double _rest = 0, _ghostThere = 1, _ghostTurned = 0, _ghostAim = 0;
   bool _rivalFell = false;
+
+  /// A live duel (`clash.dart`): who flies to the friend, and what was already shown of him.
+  final List<_ToHim> _toHim = [];
+  int _hisStrikes = 0, _hisFalls = 0, _hisGiven = 0, _nearSeen = 0;
+  double _hisStrike = 0;
+  bool _clashTold = false, _sentTold = false;
+
+  /// The points of both, as the bar at the top shows them.
+  int get mineNow => live?.mineNow ?? sim.points;
+  int get hisNow => live?.hisNow ?? rival?.sim.points ?? 0;
 
   /// 1 at new points, falling to 0: the number of whoever got them jumps.
   double minePulse = 0, theirsPulse = 0;
@@ -617,18 +628,19 @@ class RunGame extends Game {
 
   /// The other player's picture and points.
   void _moveRival(double dt) {
-    if (sim.points > _mineSeen) minePulse = 1;
-    _mineSeen = sim.points;
+    if (mineNow > _mineSeen) minePulse = 1;
+    _mineSeen = mineNow;
     minePulse = math.max(0, minePulse - dt * 5);
     final r = rival;
     if (r == null) return;
-    if (r.sim.points > _theirsSeen) theirsPulse = 1;
-    _theirsSeen = r.sim.points;
+    if (hisNow > _theirsSeen) theirsPulse = 1;
+    _theirsSeen = hisNow;
     theirsPulse = math.max(0, theirsPulse - dt * 5);
     // only the aim of each shot is known, so he turns toward the next one
     final shots = r.run.aims, next = r.sim.aims.length, want = next < shots.length ? stepAim(shots[next]) : r.sim.aim;
     _ghostAim += (want - _ghostAim) * (1 - math.exp(-7 * dt));
     _ghostTurned = _ghost!.turn(_ghostAim);
+    if (live != null) _moveClash(dt);
     if (r.sim.phase != Phase.lost && !ended) return;
     _ghostThere = math.max(0, _ghostThere - dt / 0.7);
     if (_rivalFell || ended) return;
@@ -796,7 +808,7 @@ class RunGame extends Game {
     helpTick.value = math.max(0, (sim.helpIn * 10).ceil());
     final b = sim.boss;
     final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
-        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), Object.hash(lesson, held, _teamHash, sim.duel ? Object.hash(sim.points, rival?.sim.points, sim.time.floor(), (minePulse * 5).ceil(), (theirsPulse * 5).ceil()) : 0), (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), Object.hash(sim.marks, (headPulse * 5).ceil(), (sim.charge * 90).floor(), sim.canStrike, sim.blow != null, (readyPulse * 8).ceil(), _hintFor > 0));
+        b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), Object.hash(lesson, held, _teamHash, sim.duel ? Object.hash(mineNow, hisNow, sim.streak % clashEvery, sim.time.floor(), (minePulse * 5).ceil(), (theirsPulse * 5).ceil()) : 0), (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), Object.hash(sim.marks, (headPulse * 5).ceil(), (sim.charge * 90).floor(), sim.canStrike, sim.blow != null, (readyPulse * 8).ceil(), _hintFor > 0));
     if (now != _hash) {
       _hash = now;
       tick.value++;
@@ -860,6 +872,8 @@ class RunGame extends Game {
       switch (e.type) {
         case Ev.ready || Ev.strike || Ev.rain || Ev.rush || Ev.thief || Ev.purse || Ev.gone || Ev.jar || Ev.burst || Ev.bonk || Ev.joined:
           _hearAction(e);
+        case Ev.sends || Ev.sent || Ev.caught || Ev.last:
+          if (live != null) _hearClash(e);
         case Ev.quiver:
           app.sfx.play(_bow ? 'bow_quiver' : 'pump_back', volume: _bow ? 0.55 : 0.6);
         case Ev.nock:
@@ -901,8 +915,9 @@ class RunGame extends Game {
           _shake(1.4);
         case Ev.kill:
           _fall(e);
+          // who was sent by the friend brings nothing
           if (sim.duel) {
-            fx.word('+${brief(e.value.round())}', e.x, e.y + enemies[e.id]!.h * 0.8, size: e.head ? 30 : 24, color: e.head ? const Color(0xFFFFC94A) : const Color(0xFFFFF4DC));
+            if (e.value > 0) fx.word('+${brief(e.value.round())}', e.x, e.y + enemies[e.id]!.h * 0.8, size: e.head ? 30 : 24, color: e.head ? const Color(0xFFFFC94A) : const Color(0xFFFFF4DC));
             } else if (e.value > 0) {
             // over the head stands the word for the headshot already
             final d = enemies[e.id]!;
@@ -1127,14 +1142,8 @@ class RunGame extends Game {
         case Ev.secondWind || Ev.rescue:
           _say(Shout.wind, e.type == Ev.rescue ? app.s.dogSaved : app.s.secondWind);
           if (e.type == Ev.rescue) app.sfx.oneOf('dog', 2, volume: 0.8);
-          for (final foe in sim.foes) {
-            final f = _feel[foe.uid], x = f?.x;
-            if (x != null) f!.away += x - foe.x;
-          }
-          fx.wind(sim.groundAt(heroX));
+          _pushedBack();
           app.sfx.play('upgrade_rate');
-          app.buzz(3);
-          _shake(5);
         case Ev.newBest:
           _say(Shout.best, app.s.newBest);
           app.sfx.play('pick', volume: 0.7);
@@ -1228,6 +1237,17 @@ class RunGame extends Game {
 
   /// The clock of a duel has run out and he still stands. Whoever is left on the
   /// road is gone in a cloud of dust.
+  /// The wind that pushes all enemies back, so that nobody jumps to another place.
+  void _pushedBack() {
+    for (final foe in sim.foes) {
+      final f = _feel[foe.uid], x = f?.x;
+      if (x != null) f!.away += x - foe.x;
+    }
+    fx.wind(sim.groundAt(heroX));
+    app.buzz(3);
+    _shake(5);
+  }
+
   void _timeUp() {
     for (final f in sim.foes) {
       fx.dust(f.x, sim.enemyBase(f) + f.def.h * 0.3, 1);
@@ -1521,6 +1541,7 @@ class RunGame extends Game {
     final foes = [...sim.foes]..sort((a, b) => b.x.compareTo(a.x));
     for (final e in foes) {
       _drawFoe(c, e);
+      _drawSender(c, e);
     }
     _drawJars(c);
     _drawThief(c);
@@ -1565,6 +1586,10 @@ class RunGame extends Game {
     }
     _drawLights(c);
     _drawNames(c);
+    if (live != null) {
+      _drawNears(c);
+      _drawToHim(c);
+    }
     c.restore();
     _drawDanger(c);
     if (lesson) _drawLesson(c);
@@ -2173,6 +2198,8 @@ class RunGame extends Game {
     c.rotate(_ghostTurned);
     g.body(c, Arms.of(r.sim, r.sim.me), twang: _twang(r.sim, r.sim.me), t: _t + 1.7, lean: _ghostTurned, up: up);
     c.restore();
+    // somebody has reached him
+    if (r.live && r.sim.stun > 0 && !ended) _stars(c, x, y - 108);
   }
 
   /// How far his feet stand in the sand. His arms do not go down with them, or

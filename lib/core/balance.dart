@@ -778,6 +778,21 @@ const double easeStep = 0.06, easeLeast = 0.4;
 /// 1/360 fits the screens of 60, 90 and 120 pictures a second without a rest.
 const double duelTime = 90, duelStep = 1 / 360;
 
+/// A live duel ([Sim.clash]): so many headshots in a row send an enemy to the other one, who sees him coming [clashWarn] seconds before.
+/// Whoever is reached is stunned for [clashStun] seconds, and the other one gets [clashFall] points. In the last [clashLast] seconds
+/// every point counts double. Whoever is beaten with a headshot brings [clashHead] times his points, so that aiming decides it.
+const int clashEvery = 3, clashFall = 150, clashHead = 3;
+const double clashWarn = 1.6, clashApart = 0.7, clashStun = 1.4, clashLast = 30;
+
+/// An enemy that was sent has more health than the others of his kind, and brings no points.
+const double clashTough = 1.4;
+
+/// Health of the enemies there, [p] is 0-1 through it: more than in a duel by link, because of the big strike.
+double clashHp(double p) => 3.0 + 2.0 * p;
+
+/// Seconds from one enemy to the next.
+double clashGap(double p) => 2.8 - 1.2 * p;
+
 /// How much more the enemies take when two friends walk one road, and how often the two get up again at
 /// the start. Measured with `tool/team.dart alone`.
 const double teamHp = 3;
