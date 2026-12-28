@@ -47,10 +47,10 @@ On a computer set to Arabic, Java writes `classes٢.dex` with an Arabic digit an
   friends on one road have four fixed signs. The friend's phone gets the nickname, the hero and the picture, and the room forgets them after about three hours.
 - Permissions: only the internet. `AndroidManifest.xml` takes out the two for fingerprints that Google's login library brings along.
 
-## What is filled in (27 December 2026)
+## What is filled in (28 December 2026)
 
-Everything below is saved in the console and waits under "Publishing overview → Changes not yet submitted for review". Nothing was sent. The
-dashboard counts 8 of 12 tasks, and Google unlocks "Send for review" and the closed test only when all of them are done.
+All setup forms are done; the owner said yes to the last ones on 28 December 2026. They wait under "Publishing overview → Changes not yet
+submitted for review". "Send app for review" there stays locked until a release with a file lies in the closed test.
 
 | Form | Answer |
 |---|---|
@@ -60,7 +60,10 @@ dashboard counts 8 of 12 tasks, and Google unlocks "Send for review" and the clo
 | Sign in details | everything can be used without an account |
 | Target audience | 13 to 15, 16 to 17, 18 and older (Google does not offer less than 13 here) |
 | Category | Game, Action |
-| Store page | Arabic (default) and English (United States): texts, icon, banner, six pictures, the same six for both sizes of tablets; a draft |
+| Contact details (public) | the mail group of the game and `help.html`, no phone number |
+| Trader status | yes, as the account |
+| Store page | Arabic (default, «رمال») and English (United States, Rimal): texts, icon, banner, six pictures, the same six for both sizes of tablets. All of them are labelled as made with AI: the paintings come from ChatGPT and Gemini |
+| Age rating (IARC) | see below |
 
 Data safety: all of it collected, nothing shared, encrypted on the way, account by OAuth, deletion at `privacy.html#delete`.
 
@@ -74,17 +77,19 @@ Data safety: all of it collected, nothing shared, encrypted on the way, account 
 | Other user-generated content (the name of a group) | yes | app functionality |
 | Other actions (scores and progress) | yes | app functionality |
 
-Open, because only the owner can say it:
+**Age rating.** A game. Violence yes, against people and creatures: a made-up world, no blood, no war, reactions that are not real, often seen from
+far away, frightening figures and real animals. Fear, sexuality, gambling, language, drugs, crude humour, digital purchases: no. Players meet others: yes,
+they see names and four fixed signs, can block and report, can keep to friends, and there is no chat. The result: 12 in Saudi Arabia, 10+ in North America
+and Brazil, 12+ in South Korea, 15+ in Indonesia, with the sign "Users Interact". When a chat, purchases or anything drawn by chance come, answer it again.
 
-1. **Age rating**: page 1 asks him to accept the terms of the rating office (IARC) and for an email address. Planned answers: a game; mild
-   cartoon violence with bows and old guns, no blood; no gambling and no loot boxes; no chat, but players see nicknames (filtered, can be reported).
-2. **Trader status** for this app. The account is declared as a trader, and Google has "Yes" chosen already.
-3. **Contact details** (the mail group of the game, the help page): the button there is "Save and publish", so it goes out at once.
-4. **Pictures made with AI**: the last step of the store page asks whether the pictures are labelled so. Labelled ones get a sign in the store.
-   The paintings of the game were made with ChatGPT and Gemini.
-5. The Arabic name in the console is still «رمال 2», the English one is Rimal.
+## The closed test
 
-Then: a closed test with build 16 or later, at least 12 people with Android phones who join and stay for 14 days.
+- Track "Alpha", all 178 countries (only people on the list can join, so their country never stands in the way), feedback to the mail group.
+- Testers: the list "Rimal testers", which belongs to this game only. The list "Internal testers" belongs to another app of the owner too: it is
+  allowed for the internal test, and for the closed test only when he says so. "Rimal testers" is ticked in both.
+- Whoever has joined the internal test has to leave it (the same link) before he joins the closed one, or Google does not count him.
+- The 14 days begin when 12 people have joined. It is better to have 15 to 20, because some leave.
 
 Tips for the console: pictures land in the list in the order in which they arrive. To sort them, take them off, mark them in the library in the right
-order and press the paper clip. "Send app for review" stands only on the page "Publishing overview".
+order and press the paper clip. "Send app for review" stands only on the page "Publishing overview". Many pages ask a second time after "Save": without
+that answer nothing is saved. "Save as draft" of a release works only when the file is in it.
