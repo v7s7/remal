@@ -49,8 +49,10 @@ On a computer set to Arabic, Java writes `classes٢.dex` with an Arabic digit an
 
 ## What is filled in (28 December 2026)
 
-All setup forms are done; the owner said yes to the last ones on 28 December 2026. They wait under "Publishing overview → Changes not yet
-submitted for review". "Send app for review" there stays locked until a release with a file lies in the closed test.
+All setup forms are done; the owner said yes to the last ones on 28 December 2026. The same day everything went to Google for its first review,
+together with build 16 in the closed test (18 changes). Google says up to 7 days, sometimes longer. What stands under "Publishing overview → Changes in
+review" is what the reviewer sees. "Managed publishing" is off: once Google agrees, the closed test opens by itself, for the people on the list only.
+The button for sending stays locked until a release with a file lies in the closed test.
 
 | Form | Answer |
 |---|---|
@@ -88,8 +90,14 @@ and Brazil, 12+ in South Korea, 15+ in Indonesia, with the sign "Users Interact"
 - Testers: the list "Rimal testers", which belongs to this game only. The list "Internal testers" belongs to another app of the owner too: it is
   allowed for the internal test, and for the closed test only when he says so. "Rimal testers" is ticked in both.
 - Whoever has joined the internal test has to leave it (the same link) before he joins the closed one, or Google does not count him.
+- The link for joining appears under Closed testing → Alpha → Testers after the review.
 - The 14 days begin when 12 people have joined. It is better to have 15 to 20, because some leave.
 
 Tips for the console: pictures land in the list in the order in which they arrive. To sort them, take them off, mark them in the library in the right
 order and press the paper clip. "Send app for review" stands only on the page "Publishing overview". Many pages ask a second time after "Save": without
-that answer nothing is saved. "Save as draft" of a release works only when the file is in it.
+that answer nothing is saved. "Save as draft" of a release works only when the file is in it. The file of a build is dragged into the page by hand.
+
+## With build 17
+
+`web/privacy.html` says one thing more than the page online: that a friend's phone also gets the weapon and the gear with their levels. That is true from
+build 17 on, so the page goes online together with it. On 28 December 2026 only the name on `privacy.html` and `help.html` was changed online.
