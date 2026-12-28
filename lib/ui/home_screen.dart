@@ -90,6 +90,20 @@ class HomeScreenState extends State<HomeScreen> {
 
   final _profile = GlobalKey<ProfilePageState>();
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final app = AppScope.of(context), answer = app.answer;
+      app.answer = null;
+      if (answer == null || app.cloud == null) return;
+      // where he was before the page went to Apple or Google
+      show(SheetKind.account);
+      app.cloud!.cameBack(answer);
+    });
+  }
+
   /// Closes what is open. Returns false when nothing was.
   bool back() {
     final app = AppScope.of(context);

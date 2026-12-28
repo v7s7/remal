@@ -9,6 +9,7 @@ Plain JavaScript, nothing to install. The rules are in `docs/online.md`.
 | `lands.js`, `words.js` | The codes of all countries, and the word filter for names. |
 | `worker.js` | What Cloudflare starts: it hands every request to `lists.js`. |
 | `login.js` | Checks the signed letters of Apple and Google, and tells Apple when an account is deleted. |
+| `pretend.js` | Stands in for Apple and Google on this computer (`node server/dev.js 8787 login`). |
 | `schema.sql` | The tables. |
 | `d1.js`, `dev.js` | The same server on this computer, with the SQLite of Node (24 or newer). |
 | `crowd.js` | 401 made-up players in 13 countries for the server on this computer, never for a real one. |

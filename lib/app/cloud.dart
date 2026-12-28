@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/levels.dart';
 import '../core/profile.dart';
+import 'away.dart';
 import 'online.dart';
 import 'sign_in.dart';
 import 'store.dart';
@@ -134,20 +135,24 @@ class Cloud extends ChangeNotifier {
 
   // ---- signing in and out ----
 
-  Future<void> signIn(Way w) => _work(() async {
-        final pass = await signer(w);
-        if (pass == null) return null;
-        final (j, why) = await online.ask('/v1/login', {'kind': w.name[0], 'token': pass.token, 'nonce': pass.nonce});
-        if (j == null) return why;
-        way = w;
-        online.become(j['player'] as String);
-        _rev = j['rev'] as int;
-        _sent = '';
-        seen = true;
-        _keep();
-        if (j['save'] case final String save) return _meet(save, fresh: _me.starCount == 0 && _me.road == 0);
-        return _send();
-      });
+  Future<void> signIn(Way w) => _work(() async => _enter(w, await signer(w)));
+
+  /// A browser leaves the page to ask him (`away.dart`). This is the other half, after the game has started again.
+  Future<void> cameBack(Answer answer) => _work(() => _enter(answer.$1, answer.$2));
+
+  Future<Trouble?> _enter(Way w, Pass? pass) async {
+    if (pass == null) return null;
+    final (j, why) = await online.ask('/v1/login', {'kind': w.name[0], 'token': pass.token, 'nonce': pass.nonce});
+    if (j == null) return why;
+    way = w;
+    online.become(j['player'] as String);
+    _rev = j['rev'] as int;
+    _sent = '';
+    seen = true;
+    _keep();
+    if (j['save'] case final String save) return _meet(save, fresh: _me.starCount == 0 && _me.road == 0);
+    return _send();
+  }
 
   /// His progress stays on this phone, but nothing is saved any more.
   Future<void> signOut() => _work(() async {
@@ -178,9 +183,10 @@ class Cloud extends ChangeNotifier {
   Future<bool> delete() async {
     var done = false;
     await _work(() async {
-      // Apple wants to hear it too, and that takes a new letter from him
+      // Apple wants to hear it too, and that takes a new letter from him. In a browser he would have to leave the page once
+      // more: there only his data goes
       Pass? pass;
-      if (way == Way.apple) {
+      if (way == Way.apple && !kIsWeb) {
         try {
           pass = await signer(Way.apple);
           if (pass == null) return null;

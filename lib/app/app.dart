@@ -15,6 +15,7 @@ import '../core/profile.dart';
 import '../core/sim.dart';
 import '../core/team.dart';
 import '../core/versus.dart';
+import 'away.dart';
 import 'cloud.dart';
 import 'live.dart';
 import 'online.dart';
@@ -144,6 +145,9 @@ class App extends ChangeNotifier {
 
   /// His login and his saved progress, or null where nobody can sign in.
   late final Cloud? cloud;
+
+  /// He was at Apple or Google and has come back to the web page: Home opens his account and signs him in.
+  Answer? answer;
 
   /// The same game with other progress.
   final App Function(Profile)? renew;

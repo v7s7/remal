@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app/app.dart';
+import 'app/away.dart';
 import 'app/hook.dart';
 import 'app/sfx.dart';
 import 'app/store.dart';
@@ -40,8 +41,8 @@ Future<void> main() async {
       );
   final app = open(profile);
   applyHook(app);
-  // a link from a friend: the game opens with his duel
-  if (kIsWeb) app.openInvite('#${Uri.base.fragment}');
+  // back from signing in, or a link from a friend: the game opens with his duel
+  if (kIsWeb && (app.answer = takeAnswer()) == null) app.openInvite('#${Uri.base.fragment}');
   // at once, so the first sounds are there; a browser waits for the first touch
   if (!kIsWeb) unawaited(app.sfx.unlock());
   runApp(RimalApp(app: app));
@@ -153,8 +154,8 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _app.sfx.setHidden(state != AppLifecycleState.resumed && state != AppLifecycleState.inactive);
     if (state == AppLifecycleState.resumed) _app.wake();
-    // the phone may close the game now without a word
-    if (state == AppLifecycleState.paused) _app.cloud?.save();
+    // the phone may close the game now without a word. A browser says no more than that its tab is hidden
+    if (state == (kIsWeb ? AppLifecycleState.hidden : AppLifecycleState.paused)) _app.cloud?.save();
   }
 
   /// A friend's link opened in a tab where the game already runs: the browser

@@ -48,6 +48,19 @@ test('sign in, save, and go on with another phone', async () => {
   assert.equal((await w.ask(b, '/v1/sync', {})).status, 200);
 });
 
+test('the web page signs in with an id of its own at Apple, and finds the same player', async () => {
+  const was = env.APPLE_IDS;
+  env.APPLE_IDS = 'com.rimal.rimal2,com.rimal.rimal2.web';
+  try {
+    const w = new World(), phone = w.phone('عزيز'), page = w.phone();
+    await w.login(phone, 'a', '001.x');
+    await w.ask(phone, '/v1/save', { rev: 0, save: '{"gold":5}' });
+    assert.deepEqual(await w.login(page, 'a', '001.x', { aud: 'com.rimal.rimal2.web' }), { status: 200, player: phone.id, rev: 1, save: '{"gold":5}' });
+  } finally {
+    env.APPLE_IDS = was;
+  }
+});
+
 test('a false letter opens nothing', async () => {
   const w = new World(), p = w.phone();
   const bad = [['a', '1', { aud: 'com.other' }], ['a', '1', { iss: 'https://evil.example' }], ['a', '1', { exp: now / 1000 - 1 }], ['a', '1', { nonce: 'x' }], ['a', '1', { sub: '' }], ['a', '1', {}, { alg: 'none' }], ['a', '1', {}, { kid: 'k2' }], ['g', '1', { aud: 'com.rimal.rimal2' }]];

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import '../core/balance.dart';
 import '../core/faces.dart';
 import '../core/gear.dart';
@@ -903,7 +905,7 @@ class S {
   String get othersOut => _t('Sign out my other phones', 'تسجيل الخروج من هواتفي الأخرى');
   String get deleteAccount => _t('Delete my account and data', 'احذف حسابي وبياناتي');
   String get whichOne => _t('Which progress do you want?', 'أي تقدم تكمل به؟');
-  String get hereSaved => _t('On this phone', 'على هذا الهاتف');
+  String get hereSaved => kIsWeb ? _t('In this browser', 'في هذا المتصفح') : _t('On this phone', 'على هذا الهاتف');
   String get thereSaved => _t('Saved in your account', 'المحفوظ في حسابك');
   String get goOnWithIt => _t('Go on with this', 'أكمل بهذا');
   String get otherGoes => _t('The other one is deleted.', 'التقدم الآخر يُحذف.');
@@ -913,7 +915,7 @@ class S {
   String youBeat(String boss) => _t('You beat the ${enemyName(boss)}!', 'هزمت ${enemyName(boss)}!');
   String keepStars(int n) => _t('Save your progress, so that your ${starsOf(n)} are never lost.', 'احفظ تقدمك حتى لا تضيع ${starsOf(n)} جمعتها.');
   String get notNow => _t('Later', 'لاحقًا');
-  String get onlyHere => _t('All of this is on this phone only', 'كل هذا على هذا الهاتف فقط');
+  String get onlyHere => kIsWeb ? _t('All of this is in this browser only', 'كل هذا في هذا المتصفح فقط') : _t('All of this is on this phone only', 'كل هذا على هذا الهاتف فقط');
   String get metresLabel => _t('Metres', 'أمتار');
   String get noApple => _t('This phone has no Apple Account', 'هذا الهاتف ليس عليه حساب Apple');
   String get noAppleHow => _t("Add one in the phone's settings, then try again.", 'أضفه من إعدادات الهاتف، ثم حاول مرة ثانية.');

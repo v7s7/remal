@@ -118,6 +118,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The page for testers is built as WebAssembly and as JavaScript (`--wasm`, 28 December 2026; the owner: "it is not fast as on phone"). WebAssembly needs about half the work
   for a picture: 24 instead of 12 pictures a second on a computer slowed down six times, 57 to 60 instead of 32 to 40 in Safari of the iPhone simulator. `web/flutter_bootstrap.js`
   says who gets it: Chrome and Edge by themselves, Safari from 26.2 on. Everybody else gets the JavaScript, so look at both after a new Flutter version.
+- On an iPhone a game on the Home Screen has a memory of its own: it begins at zero, whatever he has in Safari. Only the login brings his progress there. Apple's window opens over it
+  and closes by itself (tried on the simulator with `server/pretend.js`).
 - iPhone, only on the Mac: `flutter build ios --release --no-codesign`, sign a copy outside the repo
   with the team's wildcard development profile, then `xcrun devicectl device install app`. For
   TestFlight: `flutter build ipa --release --no-codesign`, texts in `docs/testflight.md`. The Apple
@@ -234,7 +236,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   (`server/backup.mjs`) lies in `~/Rimal2-Backups` on the Mac and never goes into the repo.
 - Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. A small window asks once, after the
   first boss, and "Later" ends it. It is on since build 10:
-  the button is there only with `APPLE_LOGIN`, `GOOGLE_WEB` and `GOOGLE_IOS` in the build command, never on the web page. How
+  the button is there only with `APPLE_LOGIN`, `GOOGLE_WEB` and `GOOGLE_IOS` in the build command. The web page has a way of its own (`away.dart`, the page goes to Google or Apple and comes
+  back), with its ids in `tool/site.js`. How
   it works and what is missing: `docs/online.md`. Anything new in `Profile.toJson` that belongs to one phone or is secret goes into
   `_ofPhone` in `cloud.dart`.
 - The app uses the iPhone and Android parts of `google_sign_in` and not the package itself: its browser part loads a script of

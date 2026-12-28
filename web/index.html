@@ -10,7 +10,8 @@
   <meta name="theme-color" content="#5B2A20">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- "black-translucent" laid the clock over the game and left a strip below it empty -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="رمال">
   <!-- the card a chat app shows for the link; it needs the full address -->
   <meta property="og:type" content="website">
@@ -63,6 +64,13 @@
   </style>
 </head>
 <body>
+  <script>
+    // back from Apple or Google: the letter leaves the address before anybody can copy it (lib/app/away.dart)
+    if (/[#&]state=/.test(location.hash)) {
+      window.cameBack = location.hash;
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  </script>
   <div id="splash">
     <div class="box">
       <img class="logo" src="assets/assets/images/logo.webp" alt="رمال Rimal" width="760" height="421">
