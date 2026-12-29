@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+
+import 'voices_phone.dart' if (dart.library.js_interop) 'voices_web.dart' as out;
 
 /// Short sounds that start at once and can overlap.
 class Sfx {
@@ -12,7 +13,7 @@ class Sfx {
   final bool available;
   bool enabled = true;
   bool _hidden = false;
-  final Map<String, _Voices> _sounds = {};
+  final Map<String, out.Voices> _sounds = {};
   final _rng = math.Random();
   Future<void>? _loading;
 
@@ -32,19 +33,15 @@ class Sfx {
 
   Future<void> _load() async {
     if (!available) return;
+    // the first lines of it run at once, still inside the touch: a browser allows sound only then
     try {
-      await AudioPlayer.global.setAudioContext(AudioContext(
-        // the phone's volume keys work, and the player's own music keeps playing
-        android: const AudioContextAndroid(contentType: AndroidContentType.sonification, usageType: AndroidUsageType.game, audioFocus: AndroidAudioFocus.none),
-        // the same on iPhone, and the silent switch is respected
-        iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
-      ));
+      await out.wake();
     } catch (e) {
       debugPrint('Audio setup: $e');
     }
     await Future.wait([
       for (final v in _voices.entries)
-        _Voices.load('sfx/${v.key}.wav', v.value).then<void>((s) {
+        out.Voices.load('sfx/${v.key}.wav', v.value).then<void>((s) {
           _sounds[v.key] = s;
         }).catchError((Object e) => debugPrint('Sound ${v.key}: $e')),
     ]);
@@ -60,47 +57,4 @@ class Sfx {
   /// No sound while the app is in the background.
   // ignore: use_setters_to_change_properties
   void setHidden(bool hidden) => _hidden = hidden;
-}
-
-/// A fixed number of players for one sound, used in turn. When all are busy
-/// the oldest starts again, so a burst of coins can never use up the phone's
-/// players.
-class _Voices {
-  _Voices(this._players) : _busy = List.filled(_players.length, false);
-
-  final List<AudioPlayer> _players;
-  final List<bool> _busy;
-  final _since = Stopwatch()..start();
-  int _next = 0, _last = -1000;
-
-  static Future<_Voices> load(String path, int count) async {
-    final players = [for (var i = 0; i < count; i++) AudioPlayer()];
-    for (final p in players) {
-      // else it asks the platform for the position on every frame, and with
-      // Android's SoundPool it never stops
-      p.positionUpdater = null;
-      // on Android this mode starts at once; elsewhere it changes nothing
-      await p.setPlayerMode(PlayerMode.lowLatency);
-      await p.setReleaseMode(ReleaseMode.stop);
-      await p.setSource(AssetSource(path));
-    }
-    return _Voices(players);
-  }
-
-  Future<void> play(double volume) async {
-    final now = _since.elapsedMilliseconds, i = _next;
-    // two equal sounds in the same moment are only louder, not better
-    if (now - _last < 35 || _busy[i]) return;
-    _last = now;
-    _next = (i + 1) % _players.length;
-    _busy[i] = true;
-    try {
-      final p = _players[i];
-      await p.stop();
-      await p.setVolume(volume);
-      await p.resume();
-    } finally {
-      _busy[i] = false;
-    }
-  }
 }
