@@ -43,6 +43,27 @@ Sim alone(int level, {Loadout loadout = const Loadout()}) {
 }
 
 void main() {
+  // the owner, 29 December 2026: "make the first levels easy to get 3 stars so the user likes it more"
+  test('a player who aims poorly gets nearly all stars in the first five levels', () {
+    const ups = [0, 2, 4, 5, 6];
+    var stars = 0, lost = 0, n = 0;
+    for (var l = 0; l < 5; l++) {
+      for (var seed = 1; seed <= 10; seed++, n++) {
+        final s = play(l, loadout: Loadout(weapon: ups[l], rate: ups[l], income: ups[l]), seed: 40 * l + seed, skill: 0.35);
+        stars += s.stars;
+        if (s.phase == Phase.lost) lost++;
+      }
+    }
+    expect(stars / n, greaterThan(2.6));
+    expect(lost / n, lessThan(0.12));
+    // and they still mean something: the goals rise from level to level
+    final heads = [for (final l in allLevels.take(levelsPerWorld)) l.heads];
+    for (var i = 1; i < heads.length; i++) {
+      expect(heads[i], greaterThanOrEqualTo(heads[i - 1]));
+    }
+    expect(heads.last, greaterThan(3 * heads.first));
+  });
+
   test('the list of levels makes sense', () {
     expect(allLevels.length, eras.length * levelsPerWorld);
     final known = <String>{};

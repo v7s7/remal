@@ -4,7 +4,7 @@ Short sound effects only. The game has no music, by the owner's decision.
 
 ## Real recordings
 
-21 sounds are cut and mixed by `tool/sfx/real.js` from two packs by Kenney
+24 sounds are cut and mixed by `tool/sfx/real.js` from two packs by Kenney
 (www.kenney.nl), both under Creative Commons Zero (CC0):
 
 - RPG Audio, https://kenney.nl/assets/rpg-audio
@@ -33,6 +33,7 @@ licence texts are in `tool/sfx/kenney`.
 | `hit` | impactSoft_heavy, impactWood_light |
 | `head1` to `head3` | impactWood_light, impactSoft_heavy, impactPlank_medium, impactMining, impactMetal_medium, impactMetal_heavy |
 | `combo` | drawKnife3, impactMetal_heavy, impactPlank_medium |
+| `star1` to `star3` | impactPlank_medium, impactMetal_medium, impactMetal_heavy, impactSoft_heavy, handleCoins, handleCoins2 |
 | `bow_quiver` | handleSmallLeather |
 | `upgrade_weapon` | impactMetal_heavy, drawKnife3 |
 | `upgrade_rate` | knifeSlice, knifeSlice2 |

@@ -370,6 +370,9 @@ class S {
   String get firstPrize => _t('First win', 'أول فوز');
   String get locked => _t('Win the level before it', 'اكسب المرحلة التي قبلها');
   String get levelWon => _t('LEVEL WON!', 'فزت بالمرحلة!');
+  /// All three stars.
+  String get levelPerfect => _t('PERFECT!', 'ممتاز!');
+  String wayDone(int p) => _t('$p% of the way', 'قطعت $p% من الطريق');
   String get next => _t('Next level', 'المرحلة التالية');
   String get closest => _t('Closest', 'أقرب عدو');
   String almost(int p) => _t('Only $p% was left!', 'بقي $p% فقط!');
