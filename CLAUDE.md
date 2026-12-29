@@ -349,6 +349,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   own Back handling without it.
 - Sound uses Android's game channel, so the volume keys work and the player's own music keeps
   playing.
+- In a browser all sounds share one way to the loudspeaker (`voices_web.dart`; phones use `audioplayers` in `voices_phone.dart`, `sfx.dart` stands over both). `audioplayers` opens
+  one for each player, 73 of them, and a browser gives a page only about 50: 23 failed and those sounds were missing (30 December 2026). Never use `audioplayers` on the web page again.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
 - The owner finished the old game quickly and asked for a harder one. Now the bots need about 37
