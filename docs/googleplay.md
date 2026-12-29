@@ -113,7 +113,8 @@ The words for "Release notes" (at most 500 letters for each language):
 
 ## With build 18
 
-Its rules for live rooms are new (`teamRules` 4): it meets only build 18 on the iPhone and the web page of the same day, not build 17.
+The file was built on 29 December 2026. Its rules for live rooms are new (`teamRules` 4): it meets only build 18 on the iPhone and the web page of the same day, not build 17.
+On that day build 17 was already open for the testers (since 28 December, 22:26), and 5 of the 12 had joined.
 
 The words for "Release notes" (at most 500 letters for each language):
 
