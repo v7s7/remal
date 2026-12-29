@@ -992,8 +992,18 @@ class S {
   String stronger(int percent) => _t('+$percent% stronger', 'أقوى +$percent%');
   String armNow(int i) => _t('The mark on the bar is your weapon now: ${weaponName(i)}', 'العلامة على الخط هي سلاحك الآن: ${weaponName(i)}');
   String heroNow(int i) => _t('Your hero now: ${heroName(i)}', 'بطلك الآن: ${heroName(i)}');
-  String get outfitsHow => _t('A new look. The power stays the same.', 'شكل جديد، والقوة تبقى كما هي.');
-  String outfitNo(int n) => _t('Outfit $n', 'الزي $n');
+  String get outfitsHow => _t('Note: outfits do not change the power.', 'ملاحظة: المظاهر لا تؤثر على القوة');
+
+  /// Every outfit has a name of its own, after its colours: three for each hero, in the order of [heroes].
+  String outfitName(int hero, int outfit) => [
+        [_t('Son of the Desert', 'ابن الصحراء'), _t('Desert Night', 'ليل البادية'), _t('Desert Morning', 'صبح البادية')],
+        [_t('Desert Spring', 'ربيع البر'), _t('Ghada Embers', 'جمر الغضا'), _t('Falcon Feathers', 'ريش الشاهين')],
+        [_t('Deep Sea', 'البحر العميق'), _t('Harbour Sunset', 'غروب المرسى'), _t('Emerald Bay', 'خليج الزمرد')],
+        [_t('Mountain Stone', 'حجر الجبل'), _t('Frozen Peak', 'صقيع القمة'), _t('Juniper Forest', 'غابة العرعر')],
+        [_t('Red Dunes', 'كثبان حمراء'), _t('Starry Sky', 'سماء النجوم'), _t('Palm Oasis', 'واحة النخيل')],
+        [_t('Arfaj Bloom', 'زهر العرفج'), _t('Wadi Rain', 'مطر الوادي'), _t('Desert Lavender', 'خزامى البر')],
+        [_t('Sadu Threads', 'خيوط السدو'), _t('Ghaf Shade', 'ظل الغاف'), _t('Suhail Star', 'نجم سهيل')],
+      ][hero][outfit];
   String get allYours => _t('You have everything here', 'كل ما هنا صار لك');
   String stepOf(int n, int all) => _t('Step $n/$all', 'الدرجة $n/$all');
 

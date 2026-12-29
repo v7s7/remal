@@ -177,6 +177,12 @@ class _CollectionState extends State<Collection> {
 
   Widget _heroes(App app) {
     final p = app.profile, s = app.s;
+    // the hero, and beside him the name of the outfit he looks at
+    final name = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Words(s.heroName(_hero), size: 25, big: true),
+      const SizedBox(width: 10),
+      Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Words(s.outfitName(_hero, _outfit), size: 17, weight: 700, color: Look.brown))),
+    ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         flex: 10,
@@ -202,13 +208,13 @@ class _CollectionState extends State<Collection> {
       ),
       const SizedBox(height: 7),
       if (helperOf(_hero) == null) ...[
-        Words(s.heroName(_hero), size: 25, big: true),
+        name,
         Words(s.heroText(_hero), size: 15, weight: 600, lines: 2, color: Look.brown),
       ] else
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Words(s.heroName(_hero), size: 25, big: true),
+              name,
               Words(s.heroText(_hero), size: 15, weight: 600, lines: 2, color: Look.brown),
             ]),
           ),
@@ -225,7 +231,7 @@ class _CollectionState extends State<Collection> {
             Expanded(
               flex: 4,
               child: _Tile(
-                label: '${s.outfits} ${o + 1}',
+                label: s.outfitName(_hero, o),
                 chosen: _outfit == o,
                 used: p.hero == _hero && p.outfits[_hero] == o,
                 price: p.ownsOutfit(_hero, o) ? 0 : outfitPrices[o],

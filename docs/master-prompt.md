@@ -140,7 +140,7 @@ Every hero can use every weapon. Around one normal hit in a second is the yardst
 | 5 | The Hunter / الصيّاد | 3500 gold | His Saluki guards him and holds whoever comes close | The Pack / كلاب الصيد: Four dogs run at everybody on the ground |
 | 6 | The Tracker / قصّاص الأثر | beat the boss of world 5 | His first hit on every enemy is 1.8× as strong | The Tracker's Eye / عين القصّاص: Enemies are slow, and every hit is a headshot |
 
-Each hero has three outfits (free, 150 and 350 gold). Heroes and outfits cost gold or are earned, never drawn by chance.
+Each hero has three outfits (free, 150 and 350 gold), each with a name after its colours ("Desert Night", "Ghada Embers"), never a number. Heroes and outfits cost gold or are earned, never drawn by chance.
 
 **The three helpers have three different jobs**, not only "stronger" and "faster". Nobody comes for nothing: when their enemy is gone they turn to the closest one still alive.
 

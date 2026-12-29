@@ -310,6 +310,15 @@ void main() {
     await p.close();
   });
 
+  test('every outfit has a name of its own, in both languages', () {
+    for (final s in const [S(true), S(false)]) {
+      final names = [for (var h = 0; h < heroes.length; h++) for (var o = 0; o < outfitPrices.length; o++) s.outfitName(h, o)];
+      expect(names.toSet().length, heroes.length * outfitPrices.length);
+      // a hero, a set of gear and a world keep their own names
+      expect(names.toSet().intersection({for (var h = 0; h < heroes.length; h++) s.heroName(h)}), isEmpty);
+    }
+  });
+
   testWidgets('heroes, outfits and weapons: look, buy, wear, and take them into a run', (t) async {
     final p = await Player.open(t, setup: (p) => p
       ..lang = 'en'
@@ -323,15 +332,15 @@ void main() {
     // not his yet: its outfits can be looked at, but the hero comes first
     await t.tap(card('The Falconer'));
     await p.run(0.2);
-    await t.tap(card('Outfits 2'));
+    await t.tap(card('Ghada Embers'));
     await p.run(0.2);
     expect(find.text('Get this hero first'), findsOneWidget);
-    await t.tap(card('Outfits 1'));
+    await t.tap(card('Desert Spring'));
     await p.run(0.2);
     await t.tap(find.text('Buy').last);
     await p.run(0.4);
     expect([p.app.profile.gold, p.app.profile.hero], [800, falconer]);
-    await t.tap(card('Outfits 2'));
+    await t.tap(card('Ghada Embers'));
     await p.run(0.2);
     await t.tap(find.text('Buy').last);
     await p.run(0.4);

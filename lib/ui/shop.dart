@@ -53,25 +53,27 @@ class _ShopPageState extends State<ShopPage> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), s = app.s, p = app.profile;
+    final line = PopIn(
+      key: ValueKey((_tab, p.arm, p.hero)),
+      from: 1.15,
+      child: SizedBox(
+        height: 26,
+        child: Row(children: [
+          _tab == ShopTab.weapons ? const CustomPaint(size: Size(17, 15), painter: PinPainter()) : Container(width: 17, height: 17, decoration: BoxDecoration(color: Look.gold, borderRadius: BorderRadius.circular(5), border: Border.all(color: Look.ink, width: 2))),
+          const SizedBox(width: 9),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Words(switch (_tab) { ShopTab.weapons => s.armNow(p.arm), ShopTab.heroes => s.heroNow(p.hero), ShopTab.outfits => s.outfitsHow, ShopTab.faces => s.facesHow }, size: 17, weight: 700, color: Look.brown))),
+        ]),
+      ),
+    );
+    // under the outfits it is only a note, so the outfits come first
+    final below = _tab == ShopTab.outfits;
     return GamePage(
       title: s.shop,
       onBack: widget.onBack,
       end: const GoldSign(),
       middle: PageTabs<ShopTab>(now: _tab, onTap: (t) => setState(() => _tab = t), all: [(ShopTab.weapons, s.weaponsTab, null), (ShopTab.heroes, s.heroesTab, null), (ShopTab.outfits, s.outfits, null), (ShopTab.faces, s.faces, null)], width: 100),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        PopIn(
-          key: ValueKey((_tab, p.arm, p.hero)),
-          from: 1.15,
-          child: SizedBox(
-            height: 26,
-            child: Row(children: [
-              _tab == ShopTab.weapons ? const CustomPaint(size: Size(17, 15), painter: PinPainter()) : Container(width: 17, height: 17, decoration: BoxDecoration(color: Look.gold, borderRadius: BorderRadius.circular(5), border: Border.all(color: Look.ink, width: 2))),
-              const SizedBox(width: 9),
-              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Words(switch (_tab) { ShopTab.weapons => s.armNow(p.arm), ShopTab.heroes => s.heroNow(p.hero), ShopTab.outfits => s.outfitsHow, ShopTab.faces => s.facesHow }, size: 17, weight: 700, color: Look.brown))),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 9),
+        if (!below) ...[line, const SizedBox(height: 9)],
         Expanded(
           child: switch (_tab) {
             ShopTab.weapons => _weapons(app),
@@ -80,6 +82,7 @@ class _ShopPageState extends State<ShopPage> {
             ShopTab.faces => _faces(app),
           },
         ),
+        if (below) ...[const SizedBox(height: 9), line],
       ]),
     );
   }
@@ -171,10 +174,10 @@ class _ShopPageState extends State<ShopPage> {
         for (final (h, o) in list)
           _Card(
             picture: HeroFace(hero: h, outfit: o),
-            name: s.heroName(h),
+            name: s.outfitName(h, o),
             text: 3,
-            under: Words(s.outfitNo(o + 1), size: 15, weight: 600, lines: 2, color: Look.brown),
-            foot: PriceButton(outfitPrices[o], label: '${s.buyFor} ${s.heroName(h)} ${s.outfitNo(o + 1)}', onTap: () {
+            under: Words(s.heroName(h), size: 15, weight: 600, lines: 2, color: Look.brown),
+            foot: PriceButton(outfitPrices[o], label: '${s.buyFor} ${s.outfitName(h, o)}, ${s.heroName(h)}', onTap: () {
               if (!p.buyOutfit(h, o)) return;
               bought(app);
               app.changed();
