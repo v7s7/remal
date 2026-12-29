@@ -112,14 +112,14 @@ class GearSlots extends StatelessWidget {
 /// The seven pieces for one place on him, one from each world. Below them what
 /// the chosen one gives, and what it costs to improve or where to get it.
 class GearTab extends StatelessWidget {
-  const GearTab({super.key, required this.chosen, required this.totals, required this.action, required this.onChoose, required this.onImprove, required this.onLevel});
+  const GearTab({super.key, required this.chosen, required this.totals, required this.action, required this.onChoose, required this.onImprove, required this.onApart, required this.onLevel});
 
   final int chosen;
 
   /// His six numbers, and the button that puts something on.
   final Widget totals, action;
   final void Function(int) onChoose;
-  final VoidCallback onImprove;
+  final VoidCallback onImprove, onApart;
 
   /// Goes to the level that brings the piece.
   final void Function(int) onLevel;
@@ -164,7 +164,7 @@ class GearTab extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 11),
-      Expanded(flex: 15, child: _Chosen(chosen)),
+      Expanded(flex: 15, child: _Chosen(chosen, onApart: onApart)),
       const SizedBox(height: 9),
       totals,
       const SizedBox(height: 11),
@@ -204,9 +204,10 @@ class GearTab extends StatelessWidget {
 
 /// What the chosen piece gives now and one step further.
 class _Chosen extends StatelessWidget {
-  const _Chosen(this.id);
+  const _Chosen(this.id, {required this.onApart});
 
   final int id;
+  final VoidCallback onApart;
 
   @override
   Widget build(BuildContext context) {
@@ -258,6 +259,78 @@ class _Chosen extends StatelessWidget {
             ),
           ]),
         ),
+        if (p.canTakeApart(id)) ...[
+          const SizedBox(width: 10),
+          Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Chunky(
+              width: 96,
+              height: 40,
+              radius: 12,
+              pad: const EdgeInsets.symmetric(horizontal: 8),
+              colors: Look.teal,
+              onTap: onApart,
+              child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.apart, size: 17)),
+            ),
+            const SizedBox(height: 4),
+            GoldText(gearSpent(g, step).$1, size: 16, plus: true),
+          ]),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Taking the upgrades of a piece apart: what comes back, what is used up and what stays, before he does it.
+class ApartWindow extends StatelessWidget {
+  const ApartWindow(this.id, {super.key, required this.onClose, required this.onApart});
+
+  final int id;
+  final VoidCallback onClose, onApart;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), p = app.profile, s = app.s, g = gear[id];
+    final (gold, stuff) = gearSpent(g, p.gearStep[id]);
+    Widget line(Widget sign, String text, Widget? end) => Container(
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            SizedBox(width: 26, child: Center(child: sign)),
+            const SizedBox(width: 10),
+            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Words(text, size: 17, weight: 700))),
+            if (end != null) ...[const SizedBox(width: 10), end],
+          ]),
+        );
+    return SmallWindow(
+      width: 500,
+      onClose: onClose,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          SizedBox(width: 62, height: 62, child: GearTile(id, step: p.gearStep[id])),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Words(s.apart, size: 26, big: true),
+              Words('${s.gearName(id)} · ${s.stepOf(p.gearStep[id], gearSteps)}', size: 15.5, weight: 600, color: Look.brown),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Slab(
+          child: Column(children: [
+            line(const SignIcon(Sign.check, size: 19, color: Color(0xFF6FA82C)), s.apartGold, GoldText(gold, size: 21, plus: true)),
+            const Seam(),
+            line(SignIcon(Sign.close, size: 16, color: Look.red[1]), s.apartStuff(g.world), Row(children: [Pic(stuffPic(g.world), width: 25, height: 25), const SizedBox(width: 5), InkWords('$stuff', size: 19)])),
+            const Seam(),
+            line(const SignIcon(Sign.check, size: 19, color: Color(0xFF6FA82C)), s.apartKeeps, null),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: Chunky(height: 52, width: double.infinity, colors: Look.teal, onTap: onClose, child: InkWords(s.keepSo, size: 21))),
+          const SizedBox(width: 12),
+          Expanded(child: Chunky(height: 52, width: double.infinity, colors: Look.amber, quiet: true, onTap: onApart, child: InkWords(s.apart, size: 21))),
+        ]),
       ]),
     );
   }

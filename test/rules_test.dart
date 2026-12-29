@@ -682,7 +682,7 @@ void main() {
       expect([near.net > 1, beside.net > 1, far.net], [true, true, 0]);
     });
 
-    test('the dog guards him: it stays beside him until somebody comes close, throws him back and comes home', () {
+    test('the dog guards him: it stays beside him until somebody comes close, holds him where he is and comes home', () {
       final s = plain(loadout: const Loadout(hero: hunter)), dog = s.hounds.single, e = put(s, 'raider', 520);
       expect([dog.x, dog.does], [dog.place, Dog.beside]);
       s.helpIn = 0;
@@ -692,7 +692,7 @@ void main() {
       wait(s, 3, until: () => dog.does == Dog.holds);
       expect([dog.does, e.net > 0, dog.x > heroX + 60], [Dog.holds, true, true]);
       final from = e.x;
-      // it never jumps from one place to another, also while it throws him back
+      // it never jumps from one place to another, and it pushes nobody
       var x = dog.x, far = 0.0, back = 0.0;
       s.helpIn = 99;
       wait(s, 6, until: () {
@@ -701,7 +701,7 @@ void main() {
         back = math.max(back, e.x - from);
         return dog.does == Dog.beside;
       });
-      expect(back, greaterThan(houndThrow * 0.8));
+      expect(back, 0);
       expect([dog.does, dog.x], [Dog.beside, dog.place]);
       expect(far, lessThan(houndSpeed / 30));
       // a bird is nothing for a dog
@@ -1038,7 +1038,7 @@ void main() {
 
     test('it is still the same challenge that its goals were made for', () {
       final metres = [for (final k in [1, 3, 9, 14, 17]) runToEnd(Daily(Daily.futureFrom + k).start(), Bot(0.8, 9), 1500).metres];
-      expect(metres, [392, 542, 554, 779, 705], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
+      expect(metres, [363, 730, 558, 934, 591], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
     });
 
     test('the goals rise, and good players can reach them', () {

@@ -124,6 +124,24 @@ class _Face extends StatelessWidget {
   }
 }
 
+/// How heavy an enemy is: one, two or three weights in a row.
+class WeightSign extends StatelessWidget {
+  const WeightSign(this.weight, {super.key});
+
+  final Weight weight;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        for (var i = 0; i < 3; i++)
+          Container(
+            width: 7,
+            height: 8.0 + 4 * i,
+            margin: const EdgeInsetsDirectional.only(end: 2),
+            decoration: BoxDecoration(color: i <= weight.index ? Look.gold : const Color(0x333A1D0E), borderRadius: BorderRadius.circular(2.5), border: Border.all(color: Look.ink, width: 1.4)),
+          ),
+      ]);
+}
+
 /// What he knows about one enemy, and the next prize for beating it.
 class _Page extends StatelessWidget {
   const _Page(this.id, {required this.onTake});
@@ -141,7 +159,13 @@ class _Page extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-            FittedBox(fit: BoxFit.scaleDown, child: Words(met ? s.enemyName(id) : s.unknown, size: 22, big: true)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(children: [
+                Words(met ? s.enemyName(id) : s.unknown, size: 22, big: true),
+                if (met) ...[const SizedBox(width: 12), WeightSign(enemies[id]!.weight), const SizedBox(width: 6), Words('${s.weightName(enemies[id]!.weight)} · ${s.weightText(enemies[id]!.weight)}', size: 14.5, weight: 700, color: Look.brown)],
+              ]),
+            ),
             FittedBox(fit: BoxFit.scaleDown, child: Words(met ? s.enemyTip(id) : s.meetIn(id, firstMet(id)), size: 15, weight: 600, color: Look.brown)),
             const SizedBox(height: 8),
             Row(children: [

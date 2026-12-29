@@ -317,6 +317,17 @@ class Profile {
     return true;
   }
 
+  /// Takes the upgrades of a piece apart (the CEO, 29 December 2026): all gold that went into it comes back, the material is
+  /// used up. The piece stays his, at its first step. Returns the gold.
+  bool canTakeApart(int i) => gearStep[i] > 1;
+  int takeApart(int i) {
+    if (!canTakeApart(i)) return 0;
+    final (g, _) = gearSpent(gear[i], gearStep[i]);
+    gold += g;
+    gearStep[i] = 1;
+    return g;
+  }
+
   /// The strongest piece he owns for a place, or null.
   int? bestFor(Slot s) {
     int? best;

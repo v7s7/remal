@@ -494,6 +494,49 @@ void main() {
     }
   }
 
+  // taking a piece of gear apart, the weights in the enemy book, and what the dog does now
+  if (_set == 'apart') {
+    for (final (name, lang, size, safe) in const [
+      ('ar', 'ar', Size(874, 402), EdgeInsets.fromLTRB(59, 0, 59, 20)), ('en', 'en', Size(667, 375), EdgeInsets.zero), //
+      ('tab', 'ar', Size(1180, 820), EdgeInsets.zero), ('up', 'ar', Size(390, 844), EdgeInsets.fromLTRB(0, 47, 0, 34)),
+    ]) {
+      testWidgets('apart $name', (t) async {
+        final p = await Player.open(t, size: size, safe: safe, setup: (p) => p
+          ..lang = lang
+          ..reach(48, step: 4)
+          ..gold = 1240
+          ..felled.addAll({for (final e in enemies.values) if (!e.small) e.id: 20}));
+        final s = p.app.s, home = t.state<HomeScreenState>(find.byType(HomeScreen));
+        await p.run(1);
+        home.show(SheetKind.bag);
+        await p.run(0.8);
+        // an old piece, a vest with its extra line, and the one he wears at the last step
+        for (final (i, step) in [(1, 7), (5, 10), (24, 10)]) {
+          p.app.profile.gearStep[i] = step;
+          await piece(p, i);
+          await p.run(0.3);
+          await p.shot('apart_gear${i}_$name');
+        }
+        await piece(p, 1);
+        await p.run(0.3);
+        await t.tap(find.text(s.apart).last);
+        await p.run(0.6);
+        await p.shot('apart_window_$name');
+        await t.tap(find.text(s.apart).last);
+        await p.run(0.6);
+        await p.shot('apart_done_$name');
+        await t.tap(find.text(s.enemiesHere).last);
+        await p.run(0.5);
+        for (final id in ['scorpion', 'hyena', 'ibex', 'golem']) {
+          await t.tap(find.bySemanticsLabel(s.enemyName(id)).last);
+          await p.run(0.3);
+          await p.shot('apart_book_${id}_$name');
+        }
+        await p.close();
+      });
+    }
+  }
+
   // levels, the map, his gear, and the enemies that jump, charge and hide
   if (_set == 'levels') {
     for (final lang in ['ar', 'en']) {

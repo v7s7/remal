@@ -334,7 +334,8 @@ extension ActionShow on RunGame {
     // late: then his hands go faster until they have caught up, and do not jump
     v.t = on ? (b.t - v.t > 0.05 && v.who != sim.seat ? math.min(b.t, v.t + 1.8 * dt) : b.t) : v.t + dt;
     if (!on) b.t = v.t;
-    if (v.t > _Show.lasts[b.kind]! || (b.kind == Strike.focus && !on)) {
+    // a dog that still holds somebody, or runs home over the edge, is seen to its end
+    if (v.t > _Show.lasts[b.kind]! && !v.dogs.any((d) => d.at.x < stageW + 60) || (b.kind == Strike.focus && !on)) {
       _shows[f.who] = null;
       return;
     }
@@ -397,12 +398,45 @@ extension ActionShow on RunGame {
         if (b.spear > 0 && !light) fx.sparks(x + 70 * math.cos(b.aim), y + 70 * math.sin(b.aim), math.pi + b.aim, 2, const Color(0xFFFFE9A8), 260, wide: 0.7);
       case Strike.pack:
         for (final (i, d) in v.dogs.indexed) {
-          d.at.x = b.dog(i);
+          _moveHunter(b, i, d.at, dt);
           d.move(dt, _moved);
         }
       case Strike.focus:
     }
   }
+
+  /// Dog [i] of the four runs over the road. Everybody on its way is bitten (the rules say when), and with the last of them it
+  /// stays: it pulls at him until he breaks loose, and then it runs on.
+  void _moveHunter(Blow b, int i, Hound h, double dt) {
+    if (h.does == Dog.holds) {
+      final e = sim.foes.where((e) => e.uid == h.uid && !e.dead && e.hound && e.net > 0).firstOrNull;
+      if (e != null) {
+        h.x = e.front - houndNose;
+        return;
+      }
+      h
+        ..does = Dog.out
+        ..bit = true;
+    }
+    if (h.bit) {
+      h.x += packSpeed * dt;
+      return;
+    }
+    Enemy? last;
+    for (final e in sim.foes) {
+      if (e.dead || e.def.flies || e.hidden || e.uid % pack != i || e.front < h.x || e.front > stageW + 20 || sim.hounds.any((o) => o.does == Dog.holds && o.uid == e.uid)) continue;
+      if (last == null || e.front > last.front) last = e;
+    }
+    final there = b.dog(i);
+    h.x = last == null ? there : math.min(there, last.front - houndNose);
+    if (last == null || there < last.front || !last.hound || last.net <= 0) return;
+    h
+      ..does = Dog.holds
+      ..uid = last.uid;
+  }
+
+  /// A dog has him between its teeth, so everybody sees why he stands. Whom the four have bitten on their way sees stars instead.
+  bool bitten(Enemy e) => e.hound && e.net > 0 && (sim.hounds.any((h) => h.does == Dog.holds && h.uid == e.uid) || _shows.any((v) => v != null && v.dogs.any((d) => d.at.does == Dog.holds && d.at.uid == e.uid)));
 
   static double _some(int i) => (math.sin(i * 12.9898 + 4.1) * 43758.5453).abs() % 1;
 

@@ -102,7 +102,7 @@ void main() {
       }
     });
 
-    test('each animal gets something else from them: thorns and width for the net, a throw and one more for the dog', () {
+    test('each animal gets something else from them: thorns and width for the net, a longer bite and one more for the dog', () {
       // the net: without the power it only holds
       expect(harm(nokhatha, {}), 0);
       expect(harm(nokhatha, {Power.claw: 1}), greaterThan(0));
@@ -120,31 +120,30 @@ void main() {
 
       expect([beside(0), beside(1)], [false, true]);
 
-      double thrown(int steps) {
+      double held(int steps) {
         final s = walking(hero: hunter, powers: {if (steps > 0) Power.claw: steps}), e = foe(s, at: 180);
         s
           ..helpIn = 0
           ..aim = aimMax;
-        var from = 0.0, far = 0.0;
-        for (var i = 0; i < 90; i++) {
+        for (var i = 0; i < 90 && e.net <= 0; i++) {
           s.step(1 / 60);
-          if (e.net > 0 && from == 0) from = e.x;
-          if (from > 0) far = far > e.x - from ? far : e.x - from;
         }
-        return far;
+        return e.net / e.def.weight.moved;
       }
 
-      expect(thrown(0), greaterThan(houndThrow * 0.8));
-      expect(thrown(2) / thrown(0), closeTo(1 + 2 * leapThrow, 0.15));
+      expect(held(0), closeTo(houndHold, 0.1));
+      expect(held(2) / held(0), closeTo(1 + 2 * leapHold, 0.05));
 
       int bitten(int steps) {
-        final s = walking(hero: hunter, powers: {if (steps > 0) Power.call: steps}), all = [for (final x in [150.0, 230.0, 310.0]) foe(s, at: x)];
+        final s = walking(hero: hunter, powers: {if (steps > 0) Power.call: steps}), all = [for (final x in [180.0, 290.0, 520.0]) foe(s, at: x)];
         s
           ..helpIn = 0
           ..aim = aimMax;
-        for (var i = 0; i < 60 * 4; i++) {
+        for (var i = 0; i < 60 * 14; i++) {
           s.step(1 / 60);
           s.helpIn = 9;
+          // nobody shoots here, so whoever got loose would reach him
+          s.foes.removeWhere((e) => e.hp < e.maxHp && e.net <= 0);
         }
         return all.where((e) => e.hp < e.maxHp).length;
       }

@@ -11,7 +11,7 @@ import 'sim.dart';
 ///
 /// Raise this whenever a number or a rule changes that such a run uses: two phones with different rules
 /// must not play together. `test/team_test.dart` fails when it was forgotten.
-const int teamRules = 3;
+const int teamRules = 4;
 
 /// Seconds to choose a power before the first card is taken, and how long the run waits for a friend
 /// whose phone is silent before the other one goes on alone.

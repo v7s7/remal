@@ -151,7 +151,7 @@ const weapons = [
   WeaponDef(8, WeaponKind.bow, damage: 0.80, rate: 1, cap: 3.2, speed: 1700, bounce: 2, afterEra: 3, power: 86, raw: 1.34),
   WeaponDef(9, WeaponKind.bow, damage: 0.95, rate: 0.95, cap: 3, speed: 1600, sticky: 1.8, price: 5000, power: 102, raw: 1.26),
   WeaponDef(10, WeaponKind.gun, damage: 1.05, rate: 0.55, cap: 1.7, speed: 2500, burst: 2, price: 4000, power: 94, raw: 1.19),
-  WeaponDef(11, WeaponKind.gun, damage: 1.9, rate: 0.5, cap: 1.6, speed: 2200, pierce: 2, push: 14, afterEra: 5, power: 112, raw: 1.78),
+  WeaponDef(11, WeaponKind.gun, damage: 1.9, rate: 0.5, cap: 1.6, speed: 2200, pierce: 2, push: 14, afterEra: 5, power: 112, raw: 1.57),
   WeaponDef(12, WeaponKind.bow, damage: 0.85, rate: 1, cap: 3.2, speed: 1800, ray: 5, afterEra: 6, power: 124, raw: 1.49),
 ];
 
@@ -204,10 +204,10 @@ const double falconEvery = 7, falconFlight = 0.45, falconHit = 1.6;
 const double netEvery = 6, netFlight = 0.3, netRange = 380, netWide = 90, netHold = 2.8, netHoldBoss = 1;
 
 /// The hunter's Saluki guards him. It stays at his side until somebody on the ground comes closer than
-/// [houndNear], runs at him, bites, throws him back ([houndThrow]) and holds him for a moment. Then it needs a
-/// rest. Whom it takes after the first one may be as far as [houndNext]. The tracker has read the tracks: his
-/// first hit on everybody is harder.
-const double houndEvery = 4.5, houndSpeed = 640, houndHome = 460, houndNear = 210, houndNext = 380, houndThrow = 150, houndThrowBoss = 40, houndHold = 0.9, houndHoldBoss = 0.5, houndHit = 1.3;
+/// [houndNear], runs at him, bites and holds him where he stands, the longer the lighter he is ([houndHold] times
+/// [Weight.moved]). It pushes nobody (the CEO, 29 December 2026). Then it needs a rest. Whom it takes after the first one
+/// may be as far as [houndNext]. The tracker has read the tracks: his first hit on everybody is harder.
+const double houndEvery = 4.5, houndSpeed = 640, houndHome = 460, houndNear = 240, houndNext = 380, houndHold = 3.2, houndHit = 1.8;
 
 /// How far behind the hunter the dog walks, a second one behind the first, and how far its nose is
 /// from the one it holds.
@@ -414,6 +414,10 @@ const double roadHandy = 1.37;
 /// he comes with a stronger one each time ([weaponPower]), so there it rises faster.
 double roadHp(EraDef first, EraDef now, int lap, {required bool lent}) => first.hpMul / first.even * now.even * exact.power(lent ? lapHp : lapHpOwn, lap);
 
+/// Nobody can be pushed back for ever any more ([Weight]), so fewer of them come: so many times the seconds from one to the next,
+/// from the second world on and on every road. Each brings so much more gold and experience, so a run pays what it did.
+const double calmFlow = 1.1;
+
 /// A round of the road: from the second one on jumpers and men with shields join
 /// in, and every sixth enemy is a strong one.
 const int roundLaps = 3;
@@ -445,8 +449,8 @@ const double callEvery = 8;
 /// With half of its health gone a boss gets angry: it throws or calls sooner.
 const double angryAt = 0.5, angryPace = 0.6;
 
-/// Push-back of a normal hit, as a share of the full shove.
-const double shoveMul = 0.2;
+/// Push-back of a normal hit, as a share of the full shove. A hit in the body also holds him up for [hitSlow] seconds.
+const double shoveMul = 0.2, hitSlow = 0.12;
 
 /// A shot that touches a paw first still counts as a headshot when the head is
 /// this close behind it.
@@ -503,6 +507,38 @@ enum Trick {
 
 enum Rank { weak, medium, tank, flyer, boss }
 
+/// How heavy somebody is: what a hit, a shield, a net or a dog does to his way.
+///
+/// The CEO, 29 December 2026: "the push-back is too strong, he goes back faster than he comes". Every hit pushed and stopped him
+/// as much as the first one, so with many shots even a boss walked backwards. Now a hit takes something from his way only as long
+/// as he gives way ([Enemy.give]): at first [room] units, and [lost] of every step he makes comes back to it. So however many shots
+/// there are, everybody comes on with the rest of his speed, and nobody is ever held where he is by shots alone.
+/// Not in a duel by link and on the friends' road of the day, so old links stay good.
+enum Weight {
+  /// Small ones, whoever jumps or flies: one hit and he is off his feet.
+  light(far: 9, stop: 0.3, lost: 0.62, room: 44, moved: 1.2),
+
+  /// Men and animals of the size of a wolf.
+  mid(far: 6, stop: 0.4, lost: 0.45, room: 30, moved: 1),
+
+  /// Whoever is large, made of stone or behind bronze: he hardly feels it.
+  heavy(far: 3, stop: 0.6, lost: 0.28, room: 14, moved: 0.6),
+
+  /// On the screens a boss is a heavy one.
+  boss(far: 1.2, stop: 0.7, lost: 0.2, room: 8, moved: 0.3);
+
+  const Weight({required this.far, required this.stop, required this.lost, required this.room, required this.moved});
+
+  /// The full shove of one hit, and the share of his speed that is left to him while it holds him up.
+  final double far, stop;
+
+  /// How much of his way hits can take from him, and how much at once.
+  final double lost, room;
+
+  /// How much he feels of everything big: the push of the shield, the spear, the net that drags, and the dog that holds him.
+  final double moved;
+}
+
 class EnemyDef {
   const EnemyDef(
     this.id,
@@ -523,6 +559,7 @@ class EnemyDef {
     this.trick = Trick.none,
     this.leaves = const [],
     this.small = false,
+    this.heft,
   });
 
   final String id;
@@ -553,6 +590,10 @@ class EnemyDef {
   final Motion motion;
   final double hp, speed;
   final int gold;
+
+  /// How heavy he is. Most are as heavy as their [rank] says; for the others it stands in [enemies].
+  Weight get weight => heft ?? switch (rank) { Rank.weak || Rank.flyer => Weight.light, Rank.medium => Weight.mid, Rank.tank => Weight.heavy, Rank.boss => Weight.boss };
+  final Weight? heft;
 
   /// Middle of the head, as a share of the picture (0,0 is the top left).
   final (double, double) head;
@@ -615,7 +656,7 @@ const Map<String, EnemyDef> enemies = {
       hp: 235, speed: 10.5, gold: 100, head: (0.44, 0.24), headR: 13, box: (0.16, 0.18, 0.86, 1)),
   // they crouch and leap: hard to hit in the air
   'locust': EnemyDef('locust', Rank.medium, Motion.hop,
-      hp: 6, speed: 38, gold: 4, head: (0.16, 0.43), headR: 8, box: (0.10, 0.28, 0.90, 0.80), leap: 110),
+      hp: 6, speed: 38, gold: 4, head: (0.16, 0.43), headR: 8, box: (0.10, 0.28, 0.90, 0.80), leap: 110, heft: Weight.light),
   'crab': EnemyDef('crab', Rank.medium, Motion.hop,
       hp: 12, speed: 32, gold: 5, head: (0.43, 0.37), headR: 8.5, box: (0.05, 0.08, 0.92, 0.88), leap: 70),
   'baboon': EnemyDef('baboon', Rank.medium, Motion.hop,
@@ -636,7 +677,7 @@ const Map<String, EnemyDef> enemies = {
   'viper': EnemyDef('viper', Rank.weak, Motion.slither,
       hp: 4, speed: 42, gold: 3, head: (0.12, 0.39), headR: 9, box: (0.05, 0.26, 0.94, 1)),
   'jerboa': EnemyDef('jerboa', Rank.medium, Motion.hop,
-      hp: 9, speed: 42, gold: 6, head: (0.13, 0.38), headR: 10, box: (0.08, 0.20, 0.62, 0.96), leap: 95),
+      hp: 9, speed: 42, gold: 6, head: (0.13, 0.38), headR: 10, box: (0.08, 0.20, 0.62, 0.96), leap: 95, heft: Weight.light),
   'dhabb': EnemyDef('dhabb', Rank.medium, Motion.skitter,
       hp: 14, speed: 30, gold: 7, head: (0.11, 0.34), headR: 10.5, box: (0.05, 0.08, 0.92, 0.96), trick: Trick.dig),
   'owl': EnemyDef('owl', Rank.flyer, Motion.fly,
@@ -657,7 +698,7 @@ const Map<String, EnemyDef> enemies = {
   'stork': EnemyDef('stork', Rank.flyer, Motion.fly,
       hp: 7, speed: 48, gold: 5, head: (0.12, 0.64), headR: 7.5, box: (0.08, 0.44, 0.80, 0.86), sway: 40),
   'caracal': EnemyDef('caracal', Rank.medium, Motion.hop,
-      hp: 10, speed: 36, gold: 7, head: (0.17, 0.46), headR: 10.5, box: (0.08, 0.26, 0.92, 0.95), leap: 120),
+      hp: 10, speed: 36, gold: 7, head: (0.17, 0.46), headR: 10.5, box: (0.08, 0.26, 0.92, 0.95), leap: 120, heft: Weight.light),
   'bearer': EnemyDef('bearer', Rank.medium, Motion.walk,
       hp: 18, speed: 24, gold: 9, head: (0.38, 0.35), headR: 9, box: (0.14, 0.34, 0.80, 1), trick: Trick.banner),
   'bull': EnemyDef('bull', Rank.tank, Motion.trot,
@@ -668,15 +709,15 @@ const Map<String, EnemyDef> enemies = {
       hp: 200, speed: 10, gold: 140, head: (0.12, 0.51), headR: 14.5, box: (0.06, 0.24, 0.90, 0.98), trick: Trick.pounce),
   // the black lava fields
   'beetle': EnemyDef('beetle', Rank.weak, Motion.skitter,
-      hp: 3.6, speed: 38, gold: 3, head: (0.15, 0.45), headR: 10, box: (0.06, 0.05, 0.92, 0.95), shield: 0.5),
+      hp: 3.6, speed: 38, gold: 3, head: (0.15, 0.45), headR: 10, box: (0.06, 0.05, 0.92, 0.95), shield: 0.5, heft: Weight.mid),
   'porcupine': EnemyDef('porcupine', Rank.medium, Motion.trot,
       hp: 14, speed: 30, gold: 8, head: (0.13, 0.60), headR: 10.5, box: (0.08, 0.18, 0.90, 0.96), trick: Trick.roll),
   'eagle': EnemyDef('eagle', Rank.flyer, Motion.fly,
-      hp: 7, speed: 46, gold: 6, head: (0.14, 0.65), headR: 8.5, box: (0.08, 0.45, 0.68, 0.95), sway: 20, shield: 0.9),
+      hp: 7, speed: 46, gold: 6, head: (0.14, 0.65), headR: 8.5, box: (0.08, 0.45, 0.68, 0.95), sway: 20, shield: 0.9, heft: Weight.mid),
   'basalt': EnemyDef('basalt', Rank.medium, Motion.stomp,
-      hp: 15, speed: 24, gold: 6, head: (0.36, 0.17), headR: 13, box: (0.08, 0.12, 0.92, 1), leaves: ['basalt_s', 'basalt_s']),
+      hp: 15, speed: 24, gold: 6, head: (0.36, 0.17), headR: 13, box: (0.08, 0.12, 0.92, 1), leaves: ['basalt_s', 'basalt_s'], heft: Weight.heavy),
   'basalt_s': EnemyDef('basalt_s', Rank.weak, Motion.stomp,
-      hp: 5, speed: 33, gold: 2, head: (0.36, 0.17), headR: 9, box: (0.08, 0.12, 0.92, 1), pic: 'basalt', scale: 0.58, small: true),
+      hp: 5, speed: 33, gold: 2, head: (0.36, 0.17), headR: 9, box: (0.08, 0.12, 0.92, 1), pic: 'basalt', scale: 0.58, small: true, heft: Weight.mid),
   'oryx': EnemyDef('oryx', Rank.tank, Motion.bound,
       hp: 32, speed: 20, gold: 16, head: (0.14, 0.50), headR: 11.5, box: (0.08, 0.40, 0.94, 1), charges: true),
   'smith': EnemyDef('smith', Rank.tank, Motion.stomp,
@@ -693,19 +734,19 @@ const Map<String, EnemyDef> enemies = {
   'lantern': EnemyDef('lantern', Rank.flyer, Motion.hover,
       hp: 9, speed: 42, gold: 6, head: (0.50, 0.457), headR: 9.5, box: (0.10, 0.12, 0.90, 0.80), sway: 8, trick: Trick.carry),
   'gazelle': EnemyDef('gazelle', Rank.medium, Motion.hop,
-      hp: 11, speed: 36, gold: 8, head: (0.165, 0.33), headR: 10.5, box: (0.08, 0.42, 0.92, 0.95), leap: 105, trick: Trick.mirage),
+      hp: 11, speed: 36, gold: 8, head: (0.165, 0.33), headR: 10.5, box: (0.08, 0.42, 0.92, 0.95), leap: 105, trick: Trick.mirage, heft: Weight.light),
   'sentinel': EnemyDef('sentinel', Rank.medium, Motion.walk,
-      hp: 17, speed: 24, gold: 9, head: (0.496, 0.154), headR: 10, box: (0.08, 0.28, 0.88, 1), shield: 0.7, trick: Trick.refill),
+      hp: 17, speed: 24, gold: 9, head: (0.496, 0.154), headR: 10, box: (0.08, 0.28, 0.88, 1), shield: 0.7, trick: Trick.refill, heft: Weight.heavy),
   'camel': EnemyDef('camel', Rank.tank, Motion.trot,
       hp: 32, speed: 19, gold: 18, head: (0.10, 0.165), headR: 12.5, box: (0.14, 0.12, 0.97, 1), leaves: ['fennec', 'fennec']),
   'big_hawk': EnemyDef('big_hawk', Rank.flyer, Motion.fly,
-      hp: 95, speed: 17, gold: 75, head: (0.12, 0.545), headR: 15, box: (0.08, 0.45, 0.78, 0.92), pic: 'hawk', scale: 1.2, sway: 12, trick: Trick.swoop),
+      hp: 95, speed: 17, gold: 75, head: (0.12, 0.545), headR: 15, box: (0.08, 0.45, 0.78, 0.92), pic: 'hawk', scale: 1.2, sway: 12, trick: Trick.swoop, heft: Weight.heavy),
   'lion': EnemyDef('lion', Rank.boss, Motion.trot,
       hp: 150, speed: 9.5, gold: 180, head: (0.137, 0.342), headR: 14.5, box: (0.06, 0.20, 0.90, 1), trick: Trick.mane),
 };
 
 /// A jump: how long one takes, and how much of it he crouches on the ground.
-const double hopEvery = 1.5, hopRest = 0.4;
+const double hopEvery = 1.5, hopRest = 0.4, boundEvery = 0.62;
 
 /// A charge: the warning, the run, how much faster, and the pause after it. A
 /// headshot stops it.
@@ -876,9 +917,9 @@ enum Combo {
 
 /// What a step of these two brings is different for each of them. The falcon strikes harder (clawHit) and comes
 /// back in this share of the time (callShare). In the net there are thorns: so much damage a second (netThorns),
-/// and it gets wider (netWider). The dog bites harder and throws him further back (leapHit, leapThrow), and takes
+/// and it gets wider (netWider). The dog bites harder and holds him longer (leapHit, leapHold), and takes
 /// one more before it rests.
-const double clawHit = 1.2, callShare = 1 / 1.5, netThorns = 0.65, netWider = 60, leapHit = 0.8, leapThrow = 0.5;
+const double clawHit = 1.2, callShare = 1 / 1.5, netThorns = 0.65, netWider = 60, leapHit = 0.8, leapHold = 0.3;
 
 /// How strong every shot of Twin Shot is: the one he aims, and the first, second and third extra one. And how strong a shot
 /// still is after the first, second and third enemy that Piercing takes it through; what a weapon goes through by itself
@@ -894,7 +935,9 @@ const double twinFan = 0.085, volleyFan = 0.045;
 /// from his pace (briar), which headshot is a huge one (steady), which shot throws
 /// back and how much more (hammer), gold for a headshot (prize), and how much more
 /// his shots hurt somebody his helper has touched, and for how long (marked).
-const double thicketRange = 280, briarSlow = 0.25, hammerPush = 4, prizeGold = 0.5, markedMore = 0.5, markedTime = 3;
+///
+/// Heavy Shot hits harder and makes everybody give way more: so much more of [Weight.lost] and [Weight.room] with each step.
+const double heavyHit = 0.12, heavyGrip = 0.2, thicketRange = 280, briarSlow = 0.25, hammerPush = 4, prizeGold = 0.5, markedMore = 0.5, markedTime = 3;
 const int steadyEvery = 4, hammerEvery = 5;
 const double critHit = 2.2;
 
@@ -965,8 +1008,9 @@ const double rainFly = 1.12, rainFirst = rainGo + rainFly;
 /// How fast the falcons, the push, the spear and the dogs go over the road, and how wide the spear is.
 const double swarmSpeed = 1350, swarmApart = 0.34, pushSpeed = 1500, spearSpeed = 1500, spearWide = 34, packSpeed = 640, packApart = 64;
 
-/// How long the big net and the dogs hold somebody, and a boss, and how far the shield and the dogs throw him back.
-const double seineAt = 0.74, seineHold = 4.2, seineHoldBoss = 2, pushFar = 300, pushFarBoss = 90, packHold = 1.1, packFar = 110;
+/// How long the big net and the dogs hold somebody, and a boss, and how far the shield, the spear and the rain throw him back
+/// (times [Weight.moved], the dogs too).
+const double seineAt = 0.74, seineHold = 4.2, seineHoldBoss = 2, pushFar = 300, spearFar = 70, rainFar = 20, packHold = 3;
 
 /// The tracker sees everything: the enemies go at this share of their speed, and every hit of his is a headshot and does this
 /// many times as much.
