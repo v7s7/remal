@@ -1,7 +1,7 @@
 // Real recordings for the sounds listed in `recipes`, cut and mixed from the
 // CC0 packs "RPG Audio" and "Impact Sounds" by Kenney (tool/sfx/kenney), and
 // from the free recordings of a bow, a gun, a dog and a falcon in tool/sfx/free.
-// Where they come from: assets/sfx/CREDITS.md. Needs ffmpeg. Run: node tool/sfx/real.js
+// Where they come from: assets/sfx/CREDITS.md. Needs ffmpeg. Run: node tool/sfx/real.js (or with the names of some)
 // The other sounds are still made by make.js, which leaves these alone.
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const R = 32000, SRC = ['kenney', 'free'].map((d) => path.join(__dirname, d)), OUT = path.join(__dirname, '..', '..', 'assets', 'sfx');
@@ -53,6 +53,10 @@ const recipes = {
   dog2: [-21, 0.6, ['dog', 0, 1, 1.47, 1.8, 1.12, 180]],
   // two powers come together: a blade is drawn and strikes once
   combo: [-20, 0.5, ['drawKnife3', 0, 1.6], ['impactMetal_heavy_000', 0.3, 1], ['impactPlank_medium_001', 0.3, 0.5]],
+  // a star falls into its place on the leather: metal on wood with a few coins, the next one heavier, but not higher
+  star1: [-22, 0.8, ['impactPlank_medium_001', 0, 0.8, 0, 0.2, 1.05], ['impactMetal_medium_000', 0.003, 0.4, 0, 0.3], ['handleCoins2', 0.05, 0.7, 0.035, 0.2]],
+  star2: [-21, 0.9, ['impactPlank_medium_001', 0, 1, 0, 0.24, 1.0], ['impactMetal_medium_000', 0.003, 0.5, 0, 0.35], ['impactSoft_heavy_003', 0.002, 0.6, 0, 0.24, 1.1], ['handleCoins2', 0.05, 0.9, 0.035, 0.3]],
+  star3: [-20.5, 1, ['impactPlank_medium_001', 0, 1.1, 0, 0.26, 0.95], ['impactMetal_medium_000', 0.003, 0.5, 0, 0.4], ['impactMetal_heavy_001', 0.005, 0.45, 0, 0.5], ['impactSoft_heavy_003', 0.002, 1, 0, 0.3, 1], ['handleCoins', 0.07, 0.9]],
   bow_nock: [-27, 1, ['impactWood_light_001', 0, 1, 0, 0.09]],
   bow_quiver: [-27, 1, ['handleSmallLeather', 0, 1]],
   // a hammer on one piece of metal, then the blade is drawn
@@ -111,5 +115,5 @@ function build(name) {
   fs.writeFileSync(path.join(OUT, name + '.wav'), b);
   return [n / R, 20 * Math.log10(top(o) * g / FULL)];
 }
-if (require.main === module) for (const name of Object.keys(recipes)) { const [s, over] = build(name); console.log(name.padEnd(16), s.toFixed(2) + ' s', over > 0 ? 'pressed ' + over.toFixed(1) + ' dB' : ''); }
+if (require.main === module) for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(recipes)) { const [s, over] = build(name); console.log(name.padEnd(16), s.toFixed(2) + ' s', over > 0 ? 'pressed ' + over.toFixed(1) + ' dB' : ''); }
 module.exports = { names: Object.keys(recipes) };

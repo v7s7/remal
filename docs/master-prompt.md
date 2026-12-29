@@ -246,7 +246,7 @@ A boss gets **angry at half health** and throws or calls sooner. The full table 
 | 7 | The Arab Future / المستقبل العربي | Machine Lion / الأسد الآلي | Inventor / المخترع | Sun glass / زجاج شمسي |
 
 - Level 5 of every world has a giant of a known enemy, level 10 the boss. Beating the boss opens the next world. The full list of the 70 levels is in appendix B.
-- **Three stars:** win; enough enemies beaten by a headshot; nobody came closer than the shown metres.
+- **Three stars:** win; enough enemies beaten by a headshot; nobody came closer than the shown metres. The first five levels are easy on purpose: a player who aims poorly gets nearly all their stars (3 headshots in level 1, 5 in level 2, 14 in level 10), so that he likes the game from the start.
 - 10, 20 and 30 stars of a world bring 60, 180 and 500 gold (times the number of the world) and 4, 8 and 14 of its material.
 - **Hard mode** opens when the boss of the world is beaten: more health, every sixth enemy is a strong one with a red tint (2.5 times the health, 3 times the gold), a medal for the first win.
 - The enemy gap in a level goes from 3.6 s down to 1.3 s, divided by the crowd number, and from the second world on 10% longer (each enemy brings 10% more gold and experience for it). From 45% of the way small ones come in pairs. A giant comes at 70%, a boss at 75%.
@@ -351,7 +351,7 @@ Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a 
 - **Home:** his picture at the top, a row with the gift, today's challenge and the missions, the world card, one big red Play button, the hero with his helper, the three quick upgrades on the end side (one tap each), and the caravan above them, and a leather bar with shop, gear, weapons, leaders, levels.
 - **Level map**, **bag** (gear, heroes, weapons, enemy book), **shop** (weapons, heroes, outfits, pictures), **leaders**, **profile**, **settings**, **save my progress**: full pages that lie on each other, Back goes one step back.
 - **Run:** the way bar at the top (in Arabic it fills from the right), the strike button, a small clock beside it that says when his helper comes again (no button), pause.
-- **Result:** what he won, what is missing for the next star or upgrade, one red button for the next round, and sharing as a picture.
+- **Result of a level:** a leather crest with three places for stars, the middle one larger. The stars fall in one after the other from the side of the player (the large one is for the win), press in, throw sparks and are heard, each one heavier. Under each stands what it was for and what he reached; a missing one stays an empty place and says so in red. Then a red ribbon with the word ("Perfect!" in gold with all three, and gold leaves fly up), then his gold is counted, then material, gear or a medal, then at most two lines: what is open now, what waits for him next. One red button for the next level, an amber one with a star when one is missing. A tap shows all of it at once, and the buttons work from the first moment. After a loss: how far he came with a bar, or what was left of the boss. The road and the challenge can be sent as a picture.
 - Every button that buys says the price and what it adds ("+5"). Every number about strength comes from the same code the run uses, never from a second formula.
 - Screens change through an opening eight-point star, panels slide in. Big words over the fight wait for each other.
 
@@ -573,16 +573,16 @@ Strength = how many times the health of appendix A. Heads = enemies to beat by a
 
 | Level | Seconds | New enemy | Giant or boss | Who comes | Heads | Metres | Crowd | Strength | Gear |
 |---|---|---|---|---|---|---|---|---|---|
-| 1.1 | 26 | scorpion | – | scorpion 1 | 8 | 20 | 0.8 | 0.85 | – |
-| 1.2 | 30 | hyena | – | scorpion 1, hyena 1 | 11 | 30 | 1.15 | 1.98 | quiver |
-| 1.3 | 32 | – | – | scorpion 1, hyena 2 | 14 | 30 | 1.25 | 2.71 | boots |
-| 1.4 | 34 | kite | – | scorpion 1, hyena 1, kite 1.4 | 13 | 30 | 1.15 | 2.81 | – |
-| 1.5 | 38 | – | big_ibex | scorpion 1, hyena 2, kite 0.6 | 13 | 20 | 1 | 2.89 | arm guard |
-| 1.6 | 36 | locust | – | scorpion 0.8, hyena 0.8, locust 1.6 | 12 | 20 | 1 | 3.86 | water skin |
-| 1.7 | 40 | – | – | hyena 1.4, kite 1, locust 1 | 12 | 20 | 1.1 | 4.99 | – |
-| 1.8 | 42 | ibex | – | ibex 1.1, scorpion 0.8, hyena 1, kite 0.6 | 15 | 15 | 1 | 6.43 | spyglass |
-| 1.9 | 46 | – | – | ibex 0.9, hyena 1.2, kite 1, locust 1.1 | 18 | 10 | 1.15 | 10.39 | – |
-| 1.10 | 48 | – | golem | ibex 0.7, scorpion 0.8, hyena 1.2, kite 0.8, locust 0.8 | 16 | 10 | 1 | 14.57 | vest |
+| 1.1 | 26 | scorpion | – | scorpion 1 | 3 | 10 | 0.75 | 0.31 | – |
+| 1.2 | 30 | hyena | – | scorpion 1, hyena 1 | 5 | 5 | 1.15 | 1.28 | quiver |
+| 1.3 | 32 | – | – | scorpion 1, hyena 2 | 6 | 5 | 1.25 | 2.11 | boots |
+| 1.4 | 34 | kite | – | scorpion 1, hyena 1, kite 1.4 | 8 | 5 | 1.15 | 1.96 | – |
+| 1.5 | 38 | – | big_ibex | scorpion 1, hyena 2, kite 0.6 | 9 | 5 | 1 | 2.31 | arm guard |
+| 1.6 | 36 | locust | – | scorpion 0.8, hyena 0.8, locust 1.6 | 9 | 5 | 1 | 2.61 | water skin |
+| 1.7 | 40 | – | – | hyena 1.4, kite 1, locust 1 | 9 | 5 | 1.1 | 3.54 | – |
+| 1.8 | 42 | ibex | – | ibex 1.1, scorpion 0.8, hyena 1, kite 0.6 | 12 | 5 | 1 | 5.32 | spyglass |
+| 1.9 | 46 | – | – | ibex 0.9, hyena 1.2, kite 1, locust 1.1 | 12 | 5 | 1.15 | 8.25 | – |
+| 1.10 | 48 | – | golem | ibex 0.7, scorpion 0.8, hyena 1.2, kite 0.8, locust 0.8 | 14 | 5 | 1 | 13.78 | vest |
 | 2.1 | 34 | corsair | – | corsair 1 | 12 | 30 | 1.35 | 13.87 | – |
 | 2.2 | 36 | marine | – | corsair 1, marine 1.3 | 13 | 20 | 1.25 | 13.65 | quiver |
 | 2.3 | 38 | crow | – | corsair 1, marine 1, crow 1.3 | 12 | 15 | 1 | 15.1 | boots |

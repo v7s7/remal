@@ -22,6 +22,7 @@ import 'package:rimal/game/golem.dart';
 import 'package:rimal/game/hero.dart';
 import 'package:rimal/ui/gear_tab.dart';
 import 'package:rimal/ui/duel.dart' show DuelResult;
+import 'package:rimal/ui/figures.dart' show FoePic;
 import 'package:rimal/ui/home_screen.dart';
 import 'package:rimal/ui/kit.dart';
 import 'package:rimal/ui/sheets.dart';
@@ -576,7 +577,7 @@ void main() {
         await t.tap(find.bySemanticsLabel(p.app.s.enemyName('golem')).last);
         await p.run(0.5);
         await p.shot('book_boss_$lang');
-        await t.tap(find.bySemanticsLabel(p.app.s.enemyName('vulture')).last);
+        await t.tap(find.byWidgetPredicate((w) => w is FoePic && w.id == 'vulture').last);
         await p.run(0.5);
         await p.shot('book_closed_$lang');
         await t.tap(find.text(p.app.s.showLevel).last);
@@ -649,7 +650,7 @@ void main() {
           await p.shot('level${at}_${'bcde'[i]}');
         }
         await p.run(120, until: () => p.game.ended);
-        await p.run(5);
+        await p.run(8);
         await p.shot('level${at}_result');
         await p.close();
       });
@@ -1166,7 +1167,7 @@ void main() {
         await look('pause');
         await t.tap(find.text(p.app.s.resume).last);
         await p.run(150, until: () => p.game.ended);
-        await p.run(5);
+        await p.run(8);
         await look('result');
         p.app.playDay();
         await p.run(2);
@@ -1391,7 +1392,7 @@ void main() {
         await p.run(60, until: () => p.game.ended);
         await p.run(1.2);
         await p.shot('duel_end_$lang');
-        await p.run(5);
+        await p.run(8);
         await p.shot('duel_result_$lang');
         debugPrint('$lang: ${sim.phase} at ${sim.time.toStringAsFixed(1)} s, ${sim.points} against ${friend.points}');
         await p.close();
@@ -1409,7 +1410,7 @@ void main() {
         await p.shot('first_cards_$lang');
         final sim = p.app.sim!;
         await p.run(200, until: () => p.game.ended);
-        await p.run(5);
+        await p.run(8);
         await p.shot('first_result_$lang');
         debugPrint('first $lang: ${sim.phase} stars ${p.app.profile.stars[0]}');
         await t.tap(find.text(p.app.s.home).last);
@@ -1445,7 +1446,7 @@ void main() {
         await p.run(60, until: () => sim.metres > 40);
         sim.foes.add(Enemy(enemies['hyena']!, heroX + 30, 0, 9999, 9999, 900, 0.1));
         await p.run(20, until: () => p.game.ended);
-        await p.run(5);
+        await p.run(8);
         await p.shot('share_result_$lang');
         await t.tap(find.text(p.app.s.share).last);
         await p.run(1);
@@ -1604,7 +1605,7 @@ void main() {
         p.app.continueRun();
         await p.run(1);
         await p.run(200, until: () => p.game.ended);
-        await p.run(5);
+        await p.run(8);
         await look('result');
         pr.winRow = 4;
         p.app.newRun(seed: 6);
@@ -1644,7 +1645,7 @@ void main() {
         await p.shot('back_mark_$lang');
         sim.foes.add(Enemy(enemies['hyena']!, heroX + 30, 0, 9999, 9999, 900, 0.1));
         await p.run(60, until: () => p.game.ended);
-        await p.run(5);
+        await p.run(8);
         await p.shot('back_roadresult_$lang');
         await t.tap(find.text(p.app.s.home).last);
         await p.run(1);
@@ -1693,7 +1694,7 @@ void main() {
         await p.run(1);
         final sim = p.app.sim!;
         await p.run(300, until: () => p.game.ended);
-        await p.run(5);
+        await p.run(8);
         debugPrint('star hint $lang: ${sim.phase}, stars in world ${p.app.profile.starsIn(0)}');
         await p.shot('back_result_$lang');
         await p.close();

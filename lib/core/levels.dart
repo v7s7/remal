@@ -62,7 +62,7 @@ double levelTough(int i) {
 /// many times, by the place of a level in its world, in the first world and in the others. A strike is worth most where many
 /// small ones come, so the first level of a world got the most. Measured so that a player wins as often as before.
 const _handy = [
-  [1.0, 1.7, 1.8, 1.65, 1.25, 1.55, 1.55, 1.45, 1.7, 1.85],
+  [0.36, 1.1, 1.4, 1.15, 1.0, 1.05, 1.1, 1.2, 1.35, 1.75],
   [2.1, 1.65, 1.55, 1.8, 1.55, 1.7, 1.65, 1.5, 1.6, 1.7],
 ];
 
@@ -89,16 +89,16 @@ double _armed(int i) {
 // players come there with the resin bow, which is slow with them.
 const allLevels = [
   // the desert: first the ground, then the air, then the jumpers
-  LevelDef(0, 0, 26, {'scorpion': 1}, fresh: 'scorpion', heads: 8, near: 20, crowd: 0.8),
-  LevelDef(0, 1, 30, {'scorpion': 1, 'hyena': 1}, fresh: 'hyena', heads: 11, near: 30, crowd: 1.15),
-  LevelDef(0, 2, 32, {'scorpion': 1, 'hyena': 2}, heads: 14, near: 30, crowd: 1.25),
-  LevelDef(0, 3, 34, {'scorpion': 1, 'hyena': 1, 'kite': 1.4}, fresh: 'kite', heads: 13, near: 30, crowd: 1.15),
-  LevelDef(0, 4, 38, {'scorpion': 1, 'hyena': 2, 'kite': 0.6}, giant: 'big_ibex', heads: 13, near: 20),
-  LevelDef(0, 5, 36, {'scorpion': 0.8, 'hyena': 0.8, 'locust': 1.6}, fresh: 'locust', heads: 12, near: 20),
-  LevelDef(0, 6, 40, {'hyena': 1.4, 'kite': 1, 'locust': 1}, heads: 12, near: 20, crowd: 1.1),
-  LevelDef(0, 7, 42, {'ibex': 1.1, 'scorpion': 0.8, 'hyena': 1, 'kite': 0.6}, fresh: 'ibex', heads: 15, near: 15),
-  LevelDef(0, 8, 46, {'ibex': 0.9, 'hyena': 1.2, 'kite': 1, 'locust': 1.1}, heads: 18, near: 10, crowd: 1.15),
-  LevelDef(0, 9, 48, {'ibex': 0.7, 'scorpion': 0.8, 'hyena': 1.2, 'kite': 0.8, 'locust': 0.8}, heads: 16, near: 10),
+  LevelDef(0, 0, 26, {'scorpion': 1}, fresh: 'scorpion', heads: 3, near: 10, crowd: 0.75),
+  LevelDef(0, 1, 30, {'scorpion': 1, 'hyena': 1}, fresh: 'hyena', heads: 5, near: 5, crowd: 1.15),
+  LevelDef(0, 2, 32, {'scorpion': 1, 'hyena': 2}, heads: 6, near: 5, crowd: 1.25),
+  LevelDef(0, 3, 34, {'scorpion': 1, 'hyena': 1, 'kite': 1.4}, fresh: 'kite', heads: 8, near: 5, crowd: 1.15),
+  LevelDef(0, 4, 38, {'scorpion': 1, 'hyena': 2, 'kite': 0.6}, giant: 'big_ibex', heads: 9, near: 5),
+  LevelDef(0, 5, 36, {'scorpion': 0.8, 'hyena': 0.8, 'locust': 1.6}, fresh: 'locust', heads: 9, near: 5),
+  LevelDef(0, 6, 40, {'hyena': 1.4, 'kite': 1, 'locust': 1}, heads: 9, near: 5, crowd: 1.1),
+  LevelDef(0, 7, 42, {'ibex': 1.1, 'scorpion': 0.8, 'hyena': 1, 'kite': 0.6}, fresh: 'ibex', heads: 12, near: 5),
+  LevelDef(0, 8, 46, {'ibex': 0.9, 'hyena': 1.2, 'kite': 1, 'locust': 1.1}, heads: 12, near: 5, crowd: 1.15),
+  LevelDef(0, 9, 48, {'ibex': 0.7, 'scorpion': 0.8, 'hyena': 1.2, 'kite': 0.8, 'locust': 0.8}, heads: 14, near: 5),
   // the coast: men who run, march and hide behind shields
   LevelDef(1, 0, 34, {'corsair': 1}, fresh: 'corsair', heads: 12, near: 30, crowd: 1.35),
   LevelDef(1, 1, 36, {'corsair': 1, 'marine': 1.3}, fresh: 'marine', heads: 13, near: 20, crowd: 1.25),

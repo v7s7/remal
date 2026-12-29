@@ -425,15 +425,18 @@ class _RibbonPainter extends CustomPainter {
 
 /// Red cloth ribbon with a title.
 class Ribbon extends StatelessWidget {
-  const Ribbon(this.text, {super.key, this.size = 23});
+  const Ribbon(this.text, {super.key, this.size = 23, this.gold = false});
 
   final String text;
   final double size;
 
+  /// Golden letters, for the best there is.
+  final bool gold;
+
   @override
   Widget build(BuildContext context) => CustomPaint(
         painter: const _RibbonPainter(),
-        child: Padding(padding: EdgeInsets.fromLTRB(26, size * 0.22, 26, size * 0.26), child: InkWords(text, size: size)),
+        child: Padding(padding: EdgeInsets.fromLTRB(26, size * 0.22, 26, size * 0.26), child: InkWords(text, size: size, gradient: gold ? const [Color(0xFFFFF7C2), Color(0xFFF7AE2B)] : null)),
       );
 }
 
@@ -758,7 +761,7 @@ class GoldText extends StatelessWidget {
       );
 }
 
-/// One star of the daily challenge, won or still open.
+/// One star, won or still open: everywhere the same painted one.
 class StarMark extends StatelessWidget {
   const StarMark(this.on, {super.key, this.size = 24});
 
@@ -766,24 +769,29 @@ class StarMark extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _StarMarkPainter(on));
+  Widget build(BuildContext context) => on ? Pic('ic_star', width: size, height: size) : CustomPaint(size: Size.square(size), painter: const StarHole());
 }
 
-class _StarMarkPainter extends CustomPainter {
-  const _StarMarkPainter(this.on);
+/// The empty place of a star.
+class StarHole extends CustomPainter {
+  const StarHole();
 
-  final bool on;
-
-  @override
-  void paint(Canvas c, Size s) {
-    final at = s.center(Offset.zero), r = s.width / 2;
-    c.drawPath(star8(at, r), Paint()..color = Look.ink);
-    c.drawPath(star8(at, r * 0.8), Paint()..color = on ? const Color(0xFFF29A1F) : const Color(0xFF8A6440));
-    if (on) c.drawPath(star8(at - Offset(0, r * 0.06), r * 0.6), Paint()..color = const Color(0xFFFFDF7A));
+  /// Paints it with its middle at [at], for a star of the width [size].
+  static void draw(Canvas c, Offset at, double size, [double turn = 0]) {
+    c.drawPath(star5(at, size, turn), Paint()..color = Look.ink);
+    // deeper than what is around it: dark at the top, light on the lower edge
+    c.save();
+    c.clipPath(star5(at, size * 0.88, turn));
+    c.drawPaint(Paint()..color = const Color(0xFFA77F52));
+    c.drawPath(star5(at - Offset(0, size * 0.035), size * 0.88, turn), Paint()..color = const Color(0xFF77512F));
+    c.restore();
   }
 
   @override
-  bool shouldRepaint(_StarMarkPainter old) => old.on != on;
+  void paint(Canvas c, Size s) => draw(c, s.center(Offset.zero), s.width);
+
+  @override
+  bool shouldRepaint(StarHole old) => false;
 }
 
 /// [GoldText] that counts to its new amount.
