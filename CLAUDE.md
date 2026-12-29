@@ -501,6 +501,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   road the old rule stays (12 points inside), so old links stay good.
 - Weapon, white dots and shot lie on one line at every moment, with every hero and weapon: `HeroPainter.turn` and `_key` put all hands on the line of
   the shot, all barrels end at the same height, and only the kick of a gun lifts it a little (`test/motion_test.dart`).
+- Every outfit has a name after its colours (`S.outfitName`, the CEO, 29 December 2026: never "outfit 1, outfit 2"). A new outfit gets one too. That outfits do not change the power stands as a
+  note below them in the shop.
 - Outfits are painted by exact areas (`tool/art/heroes.js`), so that no colour runs onto hands, belts and coats. The band on a ghutra (agal) has
   an area of its own and keeps its colour.
 - Two powers that go together (`Combo` in `balance.dart`): both from the first step are enough. The card shows it before he chooses
