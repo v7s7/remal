@@ -115,7 +115,7 @@ The words for "Release notes" (at most 500 letters for each language):
 
 The file was built on 29 December 2026. Its rules for live rooms are new (`teamRules` 4): it meets only build 18 on the iPhone and the web page of the same day, not build 17.
 On that day build 17 was already open for the testers (since 28 December, 22:26), and 5 of the 12 had joined.
-Sent for the closed test the same evening (one change, "Changes in review"). Testers keep build 17 until Google agrees. A draft release stays there when the page is closed:
+Sent for the closed test the same evening (one change, "Changes in review"). Google published it on 30 December 2026. A draft release stays there when the page is closed:
 "Edit release" on the track opens it again.
 
 The words for "Release notes" (at most 500 letters for each language):
