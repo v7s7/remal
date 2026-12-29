@@ -92,7 +92,7 @@ class Bot {
     final spread = (7 * math.pow(0.0714, skill)) * math.pi / 180;
     _wobble += -_wobble * 2.5 * dt + (_rng.next() - 0.5) * 3.46 * spread * math.sqrt(5 * dt);
     final step = (0.35 + 2.1 * skill) * dt;
-    s.aim = (s.aim + ((want + _wobble - s.aim) * math.min(1, dt * (1.6 + 7 * skill))).clamp(-step, step)).clamp(aimMin, aimMax);
+    s.aim = (s.aim + ((want + _wobble - s.aim) * math.min(1, dt * (1.6 + 7 * skill))).clamp(-step, step)).clamp(s.aimLow, aimMax);
   }
 }
 

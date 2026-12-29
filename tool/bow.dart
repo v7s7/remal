@@ -14,7 +14,7 @@ import 'package:rimal/game/hero.dart';
 const _heroes = String.fromEnvironment('HERO', defaultValue: '0'), _arm = int.fromEnvironment('ARM'), _rate = String.fromEnvironment('RATE', defaultValue: '1');
 const _outfit = int.fromEnvironment('OUTFIT'), _fan = int.fromEnvironment('FAN', defaultValue: 1), _from = String.fromEnvironment('FROM', defaultValue: '0'), _to = String.fromEnvironment('TO', defaultValue: '1');
 const _big = bool.fromEnvironment('BIG');
-const _up = String.fromEnvironment('UP');
+const _up = String.fromEnvironment('UP'), _lean = String.fromEnvironment('LEAN', defaultValue: '9');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,8 +31,8 @@ void main() {
         c.translate((i % cols) * w * k, (i ~/ cols) * h * k);
         c.scale(k);
         c.clipRect(const Rect.fromLTWH(0.5, 0.5, w - 1, h - 1));
-        _up.isEmpty ? c.translate(_big ? 34 : 40, _big ? 62 : 66) : c.translate(46, _big ? 76 : 92);
-        final aim = _up.isEmpty ? 0.05 : double.parse(_up), back = math.min(aim, HeroPainter.leansBack), lean = m.turn(back);
+        _up.isEmpty ? c.translate(_big ? 34 : 40, _big ? 62 : 66) : c.translate(46, _up.startsWith('-') ? 50 : (_big ? 76 : 92));
+        final aim = _up.isEmpty ? 0.05 : double.parse(_up), back = math.max(math.min(aim, HeroPainter.leansBack), -double.parse(_lean)), lean = m.turn(back);
         if (_up.isNotEmpty) m.legs(c, 0, 0, (_) => 0);
         c.rotate(lean);
         final bow = weapons[_arm].isBow;

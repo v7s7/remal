@@ -32,6 +32,10 @@ const double backPace = 0.6;
 const double enemySpeedScale = 1.6;
 const double aimMin = -30 * math.pi / 180, aimMax = 40 * math.pi / 180;
 
+/// How far down he can aim: so far that nobody slips through below his shots, however small and however close (before, he
+/// could not reach six kinds of enemies any more just before they had him). Old duel links stay with [aimMin].
+const double aimDeep = -60 * math.pi / 180;
+
 // ---- weapons ----
 
 enum WeaponKind { bow, gun }
@@ -254,6 +258,23 @@ double axisOf(int hero, String pose) {
 
 /// Where shots leave the weapon at a level aim, measured from the sash, y up.
 (double, double) muzzleOf(int hero, WeaponDef weapon) => _muzzles[hero * 2 + (weapon.isBow ? 0 : 1)];
+
+/// Aiming far down he bends only so far (radians), a gun in both hands takes him further, and his arms go down the rest. Both lie
+/// below [aimMin], so nothing changes above it.
+double bendOf(WeaponDef weapon) => weapon.isBow ? 0.56 : 0.82;
+
+/// Around these places his arms turn then, measured from the sash with y down: the arm with the bow, or both with a gun.
+(double, double) hingeOf(WeaponDef weapon) => weapon.isBow ? (9, -20) : (-3, -23);
+
+/// Where shots leave the weapon when his arms are lifted by [by] over the line of his body, in the frame of [muzzleOf].
+(double, double) muzzleLifted(int hero, WeaponDef weapon, double by) {
+  final (x, y) = muzzleOf(hero, weapon);
+  final (hx, hy) = hingeOf(weapon);
+  final a = axisOf(hero, weapon.isBow ? 'draw4' : 'musket1'), ca = exact.cos(a), sa = exact.sin(a);
+  // the hinge in that frame: along the line of the shot, and above it
+  final ox = hx * ca + hy * sa, oy = hx * sa - hy * ca, c = exact.cos(by), s = exact.sin(by);
+  return (ox + (x - ox) * c - (y - oy) * s, oy + (x - ox) * s + (y - oy) * c);
+}
 
 final List<(double, double)> _muzzles = [
   for (var h = 0; h < heroes.length; h++)
@@ -857,8 +878,9 @@ double duelHp(double p) => 1.3 + 2.8 * p * p;
 
 /// An aim as a whole number, 0 to 1023: a fourteenth of a degree apart, finer
 /// than a thumb can feel.
-int aimStep(double a) => ((a - aimMin) / (aimMax - aimMin) * 1023).round().clamp(0, 1023);
-double stepAim(int s) => aimMin + s / 1023 * (aimMax - aimMin);
+/// [low] is the lowest aim of this kind of run (`Sim.aimLow`).
+int aimStep(double a, double low) => ((a - low) / (aimMax - low) * 1023).round().clamp(0, 1023);
+double stepAim(int s, double low) => low + s / 1023 * (aimMax - low);
 
 /// Seconds an enemy lights up after a hit.
 const double hitFlash = 0.12;

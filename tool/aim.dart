@@ -1,6 +1,6 @@
 // Looks at the way of a shot, large: weapon, white dots and the shot itself have
 // to lie on one line, for every hero, weapon and moment of a shot.
-//   flutter test tool/aim.dart [--dart-define=HERO=0] [--dart-define=ARMS=0,4,5]
+//   flutter test tool/aim.dart [--dart-define=HERO=0] [--dart-define=ARMS=0,4,5] [--dart-define=AIMS=-0.6,-0.8,-1.047]
 // Pictures go to renders/aim: a row for every aim, a column for every moment. The
 // thin red line is the way the rules let the shot fly.
 import 'dart:io';
@@ -14,13 +14,14 @@ import 'package:rimal/core/sim.dart';
 
 import '../test/support/harness.dart';
 
-const _hero = int.fromEnvironment('HERO'), _arms = String.fromEnvironment('ARMS');
+const _hero = int.fromEnvironment('HERO'), _arms = String.fromEnvironment('ARMS'), _aims = String.fromEnvironment('AIMS', defaultValue: '-0.35,0.0,0.5');
 
 void main() {
   final arms = _arms.isEmpty ? [for (final w in weapons) w.id] : [for (final s in _arms.split(',')) int.parse(s)];
   testWidgets('aim', (t) async {
     Directory('renders/aim').createSync(recursive: true);
-    const scale = 5.0, cw = 190.0, ch = 130.0, whens = [0.03, 0.2, 0.45, 0.65, 0.97], aims = [-0.35, 0.0, 0.5];
+    const scale = 5.0, cw = 190.0, ch = 130.0, whens = [0.03, 0.2, 0.45, 0.65, 0.97];
+    final aims = [for (final s in _aims.split(',')) double.parse(s)];
     for (final arm in arms) {
       final p = await Player.open(t, setup: (p) {
         p.wins.fillRange(0, eras.length, 1);

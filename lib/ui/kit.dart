@@ -52,18 +52,22 @@ class Stage extends InheritedWidget {
 }
 
 /// Fits the 880 x 440 stage to any screen without black bars: wider or taller
-/// screens simply see more. An upright phone gets the stage turned sideways.
+/// screens simply see more. An upright phone gets the stage turned sideways, but not a
+/// screen that is nearly square ([square]): there it fits as it is.
 class StageFit extends StatelessWidget {
   const StageFit({super.key, required this.child});
 
   final Widget child;
+
+  /// A phone that folds open, for example.
+  static bool square(Size s) => s.shortestSide >= 0.78 * s.longestSide;
 
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     return MediaQuery.withNoTextScaling(
       child: LayoutBuilder(builder: (context, box) {
-        final upright = box.maxHeight > box.maxWidth;
+        final upright = box.maxHeight > box.maxWidth && !square(box.biggest);
         final w = upright ? box.maxHeight : box.maxWidth, h = upright ? box.maxWidth : box.maxHeight;
         if (w <= 0 || h <= 0) return const SizedBox();
         final scale = math.min(w / stageW, h / stageH), size = Size(w / scale, h / scale);

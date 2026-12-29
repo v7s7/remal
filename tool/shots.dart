@@ -1491,6 +1491,9 @@ void main() {
       'wide': (Size(1000, 412), EdgeInsets.zero),
       'tablet': (Size(1024, 768), EdgeInsets.zero),
       'upright': (Size(390, 844), EdgeInsets.fromLTRB(0, 47, 0, 34)),
+      // a phone that folds open, held upright and on its side
+      'fold': (Size(707, 823), EdgeInsets.only(top: 40)),
+      'foldwide': (Size(823, 707), EdgeInsets.zero),
     };
     for (final MapEntry(key: name, value: (size, safe)) in sizes.entries) {
       testWidgets('size $name', (t) async {

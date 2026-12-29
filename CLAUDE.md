@@ -68,7 +68,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The big strikes, the jar, the thief, a boulder that falls on its boss, a rush and the first hint: `flutter test tool/strike.dart`
   (`WHO=rain,jar`, `STEP=3`, `BACK=true`, `ARM=4`, or `FILM=true` for films with 60 pictures a second), then `renders/strike`.
 - The way of a shot, large: `flutter test tool/aim.dart` (`HERO=0`, `ARMS=0,4,9`), then `renders/aim`. Weapon, white dots and shot have to lie on
-  one line (the thin red one).
+  one line (the thin red one). `AIMS=-0.6,-0.8,-1.047` for other directions; `tool/strike.dart` takes `AIM=-1.0`.
 - Every enemy of worlds 4 to 7 with what it does, 24 small pictures of each: `flutter test tool/foes.dart` (`WHO=smith,camel`, `PART=0/2`), then `renders/foes`.
 - Pictures for the stores: `flutter test tool/store.dart` (`ONLY=iphone|ipad|play`, `LANG=ar|en`), then `renders/store`. Texts, answers and
   the list of what is open before the release: `docs/stores.md`.
@@ -267,6 +267,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `lib/game/arms.g.dart`). So it takes the arrow out of the quiver, lays it on the string, draws and lets go in one movement. When a hero is painted again, his `_rig` has to
   be painted again too, and all three outfits looked at.
 - When he aims up or down his waist bends (`waist` in `hero.dart`): belt and legs stay where they are.
+- He aims down to 60° (`aimDeep`; the CEO, 29 December 2026: players said some monsters slip through). With the old 30° nine of 49 could not be hit up close, the crow not nearer than 65 units.
+  Only a duel by link keeps 30° (`Sim.aimLow`), so old links stay good. He bends only so far (`bendOf`, a little more with a gun, or his coat opens), and his arms go down the rest;
+  `Sim.muzzle` counts exactly the same, so the shot still leaves from the weapon. Below 30° the finger turns him a little faster. `test/aim_test.dart` tries every enemy, hero, bow and gun.
+- The spear of the knight stands in the sand where it comes down, trembles, and the sand covers it. Thrown flat, it slides over the sand as far as the rules let it hit somebody
+  (`_spearAt` in `action.dart`). Before, it flew on below the ground.
 - A quick archer (faster than `quickRate`, 2.35 shots a second) does not reach back: the next arrow turns out of his fist and onto the string in one movement. None waits
   below the bow meanwhile (the owner, 28 December 2026: "one arrow hangs"). Extra shots lie on the string together. Only for the rain he keeps bundles in his hand.
 - The big strikes come out of his hands (`throw.dart`): three bundles of arrows for the rain, the spear like a javelin, the net swung once over his head, the shield from his back.
@@ -323,6 +328,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 ## Decisions
 
 - The stage is at least 880×440 units and grows to fit the screen. An upright screen turns it 90°.
+- A phone that folds open is nearly square (`StageFit.square`). Android shows a game that asks for a wide screen there with a black bar (seen on a photo of the CEO's friend), so on such a screen
+  the game takes every direction (`didChangeMetrics` in `main.dart`) and is not turned. `SET=sizes` shows it as `fold` and `foldwide`. Not yet seen on a real one.
+- A new game begins in Arabic on every phone and in the browser (the CEO, 29 December 2026). English is in the settings. Whoever plays already keeps his language.
 - On wide phones the extra room goes behind the hero, so enemies always appear off-screen.
 - A screen that shows panels over the game uses `StackFit.expand`. Without it the game shrinks
   to the size of the panel.

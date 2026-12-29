@@ -50,7 +50,7 @@ void _net(int games, List<int> delays) {
 /// Two bots on one road, without a connection.
 Sim pairRun(int seed, double a, double b, {double most = 900, List<Mate> two = const [Mate(), Mate()]}) {
   final hands = [Hand(), Hand()], s = teamSim(seed, two, hands), bots = [Bot(a, seed), Bot(b, seed + 9)], r = math.Random(seed);
-  s.asked = (f) => aimStep(f.aim);
+  s.asked = (f) => s.stepOf(f.aim);
   for (var i = 0; s.phase != Phase.lost && s.time + 60 * s.lap < most * 4 && s.tick < most / duelStep; i++) {
     if (s.phase == Phase.choosing) {
       for (final (w, f) in s.fighters.indexed) {

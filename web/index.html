@@ -36,7 +36,7 @@
        the stage is at least 880×440 and an upright screen turns it 90°. */
     #splash { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; overflow: hidden; --s: min(100vw / 880, 100vh / 440); background: linear-gradient(#8E3B2E, #E08A3C); transition: opacity .28s ease-out; }
     @supports (height: 1dvh) { #splash { --s: min(100dvw / 880, 100dvh / 440); } }
-    @media (orientation: portrait) {
+    @media (max-aspect-ratio: 78/100) {
       #splash { --s: min(100vh / 880, 100vw / 440); background: linear-gradient(to left, #8E3B2E, #E08A3C); }
       @supports (height: 1dvh) { #splash { --s: min(100dvh / 880, 100dvw / 440); } }
       .box { transform: rotate(90deg); }
@@ -84,11 +84,11 @@
   <script>
     (function () {
       var splash = document.getElementById('splash'), tip = document.getElementById('tip'), fail = document.getElementById('fail');
-      // the language the game will start in: the saved one, else the browser's
+      // the language the game will start in: the saved one, else Arabic
       var saved = '';
       try { saved = localStorage.getItem('flutter.rimal2.profile') || ''; } catch (e) {}
       var m = /lang\\?"\s*:\s*\\?"(ar|en)/.exec(saved);
-      var ar = (m ? m[1] : (navigator.languages || [])[0] || navigator.language || '').slice(0, 2) === 'ar';
+      var ar = !m || m[1] === 'ar';
       splash.dir = ar ? 'rtl' : 'ltr';
       if (ar) splash.classList.add('rtl');
 

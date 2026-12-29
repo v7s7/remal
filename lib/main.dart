@@ -19,17 +19,15 @@ import 'ui/kit.dart';
 import 'ui/run_screen.dart';
 import 'ui/sheets.dart';
 
+const _wide = [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight];
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+  SystemChrome.setPreferredOrientations(_wide);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   final store = await Store.open();
-  var profile = store.loadProfile();
-  if (profile == null) {
-    profile = Profile(seed: DateTime.now().microsecondsSinceEpoch % 0x7fffffff);
-    // the first language follows the phone
-    profile.lang = WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'ar' ? 'ar' : 'en';
-  }
+  // a new game begins in Arabic on every phone; English is one tap away in the settings
+  final profile = store.loadProfile() ?? Profile(seed: DateTime.now().microsecondsSinceEpoch % 0x7fffffff);
   final sfx = Sfx();
   App open(Profile p) => App(
         store: store,
@@ -75,7 +73,21 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _app.addListener(_changed);
+    didChangeMetrics();
     if (_art == null) _load();
+  }
+
+  bool _open = false;
+
+  /// A phone that folds open is nearly square. When the game asks for a wide screen there, Android gives it only a part of the
+  /// screen and leaves a black bar, so then it takes the screen as it is. Folded again it lies on its side as on every phone.
+  @override
+  void didChangeMetrics() {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final size = WidgetsBinding.instance.platformDispatcher.implicitView?.physicalSize ?? Size.zero, open = StageFit.square(size);
+    if (size.isEmpty || open == _open) return;
+    _open = open;
+    SystemChrome.setPreferredOrientations(open ? DeviceOrientation.values : _wide);
   }
 
   /// Pictures of the chosen hero, and of the hero in the run or the saved run.

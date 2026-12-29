@@ -458,11 +458,12 @@ class RunGame extends Game {
   // ---- input ----
 
   /// A thumb moved this many units up. Works anywhere on the screen.
-  void dragAim(double up) => _turn(up * 0.17 * math.pi / 180);
+  /// Far down, where somebody stands right before him, it goes faster: there he has no time for a second swipe.
+  void dragAim(double up) => _turn(up * 0.17 * math.pi / 180 * (1 + 0.6 * ((aimMin - sim.aim) / (aimMin - aimDeep)).clamp(0, 1)));
 
   void _turn(double by) {
     if (held || ended || sim.phase == Phase.choosing) return;
-    sim.aim = (sim.aim + by).clamp(aimMin, aimMax);
+    sim.aim = (sim.aim + by).clamp(sim.aimLow, aimMax);
     if (lesson) {
       _lessonMoved += by.abs();
       if (_lessonMoved > 0.12) {
@@ -641,9 +642,9 @@ class RunGame extends Game {
     _theirsSeen = hisNow;
     theirsPulse = math.max(0, theirsPulse - dt * 5);
     // only the aim of each shot is known, so he turns toward the next one
-    final shots = r.run.aims, next = r.sim.aims.length, want = next < shots.length ? stepAim(shots[next]) : r.sim.aim;
+    final shots = r.run.aims, next = r.sim.aims.length, want = next < shots.length ? r.sim.aimOf(shots[next]) : r.sim.aim;
     _ghostAim += (want - _ghostAim) * (1 - math.exp(-7 * dt));
-    _ghostTurned = _ghost!.turn(_ghostAim);
+    _ghostTurned = _ghost!.turn(math.max(_ghostAim, -bendOf(r.sim.arm)));
     if (live != null) _moveClash(dt);
     if (r.sim.phase != Phase.lost && !ended) return;
     _ghostThere = math.max(0, _ghostThere - dt / 0.7);
@@ -2204,7 +2205,7 @@ class RunGame extends Game {
     final up = Offset(0, -bob - _inSand);
     c.translate(up.dx, up.dy);
     c.rotate(_ghostTurned);
-    g.body(c, Arms.of(r.sim, r.sim.me), twang: _twang(r.sim, r.sim.me), t: _t + 1.7, lean: _ghostTurned, up: up);
+    g.body(c, Arms.of(r.sim, r.sim.me), twang: _twang(r.sim, r.sim.me), t: _t + 1.7, lean: _ghostTurned, up: up, raise: math.min(0, _ghostAim + bendOf(r.sim.arm)));
     c.restore();
     // somebody has reached him
     if (r.live && r.sim.stun > 0 && !ended) _stars(c, x, y - 108);
@@ -2221,14 +2222,22 @@ class RunGame extends Game {
   double _gazeOf(Fighter f) => f.aim + (rainUp - f.aim) * _upOf(f);
 
   /// How far his back goes with that, and how far his arms lift the weapon above it.
-  double _backOf(Fighter f) => f.aim + (HeroPainter.leansBack - f.aim) * _upOf(f);
+  /// Aiming far down he bends only so far, and his arms go down the rest ([bendOf]).
+  double _backOf(Fighter f) {
+    final bend = math.max(f.aim, -bendOf(f.arm));
+    return bend + (HeroPainter.leansBack - bend) * _upOf(f);
+  }
+
   double get _back => _backOf(sim.me);
-  double _raiseOf(Fighter f) => (rainUp - HeroPainter.leansBack) * _upOf(f);
+  double _raiseOf(Fighter f) {
+    final low = math.min(0.0, f.aim + bendOf(f.arm));
+    return low + (rainUp - HeroPainter.leansBack - low) * _upOf(f);
+  }
 
   /// Where a shot leaves the barrel now, without the kick.
   (double, double) _barrelOf(Fighter f) {
+    if (_upOf(f) == 0) return sim.muzzle(f.aim, f);
     final raise = _raiseOf(f);
-    if (raise == 0) return sim.muzzle(_gazeOf(f), f);
     final (x, y) = _painterOf(f).mouth(raise);
     final (at, _) = _inWorld(f, x, y, 0);
     return (at.dx + _recoilOf(f).at, at.dy);

@@ -15,7 +15,7 @@ const two = [Mate(name: 'a'), Mate(name: 'b', hero: 4)];
 /// Two bots with one hand each write down a whole run. [each] is called after every step.
 (Sim, List<Hand>) write(int seed, {double most = 200, void Function(Sim)? each, int seat = 0, List<Mate> mates = two}) {
   final hands = [Hand(), Hand()], s = teamSim(seed, mates, hands), bots = [Bot(0.7, seed), Bot(0.5, seed + 1)];
-  s.asked = (f) => aimStep(f.aim);
+  s.asked = (f) => s.stepOf(f.aim);
   for (var i = 0; s.phase != Phase.lost && s.tick * duelStep < most; i++) {
     if (s.phase == Phase.choosing) {
       for (final (w, f) in s.fighters.indexed) {
@@ -350,6 +350,6 @@ void main() {
       final mates = [Mate(hero: seed % heroes.length, arm: seed % weapons.length, weapon: 1 + seed), Mate(hero: (seed + 3) % heroes.length, arm: (seed * 5 + 1) % weapons.length, weapon: 12, rate: 9)];
       all = (all * 31 + write(seed, most: seed < 3 ? 150 : 45, mates: mates).$1.print) % 1000000007;
     }
-    expect((teamRules, all), (4, 81091860));
+    expect((teamRules, all), (4, 464384050));
   });
 }
