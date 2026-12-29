@@ -20,24 +20,23 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
-- جديد: «1 ضد 1» مباشر. من «ربعي» اضغط «العبوا الحين»، وادعُ صديقك إلى الغرفة. نفس القوة لكما، والأكثر نقاطًا يفوز. ثلاث ضربات في الرأس ورا بعض ترسل عدوًا إلى صديقك، وإذا ضربه في الرأس يرجع لك. آخر 30 ثانية النقاط مضاعفة. هل كانت ممتعة وسلسة عندكما؟ سهلة أم صعبة؟
-- جديد: جائزة الأونلاين. أول ثلاث ألعاب مع صديقك كل يوم فيها ذهب لكما معًا، فزت أو خسرت، والأولى مضاعفة. وتكبر الجائزة كلما تطوّرت.
-- جديد: «قافلتك» في الشاشة الرئيسية تجمع لك ذهبًا وأنت بعيد، وتمتلئ بعد 8 ساعات. هل الكمية مناسبة أم كثيرة أم قليلة؟
-- جديد: «صندوق اليوم» في المهام: أربع مهام صغيرة كل يوم. هل وجدته؟ وهل أكملته؟
-- جديد: «سلسلة الفوز». اكسب مراحل جديدة ورا بعض، وتبدأ المرحلة التالية وضربتك الكبيرة جاهزة. هل حسّيت أنك تبي تحافظ عليها؟
-- جديد: في «فريق واحد» كل واحد بسلاحه وتطويراته، ولكل واحد ضربته الكبيرة. اضغطا معًا فتصير أقوى. هل تحسّان أنكما فريق؟
-- جديد: الغرفة تبقى. أرسل الدعوة، واطلع وعدّل عتادك، ثم ارجع من علامة «1 من 2» في الأعلى. هل رجعت إلى نفس الغرفة؟
-- جديد: كل عدّ تنازلي مكتوب بجانبه ماذا سيحدث، وكل النوافذ في وسط الشاشة. هل بقي شيء غير واضح؟
-- مهم: لا يلتقي جوالان إلا إذا كانت عندهما نفس النسخة. حدّثا معًا. وتقدر الآن تلعب مباشر مع صديق يفتح اللعبة في المتصفح.
-- جديد: البطل يبدأ كل جولة بمشي هادئ. هل ترى خطوات سريعة أو قفزة في أي مكان؟
-- جديد: الرمية المزدوجة والاختراق أضعف من قبل، والأرقام مكتوبة على البطاقة. هل صارت اللعبة عادلة؟
-- جديد: ساعة صغيرة بجانب زر الضربة تقول متى يرجع الصقر أو الشبكة أو الكلب. هل فهمتها؟
-- جديد: زر واحد «أضف صديقًا» في «ربعي» وفي المتصدرين. جرّب أن تضيف صديقًا. هل كان سهلًا؟
+- جديد: ثلاث نجوم أسهل في المراحل الأولى. ابدأ من المرحلة الأولى أو أعدها. هل أخذت النجوم بسهولة؟ وهل صارت أسهل من اللازم؟
+- جديد: صفحة نهاية المرحلة. النجوم تنزل واحدة بعد الثانية. هل أعجبتك؟ وهل فهمت لماذا ضاعت نجمة؟
+- جديد: الأعداء ثلاثة أوزان: خفيف ومتوسط وثقيل. الضربات لا ترجعهم بلا نهاية مثل قبل. هل صارت اللعبة عادلة؟
+- جديد: تقدر تصوّب إلى تحت أكثر. هل بقي وحش قريب ما تقدر تصيبه؟
+- جديد: الكلب يمسك العدو ولا يدفعه. هل تشوف فائدته؟
+- جديد: «تفكيك» في العتاد يرجع لك كل الذهب، والقطعة تبقى لك. هل فهمت ماذا يرجع وماذا لا يرجع؟
+- إذا جوالك قابل للطي، افتحه وأنت تلعب. هل تملأ اللعبة الشاشة كلها؟
+- «1 ضد 1» مباشر. من «ربعي» اضغط «العبوا الحين»، وادعُ صديقك إلى الغرفة. نفس القوة لكما، والأكثر نقاطًا يفوز. ثلاث ضربات في الرأس ورا بعض ترسل عدوًا إلى صديقك، وإذا ضربه في الرأس يرجع لك. آخر 30 ثانية النقاط مضاعفة. هل كانت ممتعة وسلسة عندكما؟ سهلة أم صعبة؟
+- جائزة الأونلاين. أول ثلاث ألعاب مع صديقك كل يوم فيها ذهب لكما معًا، فزت أو خسرت، والأولى مضاعفة. وتكبر الجائزة كلما تطوّرت.
+- «قافلتك» في الشاشة الرئيسية تجمع لك ذهبًا وأنت بعيد، وتمتلئ بعد 8 ساعات. هل الكمية مناسبة أم كثيرة أم قليلة؟
+- «صندوق اليوم» في المهام: أربع مهام صغيرة كل يوم. هل وجدته؟ وهل أكملته؟
+- «سلسلة الفوز». اكسب مراحل جديدة ورا بعض، وتبدأ المرحلة التالية وضربتك الكبيرة جاهزة. هل حسّيت أنك تبي تحافظ عليها؟
+- في «فريق واحد» كل واحد بسلاحه وتطويراته، ولكل واحد ضربته الكبيرة. اضغطا معًا فتصير أقوى. هل تحسّان أنكما فريق؟
+- الغرفة تبقى. أرسل الدعوة، واطلع وعدّل عتادك، ثم ارجع من علامة «1 من 2» في الأعلى. هل رجعت إلى نفس الغرفة؟
+- مهم: لا يلتقي جوالان إلا إذا كانت عندهما نفس النسخة. حدّثا معًا.
 - زر الضربة الكبيرة. يمتلئ وأنت تلعب، ولكل بطل ضربة مختلفة. هل تصل إليه بإصبعك بسهولة؟ وهل تحس بقوتها؟
-- جديد في الطريق: جرار تصيبها، وطائر يسرق كيسًا، وهجمة صغار، وصخرة تقع على رأس الزعيم إذا أصبتها وهو يرفعها. هل فهمت كل واحد منها من أول مرة؟
 - حركة السهام جديدة: يأخذ السهم من الجعبة ويشدّه ويطلقه، والسهم يثبت في العدو. ولا يبقى سهم معلّق تحت القوس السريع. جرّب كل الأبطال. هل ترى سهمًا أو يدًا في مكان غلط؟
-- مطر السهام: يصوّب نحو السماء، والسهام نفسها تنزل على الأعداء. هل يبدو طبيعيًا؟
-- إصابة الرأس بلا كلام الآن، ويظهر رقم الضرر فقط.
 - السلاح والسرعة والدخل في الشاشة الرئيسية بلا حد أعلى. اضغط مطولًا حتى تشتري أكثر. هل الأسعار عادلة؟
 - صفحة المتصدرين قائمة واحدة من الأول إلى الأخير. هل رقم نجومك صحيح؟
 - كل مساعد له عمل مختلف: الصقر ينقضّ، والشبكة تمسك، والكلب يحرس. درّبهم من صفحة الأبطال.
@@ -48,26 +47,24 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
-- New: "1 against 1", live. In "My friends" tap "Play now" and invite a friend into the room. The same strength for both, most points win. Three headshots in a row send an enemy to your friend, and his headshot sends it back to you. Points are double in the last 30 seconds. Was it fun, and smooth on both phones? Too easy or too hard?
-- New: the online prize. Your first three games with a friend each day bring gold for both of you, win or lose, and the first one is double. The prize grows with your upgrades.
-- New: your caravan on the home screen gathers gold while you are away, and is full after 8 hours. Is the amount good? Too much or too little?
-- New: "Today's chest" in the missions: four small tasks a day. Did you find it, and did you finish it?
-- New: a win streak. Win new levels one after the other and the next one starts with your big strike ready. Did you want to keep it?
-- New: in "One team" each has his own weapon and upgrades, and his own big strike. Press at the same moment and both are stronger. Does it feel like a team?
-- New: the room stays. Send the invite, leave to change your gear, then come back with the sign "1 of 2" at the top. Was it the same room?
-- New: every countdown says what happens at its end, and all windows stand in the middle. Is anything still unclear?
-- Important: two phones only meet when both have the same build. Update both. Now you can also play live with a friend who opens the game in a browser.
-- New: the hero begins every run with a calm walk. Do you see quick steps or a jump anywhere?
-- New: Twin Shot and Piercing are weaker than before, and the card shows the numbers. Is the game fair now?
-- New: a small clock beside the strike says when the falcon, the net or the dog comes again. Did you understand it?
-- New: one button, "Add a friend", in "My friends" and in Leaders. Try to add a friend. Was it easy?
+- New: three stars are easier in the first levels. Start with level 1 or play it again. Did you get the stars easily? Is it too easy now?
+- New: the page at the end of a level. The stars come down one after the other. Do you like it? Did you understand why a star was missing?
+- New: enemies have three weights: light, middle and heavy. Shots no longer push them back without end. Is the game fair now?
+- New: you can aim further down. Is there still an enemy close to you that you cannot hit?
+- New: the dog holds an enemy and does not push him. Do you see what he is good for?
+- New: "Take apart" in the gear gives all gold back, and the piece stays yours. Did you understand what comes back and what does not?
+- If your phone folds, open it while you play. Does the game fill the whole screen?
+- "1 against 1", live. In "My friends" tap "Play now" and invite a friend into the room. The same strength for both, most points win. Three headshots in a row send an enemy to your friend, and his headshot sends it back to you. Points are double in the last 30 seconds. Was it fun, and smooth on both phones? Too easy or too hard?
+- The online prize. Your first three games with a friend each day bring gold for both of you, win or lose, and the first one is double. The prize grows with your upgrades.
+- Your caravan on the home screen gathers gold while you are away, and is full after 8 hours. Is the amount good? Too much or too little?
+- "Today's chest" in the missions: four small tasks a day. Did you find it, and did you finish it?
+- A win streak. Win new levels one after the other and the next one starts with your big strike ready. Did you want to keep it?
+- In "One team" each has his own weapon and upgrades, and his own big strike. Press at the same moment and both are stronger. Does it feel like a team?
+- The room stays. Send the invite, leave to change your gear, then come back with the sign "1 of 2" at the top. Was it the same room?
+- Important: two phones only meet when both have the same build. Update both.
 - The button for the big strike. It fills while you play, and every hero has a different one. Can your thumb reach it easily? Does it feel strong?
-- New on the road: jars to hit, a bird that steals a purse, a rush of small enemies, and a boulder that falls on the boss when you hit it while he
-  holds it up. Did you understand each of them at once?
 - Arrows move in a new way: he takes one out of the quiver, draws and lets go, and it stays in the enemy. No arrow hangs below
   a quick bow any more. Try every hero. Do you see an arrow or a hand in a wrong place?
-- The rain of arrows: he aims at the sky, and the same arrows come down on the enemies. Does it look real?
-- A headshot has no words any more, only the number of the damage.
 - Weapon, fire rate and income on Home have no highest level. Hold a button to buy more. Are the prices fair?
 - Leaders is one list, from the first to the last. Is the number of your stars right?
 - Every helper has a job of its own: the falcon strikes, the net holds, the dog guards. Train them on the heroes page.
@@ -102,7 +99,8 @@ changes with the owner's yes, see "The name" in `stores.md`.
    without an end, the new headshot and walk, the page of the owner, `8.0.0+15` the big strikes and all that happens on the road,
    arrows that move like real ones, the name without the 2, `8.0.0+16` a calm start, fairer Twin Shot and Piercing, the clock for the
    animals, "Add a friend", `8.0.0+17` one room for two friends (also with a friend in a browser), 1 against 1 live, the online prize, the caravan, the chest of the day, the win
-   streak, no arrow that hangs). The same number stands in `buildNumber`
+   streak, no arrow that hangs, `8.0.0+18` easy stars in the first levels, the new page at the end of a level, weights, aiming further down, gear apart, names for the
+   outfits, Arabic first, phones that fold). The same number stands in `buildNumber`
    (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
    --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`,
