@@ -73,6 +73,11 @@ extension Action on Sim {
 
   /// The big strike and the newer rules of a hit: everywhere but in a duel by link.
   bool get armed => !duel || clash;
+
+  /// How low he can aim in this run, and an aim as the whole number that a friend gets.
+  double get aimLow => armed ? aimDeep : aimMin;
+  int stepOf(double aim) => aimStep(aim, aimLow);
+  double aimOf(int step) => stepAim(step, aimLow);
   bool _from(int level) => lively && (stage == null || stage!.index >= level);
 
   Strike get strikeKind => strikeOf(me);
@@ -87,12 +92,12 @@ extension Action on Sim {
     if (!canStrike) return false;
     if (!team) {
       // his friend's phone plays it again from these numbers, so his own does too
-      if (clash) me.calls.add((tick, aimStep(aim)));
-      _begins(me, clash ? stepAim(aimStep(aim)) : aim);
+      if (clash) me.calls.add((tick, stepOf(aim)));
+      _begins(me, clash ? aimOf(stepOf(aim)) : aim);
       return true;
     }
     final at = calling == null ? tick + 1 : calling!();
-    if (at != null) me.hand!.calls.add((at, aimStep(aim)));
+    if (at != null) me.hand!.calls.add((at, stepOf(aim)));
     return at != null;
   }
 
@@ -130,14 +135,14 @@ extension Action on Sim {
   void strikesAgain() {
     while (me.called < me.calls.length && me.calls[me.called].$1 <= tick) {
       final (_, aim) = me.calls[me.called++];
-      if (_ready(me)) _begins(me, stepAim(aim));
+      if (_ready(me)) _begins(me, aimOf(aim));
     }
   }
 
   /// Where he aims when the spear or the net leaves his hand. The other phone reads it from the same row as the strikes.
   double _letsGo(Fighter f) {
-    if (tape == null) f.calls.add((tick, aimStep(f.aim)));
-    return stepAim(tape == null ? f.calls.last.$2 : (f.called < f.calls.length ? f.calls[f.called++].$2 : aimStep(f.aim)));
+    if (tape == null) f.calls.add((tick, stepOf(f.aim)));
+    return aimOf(tape == null ? f.calls.last.$2 : (f.called < f.calls.length ? f.calls[f.called++].$2 : stepOf(f.aim)));
   }
 
   /// With a friend: the strikes that were called for this step, by both.
@@ -145,7 +150,7 @@ extension Action on Sim {
     for (final f in fighters) {
       while (!f.away && f.called < f.hand!.calls.length && f.hand!.calls[f.called].$1 <= tick) {
         final (_, aim) = f.hand!.calls[f.called++];
-        if (_ready(f)) _begins(f, stepAim(aim));
+        if (_ready(f)) _begins(f, aimOf(aim));
       }
     }
   }

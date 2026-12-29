@@ -131,7 +131,7 @@ void main() {
         }
         for (final foe in sim.foes) {
           final (mx, my) = sim.muzzle(sim.aim);
-          sim.aim = math.atan2(sim.enemyBase(foe) + foe.def.h * 0.4 - my, foe.x - mx).clamp(aimMin, aimMax);
+          sim.aim = math.atan2(sim.enemyBase(foe) + foe.def.h * 0.4 - my, foe.x - mx).clamp(sim.aimLow, aimMax);
           trace.add('$f ${foe.def.id} x ${foe.x.toStringAsFixed(1)} give ${foe.give.toStringAsFixed(1)}');
         }
       } else if (_set != 'play' && _set != 'lose') {

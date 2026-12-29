@@ -405,6 +405,42 @@ void main() {
       });
     }
 
+    testWidgets('the spear stands in the sand where it comes down, goes with the ground, and never jumps or flies on below it', (t) async {
+      for (final aim in const [-1.0, -0.5, -0.12, 0.05]) {
+        final p = await start(t, hero: knight), s = p.app.sim!
+          ..foes.clear()
+          ..foes.add(Enemy(enemies['hyena']!, 800, 0, 1e6, 1e6, 700, 0.3)..act = 9)
+          ..spawnIn = 99
+          ..helpIn = 99
+          ..aim = aim
+          ..charge = 1;
+        await p.run(0.1);
+        p.game.strike();
+        (double, double, double, double, bool)? before;
+        var stood = 0, ground = s.slid;
+        for (var f = 0; f < 200; f++) {
+          await p.run(1 / 60);
+          final now = p.game.spearSeen, why = 'aim $aim, picture $f';
+          if (now case (final x, final y, _, final deep, final stands)) {
+            expect(deep, lessThan(42), reason: '$why: it is in the ground');
+            if (before case (final bx, final by, _, _, final did)) {
+              expect(math.sqrt(math.pow(x - bx, 2) + math.pow(y - by, 2)), lessThan(spearSpeed / 60 + 6), reason: '$why: it jumps');
+              if (did) {
+                expect(stands, isTrue, reason: why);
+                expect([x - bx, y - by], [closeTo(s.slid - ground, 0.01), closeTo(0, 0.01)], reason: '$why: it slides over the ground');
+                stood++;
+              }
+            }
+          }
+          before = now;
+          ground = s.slid;
+        }
+        expect(before, isNull, reason: 'the sand has covered it');
+        expect(stood, aim > 0 ? 0 : greaterThan(80), reason: 'aim $aim');
+        await p.close();
+      }
+    });
+
     testWidgets('the four dogs stay with whom they have bitten until he breaks loose, and then they run on', (t) async {
       final p = await start(t, hero: hunter), s = p.app.sim!..charge = 1;
       s.foes.clear();

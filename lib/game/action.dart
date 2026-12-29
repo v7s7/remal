@@ -96,6 +96,13 @@ class _Show {
   double dust = 0;
   bool landed = false;
 
+  /// The spear stands in the sand since then (-1: it still flies), its middle there, and how far it flew.
+  double stood = -1, px = 0, py = 0, flew = 0;
+
+  /// Half of its length, how much of it goes into the sand, how long it stands there, and how long the sand takes to cover it.
+  static final half = spriteSize['fx_spear']!.$1 * Throw.spearSize / 2;
+  static const sinks = 47.0, stands = 1.9, covers = 0.7;
+
   static final lasts = {Strike.rain: 3.9, Strike.falcons: 2.6, Strike.net: 1.05, Strike.push: 1.15, Strike.spear: 1.15, Strike.pack: 2.6, Strike.focus: Strike.focus.time};
 }
 
@@ -335,7 +342,7 @@ extension ActionShow on RunGame {
     v.t = on ? (b.t - v.t > 0.05 && v.who != sim.seat ? math.min(b.t, v.t + 1.8 * dt) : b.t) : v.t + dt;
     if (!on) b.t = v.t;
     // a dog that still holds somebody, or runs home over the edge, is seen to its end
-    if (v.t > _Show.lasts[b.kind]! && !v.dogs.any((d) => d.at.x < stageW + 60) || (b.kind == Strike.focus && !on)) {
+    if (v.t > math.max(_Show.lasts[b.kind]!, v.stood < 0 ? 0 : v.stood + _Show.stands) && !v.dogs.any((d) => d.at.x < stageW + 60) || (b.kind == Strike.focus && !on)) {
       _shows[f.who] = null;
       return;
     }
@@ -394,8 +401,27 @@ extension ActionShow on RunGame {
           v.dust += light ? 150 : 75;
         }
       case Strike.spear:
+        if (v.stood >= 0) {
+          v.px += _moved;
+          break;
+        }
         final (x, y) = _spearAt(v);
-        if (b.spear > 0 && !light) fx.sparks(x + 70 * math.cos(b.aim), y + 70 * math.sin(b.aim), math.pi + b.aim, 2, const Color(0xFFFFE9A8), 260, wide: 0.7);
+        final deep = _underSand(v);
+        if (deep >= spearWide) {
+          // as far as the rules let it hit somebody. Then it stands in the sand, and the last step was a little too long
+          final over = (deep - spearWide) / math.tan(-b.aim), tip = x + _Show.half * math.cos(b.aim) - over;
+          v
+            ..stood = v.t
+            ..flew = b.spear
+            ..px = x - over
+            ..py = y + sim.groundAt(tip) - sim.groundAt(tip + over);
+          fx.dust(tip, sim.groundAt(tip), 0.9);
+          app.sfx.play('knock', volume: 0.7);
+          _shake(2);
+          break;
+        }
+        if (deep > 0) fx.specks(x + _Show.half * math.cos(b.aim), sim.groundAt(x + _Show.half * math.cos(b.aim)), 4, const Color(0xFFE2B47E), 130);
+        if (b.spear > 0 && deep == 0 && !light) fx.sparks(x + 70 * math.cos(b.aim), y + 70 * math.sin(b.aim), math.pi + b.aim, 2, const Color(0xFFFFE9A8), 260, wide: 0.7);
       case Strike.pack:
         for (final (i, d) in v.dogs.indexed) {
           _moveHunter(b, i, d.at, dt);
@@ -500,11 +526,56 @@ extension ActionShow on RunGame {
               if (d.at(v.t) case (final x, final y, final a)) (x, y, a, 90)
       ];
 
-  /// The middle of the flying spear: from his hand it comes onto the line on which he aimed.
+  /// The middle of the spear. From his hand it comes onto the line on which he aimed. Where that goes into the ground, its point
+  /// goes in too, but only so far: thrown flat, it slides over the sand.
   (double, double) _spearAt(_Show v) {
+    if (v.stood >= 0) return (v.px, v.py);
+    final (x, y) = _spearLine(v);
+    final down = -math.sin(v.blow.aim);
+    return (x, y + math.max(0, _underSand(v) - _Show.sinks * down));
+  }
+
+  /// How far its point would be under the sand on that line. Nothing can stop it before it has left his hand.
+  double _underSand(_Show v) {
+    final (x, y) = _spearLine(v);
+    final a = v.blow.aim;
+    return a >= 0 || v.blow.spear <= 0 ? 0 : math.max(0, sim.groundAt(x + _Show.half * math.cos(a)) - y - _Show.half * math.sin(a));
+  }
+
+  (double, double) _spearLine(_Show v) {
     final b = v.blow, far = math.max(0.0, b.spear), ca = math.cos(b.aim), sa = math.sin(b.aim), dx = v.gx - b.x, dy = v.gy - b.y;
     final along = dx * ca + dy * sa, beside = (dy * ca - dx * sa) * (1 - smooth(far / 260));
     return (b.x + (along + far) * ca - beside * sa, b.y + (along + far) * sa + beside * ca);
+  }
+
+  /// The spear, without the part of it that is in the sand. It trembles when it was stopped, and later the sand covers it.
+  void _drawSpear(Canvas c, _Show v) {
+    final (x, y) = _spearAt(v);
+    final a = v.blow.aim, half = _Show.half, since = v.stood < 0 ? 0.0 : v.t - v.stood;
+    final inside = a >= 0 ? 0.0 : math.min(_Show.sinks, _underSand(v) / -math.sin(a)), seen = v.stood < 0 ? inside : _Show.sinks;
+    final cover = smooth((since - _Show.stands + _Show.covers) / _Show.covers), high = 2 * half * math.sin(-a) + 34;
+    c.save();
+    // it turns about the place where it went in
+    c.translate(sx(x + (half - seen) * math.cos(a)), sy(y + (half - seen) * math.sin(a)));
+    if (cover > 0) {
+      c.clipRect(Rect.fromLTRB(-4 * half, -4 * half, 4 * half, 6));
+      c.translate(0, high * cover);
+    }
+    c.rotate(-a - (v.stood < 0 ? 0 : 0.07 * math.sin(since * 62) * math.exp(-7 * since)));
+    if (seen > 0) c.clipRect(Rect.fromLTRB(-4 * half, -half, 0, half));
+    // the shaft lies in the upper part of the picture
+    c.translate(seen - half, spriteSize['fx_spear']!.$2 * Throw.spearSize * 0.29);
+    _middleOf(c, 'fx_spear', Throw.spearSize);
+    c.restore();
+  }
+
+  /// Where the spear is seen: its middle, its angle, how far its point is under the sand, and whether it stands there.
+  (double, double, double, double, bool)? get spearSeen {
+    final v = _shows[sim.seat];
+    if (v == null || v.blow.kind != Strike.spear || v.t < spearAt) return null;
+    final (x, y) = _spearAt(v);
+    final a = v.blow.aim, tip = x + _Show.half * math.cos(a);
+    return (x, y, a, sim.groundAt(tip) - y - _Show.half * math.sin(a), v.stood >= 0);
   }
 
   /// What lies behind everybody: the posts.
@@ -579,6 +650,7 @@ extension ActionShow on RunGame {
         final old = (t - d.lands) / _Drop.stays;
         _arrow(c, sx(d.x), sy(d.y) + 26 * math.max(0, old - 0.5), d.angle, sink: 0.72);
       }
+      if (v.stood >= 0) _drawSpear(c, v);
       if (b.kind == Strike.pack) {
         for (final d in v.dogs) {
           _drawDog(c, d);
@@ -638,21 +710,20 @@ extension ActionShow on RunGame {
         }
       case Strike.spear:
         if (t < spearAt) break;
-        final far = b.spear;
+        final far = v.stood < 0 ? b.spear : v.flew;
         final (x, y) = _spearAt(v);
-        if (sx(x) - 330 > w) break;
+        final left = v.stood < 0 ? 1.0 : 1 - (t - v.stood) / 0.12;
+        if (sx(x) - 330 > w || left <= 0) break;
         c.save();
         c.translate(sx(x), sy(y));
         c.rotate(-b.aim);
         for (var i = 0; i < 3; i++) {
           // they begin in front of his hand
-          final long = math.min(far - 118, 260.0 - 50 * (i - 1).abs());
+          final long = math.min(far - 118, 260.0 - 50 * (i - 1).abs()) * left;
           if (long > 0) c.drawLine(Offset(-88, -13.0 + 13 * i), Offset(-88 - long, -13.0 + 13 * i), line(i == 1 ? 7 : 3.4, i == 1 ? 0.6 : 0.4));
         }
-        // the shaft lies in the upper part of the picture
-        c.translate(0, spriteSize['fx_spear']!.$2 * Throw.spearSize * 0.29);
-        _middleOf(c, 'fx_spear', Throw.spearSize);
         c.restore();
+        if (v.stood < 0) _drawSpear(c, v);
       case Strike.pack:
         break;
       case Strike.focus:

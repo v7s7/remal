@@ -411,7 +411,7 @@ class HeroPainter {
   static const leansBack = 0.36;
 
   /// Around these places his arm with the bow turns, both arms with a gun, and his head.
-  (double, double) get _hinge => arm.isBow ? (9, -20) : (-3, -23);
+  (double, double) get _hinge => hingeOf(arm);
   static (double, double) _turnedAbout((double, double) at, double x, double y, double by) {
     final dx = x - at.$1, dy = y - at.$2, ca = math.cos(by), sa = math.sin(by);
     return (at.$1 + dx * ca + dy * sa, at.$2 - dx * sa + dy * ca);

@@ -273,7 +273,7 @@ class TeamPlay extends Shared {
   final Map<(Ev, int, int, int, String), int> _seen = {};
   double _hisAim = 0;
 
-  int? _ask(Fighter f) => f.who == seat && !f.away ? aimStep(now.me.aim) : null;
+  int? _ask(Fighter f) => f.who == seat && !f.away ? now.stepOf(now.me.aim) : null;
 
   /// The last moment the friend has heard of. No strike may ever begin before it: his sure run has gone past that already.
   int _toldTick = 0;
@@ -498,7 +498,7 @@ class TeamPlay extends Shared {
       'k': 's',
       't': now.tick,
       if (_lead != null) 'l': _lead!.round(),
-      'h': aimStep(now.me.aim),
+      'h': now.stepOf(now.me.aim),
       // how much he should have by now is always there, so that he notices when a word got lost
       'n': _aimsSent,
       if (_aimsSent < aims.length) 'a': aims.sublist(_aimsSent, math.min(aims.length, _aimsSent + _most)),
@@ -564,7 +564,7 @@ class TeamPlay extends Shared {
     final t = j['t'], l = j['l'], h = j['h'], moves = t is int && t > _hisTick;
     if (t is int) _hisTick = math.max(0, t);
     hisPause = j['z'] == 1;
-    if (h is int && h >= 0 && h < 1024) _hisAim = stepAim(h);
+    if (h is int && h >= 0 && h < 1024) _hisAim = now.aimOf(h);
     if (l is int) _hisLead = _hisLead == null ? l.toDouble() : _hisLead! + (l - _hisLead!) * 0.35;
     // only while both walk does it say how far one is ahead
     if (moves && now.phase == Phase.running && !waiting && !paused) {

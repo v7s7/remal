@@ -1082,8 +1082,10 @@ class Sim {
   /// Where a shot starts for an aim, in stage units with y up from the ground line.
   (double, double) muzzle(double a, [Fighter? by]) {
     final f = by ?? me;
-    final (mx, my) = muzzleOf(f.loadout.hero, f.arm);
-    final c = exact.cos(a), s = exact.sin(a);
+    // he bends so far, and his arms go down the rest
+    final bend = math.max(a, -bendOf(f.arm));
+    final (mx, my) = bend > a ? muzzleLifted(f.loadout.hero, f.arm, a - bend) : muzzleOf(f.loadout.hero, f.arm);
+    final c = exact.cos(bend), s = exact.sin(bend);
     return (f.x + mx * c - my * s, groundAt(f.x) + waistY + mx * s + my * c);
   }
 
@@ -1346,7 +1348,7 @@ class Sim {
       }
       aims.add(now);
     }
-    f._held = stepAim(aims[f.pulls++]);
+    f._held = aimOf(aims[f.pulls++]);
     _fire(f);
   }
 
@@ -1383,9 +1385,9 @@ class Sim {
       f._againIn = f._gap = extras == 0 ? burstGap : math.min(burstGap, 0.8 / f.fireRate / (f._again + 1));
     }
     if (duel) {
-      final t = tape, n = f.aims.length, step = t == null || t.isEmpty ? aimStep(f.aim) : t[math.min(n, t.length - 1)];
+      final t = tape, n = f.aims.length, step = t == null || t.isEmpty ? stepOf(f.aim) : t[math.min(n, t.length - 1)];
       f.aims.add(step);
-      f.aim = stepAim(step);
+      f.aim = aimOf(step);
     }
     // with a friend only the aim of the pull is known on both phones, so the shots that follow keep it
     final aim = team ? f._held : f.aim;

@@ -14,6 +14,7 @@ import 'package:rimal/game/run_game.dart';
 
 import '../test/support/harness.dart';
 
+const _aim = String.fromEnvironment('AIM');
 const _who = String.fromEnvironment('WHO'), _step = int.fromEnvironment('STEP', defaultValue: 4), _back = bool.fromEnvironment('BACK'), _film = bool.fromEnvironment('FILM'), _arm = int.fromEnvironment('ARM');
 const _cols = 3, _rows = 5;
 
@@ -43,7 +44,7 @@ void main() {
         ..helpIn = 999
         ..xp = -999
         ..jars.clear()
-        ..aim = id == 'thief' || id == 'jar' ? 0.95 : 0.05;
+        ..aim = _aim.isNotEmpty ? double.parse(_aim) : (id == 'thief' || id == 'jar' ? 0.95 : 0.05);
       final list = eras[world];
       Enemy add(String who, double x, {double up = 0, double hp = _film ? 7 : 400}) {
         final e = Enemy(enemies[who]!, x, up, hp, hp, 900 + sim.foes.length, 0.3)..act = 9;

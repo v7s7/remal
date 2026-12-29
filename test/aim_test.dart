@@ -1,0 +1,96 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/duel.dart';
+import 'package:rimal/core/levels.dart';
+import 'package:rimal/core/profile.dart';
+import 'package:rimal/core/sim.dart';
+import 'package:rimal/ui/kit.dart';
+
+/// Notes of the CEO, 29 December 2026: "you cannot take the arrow down far enough, so some monsters slip through", Arabic as the
+/// first language, and a phone that folds open with a black bar.
+void main() {
+  // whether a shot with this aim meets the box of an enemy before the ground
+  bool hits(Sim s, Enemy e, double a) {
+    final (x, y) = s.muzzle(a);
+    final c = math.cos(a), n = math.sin(a), g = e.def.box, b = s.enemyBase(e), w = e.def.w, h = e.def.h;
+    for (var d = 0.0; d < 400; d += 3) {
+      final px = x + c * d, py = y + n * d;
+      if (py < s.groundAt(px)) return false;
+      if (px >= e.left + g.$1 * w && px <= e.left + g.$3 * w && py >= b + (1 - g.$4) * h && py <= b + (1 - g.$2) * h) return true;
+    }
+    return false;
+  }
+
+  test('nobody slips under his shots: every enemy can be hit until the moment it reaches him, by every hero with bow and gun', () {
+    for (var hero = 0; hero < heroes.length; hero++) {
+      for (final arm in const [0, 4]) {
+        final s = Sim.level(allLevels[25], loadout: Loadout(hero: hero, arm: arm), seed: 7);
+        for (final d in enemies.values.where((d) => !d.isBoss)) {
+          for (final near in [reach + 1, 50.0, 80.0, 140.0]) {
+            final e = Enemy(d, heroX + near + d.w / 2 - d.box.$1 * d.w, 0, 10, 10, 1, 0.1);
+            var a = aimMax;
+            while (a > s.aimLow && !hits(s, e, a)) {
+              a -= math.pi / 180;
+            }
+            expect(hits(s, e, math.max(a, s.aimLow)), isTrue, reason: '${heroes[hero].id}, weapon $arm: ${d.id} at $near');
+          }
+        }
+      }
+    }
+  });
+
+  test('a duel by link keeps its old lowest aim, so old links stay good', () {
+    expect(Sim.level(allLevels[0], loadout: const Loadout(), seed: 1).aimLow, aimDeep);
+    expect(Sim(era: eras[0], loadout: const Loadout(), seed: 1, endless: true).aimLow, aimDeep);
+    expect(duelSim(1, hero: 0, outfit: 0, clash: true).aimLow, aimDeep, reason: 'live, both have this version');
+    expect(duelSim(1, hero: 0, outfit: 0).aimLow, aimMin);
+  });
+
+  test('an aim that goes over the line to a friend comes back as the same one, also far down', () {
+    for (final low in const [aimMin, aimDeep]) {
+      for (var a = low; a <= aimMax; a += 0.013) {
+        final step = aimStep(a, low);
+        expect(stepAim(step, low), closeTo(a, 0.001));
+        expect(aimStep(stepAim(step, low), low), step);
+      }
+      expect([stepAim(aimStep(low, low), low), stepAim(aimStep(aimMax, low), low)], [closeTo(low, 1e-9), closeTo(aimMax, 1e-3)]);
+    }
+  });
+
+  test('a new game begins in Arabic', () => expect(Profile(seed: 1).lang, 'ar'));
+
+  testWidgets('a screen that is nearly square stands as it is, an upright phone is turned, and a tablet keeps what it had', (t) async {
+    for (final (size, turned) in const [
+      (Size(707, 823), false),
+      (Size(823, 707), false),
+      (Size(390, 844), true),
+      (Size(375, 553), true),
+      (Size(844, 390), false),
+      (Size(820, 1180), true),
+      (Size(768, 1024), true),
+    ]) {
+      t.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      late Stage stage;
+      await t.pumpWidget(MediaQuery(
+        data: MediaQueryData(size: size),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: StageFit(child: Builder(builder: (c) {
+            stage = Stage.of(c);
+            return const SizedBox.expand();
+          })),
+        ),
+      ));
+      expect(stage.upright, turned, reason: '$size');
+      expect([stage.size.width >= stageW - 0.01, stage.size.height >= stageH - 0.01], [true, true], reason: '$size');
+      // it fills the whole screen
+      expect([stage.size.width * stage.scale, stage.size.height * stage.scale], turned ? [closeTo(size.height, 0.01), closeTo(size.width, 0.01)] : [closeTo(size.width, 0.01), closeTo(size.height, 0.01)]);
+    }
+    addTearDown(t.view.reset);
+  });
+}

@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal/core/art_data.g.dart';
 import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/levels.dart';
 import 'package:rimal/core/sim.dart';
 import 'package:rimal/game/art.dart';
 import 'package:rimal/game/creature.dart';
@@ -317,6 +318,29 @@ void main() {
           expect(beside.abs(), lessThan(kick ? 6 : 0.01), reason: why);
           expect(turned.abs(), lessThan(kick ? 0.2 : 0.001), reason: why);
         }
+      }
+    }
+  });
+
+  test('aiming far down, every shot still leaves from the weapon in his hands, and nothing jumps on the way there', () {
+    for (var h = 0; h < heroes.length; h++) {
+      for (final w in weapons) {
+        final m = HeroPainter(art, hero: h, outfit: 0, arm: w.id, small: true), s = Sim.level(allLevels[20], loadout: Loadout(hero: h, arm: w.id), seed: 3), why = '${heroes[h].id} weapon ${w.id}';
+        (double, double)? before;
+        for (var a = aimMax; a >= aimDeep; a -= 0.01) {
+          final bend = math.max(a, -bendOf(w)), lean = m.turn(bend);
+          final (x, y) = m.mouth(a - bend);
+          final (mx, my) = s.muzzle(a);
+          // the picture stands with its sash on (heroX, waistY)
+          expect(mx - heroX, closeTo(x * math.cos(lean) - y * math.sin(lean), 0.01), reason: why);
+          expect(my - s.groundAt(heroX) - waistY, closeTo(-x * math.sin(lean) - y * math.cos(lean), 0.01), reason: why);
+          if (before case final (double, double) b?) expect(math.sqrt(math.pow(mx - b.$1, 2) + math.pow(my - b.$2, 2)), lessThan(1.1), reason: '$why jumps at $a');
+          before = (mx, my);
+          // his hands hold it on the line of the shot
+          final k = m.raised(m.poseOf(w.isBow ? Arms.bow(0.999, rate: w.rate) : Arms.gun(9, 1)), a - bend, 1);
+          expect(((k.grip.$2 - y) * math.cos(k.angle) - (k.grip.$1 - x) * math.sin(k.angle)).abs(), lessThan(w.isBow ? 0.01 : 6), reason: why);
+        }
+        expect(before!.$2, lessThan(s.muzzle(aimMin).$2));
       }
     }
   });

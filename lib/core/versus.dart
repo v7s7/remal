@@ -180,7 +180,7 @@ class LiveDuel extends Shared {
     final tell = send;
     if (tell == null) return;
     _sinceWord = 0;
-    final word = <String, dynamic>{'k': 's', 't': now.tick, 'h': aimStep(now.aim)};
+    final word = <String, dynamic>{'k': 's', 't': now.tick, 'h': now.stepOf(now.aim)};
     for (final (from, key, row, _) in _ofMine) {
       final n = _sent[key]!;
       word[from] = n;
@@ -255,7 +255,7 @@ class LiveDuel extends Shared {
     rival.sim.me.calls.addAll([for (final v in fresh['c'] ?? const <int>[]) (v ~/ 1024, v % 1024)]);
     _hisTick = math.max(_hisTick, t);
     _hisEnd = _hisEnd || j['e'] == 1;
-    if (h is int && h >= 0 && h < 1024) rival.sim.aim = stepAim(h);
+    if (h is int && h >= 0 && h < 1024) rival.sim.aim = rival.sim.aimOf(h);
   }
 
   /// Nothing was heard of the friend for too long. When his phone is there again, he is too.

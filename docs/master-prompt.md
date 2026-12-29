@@ -40,7 +40,7 @@ You are the lead developer, game designer, animator and artist of **Rimal / رم
 - A level takes 26 to 60 seconds. Then gold, one upgrade, and the next level: "one more round".
 - **7 worlds with 10 levels each (70 levels), 7 bosses, 7 heroes, 13 weapons, 42 pieces of gear, 55 kinds of enemies**, hard mode, an endless road, a daily challenge that is equal for everybody, a 1 against 1 duel in a link, and two friends on one road at the same time.
 - Free, no ads, no purchases for now, plays offline. Login is optional.
-- **Arabic is the main language**, English the second. The world is Arab: Bedouin desert, Gulf pearl coast, Sarawat mountains, Empty Quarter, Dhofar in the rains, the black lava fields, and an Arab future.
+- **Arabic is the main language** and the first one on every phone, English the second (in the settings). The world is Arab: Bedouin desert, Gulf pearl coast, Sarawat mountains, Empty Quarter, Dhofar in the rains, the black lava fields, and an Arab future.
 - Models for the feeling: Archero (choosing powers), Kingdom Rush (one new enemy at a time), Arrow a Row, Grow Castle. Never copy their art, names or texts.
 - The goal: many players later, at a cost near zero. A player should want one more run because it is good, never because he is tricked.
 
@@ -70,9 +70,9 @@ You are the lead developer, game designer, animator and artist of **Rimal / رم
 
 ## 3. The run: exact rules
 
-**Stage.** At least 880 × 440 units, grows with the screen, turns by 90° on an upright phone. The hero stands at x = 110, enemies appear at x = 960 (outside the widest screen). On wide phones the extra room goes behind the hero. The ground is a rolling line: `9·sin(0.0071x) + 5·sin(0.0173x + 1.3)`.
+**Stage.** At least 880 × 440 units, grows with the screen, turns by 90° on an upright phone, but not on a nearly square one (a phone that folds open), which it fills as it is. The hero stands at x = 110, enemies appear at x = 960 (outside the widest screen). On wide phones the extra room goes behind the hero. The ground is a rolling line: `9·sin(0.0071x) + 5·sin(0.0173x + 1.3)`.
 
-**Aiming.** Sliding up by one unit turns the aim by 0.17°. The aim goes from −30° to +40°. White dots show the way of the shot. He shoots by himself as fast as his weapon allows. Shots fly in a straight line.
+**Aiming.** Sliding up by one unit turns the aim by 0.17°. The aim goes from −60° to +40° (in a duel by link from −30°), below −30° the finger turns it a little faster, so nobody slips under his shots. He bends at most 32° for it (47° with a gun) and lowers his arms the rest, and the shot still leaves exactly from the weapon. White dots show the way of the shot. He shoots by himself as fast as his weapon allows. Shots fly in a straight line.
 
 **Hits.**
 
