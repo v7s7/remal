@@ -110,3 +110,13 @@ The words for "Release notes" (at most 500 letters for each language):
 
 - ar: جديد: العب مباشرة مع صديقك في غرفة واحدة، فريق واحد أو 1 ضد 1، ومعها ذهب لأول ثلاث ألعاب كل يوم. قافلة تجمع لك الذهب وأنت بعيد، وصندوق اليوم، وسلسلة الفوز. وحركة القوس والأسهم صارت أجمل.
 - en-US: New: play live with a friend in one room, as a team or 1 against 1, with gold for the first three games a day. A caravan gathers gold while you are away, and there is a chest of the day and a win streak. Bow and arrows move better.
+
+## With build 18
+
+The file was built on 29 December 2026. Its rules for live rooms are new (`teamRules` 4): it meets only build 18 on the iPhone and the web page of the same day, not build 17.
+On that day build 17 was already open for the testers (since 28 December, 22:26), and 5 of the 12 had joined.
+
+The words for "Release notes" (at most 500 letters for each language):
+
+- ar: جديد: ثلاث نجوم أسهل في المراحل الأولى، وصفحة أجمل في نهاية كل مرحلة. الأعداء بأوزان مختلفة ولا يرجعون بلا نهاية. تصوّب إلى تحت أكثر. فكّك عتادك واسترجع ذهبك. واللعبة تملأ شاشة الجوال القابل للطي. للعب مع صديقك، حدّثا اللعبة معًا.
+- en-US: New: three stars are easier in the first levels, and a nicer page ends every level. Enemies have different weights and are no longer pushed back without end. Aim further down. Take gear apart and get your gold back. The game fills phones that fold. To play with a friend, both of you need this version.
