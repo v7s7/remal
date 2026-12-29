@@ -213,6 +213,10 @@ class Rig {
     }
   }
 
+  /// The same legs, but he only takes small steps: a galloper or a jumper whom somebody holds.
+  Rig get calm => Rig(EnemyDef(def.id, def.rank, _insect ? Motion.skitter : Motion.trot, hp: 1, speed: def.speed, gold: 0, head: def.head, headR: def.headR, box: def.box, pic: def.pic, scale: def.scale), legs, _insect ? null : _braced)..ground = ground;
+  static const _braced = Gait(0.9, 0.66, [0.0, 0.5, 0.5, 0.0], lift: 0.14);
+
   static Rig? of(EnemyDef d) {
     final legs = legsOf[d.pic ?? d.id];
     return legs == null ? null : Rig(d, legs);
@@ -394,6 +398,10 @@ class Walk {
   double _step = 0;
   bool _new = true;
 
+  /// 0-1: somebody holds him, and he braces himself with small steps instead of hanging in the middle of a leap ([Rig.calm]).
+  double hold = 0;
+  Walk? _calm;
+
   /// The legs that have just come down.
   final List<int> landed = [];
 
@@ -404,9 +412,13 @@ class Walk {
   late final bool free = const {Motion.walk, Motion.run, Motion.trot, Motion.stomp, Motion.skitter}.contains(_def.motion);
 
   /// He came [far] units further over the ground in [dt] seconds. [step] and
-  /// [seed] are the clock of the rules.
-  void go(double far, double dt, double step, double seed) {
+  /// [seed] are the clock of the rules. [held]: he cannot go on.
+  void go(double far, double dt, double step, double seed, {bool held = false}) {
     if (dt <= 0) return;
+    if (!free) {
+      hold = (hold + (held ? dt : -dt) / 0.18).clamp(0.0, 1.0);
+      if (hold > 0) (_calm ??= Walk(rig.calm, 0, seed)).go(far, dt, step, seed);
+    }
     final gait = rig.gait, now = math.max(0.0, far / dt), before = phase, rests = _def.motion != Motion.hop || (phase - phase.floorToDouble()) < gait.duty * 0.9;
     if (rests) speed = _new ? now : speed + (now - speed) * (1 - math.exp(-14 * dt));
     _new = false;
@@ -431,7 +443,10 @@ class Walk {
 
   Foot foot(int i) {
     final (x, up, turn) = rig.foot(i, phase, _step);
-    return (x * amount, up * amount, turn * amount);
+    final h = smooth(hold), k = amount * (1 - h);
+    if (hold <= 0) return (x * k, up * k, turn * k);
+    final (cx, cy, ct) = _calm!.foot(i);
+    return (x * k + cx * h, up * k + cy * h, turn * k + ct * h);
   }
 
   /// How high the steps carry his body: up over the standing foot, down when the

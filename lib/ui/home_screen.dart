@@ -63,8 +63,8 @@ class HomeScreenState extends State<HomeScreen> {
   /// The part of the bag that opens.
   late BagPage _bag = widget.page;
 
-  /// The window in his bag where he trains his falcon, his net or his dog.
-  bool _training = false;
+  /// The window that is open in his bag.
+  BagWindow? _window;
 
   /// Somebody from a list, with his place in his country.
   (Ranked, int)? _who;
@@ -126,8 +126,8 @@ class HomeScreenState extends State<HomeScreen> {
         _who = null;
       } else if (_map) {
         _map = false;
-      } else if (_training) {
-        _training = false;
+      } else if (_window != null) {
+        _window = null;
       } else {
         if (_open.removeLast() == SheetKind.leaders) _side = null;
       }
@@ -167,7 +167,7 @@ class HomeScreenState extends State<HomeScreen> {
   void _openMap([int? level]) => setState(() {
         _level = level;
         _open.clear();
-        _training = false;
+        _window = null;
         _map = true;
       });
 
@@ -179,7 +179,7 @@ class HomeScreenState extends State<HomeScreen> {
               _bag = BagPage.gear;
               _open.last = SheetKind.bag;
             })),
-        SheetKind.bag => Collection(key: ValueKey(_bag), page: _bag, training: _training, onTraining: () => setState(() => _training = true), onLevel: _openMap, onClose: back),
+        SheetKind.bag => Collection(key: ValueKey(_bag), page: _bag, window: _window, onWindow: (w) => setState(() => _window = w), onLevel: _openMap, onClose: back),
         SheetKind.profile => ProfilePage(key: _profile, onBack: back, onLand: () => show(SheetKind.land), onKeep: () => show(SheetKind.account)),
         SheetKind.settings => SettingsPage(onBack: back, onLand: () => show(SheetKind.land), onAccount: () => show(SheetKind.account), onAdmin: () => show(SheetKind.admin)),
         SheetKind.admin when app.live != null => AdminPage(app.live!, onBack: back),

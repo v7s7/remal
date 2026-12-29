@@ -414,6 +414,40 @@ void main() {
     await p.close();
   });
 
+  testWidgets('he takes a piece of gear apart: all its gold comes back, and Back closes that window first', (t) async {
+    final p = await Player.open(t, setup: (p) => p
+      ..reach(12)
+      ..stuff[0] = 40
+      ..gold = 5000);
+    final s = p.app.s, profile = p.app.profile;
+    await t.tap(find.text(s.collection).last);
+    await p.run(0.8);
+    await t.tap(find.bySemanticsLabel(s.gearName(gear.first.id)).first);
+    await p.run(0.4);
+    expect(find.text(s.apart), findsNothing, reason: 'nothing to take out of it yet');
+    profile
+      ..improve(0)
+      ..improve(0);
+    final (gold, stuff) = gearSpent(gear[0], 3);
+    final left = profile.gold;
+    expect([left, profile.stuff[0]], [5000 - gold, 40 - stuff]);
+    await t.tap(find.bySemanticsLabel(s.gearName(gear.first.id)).first);
+    await p.run(0.4);
+    await t.tap(find.text(s.apart).last);
+    await p.run(0.5);
+    expect(find.byType(ApartWindow), findsOneWidget);
+    expect(await t.binding.handlePopRoute(), isTrue);
+    await p.run(0.5);
+    expect([find.byType(ApartWindow).evaluate().length, find.byType(GearTab).evaluate().length, profile.gold], [0, 1, left], reason: 'only the window is closed, and nothing has happened');
+    await t.tap(find.text(s.apart).last);
+    await p.run(0.5);
+    await t.tap(find.descendant(of: find.byType(ApartWindow), matching: find.text(s.apart)).last);
+    await p.run(0.6);
+    expect([profile.gold, profile.stuff[0], profile.gearStep[0]], [5000, 40 - stuff, 1]);
+    expect(find.byType(ApartWindow), findsNothing);
+    await p.close();
+  });
+
   testWidgets('who holds an upgrade buys on, until he lets go, a new bow comes or his gold ends', (t) async {
     final p = await Player.open(t, setup: (p) => p
       ..lang = 'en'
@@ -779,6 +813,18 @@ void main() {
                 if (g.slot == slot) await t.tap(find.descendant(of: find.byType(GearTab), matching: find.bySemanticsLabel(p.app.s.gearName(g.id))).last);
                 await p.run(0.03);
               }
+            }
+            // and the window that takes one apart
+            final worn = p.app.profile.gearStep.indexWhere((n) => n > 1);
+            if (worn >= 0) {
+              await t.tap(find.descendant(of: find.byType(GearSlots), matching: find.bySemanticsLabel(p.app.s.slotName(gear[worn].slot))).last);
+              await p.run(0.05);
+              await t.tap(find.descendant(of: find.byType(GearTab), matching: find.bySemanticsLabel(p.app.s.gearName(gear[worn].id))).last);
+              await p.run(0.05);
+              await t.tap(find.text(p.app.s.apart).last);
+              await p.run(0.4);
+              await t.tap(find.text(p.app.s.keepSo).last);
+              await p.run(0.4);
             }
             await t.tap(find.text(p.app.s.enemiesHere).last);
             await p.run(0.05);

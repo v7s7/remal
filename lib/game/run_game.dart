@@ -136,6 +136,10 @@ class _Feel {
   double trip = 0;
   double get stumble => 0.15 * math.sin(math.pi * smooth(1 - trip));
 
+  /// 0-1: the dog has him between its teeth, and he pulls against it.
+  double tug = 0;
+  double tugs(double t, Enemy e) => tug <= 0 ? 0 : smooth(tug) * (-0.03 + 0.035 * math.sin(t * 11 + e.seed * 6) + 0.014 * math.sin(t * 27)) * math.min(1, 70 / e.def.h);
+
   /// How he leans, how much he is pressed together and how far his legs reach out in a leap, and what is left of the last
   /// jump of each: a run that is cut short changes them at once, and the picture follows quickly.
   double? rock;
@@ -756,6 +760,7 @@ class RunGame extends Game {
       f.shield.move(dt);
       f.bar += (e.hp / e.maxHp - f.bar) * (1 - math.exp(-5 * dt));
       if (e.def.id == 'golem') _moveGiant(e, f, dt);
+      f.tug = (f.tug + (bitten(e) ? dt : -dt) / 0.16).clamp(0, 1);
       f.out = math.min(1, f.out + dt / 0.42);
       f.mane = (f.mane + (e.rolled ? dt : -dt) / 0.16).clamp(0, 1);
       if (e.def.trick == Trick.sling) (f.sling ??= Sling(e.seed)).move(e, dt);
@@ -767,7 +772,7 @@ class RunGame extends Game {
       final walk = f.walk ??= Walk(rig, e.step, e.seed);
       // his way over the ground: his own, and what the ground came toward him.
       // Whoever is thrown back drags his feet
-      walk.go(was - e.x + _moved, dt, e.step, e.seed);
+      walk.go(was - e.x + _moved, dt, e.step, e.seed, held: e.held);
       if (walk.landed.isEmpty || e.x > stageW + 20 || e.deep > 0 || e.alt > 0 || _quiet.contains(e.def.motion)) continue;
       for (final i in walk.landed) {
         // only the legs on this side raise dust
@@ -1268,6 +1273,9 @@ class RunGame extends Game {
     if (sim.phase == Phase.won || live != null && duel!.lead > 0) app.sfx.play(duel!.lead >= 0 ? 'win' : 'gameover', volume: 0.85);
   }
 
+  /// How far a hit throws his body over: whoever is light far, a heavy one hardly at all. The rules push him by the same [Weight].
+  static double _sways(Enemy e) => switch (e.def.weight) { Weight.light => 1.2, Weight.mid => 1, Weight.heavy => 0.7, Weight.boss => 0 } * 60 / math.max(60, e.def.h) + (e.def.isBoss ? 0.35 : 0);
+
   void _hit(SimEvent e, {bool his = false}) {
     if (e.id == 'rock') {
       fx.stones(e.x, e.y, 5);
@@ -1280,7 +1288,7 @@ class RunGame extends Game {
       final (x, y) = _rainOn(foe, e.who) ?? (e.x, e.y);
       fx.hit(x, y, crit: true);
       fx.headTag(foe.uid, e.value, e.x, sim.enemyBase(foe) + foe.def.h + 30, 1);
-      _feel.putIfAbsent(foe.uid, _Feel.new).lean.push(3.4 * (foe.def.isBoss ? 0.4 : 60 / math.max(60, foe.def.h)));
+      _feel.putIfAbsent(foe.uid, _Feel.new).lean.push(3.4 * _sways(foe));
       if (_t - _struckAt > 0.06) app.sfx.play('hit', volume: 0.7);
       _struckAt = _t;
       return;
@@ -1292,7 +1300,7 @@ class RunGame extends Game {
       fx.hit(hx, hy, crit: e.crit);
       app.sfx.play('hit', volume: 0.4);
     }
-    if (foe != null) _feel.putIfAbsent(foe.uid, _Feel.new).lean.push((e.head ? 5.2 : (e.crit ? 3.4 : 2.0)) * (foe.def.isBoss ? 0.4 : 60 / math.max(60, foe.def.h)));
+    if (foe != null) _feel.putIfAbsent(foe.uid, _Feel.new).lean.push((e.head ? 5.2 : (e.crit ? 3.4 : 2.0)) * _sways(foe));
     if (e.id == 'falcon' || e.id == 'hound') {
       app.buzz(1);
       return;
@@ -1755,7 +1763,7 @@ class RunGame extends Game {
       c.scale(0.42 + 0.58 * smooth(out * 1.25));
     }
     if (flees < 1) c.scale(flees.abs() < 0.12 ? 0.12 * (flees < 0 ? -1 : 1) : flees, 1);
-    final turn = (body is Golem ? 0 : Creature.rock(e, walk) + 0.05 * e.lifting + (feel == null ? 0 : feel.rockLeft - feel.stumble)) + 0.62 * lean, press = Creature.press(e) + (feel?.pressLeft ?? 0), wide = 1 - 0.9 * lean + 0.6 * press, tall = 1 + 0.55 * lean - press;
+    final turn = (body is Golem ? 0 : Creature.rock(e, walk) + 0.05 * e.lifting + (feel == null ? 0 : feel.rockLeft - feel.stumble + feel.tugs(_t, e))) + 0.62 * lean, press = Creature.press(e) + (feel?.pressLeft ?? 0), wide = 1 - 0.9 * lean + 0.6 * press, tall = 1 + 0.55 * lean - press;
     c.rotate(turn);
     c.scale(wide, tall);
     if (walk != null) _pose(e, walk, up, ex, turn, wide, tall, flees < 0 ? -1 : 1, body.rig);
@@ -1808,7 +1816,7 @@ class RunGame extends Game {
       final to = sim.mends(e);
       if (to != null) _machines.beam(c, Offset(sx(ex) + (0.195 - 0.5) * d.w, sy(base) + (0.185 - 1) * d.h), Offset(sx(to.x), sy(sim.enemyBase(to) + to.def.h * 0.55)), smooth(e.mending * 4), _t);
     }
-    if (e.dizzy > 0 && !ended) {
+    if ((e.dizzy > 0 || e.hound && e.net > 0 && !bitten(e)) && !ended) {
       final (hx, hy) = sim.headOf(e);
       _stars(c, sx(hx + ex - e.x), sy(hy) - e.def.headR - 3, math.max(17, e.def.headR * 1.3));
     }

@@ -228,7 +228,7 @@ extension Action on Sim {
             // what comes from so high throws him back a little, as every shot does
             e
               ..slow = math.max(e.slow, 0.3)
-              ..shove = math.max(e.shove, e.def.isBoss ? 4 : 24);
+              ..shove = math.max(e.shove, rainFar * e.def.weight.moved);
             hurt(e, rainHit);
           });
           events.add(SimEvent(Ev.rain, value: i.toDouble(), who: f.who, n: b.n * 8 + i));
@@ -258,7 +258,7 @@ extension Action on Sim {
           bare(e);
           _halt(e);
           e
-            ..shove = math.max(e.shove, math.min(e.def.isBoss ? pushFarBoss : pushFar, math.max(0, spawnX - e.x)))
+            ..shove = math.max(e.shove, math.min(pushFar * e.def.weight.moved, math.max(0, spawnX - e.x)))
             ..slow = math.max(e.slow, 1.6);
           hurt(e, pushHit);
         });
@@ -277,7 +277,7 @@ extension Action on Sim {
           }, (e) {
             bare(e);
             _halt(e);
-            e.shove = math.max(e.shove, e.def.isBoss ? 20 : 70);
+            e.shove = math.max(e.shove, spearFar * e.def.weight.moved);
             hurt(e, spearHit);
           });
         }
@@ -286,9 +286,8 @@ extension Action on Sim {
         each(0, (e) => !e.def.flies && b.dog(e.uid % pack) >= e.front, (e) {
           _halt(e);
           e
-            ..net = math.max(e.net, e.def.isBoss ? packHold / 2 : packHold)
-            ..hound = true
-            ..shove = math.max(e.shove, math.min(e.def.isBoss ? packFar / 4 : packFar, math.max(0, spawnX - e.x)));
+            ..net = math.max(e.net, packHold * e.def.weight.moved)
+            ..hound = true;
           hurt(e, packHit);
         });
       case Strike.focus:

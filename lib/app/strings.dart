@@ -174,7 +174,7 @@ class S {
         _t('His net holds near enemies every ${netEvery.round()} seconds, +15% gold', 'شبكته تمسك الأعداء القريبين كل ${netEvery.round()} ثوانٍ، ويكسب +15% ذهبًا'),
         _t('Starts with one Second Wind, but shoots 8% slower', 'يبدأ بنَفَس ثانٍ، لكن رميه أبطأ بنسبة 8%'),
         _t('His headshots do +0.6× damage', 'إصابته للرأس أقوى بمقدار 0.6×'),
-        _t('His Saluki guards him and throws enemies back', 'كلبه السلوقي يحرسه، ويرمي للخلف كل من يقترب منه'),
+        _t('His Saluki guards him and holds whoever comes close', 'كلبه السلوقي يحرسه، ويمسك كل من يقترب منه'),
         _t('His first hit on every enemy is 1.8× as strong', 'أول إصابة له لكل عدو أقوى 1.8×'),
       ][i];
 
@@ -195,7 +195,7 @@ class S {
   String helperJob(Helper h) => switch (h) {
         Helper.falcon => _t('Comes down from the sky and strikes, birds first', 'ينقضّ من السماء، ويبدأ بالطيور'),
         Helper.net => _t('Holds the closest enemies where they stand', 'تمسك أقرب الأعداء في مكانهم'),
-        Helper.hound => _t('Guards him and throws back whoever comes too close', 'يحرسه، ويرمي للخلف كل من يقترب منه'),
+        Helper.hound => _t('Bites whoever comes too close and holds him where he is. A heavy one breaks loose sooner', 'يعضّ كل من يقترب منه ويمسكه في مكانه، والثقيل يفلت أسرع'),
       };
 
   static String _secs(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
@@ -374,6 +374,13 @@ class S {
   String get closest => _t('Closest', 'أقرب عدو');
   String almost(int p) => _t('Only $p% was left!', 'بقي $p% فقط!');
   String get levelBonus => _t('Level bonus', 'مكافأة المرحلة');
+  /// How heavy an enemy is: how far a hit pushes him back. A boss is a heavy one.
+  String weightName(Weight w) => switch (w) { Weight.light => _t('Light', 'خفيف'), Weight.mid => _t('Medium', 'متوسط'), _ => _t('Heavy', 'ثقيل') };
+  String weightText(Weight w) => switch (w) {
+        Weight.light => _t('Hits push him far back', 'الإصابة تدفعه بعيدًا'),
+        Weight.mid => _t('Hits push him back a little', 'الإصابة تدفعه قليلًا'),
+        _ => _t('Hits hardly move him', 'الإصابة بالكاد تحركه'),
+      };
   String newEnemy(String? id) => _t('New: ${id == null ? unknown : enemyName(id)}', 'جديد: ${id == null ? unknown : enemyName(id)}');
 
   /// The name of an enemy he has not met yet.
@@ -432,6 +439,12 @@ class S {
   String gearWhere(int level) => _t('Win ${eraName(level ~/ 10)}, level ${level % 10 + 1}', 'اكسب ${eraName(level ~/ 10)}، المرحلة ${level % 10 + 1}');
   String step(int n) => _t('Step $n', 'الدرجة $n');
   String get improve => _t('Improve', 'طوّر');
+  /// Taking the upgrades of a piece apart: the gold comes back, the material does not.
+  String get apart => _t('Take apart', 'تفكيك');
+  String get apartGold => _t('All the gold you paid comes back', 'يرجع لك كل الذهب الذي دفعته');
+  String apartStuff(int w) => _t('${stuffName(w)} is used up', '${stuffName(w)}: لا يرجع');
+  String get apartKeeps => _t('The piece stays yours, at step 1', 'القطعة تبقى لك، وترجع إلى الدرجة 1');
+  String get keepSo => _t('Keep it', 'اتركها');
   String get wear => _t('Wear', 'البس');
   String get takeOff => _t('Take off', 'اخلع');
   String get worn => _t('Worn', 'ملبوس');
@@ -465,7 +478,7 @@ class S {
         Strike.net => _t('Holds everybody, and your shots hurt them more', 'تمسك الجميع، ورمياتك تؤذيهم أكثر'),
         Strike.push => _t('Throws everybody back and breaks boulders', 'تدفع الجميع إلى الخلف وتكسر الصخور'),
         Strike.spear => _t('Flies where you aim, through everybody', 'يطير حيث تصوّب ويخترق الجميع'),
-        Strike.pack => _t('Four dogs run at everybody on the ground', 'أربعة كلاب تهاجم كل من على الأرض'),
+        Strike.pack => _t('Four dogs bite and hold everybody on the ground', 'أربعة كلاب تعضّ وتمسك كل من على الأرض'),
         Strike.focus => _t('Enemies are slow, and every hit is a headshot', 'الأعداء بطيئون، وكل إصابة تُحسب في الرأس'),
       };
   String get rush => _t('Rush!', 'هجمة!');
@@ -483,11 +496,11 @@ class S {
   String levelUp(int l) => _t('Power level $l', 'مستوى القوة $l');
 
   String get myPowers => _t('Your powers', 'قواك في هذه الجولة');
-  static final _claw = '${(clawHit * 100).round()}%', _leap = '${(leapHit * 100).round()}%', _far = '${(leapThrow * 100).round()}%', _call = '${((1 / callShare - 1) * 100).round()}%';
+  static final _claw = '${(clawHit * 100).round()}%', _leap = '${(leapHit * 100).round()}%', _long = '${(leapHold * 100).round()}%', _heavy = '${(heavyHit * 100).round()}%', _call = '${((1 / callShare - 1) * 100).round()}%';
 
   /// [h] is what the hero has with him: a falcon, a net or a dog.
   String powerName(Power p, [Helper? h]) => switch (p) {
-        Power.claw => switch (h) { Helper.net => _t('Thorny Net', 'شبكة شائكة'), Helper.hound => _t('Big Leap', 'وثبة قوية'), _ => _t('Sharp Talons', 'مخالب حادّة') },
+        Power.claw => switch (h) { Helper.net => _t('Thorny Net', 'شبكة شائكة'), Helper.hound => _t('Firm Bite', 'عضّة محكمة'), _ => _t('Sharp Talons', 'مخالب حادّة') },
         Power.call => switch (h) { Helper.net => _t('Wide Net', 'شبكة واسعة'), Helper.hound => _t('No Rest', 'مطاردة متواصلة'), _ => _t('Quick Falcon', 'صقر سريع') },
         Power.twin => _t('Twin Shot', 'الرمية المزدوجة'),
         Power.pierce => _t('Piercing', 'الاختراق'),
@@ -505,7 +518,7 @@ class S {
   String powerText(Power p, [Helper? h]) => switch (p) {
         Power.claw => switch (h) {
             Helper.net => _t('Thorns in the net hurt whoever it holds', 'شوك في الشبكة يؤذي كل من تمسكه'),
-            Helper.hound => _t('Your dog bites $_leap harder and throws them $_far further', 'عضّة كلبك أقوى بنسبة $_leap ويرميهم أبعد بنسبة $_far'),
+            Helper.hound => _t('Your dog bites $_leap harder and holds them $_long longer', 'عضّة كلبك أقوى بنسبة $_leap ويمسكهم أطول بنسبة $_long'),
             _ => _t('Your falcon hits $_claw harder', 'ضربة صقرك أقوى بنسبة $_claw'),
           },
         Power.call => switch (h) {
@@ -520,7 +533,7 @@ class S {
         Power.marksman => _t('Headshots do +0.5× damage', 'إصابة الرأس أقوى بمقدار 0.5×'),
         Power.quick => _t('Shoot 18% faster', 'رمي أسرع بنسبة 18%'),
         Power.sandstorm => _t('Enemies are 12% slower', 'الأعداء أبطأ بنسبة 12%'),
-        Power.heavy => _t('Hits push enemies far back', 'الإصابة تدفع العدو بعيدًا'),
+        Power.heavy => _t('Hits are $_heavy stronger and push enemies back', 'إصابتك أقوى بنسبة $_heavy وتدفع العدو للوراء'),
         Power.trade => _t('+30% gold', '+30% ذهب'),
         Power.eagle => _t('Aim line is 75% longer', 'خط التصويب أطول بنسبة 75%'),
         Power.wind => _t('Survive being overrun once', 'تنجو مرة واحدة إذا وصل إليك العدو'),

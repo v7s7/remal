@@ -162,6 +162,9 @@ class Enemy {
   double x, alt, hp, maxHp;
   double slow = 0, sting = 0, stingDps = 0, shove = 0, step = 0, flash = 0;
 
+  /// How far hits can still throw him back or hold him up. It grows again with every step he makes ([Weight]).
+  late double give = def.weight.room;
+
   /// Seconds he still hangs in the net, and a boss's time to his next attack.
   double net = 0, act = 4;
 
@@ -271,6 +274,7 @@ class Enemy {
     sting = o.sting;
     stingDps = o.stingDps;
     shove = o.shove;
+    give = o.give;
     step = o.step;
     flash = o.flash;
     net = o.net;
@@ -540,7 +544,7 @@ class Loadout {
   double get helpDamage => switch (helper) { Helper.falcon => falconHit * (knows(Lesson.talons) ? 1 + talonsHit : 1), Helper.hound => houndHit, Helper.net => netThorns, _ => 0.0 } * weaponMul(weapon) * _force * (_ladder ? weaponPower(arm) / weaponPower(0) : 1);
 
   /// How long his net or his dog holds somebody, and a boss.
-  double helpHold({bool boss = false}) => switch (helper) { Helper.net => boss ? netHoldBoss : netHold + (knows(Lesson.longer) ? netLonger : 0), Helper.hound => boss ? houndHoldBoss : houndHold, _ => 0.0 };
+  double helpHold({bool boss = false}) => switch (helper) { Helper.net => boss ? netHoldBoss : netHold + (knows(Lesson.longer) ? netLonger : 0), Helper.hound => houndHold, _ => 0.0 };
 
   /// Seconds from one visit of his falcon or net to the next, and how long his dog rests.
   double get helpEvery => switch (helper) { Helper.net => netEvery - (knows(Lesson.ready) ? netSooner : 0), Helper.hound => houndEvery - (knows(Lesson.rest) ? restLess : 0), _ => falconEvery - (knows(Lesson.sooner) ? falconSooner : 0) };
@@ -1050,7 +1054,7 @@ class Sim {
   }
 
   static double stepLift(Enemy e) => switch (e.def.motion) {
-        Motion.bound => 15 * exact.sin(math.pi * ((e.step / 0.62 + e.seed) % 1)),
+        Motion.bound => 15 * exact.sin(math.pi * ((e.step / boundEvery + e.seed) % 1)),
         Motion.trot => 3.5 * exact.sin(math.pi * ((e.step / 0.42 + e.seed) % 1)),
         Motion.run => 6 * exact.sin(math.pi * ((e.step / 0.36 + e.seed) % 1)),
         Motion.walk => 3 * exact.sin(math.pi * ((e.step / 0.5 + e.seed) % 1)),
@@ -1065,6 +1069,15 @@ class Sim {
 
   /// 0-1 through one jump: first he crouches, then he is in the air.
   static double hopAt(Enemy e) => (e.step / hopEvery + e.seed) % 1;
+
+  /// He comes on in leaps, so there are moments when no foot is on the sand.
+  static bool leaps(Enemy e) => e.def.motion == Motion.bound || e.def.motion == Motion.hop;
+
+  /// Whoever is caught in the middle of a leap comes down first, and then he stands. Nobody hangs in the air while he is held.
+  static double _lands(Enemy e, double dt) {
+    final every = e.def.motion == Motion.hop ? hopEvery : boundEvery, at = (e.step / every + e.seed) % 1;
+    return at < 0.02 || e.def.motion == Motion.hop && at < hopRest ? 0 : math.min(dt, (1.01 - at) * every);
+  }
 
   /// Where a shot starts for an aim, in stage units with y up from the ground line.
   (double, double) muzzle(double a, [Fighter? by]) {
@@ -1462,6 +1475,9 @@ class Sim {
     _born.clear();
   }
 
+  /// How much further apart they come than in the first version ([calmFlow]). The first world is for beginners: nothing changes there.
+  double get _flow => duel || stage?.world == 0 ? 1 : calmFlow;
+
   /// The enemies of a level: a new one alone at first, then all of them, near
   /// the end a giant or the boss.
   void _spawnLevel(LevelDef l, double dt) {
@@ -1487,7 +1503,7 @@ class Sim {
     }
     spawnIn -= dt;
     if (spawnIn > 0) return;
-    final gap = (bossOut ? 3.4 : math.max(1.25, 3.6 - 2.3 * p)) / l.crowd / (hard ? hardCrowd : 1);
+    final gap = (bossOut ? 3.4 : math.max(1.25, 3.6 - 2.3 * p)) / l.crowd / (hard ? hardCrowd : 1) * _flow;
     spawnIn = gap * rng.range(0.8, 1.2);
     if (l.fresh != null && p < freshUntil) {
       if (!_freshSeen) events.add(SimEvent(Ev.fresh, id: l.fresh!));
@@ -1547,7 +1563,7 @@ class Sim {
     }
     spawnIn -= dt;
     if (spawnIn > 0) return;
-    final gap = (bossOut ? 3.6 : math.max(1.3, 4.6 - 3.6 * p)) * lapGap(lap);
+    final gap = (bossOut ? 3.6 : math.max(1.3, 4.6 - 3.6 * p)) * lapGap(lap) * _flow;
     spawnIn = gap * rng.range(0.75, 1.25);
     String id;
     // from the second round on the jumpers and the men with shields join in
@@ -1567,7 +1583,7 @@ class Sim {
   }
 
   void _moveFoes(double dt) {
-    final storm = 1 - 0.12 * _both(Power.sandstorm), briar = _any(Combo.briar);
+    final storm = 1 - 0.12 * _both(Power.sandstorm), briar = _any(Combo.briar), grip = 1 + heavyGrip * _both(Power.heavy);
     final led = foes.any((e) => e.def.trick == Trick.banner && e.x < stageW);
     for (final e in foes) {
       var v = e.def.speed * enemySpeedScale * storm * lapSpeed(lap);
@@ -1579,8 +1595,16 @@ class Sim {
       if (e.marked > 0) e.marked -= dt;
       if (briar && e.sting > 0) v *= 1 - briarSlow;
       if (e.slow > 0) {
+        final hit = armed && e.slow <= hitSlow;
         e.slow -= dt;
-        v *= 0.3;
+        if (hit) {
+          // only as long as he still gives way
+          final less = math.min(e.give / dt, v * (1 - e.def.weight.stop));
+          e.give -= less * dt;
+          v -= less;
+        } else {
+          v *= 0.3;
+        }
       }
       if (e.net > 0) {
         e.net -= dt;
@@ -1601,12 +1625,13 @@ class Sim {
       if (e.def.motion == Motion.hop && !e.held) v *= hopAt(e) < hopRest ? 0.15 : 1.55;
       if (e.flash > 0) e.flash -= dt;
       final stepBefore = e.step;
-      e.step += dt * (e.held ? 0.15 : (e.slow > 0 ? 0.3 : 1));
+      e.step += armed && e.held && leaps(e) ? _lands(e, dt) : dt * (e.held ? 0.15 : (e.slow > 0 ? 0.3 : 1));
       if (e.def.motion == Motion.hop && (stepBefore / hopEvery + e.seed).floor() != (e.step / hopEvery + e.seed).floor()) events.add(SimEvent(Ev.land, x: e.x, id: e.def.id, foe: e));
       if (e.def.motion == Motion.stomp && (stepBefore / stompEvery(e)).floor() != (e.step / stompEvery(e)).floor()) {
         events.add(SimEvent(Ev.stomp, x: e.x, y: groundAt(e.x), value: e.def.isBoss ? 1 : 0.45, id: 'step'));
       }
       e.x -= v * dt;
+      if (armed) e.give = math.min(e.def.weight.room * grip, e.give + math.max(0, v) * dt * math.min(0.8, e.def.weight.lost * grip));
       if (e.shove > 0) {
         final d = math.min(e.shove, 420 * dt);
         e.x += d;
@@ -2000,11 +2025,11 @@ class Sim {
     if (has(Combo.marked)) e.marked = markedTime;
     if (by != Helper.falcon) {
       e
-        ..net = loadout.helpHold(boss: boss)
+        ..net = by == Helper.hound ? loadout.helpHold() * e.def.weight.moved * (1 + leapHold * claw) : loadout.helpHold(boss: boss)
         ..hound = by == Helper.hound;
     }
     if (by == Helper.net) {
-      if (loadout.knows(Lesson.drag)) e.shove = math.max(e.shove, boss ? netDrag / 4 : netDrag);
+      if (loadout.knows(Lesson.drag)) e.shove = math.max(e.shove, netDrag * e.def.weight.moved);
       if (claw > 0) {
         e
           ..sting = math.max(e.sting, e.net)
@@ -2013,10 +2038,7 @@ class Sim {
       return;
     }
     if (by == Helper.hound) {
-      final far = (boss ? houndThrowBoss : houndThrow) * (1 + leapThrow * claw);
-      // never past the edge he came from
       _halt(e);
-      e.shove = math.max(e.shove, math.min(far, math.max(0, spawnX - e.x)));
       if (loadout.knows(Lesson.bark)) {
         for (final o in foes) {
           if (o != e && !o.dead && !o.fake && !o.def.isBoss && o.front < heroX + barkWide) o.slow = math.max(o.slow, barkSlow);
@@ -2349,14 +2371,26 @@ class Sim {
     // late would change what every later one does.
     final often = 0.15 * f.power(Power.crit), crit = (team ? _dice(s, e) < often : hitRng.chance(often)) || steady;
     if (crit) dmg *= critHit;
+    if (armed) dmg *= 1 + heavyHit * f.power(Power.heavy);
     if (f.power(Power.thorns) > 0) {
       e.sting = 3;
       e.stingDps = damage * thornShare * f.power(Power.thorns);
     }
-    if (!armed || !e.runs) e.slow = 0.12;
+    if (!armed) {
+      e.slow = hitSlow;
+    } else if (!e.runs) {
+      e.slow = math.max(e.slow, hitSlow);
+    }
     e.flash = hitFlash;
     final heavy = (1 + 1.3 * f.power(Power.heavy)) * (s.hammer ? hammerPush : 1);
-    e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy * arm.push;
+    if (armed) {
+      final push = math.min(e.give, shoveMul * e.def.weight.far * heavy * arm.push);
+      e
+        ..shove += push
+        ..give -= push;
+    } else {
+      e.shove += shoveMul * (e.def.isBoss ? 1.2 : e.def.rank == Rank.tank ? 3 : 6) * heavy * arm.push;
+    }
     if (!head && e.shield > 0) {
       e.shield -= dmg;
       events.add(SimEvent(e.shield > 0 ? Ev.clang : Ev.shieldBreak, x: x, y: y, foe: e, who: s.who, n: s.n, angle: exact.atan2(s.vy, s.vx)));
@@ -2426,9 +2460,9 @@ class Sim {
     for (final o in foes) {
       if (o.of == e.uid && !o.dead) _pop(o);
     }
-    final earned = !paid ? 0.0 : math.max(1, (e.def.gold * goldMul * streakMul * (e.strong ? strongGold : 1) * (head && has(Combo.prize) ? 1 + prizeGold : 1)).round()).toDouble();
+    final earned = !paid ? 0.0 : math.max(1, (e.def.gold * _flow * goldMul * streakMul * (e.strong ? strongGold : 1) * (head && has(Combo.prize) ? 1 + prizeGold : 1)).round()).toDouble();
     gold += earned;
-    xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold)) * (1 + fighters[e.by].loadout.worn.xp);
+    xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold * _flow)) * (1 + fighters[e.by].loadout.worn.xp);
     events.add(SimEvent(Ev.kill, x: e.x, y: enemyBase(e), value: duel ? won.toDouble() : earned, id: e.def.id, head: head, foe: e, who: e.by));
     if (e.def.isBoss) {
       bossKills++;
@@ -2597,7 +2631,7 @@ class Sim {
       f.powers.values.forEach(add);
     }
     for (final e in foes) {
-      [e.uid, e.def.h, e.x, e.alt, e.hp, e.shield, e.act, e.rush, e.clock, e.step, e.sting, e.slow, e.shove].forEach(add);
+      [e.uid, e.def.h, e.x, e.alt, e.hp, e.shield, e.act, e.rush, e.clock, e.step, e.sting, e.slow, e.shove, e.give].forEach(add);
     }
     for (final s in shots) {
       [s.x, s.y, s.n].forEach(add);

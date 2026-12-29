@@ -1,13 +1,16 @@
 // Films the real run, 30 pictures a second, to judge movement:
-//   flutter test tool/film.dart --dart-define=ERA=0 [--dart-define=SEC=8] [--dart-define=SET=cast|boss|play|lose|dog|throw|charge] [--dart-define=CLOSE=true]
+//   flutter test tool/film.dart --dart-define=ERA=0 [--dart-define=SEC=8] [--dart-define=SET=cast|boss|play|lose|dog|throw|charge|push] [--dart-define=CLOSE=true]
 // cast: everybody of a world walks in and is beaten, one after the other. boss:
 // the boss walks and falls. play: a computer player walks the road. lose: he is
 // beaten himself. RATE=999: the level of his fire rate. dog: only the hunter's dog works (TRAIN=0 to 5).
 // throw: whoever throws stones in this world throws two, and falls.
 // charge: whoever charges in this world (or runs) does it three times: one is hit in the body all the way, one in the head,
 // one by nobody (WHO=bear: only this one).
+// push: a light one, a middle one, a heavy one and the boss, one after the other, while he shoots at each of them without a pause,
+// with all powers that push. ARM=11: with this weapon. Beside the film a list says where each of them is in every picture.
 // The film goes to renders/film (needs ffmpeg).
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -20,6 +23,7 @@ import '../test/support/harness.dart';
 
 const _set = String.fromEnvironment('SET', defaultValue: 'cast'), _era = int.fromEnvironment('ERA'), _sec = int.fromEnvironment('SEC'), _hero = int.fromEnvironment('HERO', defaultValue: -1), _train = int.fromEnvironment('TRAIN');
 const _who = String.fromEnvironment('WHO');
+const _arm = int.fromEnvironment('ARM', defaultValue: -1);
 const _close = bool.fromEnvironment('CLOSE');
 
 void main() {
@@ -27,7 +31,7 @@ void main() {
     final p = await Player.open(t, ratio: _close ? 2 : 1, bot: _set == 'play' || _set == 'lose' ? 0.8 : null, setup: (p) {
       p.wins.fillRange(0, eras.length, 1);
       p.era = _era;
-      p.grant(arm: [1, 4, 6, 8, 10, 11, 12][_era], hero: _set == 'dog' && _hero < 0 ? hunter : (_hero < 0 ? [0, 2, 4, 5, 6, 5, 0][_era] : _hero));
+      p.grant(arm: _arm >= 0 ? _arm : [1, 4, 6, 8, 10, 11, 12][_era], hero: _set == 'dog' && _hero < 0 ? hunter : (_hero < 0 ? [0, 2, 4, 5, 6, 5, 0][_era] : _hero));
       p.trained.fillRange(0, heroes.length, _train);
       p.levels[Upgrade.weapon] = 13 + 4 * _era;
       p.levels[Upgrade.rate] = const int.fromEnvironment('RATE', defaultValue: handLevel);
@@ -47,7 +51,7 @@ void main() {
     if (_set == 'play') await p.run(14);
     var w = 0, h = 0, uid = 900, next = 0.0, i = 0;
     final marked = <(Enemy, double, bool)>[], trace = <String>[];
-    final seconds = _sec > 0 ? _sec : (_set == 'boss' ? 9 : (_set == 'cast' ? cast.length * 1.6 + 2.5 : (_set == 'charge' ? (_who.isEmpty ? 18 : 9) : 8)));
+    final seconds = _sec > 0 ? _sec : (_set == 'boss' ? 9 : (_set == 'cast' ? cast.length * 1.6 + 2.5 : (_set == 'charge' ? (_who.isEmpty ? 18 : 9) : (_set == 'push' ? 12 : 8))));
     for (var f = 0; f < seconds * 30; f++) {
       final now = f / 30;
       if (_set == 'lose' && f == 12) {
@@ -110,6 +114,25 @@ void main() {
           if (way == 0 && run && f % 8 == 0) sim.shots.add(Shot(foe.left + 4, sim.enemyBase(foe) + foe.def.h * 0.3, 900, 0, 0));
           if (way == 1 && foe.rush > 0 && foe.rush < foe.runTime * 0.6) sim.shots.add(Shot(hx - 30, hy, 1400, 0, 0));
           if (f % 3 == 0 || run) trace.add('$f ${foe.def.id} $way x ${foe.x.toStringAsFixed(1)} y ${sim.enemyBase(foe).toStringAsFixed(1)} rush ${foe.rush.toStringAsFixed(2)} slow ${foe.slow.toStringAsFixed(2)}');
+        }
+      } else if (_set == 'push') {
+        sim
+          ..spawnIn = 999
+          ..xp = -999
+          ..helpIn = 99
+          ..charge = 0;
+        if (f == 0) sim.powers.addAll({Power.heavy: 2, Power.twin: 3, Power.quick: 3});
+        if (now >= next && i < 4) {
+          final d = enemies[[e.weak, e.medium, e.tank, e.boss][i++]]!;
+          sim.foes
+            ..clear()
+            ..add(Enemy(d, 560, 0, 1e9, 1e9, uid++, 0.2)..act = 99);
+          next = now + 3;
+        }
+        for (final foe in sim.foes) {
+          final (mx, my) = sim.muzzle(sim.aim);
+          sim.aim = math.atan2(sim.enemyBase(foe) + foe.def.h * 0.4 - my, foe.x - mx).clamp(aimMin, aimMax);
+          trace.add('$f ${foe.def.id} x ${foe.x.toStringAsFixed(1)} give ${foe.give.toStringAsFixed(1)}');
         }
       } else if (_set != 'play' && _set != 'lose') {
         sim

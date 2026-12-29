@@ -20,10 +20,13 @@ import 'training.dart';
 /// The pages of the collection.
 enum BagPage { gear, heroes, weapons, foes }
 
+/// The windows over it: training his falcon, net or dog, and taking a piece of gear apart.
+enum BagWindow { train, apart }
+
 /// His bag: gear, heroes with their outfits, and weapons. What they do, what
 /// they cost, and how to get them.
 class Collection extends StatefulWidget {
-  const Collection({super.key, required this.onClose, required this.onLevel, required this.onTraining, this.training = false, this.page = BagPage.gear});
+  const Collection({super.key, required this.onClose, required this.onLevel, required this.onWindow, this.window, this.page = BagPage.gear});
 
   final VoidCallback onClose;
 
@@ -31,10 +34,9 @@ class Collection extends StatefulWidget {
   final void Function(int) onLevel;
   final BagPage page;
 
-  /// The window where he trains the falcon, the net or the dog of the hero he
-  /// looks at. Back closes it, so the screen under this page knows of it.
-  final bool training;
-  final VoidCallback onTraining;
+  /// The window that is open, for the hero or the piece he looks at. Back closes it, so the screen under this page knows of it.
+  final BagWindow? window;
+  final void Function(BagWindow) onWindow;
 
   @override
   State<Collection> createState() => _CollectionState();
@@ -95,6 +97,14 @@ class _CollectionState extends State<Collection> {
     app.changed();
   }
 
+  void _takeApart(App app) {
+    if (app.profile.takeApart(_piece) == 0) return;
+    app.sfx.play('coins');
+    app.buzz(2);
+    app.changed();
+    widget.onClose();
+  }
+
   void _wear(App app, VoidCallback what) {
     what();
     app.sfx.play('bow_nock');
@@ -138,12 +148,16 @@ class _CollectionState extends State<Collection> {
       ),
       child: switch (_page) {
         BagPage.weapons => _weapons(app),
-        BagPage.gear => _halves(41, SceneCard(hero: _hero, outfit: _outfit, arm: _arm, over: GearSlots(chosen: _piece, onTap: (i) => _choose(app, i))), GearTab(chosen: _piece, totals: _totals(p), onChoose: (i) => _choose(app, i), action: _action(app), onImprove: () => _improve(app), onLevel: widget.onLevel)),
+        BagPage.gear => _halves(41, SceneCard(hero: _hero, outfit: _outfit, arm: _arm, over: GearSlots(chosen: _piece, onTap: (i) => _choose(app, i))), GearTab(chosen: _piece, totals: _totals(p), onChoose: (i) => _choose(app, i), action: _action(app), onImprove: () => _improve(app), onApart: () => widget.onWindow(BagWindow.apart), onLevel: widget.onLevel)),
         BagPage.heroes => _halves(31, SceneCard(hero: _hero, outfit: _outfit, arm: _arm), _heroes(app)),
         BagPage.foes => _halves(28, Column(children: [Expanded(child: SceneCard(hero: _hero, outfit: _outfit, arm: _arm, instead: BookLook(_foe))), const SizedBox(height: 11), _action(app)]), BookTab(chosen: _foe, onChoose: (id) => setState(() => _foe = id), onTake: () => _takeBook(app))),
       },
     );
-    return Stack(fit: StackFit.expand, children: [page, Shown(widget.training && helperOf(_hero) != null ? TrainWindow(_hero, onClose: widget.onClose) : null)]);
+    return Stack(fit: StackFit.expand, children: [page, Shown(switch (widget.window) {
+        BagWindow.train when helperOf(_hero) != null => TrainWindow(_hero, onClose: widget.onClose),
+        BagWindow.apart when p.canTakeApart(_piece) => ApartWindow(_piece, onClose: widget.onClose, onApart: () => _takeApart(app)),
+        _ => null,
+      })]);
   }
 
   Widget _halves(int part, Widget a, Widget b) => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(flex: part, child: a), const SizedBox(width: 18), Expanded(flex: 98 - part, child: b)]);
@@ -199,7 +213,7 @@ class _CollectionState extends State<Collection> {
             ]),
           ),
           const SizedBox(width: 12),
-          TrainButton(_hero, onTap: widget.onTraining),
+          TrainButton(_hero, onTap: () => widget.onWindow(BagWindow.train)),
         ]),
       const SizedBox(height: 3),
       StrikeLine(_hero, size: 14.5, icon: 25),

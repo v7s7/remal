@@ -405,6 +405,28 @@ void main() {
       });
     }
 
+    testWidgets('the four dogs stay with whom they have bitten until he breaks loose, and then they run on', (t) async {
+      final p = await start(t, hero: hunter), s = p.app.sim!..charge = 1;
+      s.foes.clear();
+      for (final (i, x) in const [430.0, 500.0, 590.0, 680.0].indexed) {
+        s.foes.add(Enemy(enemies['hyena']!, x, 0, 1e6, 1e6, 700 + i, 0.3)..act = 9);
+      }
+      s
+        ..spawnIn = 99
+        ..helpIn = 99;
+      await p.run(0.1);
+      p.game.strike();
+      await p.run(3, until: () => s.foes.every((e) => e.hound));
+      await p.run(0.1);
+      expect([for (final e in s.foes) p.game.bitten(e)], [true, true, true, true]);
+      await p.run(packHold - 0.8);
+      expect([for (final e in s.foes) p.game.bitten(e)], [true, true, true, true], reason: 'they still hold, also when the strike itself is over');
+      await p.run(3, until: () => !s.foes.any((e) => e.net > 0));
+      await p.run(0.1);
+      expect(s.foes.any(p.game.bitten), isFalse);
+      await p.close();
+    });
+
     // the owner saw arrows come down while his own were still going up ("please dont make these mistakes"), and then steep ones after a
     // flat shot ("aim up more, so the arrows like real coming from the arrow sent")
     for (final (name, size) in const [('a phone', Size(844, 390)), ('a tablet', Size(1180, 820)), ('an upright phone', Size(390, 844))]) {

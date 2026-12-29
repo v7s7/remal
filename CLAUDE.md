@@ -51,6 +51,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `worlds` shows the map, bag and book of a player who has come that far.
   `pages` shows every full page; `--dart-define=ONLY=ar` (or `en`, `tab`, `up` for an upright phone) takes one part of it.
   `train` shows the dog on Home and in the bag, and the window where he trains it, the net and the falcon.
+  `apart` shows gear, the window that takes it apart, and the weights in the enemy book.
   `quick` shows Home on six kinds of screens: a new player without gold, and one with everything high and a run he left halfway.
   `door` shows the star door half open and the three power cards. `cards` shows the cards for the falcon, the dog and the net, pairs of
   powers, and what they do.
@@ -61,7 +62,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Movement: `flutter test tool/walk.dart --dart-define=SET=walk` (or `fall`, `slope`, `bones`, `parts`; `ONLY=oryx,rider`, `BIG=true`) draws every
   enemy step by step into `renders/walk`. After a new painting of an enemy: put the numbers of his legs into `legsOf` in `rig.dart` (`bones` and
   `parts` show them on the picture), then run `SET=measure`, which writes `lib/game/legs.g.dart`.
-  `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog|throw|charge`, `CLOSE=true`; `throw` shows who throws stones; `charge` who runs or charges, hit in the body, in the head and by nobody (`WHO=bear`); `dog` with `TRAIN=0` to `5`, and `HERO=1` or `2` for the falcon or the net) films the real run into `renders/film` (needs ffmpeg).
+  `flutter test tool/film.dart --dart-define=ERA=0` (`SET=cast|boss|play|lose|dog|throw|charge|push`, `CLOSE=true`; `push` shoots at a light, a middle, a heavy one and the boss without a pause (`ARM=11`, `RATE=400`); `throw` shows who throws stones; `charge` who runs or charges, hit in the body, in the head and by nobody (`WHO=bear`); `dog` with `TRAIN=0` to `5`, and `HERO=1` or `2` for the falcon or the net) films the real run into `renders/film` (needs ffmpeg).
 - How he walks, close up, with dust and footprints: `flutter test tool/stroll.dart` (`WAY=ahead|back|turn|duel|start|startback`, `ERA=0`, `HERO=0`), then `renders/stroll`.
   The win picture of all heroes and weapons: `flutter test tool/win.dart`, then `renders/win`. A headshot step by step: `tool/head.dart`, then `renders/head`.
 - The big strikes, the jar, the thief, a boulder that falls on its boss, a rush and the first hint: `flutter test tool/strike.dart`
@@ -166,6 +167,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   told.
 - Gear: 42 pieces in seven sets (Traveller, Pearl Diver, Mountain Guard, Night Walker, Incense Trader, Master Smith, Inventor). Each comes from one known
   level, never by chance. Gold and the material of its world improve it, ten steps.
+- Gear can be taken apart (the CEO, 29 December 2026; «تفكيك» on the chosen piece, `Profile.takeApart`): all gold that went into its steps comes back, the material is used up, and the piece
+  stays his at step 1. So nobody loses gold on a piece he outgrows. A window says all three before he does it (`ApartWindow`).
 - Hard mode: when the boss of a world is beaten, its levels can be played on hard for a medal, gold
   and material. More health (`hardHp`), and every sixth enemy is a strong one with a red tint. Check
   it with `tool/balance.dart hard`: a sharp player needs at most about 6 tries for a level.
@@ -460,7 +463,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The three helpers have three different jobs (the owner's wish: not all the same, and not only "stronger" and "faster"). The falcon strikes, birds
   first. The net holds the closest ones where they stand (`netWide`). The dog guards him (`Hound` in `sim.dart`, painted by `hound.dart` from one
   picture with real legs, `node build.js hound`): it is always beside him, runs at whoever on the ground comes closer than `houndNear`, bites,
-  throws him back and comes home. It stands beside him on Home and in the bag too (`HeroView.dog`).
+  holds him where he is and comes home. It pushes nobody (the CEO, 29 December 2026), and a heavy one breaks loose sooner. It stands beside him on Home and in the bag too (`HeroView.dog`).
 - Nobody comes for nothing: when the enemy a helper comes for is gone before it arrives, it turns to the closest one who is still alive
   (`Ev.turn`, `_Flight.turn`), and with nobody left it comes again at once instead of after the whole pause.
 - Training for gold in five steps (`trainPrices`, window in `training.dart`, opened beside the hero's name in the bag): every step teaches one
@@ -469,12 +472,22 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   fetches chests, rests less, catches stones, saves him once in a run. Training counts in levels and on his own Endless Road, never in a duel and
   never in the Daily Challenge (`Loadout.training`), and the window says so. After a change of these numbers: `tool/balance.dart heroes`,
   and measure the goals of the Daily Challenge again (`daily`), where the untrained animal does count. `test/helpers_test.dart` plays all of it.
-- The two powers for them are different too: claw makes the falcon stronger, puts thorns into the net and lets the dog throw further; call
+- The two powers for them are different too: claw makes the falcon stronger, puts thorns into the net and lets the dog hold longer; call
   brings the falcon sooner, makes the net wider and lets the dog take one more before it rests.
 - The card of Twin Shot shows how many arrows or bullets fly now and then, "2 › 4" (`Sim.volley`), with every weapon. The pause screen says it too.
 - Twin Shot and Piercing were too strong (the CEO, 27 December 2026, like Archero): all arrows of Twin Shot together are worth 175, 250 and 300% of one
   (`twinShare`), and a shot keeps 75, 66 and 50% of its strength behind the first, second and third enemy (`pierceShare`). What a weapon goes through by itself
   costs nothing. The cards and the pause screen show these numbers. Not in a duel and not on the friends' road (`Sim.lively`).
+- **Weights** (the CEO, 29 December 2026: "the push-back is too strong, he goes back faster than he comes"): every enemy is light, middle or heavy (`Weight` in
+  `balance.dart`, by his `rank`, or `heft` where he looks different; bosses have a weight of their own, the heaviest). Before, every hit pushed and stopped him as much as the first one, so with fast
+  shots even a boss walked backwards. Now a hit takes something from his way only as long as he gives way (`Enemy.give`), and that grows again only with his own steps: whatever the weapon and the
+  powers are, everybody comes on, and nobody is held by shots alone. The big things (shield, spear, net, dogs) take `Weight.moved` of their strength. `test/weight_test.dart` plays every enemy
+  against the fastest weapons. The book shows the weight with one, two or three bars and says what it does, and his body leans back by it (`_sways` in `run_game.dart`).
+- Because nobody can be held back for ever, fewer of them come from the second world on (`calmFlow`), and each brings so much more gold and experience. So a run pays what it did, and the
+  game is as hard as before (`tool/balance.dart whole`). Heavy Shot was hardly worth taking and now also hits harder (`heavyHit`).
+- Whoever is held shows why: the dog stays at him and pulls (`_Feel.tugs`), a net lies over him, or he sees stars. The four dogs of the big strike each stay with the last one they bite until he breaks
+  loose, and then run on (`_moveHunter`). Who is caught in the middle of a leap comes down first (`Sim._lands`) and braces himself with small steps (`Rig.calm`): a galloper's legs hung in the air.
+- The weights do not count in a duel by link and on the friends' road (`Sim.armed`), so old links stay good.
 - Only what he aimed counts for the row of headshots: what a shot hits after it has gone through somebody, and the extra arrows of Twin Shot, neither make it longer
   nor end it (`Shot.side`).
 - Who runs, charges, dives or leaps goes on when his body is hit (`Enemy.runs`); before, every hit made him stop for a moment. A headshot, the net, the dog or a big strike

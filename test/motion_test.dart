@@ -465,6 +465,34 @@ void main() {
     }
   });
 
+  // a galloper has moments with no foot on the ground. While the dog holds him he stands and braces himself
+  test('a galloper whom the dog holds stands on his feet, and none of them slides or jumps', () {
+    for (final d in enemies.values) {
+      final rig = Rig.of(d);
+      if (rig == null || d.motion != Motion.bound && d.motion != Motion.hop) continue;
+      for (final back in [false, true]) {
+        // he stays where he is, and the ground goes by under him
+        final v = d.speed * enemySpeedScale - groundRun(back), under = groundRun(back).abs() / 60, walk = Walk(rig..ground = groundRun(back), 0, 0.37);
+        for (var t = 0.0; t < 1.3; t += 1 / 60) {
+          walk.go(v / 60, 1 / 60, t, 0.37);
+        }
+        for (var i = 0; i < 180; i++) {
+          final before = [for (var k = 0; k < rig.legs.length; k++) walk.foot(k)];
+          walk.go(under, 1 / 60, 1.3, 0.37, held: true);
+          var stands = 0;
+          for (var k = 0; k < rig.legs.length; k++) {
+            final now = walk.foot(k), was = before[k];
+            expect((now.$1 - was.$1).abs() + (now.$2 - was.$2).abs(), lessThan(0.12 * d.h + 2), reason: '${d.id}: leg $k jumps');
+            if (i < 60) continue;
+            if (now.$2 < 0.01) stands++;
+            if (now.$2 == 0 && was.$2 == 0) expect(now.$1 - was.$1, closeTo(under, 0.06), reason: '${d.id} slides on leg $k');
+          }
+          if (i >= 60) expect(stands, greaterThanOrEqualTo(rig.legs.length ~/ 2), reason: '${d.id} floats');
+        }
+      }
+    }
+  });
+
   test('everybody has a fall, and all of it is over before the sand covers him', () async {
     for (final d in enemies.values) {
       for (final head in [false, true]) {

@@ -53,6 +53,17 @@ int gearTier(int step) => (step - 1).clamp(0, gearSteps - 1) ~/ 2;
 /// What the next step costs: gold, and the material of the piece's world.
 (int gold, int stuff) gearCost(GearDef g, int step) => ((40 * (1 + g.world) * math.pow(1.42, step - 1)).round(), 1 + step);
 
+/// What all steps up to [step] have cost: gold, and material.
+(int gold, int stuff) gearSpent(GearDef g, int step) {
+  var gold = 0, stuff = 0;
+  for (var n = 1; n < step; n++) {
+    final (a, b) = gearCost(g, n);
+    gold += a;
+    stuff += b;
+  }
+  return (gold, stuff);
+}
+
 /// Material for a win: the first time, every new star, and every other time.
 const int stuffFirst = 4, stuffStar = 2, stuffAgain = 1, stuffMedal = 6, stuffHard = 2;
 

@@ -79,7 +79,8 @@ You are the lead developer, game designer, animator and artist of **Rimal / رم
 - Headshot: damage × 2, plus what the weapon, the spyglass, the knight and the Marksman power add. A shot that touches a paw first still counts as a headshot when the head is within 16 units behind it.
 - Headshots in a row: each adds 10% to the gold of a kill, at most × 2. A body hit ends the row. Only the shot he aimed counts, not what it does behind the first enemy.
 - Every 10th enemy leaves a chest (15 gold), every 10th headshot in a row a golden chest (40 gold). They open by themselves.
-- A hit pushes a little back. Runners, chargers and divers go on when the body is hit; a headshot stops their charge, and then they stumble and slide on for 0.3 s.
+- **Everybody has a weight:** light (small ones, jumpers, birds), middle (men, animals of the size of a wolf) or heavy (large ones, stone, bronze; a boss even more). A hit pushes a light one far, a middle one a little, a heavy one hardly. But hits only take something from his way as long as he gives way, and that comes back only with his own steps. So however fast the shots come, **nobody ever walks backwards**. The enemy book shows the weight.
+- Runners, chargers and divers go on when the body is hit; a headshot stops their charge, and then they stumble and slide on for 0.3 s.
 - A kill freezes the picture for 0.035 s, by headshot 0.07 s (not in a duel or with a friend).
 - Damage is shown ten times as large, so a new player begins at 10.
 
@@ -119,7 +120,7 @@ Every hero can use every weapon. Around one normal hit in a second is the yardst
 | 8 | Meteorite bow / قوس النيزك (bow) | 86 | 0.8 | 1 | 3.2 | 1700 | jumps on to 2 more, 70% each | beat the boss of world 4 |
 | 9 | Frankincense bow / قوس اللبان (bow) | 102 | 0.95 | 0.95 | 3 | 1600 | resin: half speed for 1.8 s | 5000 gold |
 | 10 | Double barrel / البندقية المزدوجة (gun) | 94 | 1.05 | 0.55 | 1.7 | 2500 | 2 shots, 0.14 s apart | 4000 gold |
-| 11 | Thunder gun / بندقية الرعد (gun) | 112 | 1.9 | 0.5 | 1.6 | 2200 | goes through 2, pushes 14× as far | beat the boss of world 6 |
+| 11 | Thunder gun / بندقية الرعد (gun) | 112 | 1.9 | 0.5 | 1.6 | 2200 | goes through 2, pushes hardest | beat the boss of world 6 |
 | 12 | Light bow / قوس الضوء (bow) | 124 | 0.85 | 1 | 3.2 | 1800 | every 5th arrow is light: ×2.5, through all | beat the boss of world 7 |
 
 - The real damage of a hit = damage × ladder × (1 + 0.35 × weapon level) × (1 + gear). Ladder = shown power / (40 × raw strength of the weapon), where the raw strength is measured by the bots (weapons 0 to 12: 1, 1.1, 1.1, 1.18, 0.91, 1.18, 1.18, 0.99, 1.34, 1.26, 1.19, 1.78, 1.49). The ladder does not count where everybody gets the same weapon (duel, road with a friend, daily challenge).
@@ -136,7 +137,7 @@ Every hero can use every weapon. Around one normal hit in a second is the yardst
 | 2 | The Nokhatha / النوخذة | 900 gold | His net holds near enemies every 6 seconds, +15% gold | The Great Net / الشبكة الكبيرة: Holds everybody, and your shots hurt them more |
 | 3 | The Tower Guard / حارس البرج | beat the boss of world 3 | Starts with one Second Wind, but shoots 8% slower | Shield Push / دفعة الترس: Throws everybody back and breaks boulders |
 | 4 | The Knight / الفارس | 2500 gold | His headshots do +0.6× damage | The Long Spear / رمية الرمح: Flies where you aim, through everybody |
-| 5 | The Hunter / الصيّاد | 3500 gold | His Saluki guards him and throws enemies back | The Pack / كلاب الصيد: Four dogs run at everybody on the ground |
+| 5 | The Hunter / الصيّاد | 3500 gold | His Saluki guards him and holds whoever comes close | The Pack / كلاب الصيد: Four dogs run at everybody on the ground |
 | 6 | The Tracker / قصّاص الأثر | beat the boss of world 5 | His first hit on every enemy is 1.8× as strong | The Tracker's Eye / عين القصّاص: Enemies are slow, and every hit is a headshot |
 
 Each hero has three outfits (free, 150 and 350 gold). Heroes and outfits cost gold or are earned, never drawn by chance.
@@ -145,7 +146,7 @@ Each hero has three outfits (free, 150 and 350 gold). Heroes and outfits cost go
 
 - **Falcon:** comes every 7 s from the sky and strikes 1.6 hits hard, birds first.
 - **Net:** every 6 s over the closest enemy and all within 90 units, holds them 2.8 s (a boss 1 s).
-- **Saluki:** always beside the hunter. Runs at whoever on the ground comes closer than 210 units, bites (1.3 hits), throws him back 150 units and rests 4.5 s.
+- **Saluki:** always beside the hunter. Runs at whoever on the ground comes closer than 240 units, bites (1.8 hits) and holds him where he is: a light one 3.8 s, a middle one 3.2 s, a heavy one 1.9 s, a boss 1 s. It pushes nobody. Then it rests 4.5 s.
 
 They are trained for gold in five steps, and every step teaches one thing:
 
@@ -162,9 +163,9 @@ They are trained for gold in five steps, and every step teaches one thing:
 - **Rain of Arrows:** he aims up 73°, shoots three bundles of nine arrows into the sky, they leave the picture, and the same 27 come down 1.12 s later on the same curve. Each bundle does 1.8 hits to every enemy. With a gun it rains balls ("Rain of Shots").
 - **Three Falcons:** one after the other, 1.3 hits each, birds take 1.6 times that, shields break.
 - **The Great Net:** swung once over his head, 2 hits, holds everybody 4.2 s (a boss 2 s), and his shots hurt them more so long.
-- **Shield Push:** 1.8 hits, throws everybody back 300 units (a boss 90), breaks shields, and boulders in the air.
+- **Shield Push:** 1.8 hits, throws everybody back (a light one 360 units, a middle one 300, a heavy one 180, a boss 90), breaks shields, and boulders in the air.
 - **The Long Spear:** flies where he aims, through everybody, 8 hits hard, breaks shields.
-- **The Pack:** four dogs run over the road, and everybody on the ground is bitten once, 4.2 hits hard, held and thrown back.
+- **The Pack:** four dogs run over the road, and everybody on the ground is bitten once, 4.2 hits hard, and held (a light one 3.6 s, a boss 0.9 s). Each dog stays with the last one it bites and pulls at him until he breaks loose; the others see stars.
 - **The Tracker's Eye:** for 6.5 s enemies move at 38% speed, every hit is a headshot and 1.8 times as strong.
 
 ## 6. Power cards in a run
@@ -178,7 +179,7 @@ They are trained for gold in five steps, and every step teaches one thing:
 | Marksman / القنّاص | 2 | Headshots do +0.5× damage |
 | Quick Hands / الأيدي السريعة | 3 | Shoot 18% faster |
 | Sandstorm / العاصفة الرملية | 3 | Enemies are 12% slower |
-| Heavy Shot / الضربة الثقيلة | 2 | Hits push enemies far back |
+| Heavy Shot / الضربة الثقيلة | 2 | Hits are 12% stronger and push enemies back |
 | Good Trade / التجارة الرابحة | 3 | +30% gold |
 | Falcon Sight / بصر الصقر | 3 | Aim line is 75% longer |
 | Second Wind / النَّفَس الثاني | 2 | Survive being overrun once |
@@ -188,7 +189,7 @@ They are trained for gold in five steps, and every step teaches one thing:
 - **Twin Shot:** the extra shots are weaker, so all of them together are worth 175%, 250% and 300% of one. The card says how many fly now and then ("2 › 4").
 - **Piercing:** behind the first, second and third enemy a shot keeps 75%, 66% and 50% of its strength. What a weapon goes through by itself costs nothing.
 - Weak Spot: a huge hit does 2.2 times the damage. Thorns hurt 25% of a hit in a second, for 3 s, per step.
-- The last two cards are only for a hero with a helper, at least in every second offer, and show the animal itself. For the net they are Thorny Net and Wide Net, for the dog Big Leap (80% harder, throws 50% further) and No Rest (one more enemy before it rests).
+- The last two cards are only for a hero with a helper, at least in every second offer, and show the animal itself. For the net they are Thorny Net and Wide Net, for the dog Firm Bite (80% harder, holds 30% longer) and No Rest (one more enemy before it rests).
 - No card is offered that would do nothing.
 
 **Pairs:** both powers from the first step are enough. The card shows the pair before he chooses.
@@ -248,7 +249,7 @@ A boss gets **angry at half health** and throws or calls sooner. The full table 
 - **Three stars:** win; enough enemies beaten by a headshot; nobody came closer than the shown metres.
 - 10, 20 and 30 stars of a world bring 60, 180 and 500 gold (times the number of the world) and 4, 8 and 14 of its material.
 - **Hard mode** opens when the boss of the world is beaten: more health, every sixth enemy is a strong one with a red tint (2.5 times the health, 3 times the gold), a medal for the first win.
-- The enemy gap in a level goes from 3.6 s down to 1.3 s, divided by the crowd number. From 45% of the way small ones come in pairs. A giant comes at 70%, a boss at 75%.
+- The enemy gap in a level goes from 3.6 s down to 1.3 s, divided by the crowd number, and from the second world on 10% longer (each enemy brings 10% more gold and experience for it). From 45% of the way small ones come in pairs. A giant comes at 70%, a boss at 75%.
 - Difficulty is measured, not guessed: computer players from clumsy to sharp play the whole game. For all 70 levels they need about 110 (sharp) to 200 (clumsy) minutes of pure playing, the first three bosses take a clumsy player about 4, 8 and 6 tries.
 - **How the worlds look:** 1 golden dunes and flat rocks in a rose evening sky; 2 a turquoise sea with dhows; 3 green terraced mountains in blue haze; 4 violet dunes under the moon and the Milky Way; 5 green hills with mist and waterfalls; 6 dark lava fields and a volcano under a red sky; 7 pale gold sand, water channels and a city of wind towers.
 - **World 7 is Arab first and future second:** wind towers, mashrabiya, an aqueduct with a train, dhows that fly, bronze machines as in Al-Jazari's book, Sadu patterns made of light. No generic science fiction. Machines break into bronze and light.
@@ -265,7 +266,7 @@ A boss gets **angry at half health** and throws or calls sooner. The full table 
 
 Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a straight line with L, exactly as the income does, so a good run of the endless road always buys two levels or more, at level 22 and at level 100,000. All three are worth about the same: who buys them evenly comes furthest. Large prices are short and rounded down ("473K", "7.49M"). Holding the button buys on, faster and faster.
 
-**Gear.** Six places, one piece for each in every world, ten steps for each piece, paid with gold and the material of its world. Each piece comes from one known level. Numbers are step 1 → step 10 in percent, for worlds 1 to 7.
+**Gear.** Six places, one piece for each in every world, ten steps for each piece, paid with gold and the material of its world. Each piece comes from one known level. **Taking a piece apart** («تفكيك») gives back all gold that went into its steps; the material is used up, and the piece stays his at step 1. Numbers are step 1 → step 10 in percent, for worlds 1 to 7.
 
 | Piece | From | W1 | W2 | W3 | W4 | W5 | W6 | W7 |
 |---|---|---|---|---|---|---|---|---|
