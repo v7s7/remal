@@ -206,6 +206,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The trainers have a window of their own (`SheetKind.trainers`, `trainers.dart`; the owner, 30 December 2026: "how to beat المدرب, this is in the achievement but can't see it"): the ten on
   one road, what waits at 5, 8 and 10, and for the one he looks at the points he has to beat (`trainerScore`, written by `tool/trainers.dart`), the prize and the button. It opens from «المدربون» in
   «ربعي» and from every locked frame or picture that names a trainer, which then stands on top as his goal. A trainer who was beaten can be played again, without gold.
+  Trainer 10 had the best run his road can give (nobody of 14 sharp computer players beat it). `tool/trainers.dart` now takes only roads on which at least 4 of 12 sharp players win, and at most 6 against the last one; `tool/trainers.dart 10` makes one trainer anew.
 - **A goal is a way** (`WayButton` in `pages.dart`): whatever is locked and names a deed is a button to the place where it is done (`_way` in `home_screen.dart`: trainers, map, Endless Road, gift).
   Never write "beat X" without a tap that leads to X. Its words get smaller before they are cut off, because the number stands at their end. `test/trainers_test.dart` tries all of them.
 - Together («مع بعض», `lib/core/team.dart`): two friends walk one endless road, live, **each with his own weapon, upgrades and gear** (the owner, 28 December 2026: before, both
