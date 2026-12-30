@@ -245,7 +245,7 @@ A boss gets **angry at half health** and throws or calls sooner. The full table 
 | 6 | The Black Harrat / الحرّة السوداء | Volcano Giant / عملاق البركان | Master Smith / الحدّاد | Obsidian / سبج |
 | 7 | The Arab Future / المستقبل العربي | Machine Lion / الأسد الآلي | Inventor / المخترع | Sun glass / زجاج شمسي |
 
-- Level 5 of every world has a giant of a known enemy, level 10 the boss. Beating the boss opens the next world. The full list of the 70 levels is in appendix B.
+- Level 5 of every world has a giant of a known enemy in colours of his own (black ibex, red clubman, silver bear, green viper, black and white bull, red-hot basalt), level 10 the boss. Beating the boss opens the next world. The full list of the 70 levels is in appendix B.
 - **Three stars:** win; enough enemies beaten by a headshot; nobody came closer than the shown metres. The first five levels are easy on purpose: a player who aims poorly gets nearly all their stars (3 headshots in level 1, 5 in level 2, 14 in level 10), so that he likes the game from the start.
 - 10, 20 and 30 stars of a world bring 60, 180 and 500 gold (times the number of the world) and 4, 8 and 14 of its material.
 - **Hard mode** opens when the boss of the world is beaten: more health, every sixth enemy is a strong one with a red tint (2.5 times the health, 3 times the gold), a medal for the first win.
@@ -424,11 +424,11 @@ Bosses and arms are cut-out puppets: one painting is cut into parts along lines,
 
 - **Lists:** Cloudflare Worker and D1 (SQLite), plain JavaScript, free plan. Nobody signs up: the game makes a number and a secret for itself when it needs them, and the server keeps only a SHA-256 of the secret.
 - **Rooms:** a second Worker with one Durable Object for each room. It only passes words from one phone to the other and forgets a room after 3 hours.
-- **Login is optional**, only to save the progress: Apple and Google, no email and password. The server checks their signed letters itself and keeps a hash and the save (1 to 3 KB), no email and no real name. It is offered once, after the first boss, with "Later". When two phones both have something new, he sees both and chooses. He can sign out, sign out his other phones, and delete everything in the game. In a browser the page itself goes to Google or Apple and comes back with the letter behind the #, so no script of theirs is loaded.
+- **Login is optional**, only to save the progress: Apple and Google, no email and password. The server checks their signed letters itself and keeps a hash and the save (1 to 3 KB), no email and no real name. It is offered after the third level, with "Later", at most three times and days apart. When two phones both have something new, he sees both and chooses. He can sign out, sign out his other phones, and delete everything in the game. In a browser the page itself goes to Google or Apple and comes back with the letter behind the #, so no script of theirs is loaded.
 - **Limits:** per minute 20 new players and 300 questions from an address, 40 from a phone. Reports count only from who has really played.
 - **The owner's page** (inside the settings, only for admins the server knows): how many phones play today, this week and this month, which builds, and one switch that makes the hero of all players walk forward or back.
 - Never test with invented players on the real server without deleting them afterwards. Back up the database before every change.
-- The privacy page changes whenever the server stores something new.
+- The privacy page changes whenever the server stores something new. It says that the data lies outside Bahrain (Western Europe), what rights a player has and how fast he gets an answer. The terms of use stand beside it.
 
 ## 18. Making the pictures
 

@@ -5,6 +5,7 @@ const path = require('path'), fs = require('fs'), sharp = require('sharp');
 const { key, take, crop, img, label } = require('./key');
 const { HEROES, WRAP_TIP, cutHero, cutRig, dress } = require('./heroes');
 const { twoBarrels, thunder } = require('./guns');
+const { giant, noGreen } = require('./giants');
 const ROOT = path.join(__dirname, '..', '..'), RAW = path.join(ROOT, 'art', 'raw') + path.sep, OUT = path.join(ROOT, 'assets', 'images') + path.sep;
 fs.mkdirSync(OUT, { recursive: true });
 fs.copyFileSync(RAW + 'logo.webp', OUT + 'logo.webp'); // the owner's logo, used exactly as it came
@@ -209,7 +210,7 @@ async function enemies() {
   const help = await key(RAW + 'mountain/companions.webp', { warm: 0.95 });
   await add(one(help, 2), 'fx_net', 60); await add(one(help, 3), 'fx_boulder', 40);
   const men = await key(RAW + 'mountain/men.webp', { warm: 'edge' }), two = objects(men, 2), chief = take(men, [two[0].id]);
-  await add(take(men, [two[1].id]), 'en_brute', 108);
+  await add(noGreen(take(men, [two[1].id])), 'en_brute', 108);
   // the chief's boulder is a picture of its own, so he can throw it
   const { w, h, data: d } = chief, rock = new Uint8Array(w * h), skin = new Uint8Array(w * h);
   for (let y = 0; y < h * 0.24; y++) for (let x = 0; x < w; x++) { const p = (y * w + x) * 4; if (d[p + 3] > 60 && d[p] - d[p + 2] > 45 && d[p] > 90) skin[y * w + x] = 1; }
@@ -339,6 +340,17 @@ async function slinger() {
   return data.sprites;
 }
 
+// The six giants that share the body of a smaller one, in colours of their own: `en_big_<id>`, exactly as large as `en_<id>`.
+async function giants() {
+  const add = async (im, id, units) => { const s = await save(giant(im, id), 'en_big_' + id, units); data.sprites['en_big_' + id] = [+(units * s.w / s.h).toFixed(2), units]; };
+  for (const [sheet, ids] of [['animals', ['ibex', 'bear']], ['animals2', ['viper']], ['animals3', ['bull']]]) {
+    const [cols, rows, warm, ...list] = FOES[sheet], k = await key(RAW + `foes/${sheet}.webp`, { warm }), cell = (c) => Math.floor((c.y0 + c.y1) / 2 / k.H * rows) * cols + Math.floor((c.x0 + c.x1) / 2 / k.W * cols);
+    for (const id of ids) { const i = list.findIndex(([n]) => n === id); await add(take(k, [k.comps.find((c) => cell(c) === i).id], 3), id, list[i][1]); }
+  }
+  const lava = await key(RAW + 'foes/lava.webp', { warm: 0.93 }); await add(take(lava, [lava.comps.slice(1, 3).sort((a, b) => a.y0 - b.y0)[1].id], 3), 'basalt', 84);
+  const men = await key(RAW + 'mountain/men.webp', { warm: 'edge' }); await add(noGreen(take(men, [objects(men, 2)[1].id])), 'brute', 108);
+}
+
 // What is left when armour breaks: `en_<id>_broken`, on the same canvas, painted over the originals. The eagle loses his helmet for
 // good, because his head is where he is weak. Places are measured on the paintings as they are in the game.
 async function armour() {
@@ -386,7 +398,7 @@ async function armour() {
 }
 
 // ---------- pictures for the profile ----------
-// three sheets of squares: animals and the four others from ChatGPT, people from Gemini
+// sheets of squares: people from Gemini, all others from ChatGPT
 // every head has the same size in its circle. [view]: the middle and the side of the square to cut, in parts of the
 // tile; past the edge the rays of the background go on
 async function faces() {
@@ -395,12 +407,14 @@ async function faces() {
     others: [2, { fennec: [0.49, 0.45, 1.12], horse: [0.44, 0.45, 1.12], golem: [0.46, 0.38, 0.92], lion: [0.46, 0.52, 1.04] }],
     people: [3, { captain: [0.52, 0.5, 1], diver: [0.5, 0.5, 1], smith: [0.52, 0.45, 0.9], nightwalker: [0.52, 0.49, 1], incense: [0.52, 0.49, 0.98], sentinel: [0.52, 0.49, 0.94] }],
     bishts: [3, { bisht: [0.5, 0.48, 1], royal: [0.5, 0.48, 1], coffee: [0.53, 0.48, 1], dune: [0.5, 0.49, 1], astronaut: [0.49, 0.49, 1.02], racer: [0.53, 0.49, 1] }],
-    riders: [3, { gamer: [0.5, 0.47, 1], fan: [0.51, 0.48, 1], driver: [0.5, 0.47, 1], hawker: [0.47, 0.49, 1.02], goldguard: [0.51, 0.48, 1], stallion: [0.6, 0.5, 0.85] }],
+    riders: [3, { gamer: [0.5, 0.47, 1], fan: [0.51, 0.48, 1], helmet: null, hawker: [0.47, 0.49, 1.02], goldguard: [0.51, 0.48, 1], stallion: [0.6, 0.5, 0.85] }],
+    driver: [1, { driver: [0.5, 0.42, 0.88] }], // before, he was the helmet alone (now nobody's), and did not fit beside the others
   };
   for (const [sheet, [cols, names]] of Object.entries(sheets)) {
     const list = Object.entries(names), { data: d, info: { width, height } } = await sharp(RAW + `avatars/${sheet}.webp`).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const w = width / cols, h = height / (list.length / cols), S = 768, rim = 0.012;
-    for (const [i, [name, [cx, cy, side]]] of list.entries()) {
+    for (const [i, [name, view]] of list.entries()) {
+      if (!view) continue; const [cx, cy, side] = view;
       const out = Buffer.alloc(S * S * 3), ox = (i % cols) * w, oy = Math.floor(i / cols) * h;
       for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
         let u = cx + ((x + 0.5) / S - 0.5) * side - 0.5, v = cy + ((y + 0.5) / S - 0.5) * side - 0.5;
@@ -514,11 +528,11 @@ async function action() {
 
 (async () => {
   const only = process.argv[2]?.split(','); // rebuilds the pictures of some heroes only, or one group such as 'faces'
-  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, profiles, hound, slinger, armour, action, rigs }[n]()))); return; }
+  if (only) { await Promise.all(only.map((n) => (HEROES.includes(n) ? hero(n) : { enemies, pieces, weapons, backgrounds, faces, profiles, hound, slinger, armour, giants, action, rigs }[n]()))); return; }
   // old pictures that nothing makes any more must not stay in the app
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.webp') && f !== 'logo.webp') fs.unlinkSync(OUT + f);
   await Promise.all([...HEROES.map(hero), weapons(), enemies(), pieces(), backgrounds(), faces()]);
-  await profiles(); await slinger(); await armour(); await action(); await rigs();
+  await profiles(); await slinger(); await armour(); await giants(); await action(); await rigs();
   const f = (v) => v.map((x) => x.toFixed(2)).join(', ');
   let s = '// Made by tool/art/build.js. Do not edit by hand.\n// Sizes are in game units (the stage is 440 units high).\n\n/// Width and height of each sprite.\nconst Map<String, (double, double)> spriteSize = {\n';
   for (const [k, v] of Object.entries(data.sprites).sort()) s += `  '${k}': (${f(v)}),\n`;

@@ -25,6 +25,7 @@ const Map<String, _Scene> _scenes = {
   'dhabb': (x: 640, sec: 3, act: 4, clock: 2.1, hit: 99), 'king_dhabb': (x: 640, sec: 3, act: 4, clock: 2.1, hit: 99), //
   'owl': (x: 640, sec: 3.2, act: 0, clock: 0, hit: 99), 'big_hawk': (x: 640, sec: 5.4, act: 0, clock: 0, hit: 99), //
   'rider': (x: 560, sec: 2, act: 4, clock: 0, hit: 0.6), 'basalt': (x: 560, sec: 2, act: 4, clock: 0, hit: 0.6), 'big_basalt': (x: 560, sec: 2.4, act: 4, clock: 0, hit: 0.6), 'camel': (x: 560, sec: 2, act: 4, clock: 0, hit: 0.6), //
+  'big_ibex': (x: 600, sec: 2.6, act: 0.3, clock: 0, hit: 99), 'big_bear': (x: 600, sec: 2.6, act: 0.3, clock: 0, hit: 99), 'big_bull': (x: 600, sec: 2.6, act: 0.3, clock: 0, hit: 99), 'big_brute': (x: 560, sec: 2.4, act: 4, clock: 0, hit: 0.6),
   'big_viper': (x: 600, sec: 2.6, act: 0.3, clock: 0, hit: 99), 'bull': (x: 600, sec: 2.6, act: 0.3, clock: 0, hit: 99), 'oryx': (x: 600, sec: 2.6, act: 0.3, clock: 0, hit: 99), //
   'king_leopard': (x: 640, sec: 2.6, act: 0.3, clock: 0, hit: 99), 'bearer': (x: 620, sec: 2, act: 4, clock: 0, hit: 99), 'porcupine': (x: 640, sec: 3.4, act: 4, clock: 1.8, hit: 99), //
   'beetle': (x: 560, sec: 1.8, act: 4, clock: 0, hit: 0.6), 'eagle': (x: 560, sec: 1.8, act: 4, clock: 0, hit: 0.6), 'smith': (x: 560, sec: 1.8, act: 4, clock: 0, hit: 0.6), 'sentinel': (x: 560, sec: 4.6, act: 4, clock: 0, hit: 0.6), //
@@ -36,10 +37,11 @@ const _frames = 24, _cols = 6, _w = 620, _h = 640;
 void main() {
   final all = _who.isEmpty ? _scenes.keys.toList() : _who.split(',');
   final [n, of] = [for (final v in _part.split('/')) int.parse(v)];
-  for (var era = 3; era < eras.length; era++) {
-    final e = eras[era], mine = [
+  for (var era = 0; era < eras.length; era++) {
+    // of the first three worlds only the giants
+    final e = eras[era], giant = allLevels.firstWhere((l) => l.world == era && l.giant != null).giant, mine = [
       for (final (i, id) in all.indexed)
-        if (i % of == n && (id == e.boss || [e.weak, e.medium, e.tank, e.flyer, e.jumper, e.shielded, if (era == 3) 'big_viper', if (era == 5) 'big_basalt', if (era == 6) 'big_hawk'].contains(id))) id,
+        if (i % of == n && (id == giant || era > 2 && [e.boss, e.weak, e.medium, e.tank, e.flyer, e.jumper, e.shielded].contains(id))) id,
     ];
     if (mine.isEmpty) continue;
     testWidgets('world ${era + 1}', (t) async {

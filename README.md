@@ -41,11 +41,13 @@ flutter test
 ## Two computers
 
 1. Before you start: `git pull`
-2. When you finish: `git add -A`, `git commit -m "what changed"`, `git push`
+2. When you finish: a branch of its own, a commit, `git push`, and a pull request into `main`
+
+New here? Begin with [docs/handover.md](docs/handover.md) (Arabic and English).
 
 ## Before the app stores
 
 - The app ID is `com.rimal.rimal2`, from when the game was called Rimal 2. Nobody sees it, and it stays: another ID would be another app.
-- Android needs its own signing key. Never commit it.
-- Hide "Dev mode" in Settings (`lib/ui/sheets.dart`). It gives free gold and no losing.
-- Replace the temporary sounds (see `assets/sfx/CREDITS.md`).
+- Android has its own upload key, outside this repo. Never commit it.
+- "Dev mode" in the settings is only in builds for testing at home (`devTools`), never in a release.
+- What is still open stands in [docs/stores.md](docs/stores.md) and [docs/handover.md](docs/handover.md).

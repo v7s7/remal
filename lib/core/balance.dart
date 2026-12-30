@@ -572,6 +572,7 @@ class EnemyDef {
     required this.headR,
     required this.box,
     this.pic,
+    this.own = false,
     this.scale = 1,
     this.leap = 0,
     this.sway = 9,
@@ -587,6 +588,9 @@ class EnemyDef {
 
   /// The picture of another enemy, for giants and men with shields.
   final String? pic;
+
+  /// He only has the shape of [pic]: his painting has colours of its own (`tool/art/giants.js`), so nobody takes him for the small one.
+  final bool own;
   final double scale;
 
   /// How high it jumps, and how far a bird swings up and down.
@@ -606,7 +610,16 @@ class EnemyDef {
   /// One of those halves. It counts as the whole one in the enemy book.
   final bool small;
   String get page => small ? pic! : id;
-  String get art => 'en_${pic ?? id}';
+  String get art => 'en_${own ? id : pic ?? id}';
+
+  /// These wear their armour in the painting, and there is a second one of each with the armour broken.
+  static const armoured = {'beetle', 'eagle', 'smith'};
+
+  /// He holds a round shield. It is not in his painting, so whoever draws him has to draw it too.
+  bool get buckler => shield > 0 && trick != Trick.refill && !armoured.contains(id);
+
+  /// The middle of that shield, seen from between his feet, and its size.
+  (double, double, double) get bucklerAt => (-w * 0.3, -h * 0.47, math.min(56, h * 0.5));
   final Rank rank;
   final Motion motion;
   final double hp, speed;
@@ -689,11 +702,11 @@ const Map<String, EnemyDef> enemies = {
       hp: 34, speed: 18, gold: 15, head: (0.475, 0.135), headR: 11, box: (0.18, 0.14, 0.88, 1), pic: 'brute', shield: 0.7),
   // giants, in the middle of every world
   'big_ibex': EnemyDef('big_ibex', Rank.tank, Motion.trot,
-      hp: 105, speed: 17, gold: 35, head: (0.20, 0.61), headR: 17, box: (0.16, 0.26, 0.94, 0.97), pic: 'ibex', scale: 1.6, charges: true),
+      hp: 105, speed: 17, gold: 35, head: (0.20, 0.61), headR: 17, box: (0.16, 0.26, 0.94, 0.97), pic: 'ibex', own: true, scale: 1.6, charges: true),
   'big_brute': EnemyDef('big_brute', Rank.tank, Motion.stomp,
-      hp: 125, speed: 15, gold: 45, head: (0.475, 0.135), headR: 16, box: (0.18, 0.14, 0.88, 1), pic: 'brute', scale: 1.4, shield: 0.4),
+      hp: 125, speed: 15, gold: 45, head: (0.475, 0.135), headR: 16, box: (0.18, 0.14, 0.88, 1), pic: 'brute', own: true, scale: 1.4, shield: 0.4),
   'big_bear': EnemyDef('big_bear', Rank.tank, Motion.trot,
-      hp: 140, speed: 16, gold: 55, head: (0.13, 0.41), headR: 19, box: (0.10, 0.08, 0.95, 0.97), pic: 'bear', scale: 1.5, charges: true),
+      hp: 140, speed: 16, gold: 55, head: (0.13, 0.41), headR: 19, box: (0.10, 0.08, 0.95, 0.97), pic: 'bear', own: true, scale: 1.5, charges: true),
   // the Empty Quarter by night
   'viper': EnemyDef('viper', Rank.weak, Motion.slither,
       hp: 4, speed: 42, gold: 3, head: (0.12, 0.39), headR: 9, box: (0.05, 0.26, 0.94, 1)),
@@ -708,7 +721,7 @@ const Map<String, EnemyDef> enemies = {
   'raider': EnemyDef('raider', Rank.medium, Motion.run,
       hp: 11, speed: 40, gold: 6, head: (0.40, 0.11), headR: 9.5, box: (0.22, 0.12, 0.74, 1)),
   'big_viper': EnemyDef('big_viper', Rank.tank, Motion.slither,
-      hp: 145, speed: 17, gold: 60, head: (0.12, 0.39), headR: 19, box: (0.05, 0.26, 0.94, 1), pic: 'viper', scale: 2.3, charges: true),
+      hp: 145, speed: 17, gold: 60, head: (0.12, 0.39), headR: 19, box: (0.05, 0.26, 0.94, 1), pic: 'viper', own: true, scale: 2.3, charges: true),
   'king_dhabb': EnemyDef('king_dhabb', Rank.boss, Motion.trot,
       hp: 215, speed: 10.5, gold: 120, head: (0.12, 0.35), headR: 14.5, box: (0.05, 0.20, 0.90, 1), trick: Trick.dig),
   // the rainy season in Dhofar
@@ -725,7 +738,7 @@ const Map<String, EnemyDef> enemies = {
   'bull': EnemyDef('bull', Rank.tank, Motion.trot,
       hp: 36, speed: 19, gold: 15, head: (0.15, 0.49), headR: 13, box: (0.10, 0.06, 0.94, 0.97), charges: true),
   'big_bull': EnemyDef('big_bull', Rank.tank, Motion.trot,
-      hp: 130, speed: 16, gold: 65, head: (0.15, 0.49), headR: 19, box: (0.10, 0.06, 0.94, 0.97), pic: 'bull', scale: 1.45, charges: true),
+      hp: 130, speed: 16, gold: 65, head: (0.15, 0.49), headR: 19, box: (0.10, 0.06, 0.94, 0.97), pic: 'bull', own: true, scale: 1.45, charges: true),
   'king_leopard': EnemyDef('king_leopard', Rank.boss, Motion.trot,
       hp: 200, speed: 10, gold: 140, head: (0.12, 0.51), headR: 14.5, box: (0.06, 0.24, 0.90, 0.98), trick: Trick.pounce),
   // the black lava fields
@@ -744,7 +757,7 @@ const Map<String, EnemyDef> enemies = {
   'smith': EnemyDef('smith', Rank.tank, Motion.stomp,
       hp: 25, speed: 17, gold: 18, head: (0.53, 0.085), headR: 11, box: (0.04, 0.14, 0.92, 1), shield: 0.9),
   'big_basalt': EnemyDef('big_basalt', Rank.tank, Motion.stomp,
-      hp: 115, speed: 14, gold: 70, head: (0.36, 0.17), headR: 19, box: (0.08, 0.12, 0.92, 1), pic: 'basalt', scale: 1.55, leaves: ['basalt', 'basalt']),
+      hp: 115, speed: 14, gold: 70, head: (0.36, 0.17), headR: 19, box: (0.08, 0.12, 0.92, 1), pic: 'basalt', own: true, scale: 1.55, leaves: ['basalt', 'basalt']),
   'volcano': EnemyDef('volcano', Rank.boss, Motion.stomp,
       hp: 165, speed: 9.5, gold: 160, head: (0.51, 0.255), headR: 13.5, box: (0.14, 0.25, 0.88, 1)),
   // the Arab future: machines that nobody steers any more

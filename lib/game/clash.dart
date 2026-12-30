@@ -2,10 +2,9 @@ part of 'run_game.dart';
 
 /// An enemy he has beaten goes to the other one: his shade rises from where he fell and flies to the friend's picture at the top.
 class _ToHim {
-  _ToHim(this.art, this.from, this.size);
-  final String art;
+  _ToHim(this.def, this.from);
+  final EnemyDef def;
   final Offset from;
-  final Size size;
   double t = 0;
   static const time = 0.85;
 }
@@ -58,8 +57,7 @@ extension ClashShow on RunGame {
   void _hearClash(SimEvent e) {
     switch (e.type) {
       case Ev.sends:
-        final d = enemies[e.id]!;
-        _toHim.add(_ToHim(d.art, Offset(sx(math.min(e.x, stageW - 30)), sy(e.y)), Size(d.w, d.h)));
+        _toHim.add(_ToHim(enemies[e.id]!, Offset(sx(math.min(e.x, stageW - 30)), sy(e.y))));
         app.sfx.play('whoosh', volume: 0.7);
       case Ev.sent:
         if (!_sentTold) _say(Shout.head, app.s.fromHim(_hisName), app.s.sendBackHow);
@@ -94,8 +92,7 @@ extension ClashShow on RunGame {
       c.drawCircle(const Offset(0, 2.5), r + 4, Paint()..color = const Color(0x55160A04));
       c.drawCircle(Offset.zero, r + 3.5, Paint()..color = _ink);
       c.drawCircle(Offset.zero, r, Paint()..color = const Color(0xFFD8432B));
-      final k = math.min(46 / d.w, 44 / d.h);
-      _image(c, d.art, Rect.fromCenter(center: Offset.zero, width: d.w * k, height: d.h * k));
+      _small(c, d, Offset.zero, math.min(46 / d.w, 44 / d.h));
       c.drawArc(
         Rect.fromCircle(center: Offset.zero, radius: r + 0.5),
         -math.pi / 2,
@@ -111,6 +108,14 @@ extension ClashShow on RunGame {
     }
   }
 
+  /// An enemy as a small picture, with the shield he holds.
+  void _small(Canvas c, EnemyDef d, Offset at, double k, {double alpha = 1}) {
+    _image(c, d.art, Rect.fromCenter(center: at, width: d.w * k, height: d.h * k), alpha: alpha);
+    if (!d.buckler) return;
+    final (x, y, size) = d.bucklerAt;
+    _image(c, 'ic_buckler', Rect.fromCenter(center: at + Offset(x, d.h / 2 + y) * k, width: size * 0.86 * k, height: size * k), alpha: alpha);
+  }
+
   void _drawToHim(Canvas c) {
     final to = _picture(his: true);
     for (final s in _toHim) {
@@ -118,9 +123,9 @@ extension ClashShow on RunGame {
       final up = smooth(s.t / 0.3), go = math.pow(((s.t - 0.22) / 0.78).clamp(0.0, 1.0), 1.7).toDouble();
       final start = s.from + Offset(0, -34 * up), mid = Offset(to.dx + 50, to.dy + 135);
       final a = Offset.lerp(start, mid, go)!, b = Offset.lerp(mid, to, go)!, at = Offset.lerp(a, b, go)!;
-      final big = 40 / math.max(s.size.width, s.size.height), k = 0.8 + (big - 0.8) * smooth(go * 1.15), alpha = 0.85 * smooth(s.t / 0.12);
+      final big = 40 / math.max(s.def.w, s.def.h), k = 0.8 + (big - 0.8) * smooth(go * 1.15), alpha = 0.85 * smooth(s.t / 0.12);
       c.drawCircle(at, 30 * (1 - 0.35 * go) * up, Paint()..color = const Color(0xFFFFC94A).withValues(alpha: 0.55 * alpha));
-      _image(c, s.art, Rect.fromCenter(center: at, width: s.size.width * k, height: s.size.height * k), alpha: alpha);
+      _small(c, s.def, at, k, alpha: alpha);
     }
   }
 

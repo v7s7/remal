@@ -435,7 +435,7 @@ class RunGame extends Game {
       });
 
   /// He as he looks now: armour that broke stays broken.
-  Creature _asNow(EnemyDef d, {required bool broken}) => broken && _worn.contains(d.id) ? _creatures.putIfAbsent('${d.id}_broken', () => Creature(d, art['${d.art}_broken'])) : _creature(d.id);
+  Creature _asNow(EnemyDef d, {required bool broken}) => broken && EnemyDef.armoured.contains(d.id) ? _creatures.putIfAbsent('${d.id}_broken', () => Creature(d, art['${d.art}_broken'])) : _creature(d.id);
 
   double get baseY => h - 92 - (h - stageH) * 0.3;
 
@@ -1805,7 +1805,7 @@ class RunGame extends Game {
       if (d.trick == Trick.refill) _machines.shield(c, d, (e.shield / e.maxShield).clamp(0, 1), feel?.shield.at ?? 0, _t);
     }
     if (sling != null && sling.near) sling.draw(c, e, _boulder);
-    if (e.shield > 0 && !_armoured.contains(d.id)) _shield(c, e);
+    if (e.shield > 0 && d.buckler) _shield(c, d, turn: 0.05 * math.sin(e.step * 5), push: _feel[e.uid]?.shield.at ?? 0);
     for (final s in _inFoe[e.uid] ?? const <_Stuck>[]) {
       final (x, y) = body is Golem ? (s.x, -s.y) : body.sway(e.step, e.seed, s.x, -s.y);
       _pinned(c, s, x, y);
@@ -1887,12 +1887,6 @@ class RunGame extends Game {
     c.restore();
   }
 
-  /// These wear their armour in the picture, so they get no round shield. It
-  /// falls off with a crack all the same.
-  static const _armoured = {..._worn, 'sentinel'};
-
-  /// Of these there is a second picture with the armour broken.
-  static const _worn = {'beetle', 'eagle', 'smith'};
   static const _resinTint = ColorFilter.mode(Color(0x70F2A62C), BlendMode.srcATop);
 
   /// Somebody holds a flag up on the road, and this one hurries behind it.
@@ -1912,11 +1906,11 @@ class RunGame extends Game {
   static const _strongTint = ColorFilter.mode(Color(0x4DD42A10), BlendMode.srcATop);
 
   /// A round shield in front of him. It gives way a little to every hit.
-  void _shield(Canvas c, Enemy e) {
-    final d = e.def, size = math.min(56.0, d.h * 0.5), push = _feel[e.uid]?.shield.at ?? 0;
+  void _shield(Canvas c, EnemyDef d, {double turn = 0, double push = 0}) {
+    final (x, y, size) = d.bucklerAt;
     c.save();
-    c.translate(-d.w * 0.3 + 60 * push, -d.h * 0.47);
-    c.rotate(0.05 * math.sin(e.step * 5) + 1.6 * push);
+    c.translate(x + 60 * push, y);
+    c.rotate(turn + 1.6 * push);
     c.scale(0.86, 1);
     _image(c, 'ic_buckler', Rect.fromCenter(center: Offset.zero, width: size, height: size));
     c.restore();

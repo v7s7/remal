@@ -40,8 +40,7 @@ class _Note extends StatelessWidget {
   }
 }
 
-/// The small window over Home after the first boss: now he has something to
-/// lose. "Later" is always there.
+/// The small window over Home after his third level (`Cloud.asks`): now he has something to lose. "Later" is always there.
 class KeepWindow extends StatelessWidget {
   const KeepWindow(this.cloud, {super.key});
 
@@ -53,7 +52,7 @@ class KeepWindow extends StatelessWidget {
     return SmallWindow(
       width: 500,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        FittedBox(fit: BoxFit.scaleDown, child: Words(s.youBeat('golem'), size: 28, big: true)),
+        FittedBox(fit: BoxFit.scaleDown, child: Words(s.keepIt, size: 28, big: true)),
         const SizedBox(height: 3),
         Words(s.keepStars(app.profile.starTotal), size: 17, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
         const SizedBox(height: 12),

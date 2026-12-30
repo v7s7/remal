@@ -97,6 +97,18 @@ daily challenge. It works offline and has no ads and no purchases.
 
 ## Sending a new build (Mac only)
 
+The short way, with everything below in it:
+
+```
+bash tool/release/ios.sh build        # FLUTTER names the Flutter 3.50.4 program
+bash tool/release/ios.sh pack         # APPLE_TEAM. Signs, makes the file and looks into it
+bash tool/release/ios.sh send         # ASC_KEY_ID and ASC_ISSUER_ID. Only after a yes
+node tool/release/testflight.js       # who has which build; test, texts and submit write (a yes first)
+```
+
+Since 30 December 2026 the scripts are in the repo; before, they lay in a temporary folder of one Mac. `build` and `pack` in this form have not sent a build yet: the
+commands are those of build 20, put together anew. Look at every line with `ok` or `BAD` the first time.
+
 The app is in App Store Connect since 25 December 2026 (`com.rimal.rimal2`). It was made there as «رمال 2»: the name in both stores
 changes with the owner's yes, see "The name" in `stores.md`.
 

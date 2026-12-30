@@ -14,8 +14,8 @@ import 'kit.dart';
 /// His falcon, his net or his dog.
 String helperPic(Helper? h) => switch (h) { Helper.net => 'ic_net', Helper.hound => 'fx_hound1', _ => 'fx_falcon0' };
 
-/// An enemy as a picture. Who throws boulders lifts one, as in the run:
-/// without it he would stand there with empty hands in the air.
+/// An enemy as a picture, exactly as in the run. Who throws boulders lifts one: without it he would stand there with empty hands
+/// in the air. And who has a round shield holds it: without it he looks like the one who has none.
 class FoePic extends StatelessWidget {
   const FoePic(this.id, {super.key, this.width, this.height, this.secret = false});
 
@@ -28,6 +28,25 @@ class FoePic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = enemies[id]!, tint = secret ? const Color(0xFF160A04) : null;
+    if (d.buckler) {
+      // it stands out a little in front of him
+      final (x, y, size) = d.bucklerAt;
+      final wide = size * 0.86, out = math.max(0.0, wide / 2 - x - d.w / 2);
+      return SizedBox(
+        width: width,
+        height: height,
+        child: FittedBox(
+          child: SizedBox(
+            width: d.w + out,
+            height: d.h,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Positioned(right: 0, bottom: 0, child: Pic(d.art, width: d.w, height: d.h, tint: tint)),
+              Positioned(left: out + d.w / 2 + x - wide / 2, top: d.h + y - size / 2, child: Pic('ic_buckler', width: wide, height: size, fit: BoxFit.fill, tint: tint)),
+            ]),
+          ),
+        ),
+      );
+    }
     if (id != 'chief' && id != 'volcano') return Pic(d.art, width: width, height: height, tint: tint);
     final (w, h) = spriteSize['fx_boulder']!;
     final x = d.w * (id == 'volcano' ? 0.06 : -0.02), over = h * 0.5 - d.h * 0.05;
