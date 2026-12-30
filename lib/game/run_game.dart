@@ -458,8 +458,13 @@ class RunGame extends Game {
   // ---- input ----
 
   /// A thumb moved this many units up. Works anywhere on the screen.
-  /// Far down, where somebody stands right before him, it goes faster: there he has no time for a second swipe.
-  void dragAim(double up) => _turn(up * 0.17 * math.pi / 180 * (1 + 0.6 * ((aimMin - sim.aim) / (aimMin - aimDeep)).clamp(0, 1)));
+  /// For whoever is far away every unit counts. Further down, where somebody stands close and is large, it goes faster and faster,
+  /// so that a finger from the middle of the screen reaches the lowest aim before the screen ends (before, it needed 315 of the
+  /// 440 units of its height, and players said that the arrow does not come down).
+  void dragAim(double up) => _turn(up * 0.17 * math.pi / 180 * (1 + 2.5 * _close));
+
+  /// How near he aims: 0 down to 10 degrees below level (nobody is closer than about 200 units there), 1 from 35 degrees on.
+  double get _close => ((-sim.aim * 180 / math.pi - 10) / 25).clamp(0, 1);
 
   void _turn(double by) {
     if (held || ended || sim.phase == Phase.choosing) return;
@@ -483,7 +488,7 @@ class RunGame extends Game {
     // while the game is paused rain, sand and wind stand still as well
     if (!held) _t += dt;
     if (!held) {
-      if (keyAim != 0) _turn(keyAim * 0.95 * dt);
+      if (keyAim != 0) _turn(keyAim * 0.95 * dt * (1 + _close));
       if (_bot != null && _reported == false) {
         // with a friend he thinks for a second, like somebody who reads the cards
         final t = shared;

@@ -72,7 +72,7 @@ You are the lead developer, game designer, animator and artist of **Rimal / رم
 
 **Stage.** At least 880 × 440 units, grows with the screen, turns by 90° on an upright phone, but not on a nearly square one (a phone that folds open), which it fills as it is. The hero stands at x = 110, enemies appear at x = 960 (outside the widest screen). On wide phones the extra room goes behind the hero. The ground is a rolling line: `9·sin(0.0071x) + 5·sin(0.0173x + 1.3)`.
 
-**Aiming.** Sliding up by one unit turns the aim by 0.17°. The aim goes from −60° to +40° (in a duel by link from −30°), below −30° the finger turns it a little faster, so nobody slips under his shots. He bends at most 32° for it (47° with a gun) and lowers his arms the rest, and the shot still leaves exactly from the weapon. White dots show the way of the shot. He shoots by himself as fast as his weapon allows. Shots fly in a straight line.
+**Aiming.** Sliding up by one unit turns the aim by 0.17°. The aim goes from −60° to +40° (in a duel by link from −30°), and nobody slips under his shots. From 10° below level on the finger turns it faster and faster (3.5 times at 35°), so 40% of the height of the screen is enough for the lowest aim. He bends at most 32° for it (47° with a gun) and lowers his arms the rest, and the shot still leaves exactly from the weapon. White dots show the way of the shot. He shoots by himself as fast as his weapon allows. Shots fly in a straight line.
 
 **Hits.**
 
