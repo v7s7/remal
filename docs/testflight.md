@@ -20,6 +20,7 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
+- تم إصلاحه: إذا لبست 6 قطع من نفس الطقم تختار قوتين في بداية المرحلة، وكانت اللعبة تعلّق بعد الأولى. جرّبها. هل تظهر البطاقات الثانية وحدها؟
 - جديد: «المدربون». من «ربعي» اضغط «العب» تحت «المدربون»، وتشوف العشرة على طريق واحد، وكم نقطة تحتاج وما هي الجائزة. هل فهمت كيف تغلب المدرب؟ وإلى أي مدرب وصلت؟
 - جديد: كل إطار أو صورة مقفلة زر يأخذك إلى المكان الذي تكسبها فيه. جرّبه من ملفك ومن المتجر. هل وصلت إلى المكان الصحيح؟
 - جديد: المدرب 10 كان شبه مستحيل وصار أعدل. هل غلبته؟
@@ -50,6 +51,7 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
+- Fixed: with 6 pieces of one set you choose two powers at the start, and the game used to hang after the first. Try it. Do the second cards come by themselves?
 - New: "Trainers". In "My friends" tap "PLAY" under "Trainers": all ten stand on one road, with the points you need and the prize. Did you understand how to beat a trainer? How far did you get?
 - New: every locked frame or picture is a button that takes you to where you earn it. Try it in your profile and in the shop. Did it lead to the right place?
 - New: trainer 10 was almost impossible and is fairer now. Did you beat him?
@@ -106,7 +108,8 @@ changes with the owner's yes, see "The name" in `stores.md`.
    arrows that move like real ones, the name without the 2, `8.0.0+16` a calm start, fairer Twin Shot and Piercing, the clock for the
    animals, "Add a friend", `8.0.0+17` one room for two friends (also with a friend in a browser), 1 against 1 live, the online prize, the caravan, the chest of the day, the win
    streak, no arrow that hangs, `8.0.0+18` easy stars in the first levels, the new page at the end of a level, weights, aiming further down, gear apart, names for the
-   outfits, Arabic first, phones that fold, `8.0.0+19` the window of the trainers, a way from every locked prize, a fairer trainer 10). The same number stands in `buildNumber`
+   outfits, Arabic first, phones that fold, `8.0.0+19` the window of the trainers, a way from every locked prize, a fairer trainer 10,
+   `8.0.0+20` the second choice of powers at the start comes by itself). The same number stands in `buildNumber`
    (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
    --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`,

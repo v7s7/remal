@@ -1,7 +1,7 @@
 name: rimal
 description: "Rimal (رمال): a one-thumb roguelite archer game set in historic Arabia."
 publish_to: 'none'
-version: 8.0.0+19
+version: 8.0.0+20
 
 environment:
   sdk: ^3.14.4
