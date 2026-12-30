@@ -936,9 +936,8 @@ class S {
   String get otherGoes => _t('The other one is deleted.', 'التقدم الآخر يُحذف.');
   String keepTrouble(Trouble t) => switch (t) { Trouble.offline => offline, Trouble.old => _t('Update the game first', 'حدّث اللعبة أولًا'), _ => trouble(t) };
 
-  /// The small window after the first boss.
-  String youBeat(String boss) => _t('You beat the ${enemyName(boss)}!', 'هزمت ${enemyName(boss)}!');
-  String keepStars(int n) => _t('Save your progress, so that your ${starsOf(n)} are never lost.', 'احفظ تقدمك حتى لا تضيع ${starsOf(n)} جمعتها.');
+  /// The small window that offers to save what he has.
+  String keepStars(int n) => _t('It is only on this device. Sign in, so that your ${starsOf(n)} are never lost.', 'تقدمك على هذا الجهاز فقط. سجّل دخولك حتى لا تضيع ${starsOf(n)} جمعتها.');
   String get notNow => _t('Later', 'لاحقًا');
   String get onlyHere => kIsWeb ? _t('All of this is in this browser only', 'كل هذا في هذا المتصفح فقط') : _t('All of this is on this phone only', 'كل هذا على هذا الهاتف فقط');
   String get metresLabel => _t('Metres', 'أمتار');

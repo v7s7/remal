@@ -87,9 +87,13 @@ class Cloud extends ChangeNotifier {
   /// The day he was asked the last time, and how often he said "later".
   int _asked = 0, _times = 0;
 
-  /// The small window after the first boss: he has something to lose now. Never
-  /// at the door, three days apart, and three times at most.
-  bool get asks => !on && !busy && other == null && ways.isNotEmpty && _me.wins[0] > 0 && _times < 3 && online.today() - _asked >= 3;
+  /// He has won this many levels: about five minutes of playing, enough to lose. (Before, the window came only after the
+  /// first boss, and whoever stopped before it was never asked.)
+  static const askAfter = 3;
+  bool get _hasSome => _me.stars[askAfter - 1] > 0;
+
+  /// The small window on Home that offers to save his progress. Never at the door, three days apart, and three times at most.
+  bool get asks => !on && !busy && other == null && ways.isNotEmpty && _hasSome && _times < 3 && online.today() - _asked >= 3;
   void later() {
     _asked = online.today();
     _times++;
@@ -108,7 +112,7 @@ class Cloud extends ChangeNotifier {
 
   /// The red sign on his picture: he has to choose, or he has something to
   /// lose and does not know this page yet.
-  bool get calls => other != null || !on && !seen && _me.wins[0] > 0;
+  bool get calls => other != null || !on && !seen && _hasSome;
 
   void _keep() => _store.saveCloud({'way': way?.name, 'rev': _rev, 'sent': _sent, 'seen': seen, 'asked': _asked, 'times': _times, 'at': savedAt?.millisecondsSinceEpoch});
   void _tell() => _over ? null : notifyListeners();

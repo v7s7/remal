@@ -332,12 +332,18 @@ void main() {
     await p.close();
   });
 
-  testWidgets('after the first boss he is asked once, never at the door', (w) async {
+  testWidgets('after his third level he is asked once, never at the door', (w) async {
     final lists = FakeLists(), p = await Player.open(w, online: lists.call, cloud: lists.keep, setup: (p) => p.lang = 'en');
     expect((p.app.cloud!.calls, find.byType(KeepWindow).evaluate().length), (false, 0));
-    p.app.profile.wins[0] = 1;
+    // two levels are not enough to ask
+    p.app.profile.stars.setRange(0, 2, [3, 2]);
     p.app.changed();
     await p.run(0.5);
+    expect((p.app.cloud!.calls, find.byType(KeepWindow).evaluate().length), (false, 0));
+    p.app.profile.stars[2] = 1;
+    p.app.changed();
+    await p.run(0.5);
+    expect(find.text(p.app.s.keepStars(6)), findsOneWidget, reason: 'it says what he would lose');
     expect((p.app.cloud!.calls, find.byType(KeepWindow).evaluate().length), (true, 1));
     await t(p, find.text('Later'));
     expect((p.app.cloud!.calls, find.byType(KeepWindow).evaluate().length), (false, 0));

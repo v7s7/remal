@@ -27,6 +27,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - This repo is public. Never commit passwords, API keys, signing keys, client files or personal details.
 - Put renders and exported videos in `renders/` (ignored by Git).
 - GitHub rejects files over 100 MB. Ask before adding large media or setting up Git LFS.
+- Since 30 December 2026 the CEO leads the project (the owner: "I want my bro to handle it now, he is the CEO"). `docs/handover.md` is his page: where everything
+  stands, which accounts and keys there are, what waits for a decision. Keep it true: change it with every build that goes out and every decision.
+  Everything about the game belongs in this repo, except secrets and players' data.
 - `docs/master-prompt.md` is the whole game in one prompt, for any AI (the owner asked for it on 27 December 2026). When a number in it changes or a
   big new part comes, change it there too. Nothing private goes into it.
 
@@ -39,7 +42,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
 | `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`). `live.js`: the owner's page. `server/rooms`: a Worker of its own for two friends who walk together, online. See its README. |
-| `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. |
+| `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. `release`: sending a build to TestFlight. |
 
 ## Commands
 
@@ -49,6 +52,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   (or `levels`, `run`, `later`, `tricks`, `worlds`, `road`, `daily`, `end`, `sizes`, `heroes`, `motion`, `jumps`, `first`, `golem`, `back`, `door`, `cards`, `duel`, `team`, `trainers`, `pause`, `notes`, `friends`, `login`, `pages`, `quick`, `train`, `return`), then look in `renders/shots`.
   `later` plays the runs of worlds 4 to 7 and the Endless Road through all worlds, `tricks` films every new enemy,
   `worlds` shows the map, bag and book of a player who has come that far.
+  `book` shows the whole enemy book and the pictures in the shop.
   `pages` shows every full page; `--dart-define=ONLY=ar` (or `en`, `tab`, `up` for an upright phone) takes one part of it.
   `train` shows the dog on Home and in the bag, and the window where he trains it, the net and the falcon.
   `apart` shows gear, the window that takes it apart, and the weights in the enemy book.
@@ -70,7 +74,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   (`WHO=rain,jar`, `STEP=3`, `BACK=true`, `ARM=4`, or `FILM=true` for films with 60 pictures a second), then `renders/strike`.
 - The way of a shot, large: `flutter test tool/aim.dart` (`HERO=0`, `ARMS=0,4,9`), then `renders/aim`. Weapon, white dots and shot have to lie on
   one line (the thin red one). `AIMS=-0.6,-0.8,-1.047` for other directions; `tool/strike.dart` takes `AIM=-1.0`.
-- Every enemy of worlds 4 to 7 with what it does, 24 small pictures of each: `flutter test tool/foes.dart` (`WHO=smith,camel`, `PART=0/2`), then `renders/foes`.
+- Every enemy of worlds 4 to 7 and all giants with what they do, 24 small pictures of each: `flutter test tool/foes.dart` (`WHO=smith,camel`, `PART=0/2`), then `renders/foes`.
 - Pictures for the stores: `flutter test tool/store.dart` (`ONLY=iphone|ipad|play`, `LANG=ar|en`), then `renders/store`. Texts, answers and
   the list of what is open before the release: `docs/stores.md`.
 - A finished Reel out of the real game (1080x1920, 60 pictures a second, with its sounds, no music): `flutter test tool/reel.dart` (two minutes;
@@ -236,7 +240,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   trainers 8 and 10, 100 and 160 stars, 1000 and 2000 m), never by chance, and they change nothing in a run. On the wire and in the save a picture is its place in the list,
   counted from 1, and 0 is his hero's head: new ones only go to the end, and he sees them in the order of `faceOrder`. The art is `assets/images/av_<id>.webp`, 256×256, a bust
   with its own background, face covered, cut by `node build.js faces` from the five sheets in `art/raw/avatars` (`people` from Gemini, the others from
-  ChatGPT) with a middle and a side for each, so that every head has the same size. `node build.js profiles` cuts the heads of the heroes. `Avatar` and `FacePic` load it when it is needed; never draw one with `Pic`.
+  ChatGPT) with a middle and a side for each, so that every head has the same size. The racing driver is a painting of his own since 30 December 2026 (`driver.webp`): he was a bare helmet, and the
+  CEO and a tester found that he did not fit; whoever joins them wears something Arab. `node build.js profiles` cuts the heads of the heroes. `Avatar` and `FacePic` load it when it is needed; never draw one with `Pic`.
 - Profile: name (12 letters), his picture (or his hero's head) in a frame, duels won. Frames are earned, never by
   chance: trainer 5, trainer 10, seven gifts in a row. The three cloth frames are the owner's own pictures
   (`art/raw/frames`).
@@ -244,11 +249,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Friends' lists (hidden in a build without the address of the server, `apiAddress` in `lib/app/online.dart`): the week counts points on
   the road of the day (duel rules, 3 counted tries, best 5 days of 7), the month the furthest metres on the Endless
   Road. They bring medals, never gold. `ladder.dart` and `server/lists.js` hold the same numbers.
+- What players read about their data: `web/privacy.html` and `web/terms.html`. The live database lies in Western Europe (France at present), and the page says so. What Bahrain's data law
+  asks for stands in `docs/handover.md`. When the server stores something new or moves, both pages change.
 - The server is safe against small programs (`docs/online.md`, "Before many players come"): limits for a phone and an address, reports only from
   who has really played, secrets that end with signing out. Hidden names: `node server/names.js`. The weekly copy of the live database
   (`server/backup.mjs`) lies in `~/Rimal2-Backups` on the Mac and never goes into the repo.
-- Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. A small window asks once, after the
-  first boss, and "Later" ends it. It is on since build 10:
+- Login (Apple, Google) is optional and only saves his progress; nobody is asked at the door. A small window asks after his third level (`Cloud.askAfter`; a tester, 30 December
+  2026: before, only after the first boss), at most three times and days apart. It is on since build 10:
   the button is there only with `APPLE_LOGIN`, `GOOGLE_WEB` and `GOOGLE_IOS` in the build command. The web page has a way of its own (`away.dart`, the page goes to Google or Apple and comes
   back), with its ids in `tool/site.js`. How
   it works and what is missing: `docs/online.md`. Anything new in `Profile.toJson` that belongs to one phone or is secret goes into
@@ -403,6 +410,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Nobody is flipped over when he is beaten (the owner's wish): `fall.dart` has a fall for each kind (animals sink on their legs, camels kneel, men
   fall on their back or front, birds tumble down, insects curl up, stone men burst, the sand giant falls into a heap). Then he sinks into the sand.
   The hero's own fall is one movement through three paintings, without a blend (that showed him twice).
+- **Everybody has a look of his own** (a tester, 30 December 2026: "they are repeated"). Six giants had the painting of the small one, only larger in a run, and the book shows all in one
+  size, so nine pages looked like copies. Now each giant has colours of his own on the same body (`own` in `EnemyDef`, `tool/art/giants.js`, `node build.js giants`), giants and bosses stand
+  larger on a gold card, and who has a round shield holds it on pages too (`FoePic`, `buckler`). `test/book_test.dart` fails when two pages look the same. After a new enemy look at the
+  whole book at once (`SET=book` of the shots), not only at him.
 - What a picture shows is what he has: armour that broke stays broken (`en_beetle_broken`, `en_eagle_broken`, `en_smith_broken`, `node build.js armour`;
   `_asNow` in `run_game.dart`). The eagle wears no helmet, because his head is where he is weak. A fennec comes out of the camel's box small and
   unfolds (`_Feel.out`): the box is smaller than it is. On pages an enemy is a `FoePic` and never a `Pic`: who throws boulders holds one there too.

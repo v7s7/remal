@@ -1,5 +1,5 @@
 // Pictures of the real app for checking the design:
-//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, door, cards, duel, team, pause, friends, login, pages, train, notes)
+//   flutter test tool/shots.dart --dart-define=SET=run   (home, run, later, tricks, worlds, road, daily, end, sizes, heroes, motion, jumps, levels, first, golem, back, door, cards, duel, team, pause, friends, login, pages, train, notes, book)
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -9,6 +9,7 @@ import 'package:rimal/app/cloud.dart';
 import 'package:rimal/app/share.dart';
 import 'package:rimal/app/together.dart';
 import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/book.dart';
 import 'package:rimal/core/bot.dart';
 import 'package:rimal/core/duel.dart';
 import 'package:rimal/core/faces.dart';
@@ -20,6 +21,7 @@ import 'package:rimal/core/sim.dart';
 import 'package:rimal/game/art.dart';
 import 'package:rimal/game/golem.dart';
 import 'package:rimal/game/hero.dart';
+import 'package:rimal/ui/book_tab.dart';
 import 'package:rimal/ui/gear_tab.dart';
 import 'package:rimal/ui/duel.dart' show DuelResult;
 import 'package:rimal/ui/figures.dart' show FoePic;
@@ -245,6 +247,56 @@ void main() {
         await p.close();
       });
     }
+  }
+
+  // every row of the enemy book, and the giants on the map: nobody may look like somebody else
+  if (_set == 'book') {
+    for (final (name, lang, size) in const [('ar', 'ar', Size(844, 390)), ('en', 'en', Size(667, 375)), ('tab', 'ar', Size(1180, 820)), ('new', 'ar', Size(844, 390))]) {
+      testWidgets('book $name', (t) async {
+        final p = await Player.open(t, size: size, setup: (p) {
+          rich(p);
+          p
+            ..lang = lang
+            ..best = [1, 1, 1, 1, 1, 1, 0.4]
+            ..reach(name == 'new' ? 24 : 69, step: 2);
+          for (final (i, id) in enemies.keys.indexed) {
+            if (name != 'new' || i % 3 > 0) p.felled[id] = i * 7 % 60 + 1;
+          }
+        }), s = p.app.s;
+        Future<void> tap(Finder f) async {
+          await t.tap(f.last);
+          await p.run(0.5);
+        }
+
+        await tap(find.text(s.collection));
+        await tap(find.text(s.enemiesHere));
+        for (var w = 0; w < book.length; w++) {
+          final id = book[w].firstWhere((id) => enemies[id]!.own || enemies[id]!.buckler, orElse: () => book[w].first);
+          t.widget<BookTab>(find.byType(BookTab)).onChoose(id);
+          await p.run(0.5);
+          final list = find.descendant(of: find.byType(Rows), matching: find.byType(Scrollable)), at = t.state<ScrollableState>(list).position;
+          at.jumpTo(math.min(at.maxScrollExtent, w * at.maxScrollExtent / (book.length - 3)));
+          await p.run(0.2);
+          await p.shot('book${w + 1}_$name');
+        }
+        await p.close();
+      });
+    }
+    testWidgets('pictures for gold', (t) async {
+      final p = await Player.open(t, setup: (p) => p
+        ..lang = 'ar'
+        ..reach(12, step: 2)
+        ..gold = 9000), s = p.app.s;
+      await t.tap(find.text(s.shop).last);
+      await p.run(0.5);
+      await t.tap(find.text(s.faces).last);
+      await p.run(0.5);
+      final all = find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable));
+      if (all.evaluate().isNotEmpty) await t.drag(all.last, const Offset(1500, 0));
+      await p.run(0.4);
+      await p.shot('book_faces');
+      await p.close();
+    });
   }
 
   // signing in, what is saved, and two phones that both have something

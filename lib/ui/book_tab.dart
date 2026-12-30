@@ -68,6 +68,7 @@ class BookTab extends StatelessWidget {
       ]);
 }
 
+/// One enemy on a small card. The giants and the bosses are larger and stand on gold, like their levels on the map.
 class _Face extends StatelessWidget {
   const _Face(this.id, {required this.chosen, required this.onTap});
 
@@ -77,7 +78,7 @@ class _Face extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), p = app.profile, met = p.met(id), n = p.bookStep(id);
+    final app = AppScope.of(context), p = app.profile, met = p.met(id), n = p.bookStep(id), big = isGiant(id);
     return Semantics(
       button: true,
       selected: chosen,
@@ -92,13 +93,13 @@ class _Face extends StatelessWidget {
         },
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: met ? const [Color(0xFFFFF9E8), Color(0xFFE6CFA0)] : const [Color(0xFFD3BD93), Color(0xFFBCA379)]),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: met ? (big ? const [Color(0xFFFFE2A0), Color(0xFFE8A544)] : const [Color(0xFFFFF9E8), Color(0xFFE6CFA0)]) : (big ? const [Color(0xFFCFA766), Color(0xFFB08444)] : const [Color(0xFFD3BD93), Color(0xFFBCA379)])),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: chosen ? Look.red[1] : Look.ink, width: chosen ? 3.4 : 2),
             boxShadow: [if (chosen) const BoxShadow(color: Color(0xAAFFC94A), blurRadius: 7, spreadRadius: 1)],
           ),
           child: Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(child: Padding(padding: const EdgeInsets.fromLTRB(5, 5, 5, 15), child: FoePic(id, secret: !met))),
+            Positioned.fill(child: Padding(padding: big ? const EdgeInsets.fromLTRB(3, 3, 3, 13) : const EdgeInsets.fromLTRB(9, 9, 9, 16), child: FoePic(id, secret: !met))),
             Positioned(
               left: 0,
               right: 0,

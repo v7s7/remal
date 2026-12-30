@@ -76,7 +76,7 @@ The owner left the choice to Claude on 25 December 2026. Why: progress is only o
 a new phone starts from zero, and loses his groups and medals.
 
 - **Nobody has to sign in.** The game starts as before. One button in the profile, "Save my progress" («احفظ تقدمك»), a line in
-  the settings, and after the first boss a small window that asks once and goes away with "Later". Apple's rule 5.1.1 also wants a game
+  the settings, and after the third level (before 30 December 2026: after the first boss; a tester found that too late) a small window that asks and goes away with "Later", at most three times. Apple's rule 5.1.1 also wants a game
   without a wall at the door.
 - **Apple and Google, no email and password.** On the iPhone both (rule 4.8: who offers Google must offer an equal private
   way, and that is Apple), on Android Google. Passwords need emails, resets and support. On the web page both (next part).
