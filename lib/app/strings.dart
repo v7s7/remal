@@ -771,6 +771,14 @@ class S {
   String get noLink => _t('Copy the link first, then tap here', 'انسخ الرابط أولًا، ثم اضغط هنا');
   String get trainers => _t('Trainers', 'المدربون');
   String trainerOf(int n, int all) => _t('Computer player $n of $all', 'لاعب كمبيوتر، $n من $all');
+  String trainerIs(int n, String name) => _t('Trainer $n: $name', 'المدرب $n: $name');
+  String trainersBeaten(int n, int all) => _t('Computer players, $n of $all beaten', 'لاعبو كمبيوتر، غلبت $n من $all');
+  String get trainersRule => _t('Computer players. Beat them one after the other', 'لاعبو كمبيوتر، اغلبهم واحدًا بعد الآخر');
+  String trainerGoal(int n, String prize) => _t('Beat them up to trainer $n and get: $prize', 'اغلبهم حتى المدرب $n وتحصل على: $prize');
+  String trainerTask(int n) => _t('Get more than $n points in 90 seconds', 'اجمع أكثر من ${points(n)} في دقيقة ونصف');
+  String get headDouble => _t('A headshot brings twice the points', 'إصابة الرأس تعطيك ضعف النقاط');
+  String get trainerBeaten => _t('Beaten', 'غلبته');
+  String trainerFirst(int n) => _t('Beat trainer $n first', 'اغلب المدرب $n أولًا');
   static const _trainerNames = [('Salem', 'سالم'), ('Rashid', 'راشد'), ('Jassim', 'جاسم'), ('Khalfan', 'خلفان'), ('Mubarak', 'مبارك'), ('Ghanim', 'غانم'), ('Saif', 'سيف'), ('Nasser', 'ناصر'), ('Hamad', 'حمد'), ('Bu Fahad', 'بو فهد')];
   String trainerName(int n) => ar ? _trainerNames[n - 1].$2 : _trainerNames[n - 1].$1;
   String get trainersDone => _t('You beat every trainer', 'غلبت كل المدربين');
@@ -797,6 +805,7 @@ class S {
   String duelMessage(int n) => ar ? 'رمال | تحدي 1 ضد 1 🏹\nجبت ${points(n)} في دقيقة ونص، تقدر تغلبني؟\nنفس الطريق ونفس السلاح، والعب من الرابط على طول:' : 'Rimal | 1 against 1 🏹\nI got ${points(n)} in 90 seconds. Can you beat me?\nThe same road and the same weapon, playable right from the link:';
   String duelReply(int mine, int theirs) => ar ? 'رمال | غلبتك 🏹\nأنا $mine وأنت $theirs. تقدر ترد؟' : 'Rimal | I beat you 🏹\n$mine to $theirs. Your turn:';
   String get newFrame => _t('A new frame!', 'إطار جديد!');
+  String get newFace => _t('A new picture!', 'صورة جديدة!');
   String get profile => _t('My profile', 'ملفي');
   String get yourName => _t('Your name', 'اسمك');
   String get nameHint => _t('Your friends and the lists show it', 'يظهر لربعك وفي القوائم');
@@ -842,9 +851,9 @@ class S {
   String faceHow(FaceDef f) => switch (f.deed) {
         null => '',
         Deed.boss => afterBoss(eras[f.need].boss),
-        Deed.trainer => _t('Beat trainer ${f.need}', 'اغلب المدرب ${f.need}'),
+        Deed.trainer => _t('Beat trainer\u00A0${f.need}', 'اغلب المدرب\u00A0${f.need}'),
         Deed.stars => _t('Collect ${f.need} stars', 'اجمع ${count(f.need, 'نجمة واحدة', 'نجمتين', 'نجوم', 'نجمة', 'نجمة')}'),
-        Deed.road => _t('Walk ${metres(f.need)} on the Endless Road', 'اقطع ${metres(f.need)} في الطريق بلا نهاية'),
+        Deed.road => _t('Walk ${metres(f.need)} on the Endless Road', '${metres(f.need)} في الطريق بلا نهاية'),
       };
   String get facesHow => _t('A picture for your profile. The power stays the same.', 'صورة لملفك، والقوة تبقى كما هي.');
   String get duelsWon => _t('Duels won', 'تحديات فزت بها');

@@ -72,6 +72,9 @@ class HomeScreenState extends State<HomeScreen> {
   /// The lists of his friends open to add one.
   bool _add = false;
 
+  /// The trainer who brings the prize he tapped, or 0.
+  int _goal = 0;
+
   /// The list he had open before he looked at something else.
   Side? _side;
 
@@ -87,6 +90,19 @@ class HomeScreenState extends State<HomeScreen> {
     _bag = page;
     show(SheetKind.bag);
   }
+
+  void _trainers([int goal = 0]) {
+    _goal = goal;
+    show(SheetKind.trainers);
+  }
+
+  /// Where a picture or a frame is earned.
+  void _way(Deed deed, int need) => switch (deed) {
+        Deed.trainer => _trainers(need),
+        Deed.boss => _openMap(need * levelsPerWorld + levelsPerWorld - 1),
+        Deed.stars => _openMap(),
+        Deed.road => {_open.clear(), _look(AppScope.read(context), roadPage)},
+      };
 
   final _profile = GlobalKey<ProfilePageState>();
 
@@ -175,12 +191,12 @@ class HomeScreenState extends State<HomeScreen> {
   void _meet(Ranked who, [int place = 0]) => who.id == AppScope.read(context).online!.me ? show(SheetKind.profile) : setState(() => _who = (who, place));
 
   Widget? _pageOf(App app, SheetKind? kind) => switch (kind) {
-        SheetKind.shop => ShopPage(onBack: back, onBag: () => setState(() {
+        SheetKind.shop => ShopPage(onBack: back, onDeed: _way, onBag: () => setState(() {
               _bag = BagPage.gear;
               _open.last = SheetKind.bag;
             })),
         SheetKind.bag => Collection(key: ValueKey(_bag), page: _bag, window: _window, onWindow: (w) => setState(() => _window = w), onLevel: _openMap, onClose: back),
-        SheetKind.profile => ProfilePage(key: _profile, onBack: back, onLand: () => show(SheetKind.land), onKeep: () => show(SheetKind.account)),
+        SheetKind.profile => ProfilePage(key: _profile, onBack: back, onLand: () => show(SheetKind.land), onKeep: () => show(SheetKind.account), onDeed: _way, onGift: () => show(SheetKind.gift)),
         SheetKind.settings => SettingsPage(onBack: back, onLand: () => show(SheetKind.land), onAccount: () => show(SheetKind.account), onAdmin: () => show(SheetKind.admin)),
         SheetKind.admin when app.live != null => AdminPage(app.live!, onBack: back),
         SheetKind.account when app.cloud != null => AccountPage(app.cloud!, onBack: back),
@@ -312,7 +328,7 @@ class HomeScreenState extends State<HomeScreen> {
           ]),
         ),
         Shown(shown),
-        Shown(sheet == null ? null : SheetWindow(kind: sheet, onClose: back, onWho: _meet, add: _add, onAdd: () => show(SheetKind.friends, add: true))),
+        Shown(sheet == null ? null : SheetWindow(kind: sheet, onClose: back, onWho: _meet, add: _add, goal: _goal, onTrainers: _trainers, onAdd: () => show(SheetKind.friends, add: true))),
         // from a page or from the sheet of the friends, so it lies above both
         Shown(_who == null ? null : OtherPage(_who!.$1, place: _who!.$2, onBack: back)),
         Shown(!_map ? null : LevelMap(level: _level, onClose: back)),

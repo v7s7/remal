@@ -37,6 +37,6 @@ void main() async {
     stdout.writeln('trainer ${i + 1}: $points points, weapon ${duelArm(r.seed)}, world ${duelEra(r.seed) + 1}, ${code.length} letters');
     out.writeln("  '$code',");
   }
-  out.writeln('];');
+  out.writeln('];\n\n/// What each of them gets.\nconst trainerPoints = [${all.map((r) => r.$2).join(', ')}];');
   File('lib/core/trainers.g.dart').writeAsStringSync(out.toString());
 }

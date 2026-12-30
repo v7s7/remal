@@ -9,6 +9,7 @@ import '../core/book.dart';
 import '../core/bot.dart';
 import '../core/daily.dart';
 import '../core/duel.dart';
+import '../core/faces.dart';
 import '../core/ladder.dart';
 import '../core/levels.dart';
 import '../core/profile.dart';
@@ -102,6 +103,9 @@ class Duel {
   /// Set when it is over: points of both, and what the win brought.
   int mine = 0, theirs = 0, gold = 0;
   int? frame;
+
+  /// The picture for his profile that the win brought, or 0.
+  int face = 0;
 
   /// Above 0 he won, below 0 he lost, 0 is a draw.
   int get lead => rival == null ? 1 : (live?.left ?? false ? math.max(1, mine - theirs) : mine - theirs);
@@ -429,7 +433,8 @@ class App extends ChangeNotifier {
       final (gold, frame) = profile.payDuel(won: d.lead > 0, step: d.step);
       d
         ..gold = gold
-        ..frame = frame;
+        ..frame = frame
+        ..face = gold > 0 ? trainerFace(d.step) : 0;
     }
     // a new frame goes on at once when he has none
     if (d.frame != null && profile.frame == 0) profile.frame = d.frame!;
