@@ -178,9 +178,15 @@ DuelRun trainerRun(int step, {String name = ''}) => _trainers.putIfAbsent((step,
   return DuelRun(seed: r.seed, name: name, hero: r.hero, outfit: r.outfit, picks: r.picks, aims: r.aims);
 });
 
-/// What the first win over a trainer brings. Shown before the duel.
+/// The points he always gets: whoever gets more has beaten him.
+int trainerScore(int step) => trainerPoints[step - 1];
+
+/// What the first win over a trainer brings. Shown before the duel. One of them may bring a picture too ([trainerFace]).
 int trainerGold(int step) => 40 + 20 * step;
 int? trainerFrame(int step) => switch (step) { 5 => shemaghFrame, 10 => shalFrame, _ => null };
+
+/// The trainer who brings this frame, or 0.
+int trainerOfFrame(int f) => [for (var k = 1; k <= trainers; k++) if (trainerFrame(k) == f) k].firstOrNull ?? 0;
 
 /// The frames around a profile. All are earned: two from trainers, the silk one
 /// with the seventh gift in a row.

@@ -372,6 +372,45 @@ class LockLine extends StatelessWidget {
       );
 }
 
+/// How to get what gold cannot buy, and the way there: one tap opens the place where he earns it.
+class WayButton extends StatelessWidget {
+  const WayButton(this.how, {super.key, required this.onTap, this.height = 46, this.size = 14.5, this.lines = 2, this.arrow = true});
+
+  final String how;
+  final VoidCallback onTap;
+  final double height, size;
+  final int lines;
+  final bool arrow;
+
+  /// The largest size in which all words have room.
+  double _fits(BuildContext context, double width) {
+    var z = size;
+    for (; z > size * 0.7; z -= 0.5) {
+      final t = TextPainter(text: TextSpan(text: how, style: rubik(z, weight: 700)), maxLines: lines, textDirection: flow(how), textScaler: MediaQuery.textScalerOf(context))..layout(maxWidth: width);
+      final ok = !t.didExceedMaxLines && t.minIntrinsicWidth <= width;
+      t.dispose();
+      if (ok) break;
+    }
+    return z;
+  }
+
+  @override
+  Widget build(BuildContext context) => Chunky(
+        height: height,
+        width: double.infinity,
+        radius: 12,
+        colors: Look.amber,
+        pad: EdgeInsets.symmetric(horizontal: arrow ? 7 : 3),
+        label: how,
+        onTap: onTap,
+        child: Row(children: [
+          // the number at the end is what matters, so the words get smaller before anything is cut off
+          Expanded(child: LayoutBuilder(builder: (context, box) => Words(how, size: _fits(context, box.maxWidth), weight: 700, lines: lines, align: TextAlign.center))),
+          if (arrow) ...[SizedBox(width: height < 40 ? 3 : 5), SignIcon(AppScope.of(context).s.ar ? Sign.back : Sign.next, size: height < 40 ? 12 : 17, color: Look.ink)],
+        ]),
+      );
+}
+
 /// Words that can be tapped, for what should not look like the main thing.
 class QuietButton extends StatelessWidget {
   const QuietButton(this.text, {super.key, required this.onTap, this.size = 16, this.color = Look.brown, this.line = false});

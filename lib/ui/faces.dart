@@ -47,9 +47,12 @@ Avatar myAvatar(App app, {int? face, int? frame, required double size, bool dim 
 /// Every picture there is, and above them the one he looks at: his own are put on
 /// with one tap, the others say what they cost or how to earn them.
 class FaceWindow extends StatefulWidget {
-  const FaceWindow({super.key, required this.onDone});
+  const FaceWindow({super.key, required this.onDone, required this.onDeed});
 
   final VoidCallback onDone;
+
+  /// Leads to the place where a picture is earned.
+  final void Function(Deed, int) onDeed;
 
   @override
   State<FaceWindow> createState() => _FaceWindowState();
@@ -93,7 +96,7 @@ class _FaceWindowState extends State<FaceWindow> {
                   ? Row(mainAxisAlignment: MainAxisAlignment.end, children: [const SignIcon(Sign.check, size: 23, color: Color(0xFF8CC63F)), const SizedBox(width: 9), Words(s.using, size: 18, weight: 700, color: Look.green[2])])
                   : f!.price > 0
                       ? PriceButton(f.price, height: 50, text: p.gold >= f.price ? s.buyFor : s.notEnough, label: '${s.buyFor} $name', onTap: () => buyFace(app, _at))
-                      : LockLine(s.faceHow(f), height: 50),
+                      : WayButton(s.faceHow(f), height: 50, onTap: () => widget.onDeed(f.deed!, f.need)),
             ),
             const SizedBox(width: 14),
             Chunky(width: 44, height: 46, radius: 13, pad: EdgeInsets.zero, colors: Look.teal, label: s.close, onTap: widget.onDone, child: const SignIcon(Sign.close, size: 19)),

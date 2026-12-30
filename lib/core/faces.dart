@@ -58,5 +58,8 @@ final List<int> faceOrder = [for (var n = 1; n <= faces.length; n++) n]..sort((a
     return x.price != y.price ? x.price.compareTo(y.price) : a.compareTo(b);
   });
 
+/// The picture that a win over this trainer brings, or 0.
+int trainerFace(int step) => faces.indexWhere((f) => f.deed == Deed.trainer && f.need == step) + 1;
+
 /// The picture with this number, or null for the head of his hero.
 FaceDef? faceOf(int n) => n > 0 && n <= faces.length ? faces[n - 1] : null;

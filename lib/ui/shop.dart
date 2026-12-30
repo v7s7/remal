@@ -39,7 +39,10 @@ Future<void> wearHero(BuildContext context, int hero, int outfit) async {
 
 /// What he does not have yet, with what it gives him and what it costs.
 class ShopPage extends StatefulWidget {
-  const ShopPage({super.key, required this.onBack, required this.onBag});
+  const ShopPage({super.key, required this.onBack, required this.onBag, required this.onDeed});
+
+  /// Leads to the place where a picture is earned.
+  final void Function(Deed, int) onDeed;
 
   final VoidCallback onBack, onBag;
 
@@ -190,16 +193,17 @@ class _ShopPageState extends State<ShopPage> {
 
   Widget _faces(App app) {
     final list = [for (final n in faceOrder) if (!app.profile.ownsFace(n)) n];
-    return list.isEmpty ? _Shelf(onEmpty: widget.onBag, children: const []) : _FaceShelf(list);
+    return list.isEmpty ? _Shelf(onEmpty: widget.onBag, children: const []) : _FaceShelf(list, onDeed: widget.onDeed);
   }
 }
 
 /// Pictures for his profile in two rows: what gold buys first, then what he can
 /// earn.
 class _FaceShelf extends StatelessWidget {
-  const _FaceShelf(this.list);
+  const _FaceShelf(this.list, {required this.onDeed});
 
   final List<int> list;
+  final void Function(Deed, int) onDeed;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
@@ -212,7 +216,7 @@ class _FaceShelf extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
           padding: const EdgeInsets.all(3),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: rows, mainAxisSpacing: gap, crossAxisSpacing: gap, mainAxisExtent: fits ? wide : (box.maxWidth - 6 - gap * seen) / (seen + 0.45)),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: rows, mainAxisSpacing: gap, crossAxisSpacing: gap, mainAxisExtent: fits ? wide : (box.maxWidth - 6 - gap * seen) / (seen + 0.25)),
           itemCount: list.length,
           itemBuilder: (context, at) {
             final n = list[at], f = faceOf(n)!;
@@ -234,11 +238,8 @@ class _FaceShelf extends StatelessWidget {
                       Expanded(child: Center(child: Words(s.faceName(f), size: 20, big: true, lines: 2, align: TextAlign.center))),
                       if (f.price > 0)
                         PriceButton(f.price, height: 42, size: 20, label: '${s.buyFor} ${s.faceName(f)}', onTap: () => buyFace(app, n))
-                      else ...[
-                        const Pic('ic_lock', width: 24, height: 24),
-                        const SizedBox(height: 4),
-                        SizedBox(height: 36, child: Center(child: Words(s.faceHow(f), size: 13, weight: 700, lines: 2, color: Look.brown, align: TextAlign.center))),
-                      ],
+                      else
+                        WayButton(s.faceHow(f), height: 46, size: 12.5, arrow: false, onTap: () => onDeed(f.deed!, f.need)),
                     ]),
                   ),
                 ),

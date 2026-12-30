@@ -16,6 +16,7 @@ import 'faces.dart';
 import 'figures.dart';
 import 'kit.dart';
 import 'pages.dart';
+import 'trainers.dart';
 import 'together_page.dart' show OnlineTag, OnlineWon;
 
 // ---- a player's picture ----
@@ -181,7 +182,10 @@ class _Side extends StatelessWidget {
 
 /// Two ways to duel: against a friend, or against the next trainer.
 class DuelMenu extends StatefulWidget {
-  const DuelMenu({super.key, this.onAdd});
+  const DuelMenu({super.key, this.onAdd, required this.onTrainers});
+
+  /// Opens the window with all trainers.
+  final VoidCallback onTrainers;
 
   /// Adds a friend to his list. Null where there is no server for it.
   final VoidCallback? onAdd;
@@ -206,7 +210,7 @@ class _DuelMenuState extends State<DuelMenu> {
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s, p = app.profile, done = p.trainer >= trainers, step = math.min(p.trainer + 1, trainers), gap = app.canMeet ? 10.0 : 14.0, t = trainerRun(step, name: s.trainerName(step)), prize = trainerFrame(step);
+    final app = AppScope.of(context), s = app.s, p = app.profile, done = p.trainer >= trainers, step = math.min(p.trainer + 1, trainers), gap = app.canMeet ? 10.0 : 14.0, t = trainerRun(step, name: s.trainerName(step)), prize = trainerFrame(step) != null || trainerFace(step) > 0;
     ArtScope.of(context).need(Art.fight(t.hero, t.outfit));
     return Column(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
@@ -246,16 +250,16 @@ class _DuelMenuState extends State<DuelMenu> {
           Expanded(
             child: _Choice(
               picture: Avatar.of(t, size: 54),
-              title: s.against(t.name),
+              title: s.trainers,
               about: Column(mainAxisSize: MainAxisSize.min, children: [
-                Words(done ? s.trainersDone : s.trainerOf(step, trainers), size: 14, weight: 600, color: Look.brown),
+                FittedBox(fit: BoxFit.scaleDown, child: Words(done ? s.trainersDone : s.trainersBeaten(p.trainer, trainers), size: 14, weight: 600, color: Look.brown)),
                 if (!done)
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     GoldText(trainerGold(step), size: 18, plus: true),
-                    if (prize != null) ...[const SizedBox(width: 10), Pic('fr_${frameNames[prize]}', width: 26, height: 26)],
+                    if (prize) ...[const SizedBox(width: 10), TrainerPrize(step, size: 28)],
                   ]),
               ]),
-              button: Chunky(height: 54, width: double.infinity, colors: Look.amber, onTap: () => app.playDuel(step: step), child: InkWords(s.play, size: 25)),
+              button: Chunky(height: 54, width: double.infinity, colors: Look.amber, onTap: widget.onTrainers, child: InkWords(s.play, size: 25)),
             ),
           ),
         ]),
@@ -587,7 +591,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                             const Pic('ic_crit', width: 46, height: 46),
                             if (d.lead > 0 && !(live?.left ?? false)) Words('+${s.points(d.lead)}', size: 14, weight: 700, color: Look.brown),
                           ]),
-                          Expanded(child: _Player(Avatar.of(run, size: 68), rivalName(app, run), (d.theirs * k).round(), best: d.lead <= 0, sent: live?.rival.sim)),
+                          Expanded(child: _Player(Avatar.of(run, size: 68), trainer ? s.trainerIs(d.step, run.name) : rivalName(app, run), (d.theirs * k).round(), best: d.lead <= 0, sent: live?.rival.sim)),
                         ],
                       ]);
                     },
@@ -603,6 +607,11 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                       ]),
                     ),
                   ],
+                  if (faceOf(d.face) case final f?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [myAvatar(app, face: d.face, frame: 0, size: 42), const SizedBox(width: 11), Words('${s.newFace} ${s.faceName(f)}', size: 16, weight: 700)]),
+                    ),
                   if (r.online case final o?) OnlineWon(o),
                   for (final m in r.missions.take(1))
                     Padding(
@@ -615,7 +624,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                         GoldText(m.reward(AppScope.of(context).profile.worth), size: 17, plus: true),
                       ]),
                     ),
-                  if (live != null && (d.cut || live.left)) ...[const SizedBox(height: 9), Words(d.cut ? s.noWinnerText : s.mateLeft(rivalName(app, run!)), size: 17, weight: 700, color: Look.brown)] else if (rival != null && d.lead < 0) ...[const SizedBox(height: 9), Words(s.behind(-d.lead), size: 18, weight: 700, color: const Color(0xFFB02B17))],
+                  if (live != null && (d.cut || live.left)) ...[const SizedBox(height: 9), Words(d.cut ? s.noWinnerText : s.mateLeft(rivalName(app, run!)), size: 17, weight: 700, color: Look.brown)] else if (rival != null && d.lead < 0) ...[const SizedBox(height: 9), Words(s.behind(-d.lead), size: 18, weight: 700, color: const Color(0xFFB02B17)), if (trainer) Words(s.headDouble, size: 15.5, weight: 600, color: Look.brown)],
                   if (rival == null || won && !trainer && live == null) ...[const SizedBox(height: 9), Words(s.sendNow, size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center)],
                   const SizedBox(height: 13),
                   Row(children: [

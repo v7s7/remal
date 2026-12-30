@@ -131,7 +131,10 @@ enum _Page { list, manage, name, group }
 
 /// Three ways to compete: the list of the week, of the month, and 1 against 1.
 class FriendsSheet extends StatefulWidget {
-  const FriendsSheet({super.key, required this.onWho, this.add = false});
+  const FriendsSheet({super.key, required this.onWho, required this.onTrainers, this.add = false});
+
+  /// Opens the window with all trainers.
+  final VoidCallback onTrainers;
 
   /// He came to add a friend: his link is ready to be sent at once.
   final bool add;
@@ -290,7 +293,7 @@ class _FriendsSheetState extends State<FriendsSheet> {
         const SizedBox(height: 11),
         Expanded(
           child: _tab == 2
-              ? Align(alignment: Alignment.topCenter, child: DuelMenu(onAdd: _add))
+              ? Align(alignment: Alignment.topCenter, child: DuelMenu(onAdd: _add, onTrainers: widget.onTrainers))
               : switch (_page) {
                   _Page.name || _Page.group => _writing(app),
                   _ when g == null => _empty(s),

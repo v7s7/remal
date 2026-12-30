@@ -4,6 +4,7 @@ import '../app/app.dart';
 import '../app/online.dart';
 import '../app/strings.dart';
 import '../core/duel.dart';
+import '../core/faces.dart';
 import '../core/lands.dart';
 import 'duel.dart';
 import 'faces.dart';
@@ -141,9 +142,13 @@ Widget landLine(S s, String land, int at) => Row(mainAxisSize: MainAxisSize.min,
 
 /// His own page.
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key, required this.onBack, required this.onLand, required this.onKeep});
+  const ProfilePage({super.key, required this.onBack, required this.onLand, required this.onKeep, required this.onDeed, required this.onGift});
 
   final VoidCallback onBack, onLand, onKeep;
+
+  /// Lead to the place where a picture or a frame is earned.
+  final void Function(Deed, int) onDeed;
+  final VoidCallback onGift;
 
   @override
   State<ProfilePage> createState() => ProfilePageState();
@@ -220,7 +225,7 @@ class ProfilePageState extends State<ProfilePage> {
           ],
         ]),
       ),
-      Shown(_naming ? _NameWindow(onDone: _close) : (_framing ? _Frames(onDone: _close) : (_facing ? FaceWindow(onDone: _close) : null))),
+      Shown(_naming ? _NameWindow(onDone: _close) : (_framing ? _Frames(onDone: _close, onTrainer: (n) => widget.onDeed(Deed.trainer, n), onGift: widget.onGift) : (_facing ? FaceWindow(onDone: _close, onDeed: widget.onDeed) : null))),
     ]);
   }
 }
@@ -256,13 +261,15 @@ class _NameWindow extends StatelessWidget {
 
 /// Every frame there is. What he has not earned says how.
 class _Frames extends StatelessWidget {
-  const _Frames({required this.onDone});
+  const _Frames({required this.onDone, required this.onTrainer, required this.onGift});
 
-  final VoidCallback onDone;
+  final VoidCallback onDone, onGift;
+  final void Function(int) onTrainer;
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context), s = app.s, p = app.profile;
+    void way(int f) => trainerOfFrame(f) == 0 ? onGift() : onTrainer(trainerOfFrame(f));
     Widget one(int f) {
       final own = p.frames.contains(f), on = p.frame == f;
       return Expanded(
@@ -276,7 +283,7 @@ class _Frames extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: () {
               app.tap();
-              if (!own) return;
+              if (!own) return way(f);
               p.frame = f;
               app.changed();
             },
@@ -291,7 +298,7 @@ class _Frames extends StatelessWidget {
                 if (own)
                   on ? const SignIcon(Sign.check, size: 21, color: Color(0xFF8CC63F)) : const SizedBox()
                 else
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [const Pic('ic_lock', width: 18, height: 18), const SizedBox(width: 4), Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Words(s.frameHow(f), size: 13.5, weight: 600, color: Look.brown)))]),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: WayButton(s.frameHow(f), height: 32, size: 13.5, lines: 1, onTap: () => way(f))),
               ]),
             ),
           ),

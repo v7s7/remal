@@ -1354,6 +1354,98 @@ void main() {
     }
   }
 
+  // the ten trainers, and every way that leads to them
+  if (_set == 'trainers') {
+    for (final (lang, size, safe) in [('ar', const Size(844, 390), const EdgeInsets.fromLTRB(47, 0, 47, 21)), ('en', const Size(667, 375), EdgeInsets.zero), ('ar', const Size(390, 844), const EdgeInsets.fromLTRB(0, 47, 0, 34)), ('en', const Size(1180, 820), EdgeInsets.zero)]) {
+      final tag = '${lang}_${size.width.round()}';
+      testWidgets('trainers $tag', (t) async {
+        final p = await Player.open(t, bot: 1, size: size, safe: safe, online: FakeLists().call, dial: size.width == 667 ? null : Rooms().dial('me'), setup: (p) => p
+          ..lang = lang
+          ..name = lang == 'ar' ? 'عزيز' : 'Aziz'
+          ..reach(6)
+          ..gold = 900);
+        final home = t.state<HomeScreenState>(find.byType(HomeScreen)), s = p.app.s, pr = p.app.profile;
+        Future<void> look(String what) async {
+          await p.run(0.9);
+          await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+          await p.run(0.5);
+          await p.shot('trainers_${what}_$tag');
+        }
+
+        // to the last pictures, also on a screen that is turned
+        void toEnd() {
+          final at = t.state<ScrollableState>(find.descendant(of: find.byType(GridView).last, matching: find.byType(Scrollable)).last).position;
+          at.jumpTo(at.maxScrollExtent);
+        }
+
+        home.show(SheetKind.duel);
+        await look('menu');
+        await t.tap(find.text(s.play).last);
+        await look('new');
+        await t.tap(find.bySemanticsLabel(s.trainerIs(3, s.trainerName(3))).last);
+        await look('later');
+        home
+          ..back()
+          ..back()
+          ..show(SheetKind.profile);
+        await p.run(0.5);
+        await t.tap(find.text(s.frames).last);
+        await look('frames');
+        await t.tap(find.text(s.frameHow(1)).last);
+        await look('goal');
+        home
+          ..back()
+          ..back();
+        await p.run(0.5);
+        await t.tap(find.text(s.faces).last);
+        await p.run(0.6);
+        toEnd();
+        await p.run(0.6);
+        await t.tap(find.bySemanticsLabel(s.faceName(faceOf(13)!)).last);
+        await look('faces');
+        home
+          ..back()
+          ..back()
+          ..show(SheetKind.shop);
+        await p.run(0.5);
+        await t.tap(find.text(s.faces).last);
+        await p.run(0.6);
+        toEnd();
+        await look('shop');
+        await t.tap(find.text(s.faceHow(faceOf(16)!)).last);
+        await look('boss');
+        home
+          ..back()
+          ..show(SheetKind.shop);
+        await p.run(0.5);
+        await t.tap(find.text(s.faces).last);
+        await p.run(0.6);
+        toEnd();
+        await p.run(0.5);
+        await t.tap(find.text(s.faceHow(faceOf(28)!)).last);
+        await look('road');
+        pr.trainer = 7;
+        home.show(SheetKind.trainers);
+        await look('seven');
+        home.back();
+        pr.trainer = 10;
+        home.show(SheetKind.trainers);
+        await look('all');
+        home.back();
+        if (size.width == 844 || size.width == 667) {
+          // the picture that trainer 8 brings
+          pr.trainer = 7;
+          p.app.playDuel(step: 8);
+          await p.run(1);
+          await p.run(120, until: () => p.game.ended);
+          await p.run(6);
+          await look('won');
+        }
+        await p.close();
+      });
+    }
+  }
+
   if (_set == 'duel') {
     for (final lang in ['ar', 'en']) {
       testWidgets('duel $lang', (t) async {

@@ -13,6 +13,7 @@ import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
 import 'pages.dart';
+import 'trainers.dart';
 
 /// Everything that opens over Home. The first ones are windows in the middle of the screen,
 /// the others are pages of their own.
@@ -21,6 +22,7 @@ enum SheetKind {
   gift,
   daily,
   duel,
+  trainers,
   friends,
   settings(page: true),
   profile(page: true),
@@ -40,7 +42,7 @@ enum SheetKind {
 
 /// A window in the middle of the screen, over Home. Tapping outside closes it.
 class SheetWindow extends StatelessWidget {
-  const SheetWindow({super.key, required this.kind, required this.onClose, required this.onWho, required this.onAdd, this.add = false});
+  const SheetWindow({super.key, required this.kind, required this.onClose, required this.onWho, required this.onAdd, required this.onTrainers, this.add = false, this.goal = 0});
 
   final SheetKind kind;
   final VoidCallback onClose;
@@ -49,13 +51,17 @@ class SheetWindow extends StatelessWidget {
   final VoidCallback onAdd;
   final bool add;
 
+  /// Opens the window of the trainers, and the one he came for ([TrainersSheet.goal]).
+  final VoidCallback onTrainers;
+  final int goal;
+
   /// Opens the page of a friend.
   final void Function(Ranked) onWho;
 
   @override
   Widget build(BuildContext context) {
     final stage = Stage.of(context), app = AppScope.of(context), s = app.s;
-    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.friends => 660.0, SheetKind.missions => 540.0, _ => 420.0 };
+    final width = switch (kind) { SheetKind.gift => 520.0, SheetKind.daily => 600.0, SheetKind.duel => 640.0, SheetKind.trainers => 690.0, SheetKind.friends => 660.0, SheetKind.missions => 540.0, _ => 420.0 };
     return Stack(children: [
       Shade(onTap: onClose),
       Positioned(
@@ -69,9 +75,9 @@ class SheetWindow extends StatelessWidget {
             child: Stack(clipBehavior: Clip.none, children: [
               Panel(
                 width: width,
-                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.daily => s.daily, SheetKind.duel => app.canMeet ? s.friends : s.duelTitle, _ => null },
+                title: switch (kind) { SheetKind.missions => s.missions, SheetKind.gift => s.giftTitle, SheetKind.daily => s.daily, SheetKind.duel => app.canMeet ? s.friends : s.duelTitle, SheetKind.trainers => s.trainers, _ => null },
                 pad: kind == SheetKind.friends ? const EdgeInsets.fromLTRB(20, 13, 20, 14) : const EdgeInsets.fromLTRB(24, 34, 24, 18),
-                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.daily => const _Challenge(), SheetKind.duel => DuelMenu(onAdd: app.online == null ? null : onAdd), _ => FriendsSheet(onWho: onWho, add: add) },
+                child: switch (kind) { SheetKind.missions => const _Missions(), SheetKind.gift => const _Gift(), SheetKind.daily => const _Challenge(), SheetKind.duel => DuelMenu(onAdd: app.online == null ? null : onAdd, onTrainers: onTrainers), SheetKind.trainers => TrainersSheet(goal: goal), _ => FriendsSheet(onWho: onWho, onTrainers: onTrainers, add: add) },
               ),
               PositionedDirectional(
                 top: -10,

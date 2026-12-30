@@ -20,12 +20,15 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
-- جديد: ثلاث نجوم أسهل في المراحل الأولى. ابدأ من المرحلة الأولى أو أعدها. هل أخذت النجوم بسهولة؟ وهل صارت أسهل من اللازم؟
-- جديد: صفحة نهاية المرحلة. النجوم تنزل واحدة بعد الثانية. هل أعجبتك؟ وهل فهمت لماذا ضاعت نجمة؟
-- جديد: الأعداء ثلاثة أوزان: خفيف ومتوسط وثقيل. الضربات لا ترجعهم بلا نهاية مثل قبل. هل صارت اللعبة عادلة؟
-- جديد: تقدر تصوّب إلى تحت أكثر. هل بقي وحش قريب ما تقدر تصيبه؟
-- جديد: الكلب يمسك العدو ولا يدفعه. هل تشوف فائدته؟
-- جديد: «تفكيك» في العتاد يرجع لك كل الذهب، والقطعة تبقى لك. هل فهمت ماذا يرجع وماذا لا يرجع؟
+- جديد: «المدربون». من «ربعي» اضغط «العب» تحت «المدربون»، وتشوف العشرة على طريق واحد، وكم نقطة تحتاج وما هي الجائزة. هل فهمت كيف تغلب المدرب؟ وإلى أي مدرب وصلت؟
+- جديد: كل إطار أو صورة مقفلة زر يأخذك إلى المكان الذي تكسبها فيه. جرّبه من ملفك ومن المتجر. هل وصلت إلى المكان الصحيح؟
+- جديد: المدرب 10 كان شبه مستحيل وصار أعدل. هل غلبته؟
+- ثلاث نجوم أسهل في المراحل الأولى. ابدأ من المرحلة الأولى أو أعدها. هل أخذت النجوم بسهولة؟ وهل صارت أسهل من اللازم؟
+- صفحة نهاية المرحلة. النجوم تنزل واحدة بعد الثانية. هل أعجبتك؟ وهل فهمت لماذا ضاعت نجمة؟
+- الأعداء ثلاثة أوزان: خفيف ومتوسط وثقيل. الضربات لا ترجعهم بلا نهاية مثل قبل. هل صارت اللعبة عادلة؟
+- تقدر تصوّب إلى تحت أكثر. هل بقي وحش قريب ما تقدر تصيبه؟
+- الكلب يمسك العدو ولا يدفعه. هل تشوف فائدته؟
+- «تفكيك» في العتاد يرجع لك كل الذهب، والقطعة تبقى لك. هل فهمت ماذا يرجع وماذا لا يرجع؟
 - إذا جوالك قابل للطي، افتحه وأنت تلعب. هل تملأ اللعبة الشاشة كلها؟
 - «1 ضد 1» مباشر. من «ربعي» اضغط «العبوا الحين»، وادعُ صديقك إلى الغرفة. نفس القوة لكما، والأكثر نقاطًا يفوز. ثلاث ضربات في الرأس ورا بعض ترسل عدوًا إلى صديقك، وإذا ضربه في الرأس يرجع لك. آخر 30 ثانية النقاط مضاعفة. هل كانت ممتعة وسلسة عندكما؟ سهلة أم صعبة؟
 - جائزة الأونلاين. أول ثلاث ألعاب مع صديقك كل يوم فيها ذهب لكما معًا، فزت أو خسرت، والأولى مضاعفة. وتكبر الجائزة كلما تطوّرت.
@@ -47,11 +50,14 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
-- New: three stars are easier in the first levels. Start with level 1 or play it again. Did you get the stars easily? Is it too easy now?
-- New: the page at the end of a level. The stars come down one after the other. Do you like it? Did you understand why a star was missing?
-- New: enemies have three weights: light, middle and heavy. Shots no longer push them back without end. Is the game fair now?
-- New: you can aim further down. Is there still an enemy close to you that you cannot hit?
-- New: the dog holds an enemy and does not push him. Do you see what he is good for?
+- New: "Trainers". In "My friends" tap "PLAY" under "Trainers": all ten stand on one road, with the points you need and the prize. Did you understand how to beat a trainer? How far did you get?
+- New: every locked frame or picture is a button that takes you to where you earn it. Try it in your profile and in the shop. Did it lead to the right place?
+- New: trainer 10 was almost impossible and is fairer now. Did you beat him?
+- Three stars are easier in the first levels. Start with level 1 or play it again. Did you get the stars easily? Is it too easy now?
+- The page at the end of a level. The stars come down one after the other. Do you like it? Did you understand why a star was missing?
+- Enemies have three weights: light, middle and heavy. Shots no longer push them back without end. Is the game fair now?
+- You can aim further down. Is there still an enemy close to you that you cannot hit?
+- The dog holds an enemy and does not push him. Do you see what he is good for?
 - New: "Take apart" in the gear gives all gold back, and the piece stays yours. Did you understand what comes back and what does not?
 - If your phone folds, open it while you play. Does the game fill the whole screen?
 - "1 against 1", live. In "My friends" tap "Play now" and invite a friend into the room. The same strength for both, most points win. Three headshots in a row send an enemy to your friend, and his headshot sends it back to you. Points are double in the last 30 seconds. Was it fun, and smooth on both phones? Too easy or too hard?
@@ -100,7 +106,7 @@ changes with the owner's yes, see "The name" in `stores.md`.
    arrows that move like real ones, the name without the 2, `8.0.0+16` a calm start, fairer Twin Shot and Piercing, the clock for the
    animals, "Add a friend", `8.0.0+17` one room for two friends (also with a friend in a browser), 1 against 1 live, the online prize, the caravan, the chest of the day, the win
    streak, no arrow that hangs, `8.0.0+18` easy stars in the first levels, the new page at the end of a level, weights, aiming further down, gear apart, names for the
-   outfits, Arabic first, phones that fold). The same number stands in `buildNumber`
+   outfits, Arabic first, phones that fold, `8.0.0+19` the window of the trainers, a way from every locked prize, a fairer trainer 10). The same number stands in `buildNumber`
    (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
    --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`,
