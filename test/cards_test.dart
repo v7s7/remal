@@ -2,6 +2,7 @@
 // and no card is offered when the round is over.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal/core/balance.dart';
+import 'package:rimal/core/gear.dart';
 import 'package:rimal/core/levels.dart';
 import 'package:rimal/core/sim.dart';
 
@@ -80,6 +81,34 @@ void main() {
       await t.tapAt(at(t, p, want));
       await p.run(0.5);
       expect(sim.power(want), had + 1);
+      expect(sim.phase, isNot(Phase.choosing));
+      await p.close();
+    });
+
+    // six pieces of one set bring a second choice at the start. Nothing else on the screen changes between the two,
+    // and the second cards once stayed away until he paused the game
+    testWidgets('two powers at the start: the second cards come by themselves', (t) async {
+      final p = await Player.open(t, setup: (p) {
+        p
+          ..lang = 'en'
+          ..tutorialDone = true;
+        for (final g in gear.where((g) => g.world == 0).take(6)) {
+          p.gearStep[g.id] = 1;
+          p.wears[g.slot] = g.id;
+        }
+      });
+      p.app.newRun(seed: 5);
+      await p.run(1);
+      final sim = p.app.sim!;
+      for (var n = 1; n <= 2; n++) {
+        expect(sim.phase, Phase.choosing);
+        for (final o in sim.offer) {
+          expect(find.text(p.app.s.powerName(o)), findsOneWidget, reason: 'choice $n shows $o');
+        }
+        await t.tapAt(at(t, p, sim.offer[1]));
+        await p.run(1);
+        expect(sim.powers.values.fold<int>(0, (a, b) => a + b), n);
+      }
       expect(sim.phase, isNot(Phase.choosing));
       await p.close();
     });

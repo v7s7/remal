@@ -200,7 +200,7 @@ class RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               Positioned(key: const ValueKey('banner'), left: 0, right: 0, top: stage.size.height * 0.24, child: IgnorePointer(child: _BannerView(game))),
               Positioned.fill(
                 key: const ValueKey('cards'),
-                child: Shown(sim.phase == Phase.choosing && !game.held && (game.shared?.choosing ?? true) ? _Cards(key: ValueKey(sim.level * 100 + sim.powers.values.fold<int>(0, (a, b) => a + b)), game: game) : null),
+                child: Shown(sim.phase == Phase.choosing && !game.held && (game.shared?.choosing ?? true) ? _Cards(key: ValueKey(sim.level * 100 + sim.picked), game: game) : null),
               ),
             ]),
           ),

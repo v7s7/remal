@@ -813,7 +813,7 @@ class RunGame extends Game {
   void _refreshHud() {
     helpTick.value = math.max(0, (sim.helpIn * 10).ceil());
     final b = sim.boss;
-    final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), sim.level, (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
+    final now = Object.hash(sim.phase, sim.gold.round(), Object.hash(sim.kills, sim.headKills), Object.hash(sim.level, sim.picked), (sim.xp / sim.xpNeed * 60).floor(), sim.endless ? sim.metres : (sim.progress * 200).floor(), sim.lap, sim.secondWinds, sim.countdown.ceil(),
         b == null ? -1 : (b.hp / b.maxHp * 100).ceil(), Object.hash(lesson, held, _teamHash, sim.duel ? Object.hash(mineNow, hisNow, sim.streak % clashEvery, sim.time.floor(), (minePulse * 5).ceil(), (theirsPulse * 5).ceil()) : 0), (coinPulse * 5).ceil(), sim.streak, (streakPulse * 5).ceil(), Object.hash(sim.marks, (headPulse * 5).ceil(), (sim.charge * 90).floor(), sim.canStrike, sim.blow != null, (readyPulse * 8).ceil(), _hintFor > 0));
     if (now != _hash) {
       _hash = now;

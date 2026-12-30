@@ -800,6 +800,10 @@ class Sim {
   set streak(int v) => me.streak = v;
   int get bestStreak => me.bestStreak;
   Map<Power, int> get powers => me.powers;
+
+  /// How many powers he has chosen in this run. Two choices can come right after each other (six pieces of a set), and then
+  /// only this tells the first from the second.
+  int get picked => powers.values.fold(0, (a, b) => a + b);
   List<Power> get offer => me.offer;
   set offer(List<Power> v) => me.offer = v;
   List<int> get aims => me.aims;

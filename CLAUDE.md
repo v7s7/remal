@@ -537,6 +537,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - The three power cards take the finger themselves (`_Cards` in `run_screen.dart`), not through a tap
   recognizer: that one drops a tap whose finger moved 18 points, which a thumb in a hurry does. A
   touch counts when it begins 0.3 s after the cards came and slides less than 48 points.
+- The screen of a run is drawn again only when a number in `_refreshHud` (`run_game.dart`) changes. Whatever a player can change there has to be in it: with six
+  pieces of a set two choices of powers come right after each other, and the second cards stayed away until he paused (30 December 2026, `Sim.picked`).
 - No power cards when the round is over (`Sim.roundOver`): the road of a level is walked and nobody is
   left on it.
 - The pause screen shows the powers he chose in this run; a tap says what one does (`_Chosen` in `run_screen.dart`).
