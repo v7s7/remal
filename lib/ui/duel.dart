@@ -109,7 +109,7 @@ class DuelBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sim = game.sim, app = game.app, r = game.rival, l = game.live, left = math.max(0, (duelTime - sim.time).ceil()), mine = game.mineNow, theirs = game.hisNow;
+    final sim = game.sim, app = game.app, r = game.rival, l = game.live, left = math.max(0, (sim.length - sim.time).ceil()), mine = game.mineNow, theirs = game.hisNow;
     final last = sim.lastPart && sim.phase != Phase.won, against = l?.now.lineup!.rivals ?? const <int>[];
     Widget face(int seat) {
       final m = l!.two[seat];

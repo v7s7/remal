@@ -12,8 +12,10 @@ import 'team_lab.dart';
 ///
 ///     dart run tool/team.dart net 20 60,120     two phones and a slow connection: do both see the same?
 ///     dart run tool/team.dart pairs 20          how far two come, equally strong or not, and how many each of them beats
+///     dart run tool/team.dart speed 6           does the run go as fast as the clock on both phones, also when one of them is slow?
 ///     dart run tool/team.dart alone 10 new      how much more the enemies may take for two ([teamHp]); the names stand in [kits]
 void main(List<String> a) => switch (a.firstOrNull) {
+      'speed' => _speed(int.parse(a.elementAtOrNull(1) ?? '6')),
       'pairs' => _pairs(int.parse(a.elementAtOrNull(1) ?? '24')),
       'alone' => a.length > 2 ? _alone(int.parse(a[1]), a.sublist(2)) : _alone(int.parse(a.elementAtOrNull(1) ?? '20')),
       _ => _net(int.parse(a.elementAtOrNull(1) ?? '20'), some(a, const [30, 60, 120, 200, 300])),
@@ -93,5 +95,52 @@ void _alone(int games, [List<String> who = const ['new', 'world 3', 'world 7', '
       final own = [for (var g = 0; g < games; g++) runToEnd(Sim(era: eras[0], loadout: _kit(k).loadout(), seed: 5000 + g * 37, endless: true), Bot(skill, g), 1500)];
       print('${k.padRight(10)} skill $skill   alone ${_mid(_metres(own))}  two ${_mid(_metres([for (var g = 0; g < games; g++) pairRun(5000 + g * 37, skill, skill, two: [_kit(k), _kit(k)], most: 1500)]))}');
     }
+  }
+}
+
+/// How fast the run goes on each phone while both walk, as a share of real time: on average, in its slowest second, and how much of the
+/// time it is seen to be slow (below 90%) or stands still.
+void _speed(int games) {
+  print('line, pictures a second          average      slowest second   seconds below 90%   stands still   apart (ms)');
+  for (final (what, ms, jitter, lost, fa, fb) in const [
+    ('good line, 60 and 60', 65, 0.25, 0.01, 60, 60),
+    ('good line, 60 and 120', 65, 0.25, 0.01, 60, 120),
+    ('shaky line, 60 and 60', 90, 1.5, 0.05, 60, 60),
+    ('good line, 60 and 30', 65, 0.25, 0.01, 60, 30),
+    ('good line, 60 and 18', 65, 0.25, 0.01, 60, 18),
+    ('good line, 60 and 12', 65, 0.25, 0.01, 60, 12),
+  ]) {
+    final speeds = [<double>[], <double>[]], still = [0.0, 0.0], time = [0.0, 0.0];
+    var apart = 0.0, looks = 0;
+    for (var g = 0; g < games; g++) {
+      final l = Lab(1000 + g * 37, delay: ms / 1000, jitter: jitter, lost: lost, hz: fa, hzB: fb);
+      final from = [0, 0], at = [0.0, 0.0], tick = [0, 0];
+      while (!l.over && l.t < 150) {
+        l.go();
+        for (final (i, p) in l.phones.indexed) {
+          final n = p.play.now;
+          // the time in which both choose is no time of the run
+          if (n.phase != Phase.running || p.play.ended) {
+            at[i] = l.t;
+            from[i] = tick[i] = n.tick;
+            continue;
+          }
+          if (n.tick != tick[i]) tick[i] = n.tick;
+          if (l.t - at[i] < 1) continue;
+          speeds[i].add((n.tick - from[i]) * duelStep / (l.t - at[i]));
+          time[i] += l.t - at[i];
+          if (p.play.waiting) still[i]++;
+          at[i] = l.t;
+          from[i] = n.tick;
+          if (i == 0) {
+            apart += (n.tick - l.phones[1].play.now.tick).abs() * duelStep;
+            looks++;
+          }
+        }
+      }
+    }
+    String both(String Function(int i) of) => '${of(0)} ${of(1)}';
+    print('${what.padRight(30)} ${both((i) => '${_n(100 * speeds[i].fold(0.0, (a, b) => a + b) / speeds[i].length)}%').padRight(14)} ${both((i) => '${_n(100 * speeds[i].reduce(math.min))}%').padRight(16)} '
+        '${both((i) => '${_n(100 * speeds[i].where((v) => v < 0.9).length / speeds[i].length)}%').padRight(19)} ${both((i) => '${_n(100 * still[i] / speeds[i].length)}%').padRight(14)} ${_n(1000 * apart / math.max(1, looks))}');
   }
 }

@@ -11,7 +11,7 @@ import 'package:rimal/core/versus.dart';
 
 /// One of the phones in a duel that all play at the same time.
 class Phone {
-  Phone(int seat, int seed, this.skill, List<Mate> all, List<int>? sides) : play = LiveDuel(seat: seat, seed: seed, two: all, sides: sides), bot = Bot(skill, seed * 3 + seat);
+  Phone(int seat, int seed, this.skill, List<Mate> all, List<int>? sides, double time) : play = LiveDuel(seat: seat, seed: seed, two: all, sides: sides, time: time), bot = Bot(skill, seed * 3 + seat);
 
   /// He asks for other cards as often as he may.
   bool shuffles = false;
@@ -43,9 +43,9 @@ class Phone {
 /// All of them, and a made-up line between them.
 class Lab {
   Lab(int seed, {double delay = 0.08, double a = 0.7, double b = 0.6, int hero = 0}) : this.of(seed, [a, b], heroes: [hero, 4], delay: delay);
-  Lab.of(this.seed, List<double> skills, {List<int> heroes = const [0, 4, 1, 5], List<int>? sides, this.delay = 0.08}) : r = math.Random(seed) {
+  Lab.of(this.seed, List<double> skills, {List<int> heroes = const [0, 4, 1, 5], List<int>? sides, this.delay = 0.08, double time = duelTime}) : r = math.Random(seed) {
     final all = [for (var i = 0; i < skills.length; i++) Mate(name: 'abcd'[i], arm: 9 * (i % 2), weapon: 1 + 79 * (i % 2), hero: heroes[i])];
-    phones = [for (final (i, s) in skills.indexed) Phone(i, seed, s, all, sides)];
+    phones = [for (final (i, s) in skills.indexed) Phone(i, seed, s, all, sides, time)];
     for (final (i, p) in phones.indexed) {
       p.play.send = (m) => _post(i, m);
     }
@@ -115,6 +115,28 @@ void main() {
       // both walked the same road with the same weapon, whatever they own
       expect([a.now.loadout.arm, a.now.loadout.damage, a.now.seed], [b.now.loadout.arm, b.now.loadout.damage, b.now.seed]);
     }
+  });
+
+  test('longer ones: more powers, the end counts double, and every phone counts the same', () {
+    for (final (time, seed) in [(120.0, 5), (180.0, 6)]) {
+      final l = Lab.of(seed, const [0.7, 0.6], delay: 0.1, time: time)..play(400);
+      final [a, b] = [for (final p in l.phones) p.play];
+      expect([a.ended, b.ended, a.cut, b.cut], [true, true, false, false], reason: '$time');
+      expect([a.mineNow, a.hisNow], [b.hisNow, b.mineNow], reason: '$time');
+      expect([a.now.time >= time, a.now.time < time + 0.1, a.now.level], [true, true, clashPicksOf(time).length + 1], reason: '$time');
+      expect(clashPicksOf(time).last < time - clashLast, true, reason: 'nobody chooses while all counts double');
+    }
+    expect(clashPicksOf(duelTime), clashPicks);
+  });
+
+  test('the weapon that they have chosen is the one of the road', () {
+    for (var arm = 0; arm < duelArms; arm++) {
+      for (final road in [8, 12345, 0x7ffffff0]) {
+        final seed = seedWith(road, arm), s = duelSim(seed, hero: 0, outfit: 0);
+        expect([s.loadout.arm, seed > 0, (seed - road).abs() < 8], [arm, true, true]);
+      }
+    }
+    expect(seedWith(77, null), 77);
   });
 
   test('they begin together, and the friend beside him is never far behind', () {

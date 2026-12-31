@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal/app/app.dart';
+import 'package:rimal/app/online.dart';
 import 'package:rimal/app/together.dart';
 import 'package:rimal/core/balance.dart';
 import 'package:rimal/core/profile.dart';
@@ -16,10 +17,10 @@ import 'support/harness.dart';
 import 'support/rooms.dart';
 
 /// The real app, and a friend with the same code behind a server in the test.
-Future<(Player, Rooms)> open(WidgetTester t, {double? bot, String lang = 'en', String name = 'Aziz', Size size = const Size(844, 390), void Function(String)? sent, void Function(Profile)? setup}) async {
+Future<(Player, Rooms)> open(WidgetTester t, {double? bot, String lang = 'en', String name = 'Aziz', Size size = const Size(844, 390), void Function(String)? sent, void Function(Profile)? setup, Online Function(App)? online}) async {
   final rooms = Rooms();
   Meeting.clock = () => t.binding.clock.now().microsecondsSinceEpoch / 1e6;
-  final p = await Player.open(t, bot: bot, size: size, ratio: size.width == 844 ? 1.5 : 1, dial: rooms.dial('me'), share: (_, text, _) async => sent?.call(text), setup: (p) {
+  final p = await Player.open(t, bot: bot, size: size, ratio: size.width == 844 ? 1.5 : 1, dial: rooms.dial('me'), online: online, share: (_, text, _) async => sent?.call(text), setup: (p) {
     p
       ..lang = lang
       ..name = name;
@@ -377,7 +378,7 @@ void main() {
     final sim = p.app.sim!, mine = p.app.duel!.live!;
     expect([sim.duel, sim.loadout.weapon, f.live.now.loadout.damage], [true, isNot(40), sim.loadout.damage], reason: 'his own strength does not count here');
     // the phone of the friend stands still for a moment, so he is through later
-    expect(await p.run(130, until: () => sim.time > duelTime - 5 && sim.phase == Phase.running), true);
+    expect(await p.run(170, until: () => sim.time > sim.length - 5 && sim.phase == Phase.running), true);
     f.frozen = true;
     await p.run(3);
     f.frozen = false;

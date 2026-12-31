@@ -11,7 +11,7 @@ import 'sim.dart';
 ///
 /// Raise this whenever a number or a rule changes that such a run uses: two phones with different rules
 /// must not play together. `test/team_test.dart` fails when it was forgotten.
-const int teamRules = 6;
+const int teamRules = 7;
 
 /// Seconds to choose a power before the first card is taken, and how long the run waits for a friend
 /// whose phone is silent before the other one goes on alone.
@@ -316,19 +316,20 @@ class TeamPlay extends Shared {
     return math.max(0, now.tick - from);
   }
 
-  /// The phone that is ahead goes a little slower until both are at the same moment; one that is far
-  /// behind goes faster.
+  /// Both phones should be at the same moment. The one that is behind goes faster, and only then the one ahead a little slower, by so
+  /// little that nobody sees it: before, it went 12% slower as long as the other one was slow, and both saw slow motion.
   int _pace(int n) {
     if (alone || n < 2) return n;
     final a = _ahead;
     if (a < -90) return n + n ~/ 2;
-    if (a < 4) return n;
-    _drag += n * 0.12;
+    if (a.abs() < 6) return n;
+    _drag += n * (a < 0 ? 0.08 : (a > 180 ? 0.12 : 0.03));
     if (_drag < 1) return n;
     _drag -= 1;
-    _lead = _lead! - 1;
-    _hisLead = _hisLead! + 1;
-    return n - 1;
+    final by = a < 0 ? 1 : -1;
+    _lead = _lead! + by;
+    _hisLead = _hisLead! - by;
+    return n + by;
   }
 
   void _go(int n) {

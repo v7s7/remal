@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import '../core/balance.dart';
 import '../core/duel.dart';
 import '../core/team.dart';
 import '../core/versus.dart';
@@ -93,6 +94,11 @@ class Guest {
 
   /// How often he (or his pair) has won in this room.
   int wins = 0;
+
+  /// Becoming friends: this one was asked, and what he said. And the list to which he invites: its code and its name.
+  bool asked = false;
+  bool? agreed;
+  (String code, String name)? invites;
 }
 
 /// Two to four friends in one room: they meet, all say that they are ready, and play ([play]): two together, everybody for himself,
@@ -101,9 +107,10 @@ class Guest {
 /// It talks to the server on a clock of its own, so that the friends hear from him also while his game stands still. The one with the
 /// lowest seat of all who are here ([leads]) begins the runs.
 class Meeting extends ChangeNotifier {
-  Meeting({required this._me, required this.secret, String? code, bool? host, this.pair = false, this._mode = Play.team, Dial? dial, required this.begin, this.halt, this.bestWith, this.back})
+  Meeting({required this._me, required this.secret, String? code, bool? host, this.pair = false, this._mode = Play.team, Dial? dial, required this.begin, this.halt, this.bestWith, this.back, this.agreed, this._arm, double? time})
       : host = host ?? (pair || code == null),
         _code = code ?? _letters(codeLetters, codeLength),
+        _time = clashTimes.contains(time) ? time! : clashUsual,
         _dial = dial ?? roomsAt(roomsAddress) {
     _call();
     _clock = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
@@ -133,9 +140,18 @@ class Meeting extends ChangeNotifier {
   int _pairing = 2;
   bool get versus => _mode != Play.team;
 
+  /// Against each other: the weapon that all of them get, or null when the game chooses one, and how long it takes.
+  int? get arm => _arm;
+  int? _arm;
+  double get time => _time;
+  double _time;
+
   /// A run begins, or it is called off because a friend was not there any more when it began.
   final void Function(Shared) begin;
   final VoidCallback? halt;
+
+  /// Somebody whom he asked has come to his friends.
+  final VoidCallback? agreed;
 
   /// How far the two have come before.
   final int Function(Mate)? bestWith;
@@ -359,6 +375,14 @@ class Meeting extends ChangeNotifier {
       case 'quit':
         if (mine && _playing && player >= 0) p.leaves(player);
         g.plays = false;
+      case 'add':
+        final code = j['code'], name = j['g'];
+        if (j['to'] != seat || code is! String || roomIn(code) != code) return;
+        g.invites = (code, name is String ? cleanGroup(name) : '');
+      case 'added':
+        if (j['to'] != seat || !g.asked) return;
+        g.agreed = j['ok'] == true;
+        if (g.agreed!) agreed?.call();
       case _:
         if (p != null && j['r'] == p.seed && player >= 0) p.hear(j, player);
         return;
@@ -483,14 +507,42 @@ class Meeting extends ChangeNotifier {
     _say({'k': 'who', 'who': m.toJson()});
   }
 
-  Map<String, dynamic> get _modeNow => {'m': _mode.index, 'p': _pairing};
-  bool _sameMode(Map j) => j['m'] == _mode.index && (_mode != Play.sides || j['p'] == _pairing);
+  // ---- becoming friends ----
+
+  /// Asks the one on this seat to come into the list with this [code]. Once in a room: nobody is asked again and again.
+  void askFriend(int s, String code, String name) {
+    final g = guests[s];
+    if (g == null || g.asked) return;
+    g.asked = true;
+    _say({'k': 'add', 'to': s, 'code': code, 'g': name});
+    notifyListeners();
+  }
+
+  /// What he says to the one who asked him.
+  void answerFriend(int s, bool yes) {
+    guests[s]?.invites = null;
+    _say({'k': 'added', 'to': s, 'ok': yes});
+    notifyListeners();
+  }
+
+  // ---- what they play ----
+
+  Map<String, dynamic> get _modeNow => {'m': _mode.index, 'p': _pairing, 'arm': _arm ?? -1, 'len': _time.round()};
+  bool _sameMode(Map j) => j['m'] == _mode.index && (_mode != Play.sides || j['p'] == _pairing) && (!versus || j['arm'] == (_arm ?? -1) && j['len'] == _time.round());
   void _sayMode() => _say({'k': 'mode', ..._modeNow});
 
   /// Another game. Then all have to say again that they are ready. One road for more than two there is not.
   void setMode(Play m) {
     if (_mode == m || m == Play.team && count > 2) return;
-    _set(m, _pairing);
+    _set(m, _pairing, _arm, _time);
+    _sayMode();
+    notifyListeners();
+  }
+
+  /// Another weapon for all of them, or another length.
+  void setRules(int? arm, double time) {
+    if (_arm == arm && _time == time || !clashTimes.contains(time)) return;
+    _set(_mode, _pairing, arm, time);
     _sayMode();
     notifyListeners();
   }
@@ -498,20 +550,24 @@ class Meeting extends ChangeNotifier {
   /// Two against two: this one is his partner.
   void choosePartner(int s) {
     if (seat == null || s == seat || partnerOf(seat!) == s) return;
-    _set(_mode, s ^ seat!);
+    _set(_mode, s ^ seat!, _arm, _time);
     _sayMode();
     notifyListeners();
   }
 
   void _agree(Map j) {
-    final m = j['m'], p = j['p'];
-    _set(m is int && m >= 0 && m < Play.values.length ? Play.values[m] : _mode, p is int && p > 0 && p < seats ? p : _pairing);
+    final m = j['m'], p = j['p'], a = j['arm'], t = j['len'];
+    _set(m is int && m >= 0 && m < Play.values.length ? Play.values[m] : _mode, p is int && p > 0 && p < seats ? p : _pairing, a is int ? (a >= 0 && a < duelArms ? a : null) : _arm, _timeOf(t) ?? _time);
   }
 
-  void _set(Play m, int p) {
-    if (_mode == m && _pairing == p) return;
+  static double? _timeOf(Object? t) => clashTimes.where((c) => c.round() == t).firstOrNull;
+
+  void _set(Play m, int p, int? arm, double time) {
+    if (_mode == m && _pairing == p && _arm == arm && _time == time) return;
     _mode = m;
     _pairing = p;
+    _arm = arm;
+    _time = time;
     ready = false;
     for (final g in guests.values) {
       g.ready = false;
@@ -537,7 +593,7 @@ class Meeting extends ChangeNotifier {
     final at = [for (final s in here) if (readyAt(s)) s];
     final all = at.length == here.length || _mode == Play.solo && _halfFor >= lateStart;
     if (!all || at.length < 2 || _mode == Play.team && at.length != 2 || _mode == Play.sides && at.length != 4) return;
-    final r = math.Random(), run = versus ? 1 + r.nextInt(0x7ffffffe) : teamRoad(r, back?.call() ?? false);
+    final r = math.Random(), run = versus ? seedWith(8 + r.nextInt(0x7fffff00), _arm) : teamRoad(r, back?.call() ?? false);
     final go = {'k': 'go', 'run': run, 'at': at, ..._modeNow, 'two': [for (final s in at) this.at(s)!.toJson()]};
     _say(go);
     if (at.contains(seat)) return _start(run, go);
@@ -560,7 +616,7 @@ class Meeting extends ChangeNotifier {
     final two = [for (final m in said) Mate.fromJson(m)], pairs = word['m'] == Play.sides.index && at.length == 4, with_ = word['p'] is int ? word['p'] as int : _pairing;
     final Shared p = word['m'] == Play.team.index
         ? TeamPlay(seat: me, seed: run, two: two, best: bestWith?.call(two[1 - me]) ?? 0)
-        : LiveDuel(seat: me, seed: run, two: two, sides: pairs ? [for (final s in at) math.min(s, s ^ with_)] : null);
+        : LiveDuel(seat: me, seed: run, two: two, sides: pairs ? [for (final s in at) math.min(s, s ^ with_)] : null, time: _timeOf(word['len']) ?? duelTime);
     // the words of an earlier run mean nothing in the next one
     p.send = (w) => _say({...w, 'r': run});
     _at = at;

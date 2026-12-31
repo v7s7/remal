@@ -612,7 +612,10 @@ class Gap {
 
 /// Who else plays in a live duel, seen from one of them. A seat is his number among all who play, 0 to 3.
 class Lineup {
-  const Lineup({required this.rivals, this.mate});
+  const Lineup({required this.rivals, this.mate, this.time = duelTime});
+
+  /// The seconds it takes.
+  final double time;
 
   /// The seats of his opponents, in the order in which his attacks go to them.
   final List<int> rivals;
@@ -856,7 +859,7 @@ class Sim {
   final bool hard;
 
   /// Seconds of walking until the boss or the last enemy.
-  double get length => duel ? duelTime : stage?.length ?? era.length;
+  double get length => duel ? lineup?.time ?? duelTime : stage?.length ?? era.length;
 
   /// The closest anybody came to him, in game units.
   double closest = stageW;
@@ -919,14 +922,17 @@ class Sim {
   final List<int> gave = [0, 0, 0, 0];
   int get given => gave.fold(0, (a, b) => a + b);
   int falls = 0;
-  bool get lastPart => clash && time >= duelTime - clashLast;
+  bool get lastPart => clash && time >= length - clashLast;
+
+  /// The moments in which all choose their powers.
+  late final List<double> clashAt = clashPicksOf(length);
   int get _twice => lastPart ? 2 : 1;
 
   /// The five kinds that can be sent, from the smallest to the biggest.
   static String sentKind(EraDef era, int kind) => [era.weak, era.medium, era.jumper, era.shielded, era.tank][kind.clamp(0, 4)];
 
   /// Which one the next [clashEvery] headshots in a row send.
-  int get nextKind => lastPart ? 4 : (time < duelTime - 2 * clashLast ? 1 : 2 + (sends.length.isEven ? 1 : 0));
+  int get nextKind => lastPart ? 4 : (time < length / 3 ? 1 : 2 + (sends.length.isEven ? 1 : 0));
   void _send(int kind, {Enemy? back, required double x, required double y}) {
     // in turn to each of them. Who was sent goes back to the one who sent him
     final all = lineup!.rivals, here = [for (final r in all) if (!outs.any((o) => o.$2 == r && o.$1 <= tick)) r], open = here.isEmpty ? all : here;
@@ -1298,7 +1304,7 @@ class Sim {
   void _checkLevel() {
     if (clash) {
       // everybody chooses at the same moment, and has as many powers as the others
-      if (phase != Phase.running || level > clashPicks.length || time < clashPicks[level - 1]) return;
+      if (phase != Phase.running || level > clashAt.length || time < clashAt[level - 1]) return;
       level++;
       events.add(SimEvent(Ev.levelUp, value: level.toDouble()));
       return _offer(me);
@@ -1315,9 +1321,9 @@ class Sim {
   /// How far he is on the way to his next power, 0-1.
   double get nextPower {
     if (!clash) return xp / xpNeed;
-    if (level > clashPicks.length) return 1;
-    final from = level == 1 ? 0.0 : clashPicks[level - 2];
-    return ((time - from) / (clashPicks[level - 1] - from)).clamp(0.0, 1.0);
+    if (level > clashAt.length) return 1;
+    final from = level == 1 ? 0.0 : clashAt[level - 2];
+    return ((time - from) / (clashAt[level - 1] - from)).clamp(0.0, 1.0);
   }
 
   // ---- time ----
@@ -1345,7 +1351,7 @@ class Sim {
     final fast = _hurry(dt), slow = focused ? dt * focusSlow : dt;
     if (!lively) time += fast;
     tick++;
-    if (duel && time >= duelTime) {
+    if (duel && time >= length) {
       phase = Phase.won;
       events.add(const SimEvent(Ev.win));
       return;
@@ -1362,7 +1368,7 @@ class Sim {
     if (clash) {
       _takeHelp();
       _takeSent();
-      if (lastPart && time - fast < duelTime - clashLast) events.add(const SimEvent(Ev.last));
+      if (lastPart && time - fast < length - clashLast) events.add(const SimEvent(Ev.last));
     }
     _moveShots(dt);
     _moveFoes(focused ? slow : fast);
@@ -1541,7 +1547,7 @@ class Sim {
   Enemy _add(EnemyDef def, double x, {bool called = false, double tough = 1}) {
     final rng = !called ? this.rng : (team ? Rng.row(seed, 77000 + _called) : hitRng);
     final strong = (hard || endless && round > 1) && !def.isBoss && ++_came % strongEvery == 0;
-    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? (clash ? _clashHp : duelHp)(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent) * _crowd : era.hpMul) * (lively ? roadHandy : 1))) * (strong ? strongHp : 1) * tough;
+    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? (clash ? _clashHp : duelHp)(time / length) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent) * _crowd : era.hpMul) * (lively ? roadHandy : 1))) * (strong ? strongHp : 1) * tough;
     final e = Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, called && team ? 500000 + _called++ : _uid++, rng.next())
       ..shield = def.shield * hp
       ..maxShield = def.shield * hp
@@ -1651,7 +1657,7 @@ class Sim {
   /// A duel has no boss: more and more enemies, all kinds of this world, and one
   /// very big one.
   void _spawnDuel(double dt) {
-    final p = time / duelTime;
+    final p = time / length;
     if (!_giantOut && p >= 0.62) {
       _giantOut = true;
       final id = const ['big_ibex', 'big_brute', 'big_bear'][era.id];

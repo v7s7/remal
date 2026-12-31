@@ -50,6 +50,9 @@ class LabPhone {
 }
 
 class Lab {
+  /// The longest time that one picture may take, as in the game.
+  static const longest = 0.15;
+
   Lab(this.seed, {required this.delay, double a = 0.6, double b = 0.6, this.jitter = 0.25, this.lost = 0.01, this.never = 0, this.hz = 60, this.hzB = 60}) : r = math.Random(seed) {
     const two = [Mate(name: 'a', hero: 0), Mate(name: 'b', hero: 4, outfit: 1)];
     phones = [LabPhone(0, seed, two, a), LabPhone(1, seed, two, b)];
@@ -107,7 +110,8 @@ class Lab {
     while (p.box.isNotEmpty && p.box.first.$1 <= t) {
       p.play.hear((jsonDecode(p.box.removeAt(0).$2) as Map).cast<String, dynamic>());
     }
-    p.frame(dt, (dt / duelStep).round());
+    // a phone that needs longer than this for a picture shows the run slower (`RunGame.update`)
+    p.frame(dt, (math.min(dt, longest) / duelStep).round());
     p.play.beat(dt, linked: p.linked);
   }
 

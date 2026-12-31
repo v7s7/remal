@@ -92,12 +92,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
-- The live duel: `dart run tool/versus.dart` lets computer players from clumsy to sharp play it (`all 40`; `heroes`: every hero against the archer; `four 20`: three and four for themselves; `sides 20`, `sides 20 heroes`, `sides 20 shuffle`: two against two; `phones 1`: does every phone count the same?), and `flutter test tool/clash.dart`
+- The live duel: `dart run tool/versus.dart` lets computer players from clumsy to sharp play it (`all 40`; `heroes`: every hero against the archer; `four 20`: three and four for themselves; `sides 20`, `sides 20 heroes`, `sides 20 shuffle`: two against two; `phones 1`: does every phone count the same? `dart run -DLEN=180 …` for games of 3 minutes), and `flutter test tool/clash.dart`
   (`SHOW=sends,near,back,caught,his,last`, `LANG=en`, `BACK=true`, `UP=true`) films its moments into `renders/clash`.
 - Two friends on one road: `dart run tool/team.dart net 20 60,120` plays two phones with a slow connection against each other and says whether both saw
   the same, `alone 40` how far two come and one, `pairs 20` how far two of different strength come. `SET=team` of the shots shows
   every screen of it, `SET=versus` the live duel and the windows of Home, `SET=four` everything with four friends (`PART=solo|sides`, `ONLY=ar,en,se,tab,up,fold`). The big strike of the friend, close up and slow: `flutter test tool/pair.dart` (`HERO=0,4`, `ARM=4`,
-  `BOTH=true`, `BACK=true`, `WIDE=true`, `SIDES=true`: the partner in 2 against 2), then `renders/pair`. How the cards are shuffled and how the partner's power flies over: `tool/mix.dart`
+  `BOTH=true`, `BACK=true`, `WIDE=true`, `SIDES=true`: the partner in 2 against 2), then `renders/pair`. `SET=room` of the shots: adding a friend in the room, weapon and time, whose shots are whose. How the cards are shuffled and how the partner's power flies over: `tool/mix.dart`
   (`SHOW=mix,gift`), then `renders/mix`. With real pages and the real server: `server/README.md`, "The rooms".
 - A change of `sim.dart` that should change nothing: `dart run tool/finger.dart` before and after it. It plays 52 runs of every kind and prints a number for
   each; both lists have to be the same.
@@ -213,6 +213,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   whom he attacks and nothing goes to the leader on purpose. **All choose their powers at the same moments** (`clashPicks`), and the game stands still for all of them: nobody runs ahead of the others.
 - **Two against two, what one has the other has too** (the owner's wish): both see the same three cards, a card of one works for both (`Sim.gifts`), and the big strike of one falls on both roads out of his own
   hands («فزعة!», `Sim.aids`, `Sim.mate`). The enemies are tougher for it (`pairTough`).
+- **Weapon and time against each other** (the owner, 1 January 2027: "I don't know how the weapon is chosen", "can it be longer than 1.5 minutes?"). One amber button in the room shows both and opens
+  one window: one of the eight weapons or "the game chooses", and 1:30, 2:00 (the usual) or 3:00 (`clashTimes`). The weapon is the same for all, never each his own. Whoever changes it changes it for all, and all say
+  again that they are ready. A weapon is only a road that brings it (`seedWith`), a longer game has more powers (`clashPicksOf`). Links, trainers and the road of the day stay at 90 seconds (`duelTime`); use `Sim.length` in everything live.
+- **A friend out of the room** (the owner's wish, 1 January 2027): «أضف صديقًا» stands at the feet of whoever is in none of his lists yet. One tap, the other one says yes, and both have each other in «ربعي»
+  (`App.befriend`, words `add` and `added` between the phones). Everybody is asked once in a room. Not in the lists of the leaders: strangers could ask everybody there.
 - **The shuffle** («اخلط», the owner's wish): three other cards, never one of those he just saw, once in a run and one more with every world of the Endless Road (`shuffleFirst`, `shuffleMost`). Free and the
   same for everybody, never for sale. Not in a duel by link: old links stay good. It is worth 2 to 3 more levels won out of 100 to somebody who always takes the best card.
 - The trainers have a window of their own (`SheetKind.trainers`, `trainers.dart`; the owner, 30 December 2026: "how to beat المدرب, this is in the achievement but can't see it"): the ten on
@@ -278,6 +283,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Countries are shown with their flag (the owner's wish). Saudi Arabia and Iraq get a palm tree in place of the holy words.
   He chooses his country himself, once in 30 days. Without the lists of the world on the server the page shows only his friends.
   A reported name is hidden on his phone at once (`Profile.hidden`).
+
+- **Whose shot is it?** (the owner, 1 January 2027: with his brother on one road he took the friend's shots for his own and aimed too low.) Everything of the friend is teal and pale: the trail of his shots, his name, his
+  numbers, and it lies behind his own. What is his own is golden and strong, with larger dots that reach further, and «أنت» stays over his head (`_isHis`, `_hisColor`, `_myColor` in `run_game.dart`). Any new weapon has to
+  keep this. Only on one road: in a duel and in 2 against 2 each has his own.
+- **Nobody sees slow motion because of somebody else's phone** (the owner, 1 January 2027). It was not the line: a phone that shows 18 pictures a second slowed both down to 90%. Now a live run always goes with the
+  clock (`RunGame.longestLive`), and a phone that is behind goes a little faster instead of the other one slower (`_pace` in `team.dart`). `dart run tool/team.dart speed 4` measures it, `test/team_test.dart` holds it. When the
+  friend's calm eye slows the enemies, a banner says that it was he.
 
 ## Movement comes first (the owner's rule, 27 December 2026)
 

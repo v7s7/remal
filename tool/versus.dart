@@ -15,11 +15,14 @@ import 'package:rimal/core/versus.dart';
 ///   dart run tool/versus.dart four 40    three and four, everybody for himself
 ///   dart run tool/versus.dart sides 40   two against two (`sides 40 heroes`: every hero in one of the pairs)
 ///   dart run tool/versus.dart phones 2   the same with a real [LiveDuel] on every phone: all have to count the same points
+/// `dart run -DLEN=180 tool/versus.dart …`: the same with games of 3 minutes (90, 120 or 180 seconds; 120 without it).
 /// Each run is played only once here, and what one does comes to the others [_late] seconds later, as over a line.
+final double _time = const int.fromEnvironment('LEN', defaultValue: 120).toDouble();
+
 class Game {
   Game(this.seed, List<double> skill, {List<int>? hero, List<int>? sides, this.shuffles = false}) : sides = sides ?? [for (var i = 0; i < skill.length; i++) i] {
     final two = [for (var i = 0; i < skill.length; i++) Mate(name: 'x', hero: hero?[i] ?? 0)];
-    runs = [for (final (i, m) in two.indexed) duelSim(seed, hero: m.hero, outfit: 0, lineup: LiveDuel.lineupOf(i, seed, two, this.sides))];
+    runs = [for (final (i, m) in two.indexed) duelSim(seed, hero: m.hero, outfit: 0, lineup: LiveDuel.lineupOf(i, seed, two, this.sides, _time))];
     bots = [for (final (i, s) in skill.indexed) Bot(s, seed * 3 + i)];
   }
 
@@ -99,7 +102,7 @@ class Game {
 /// The same with a phone for each of them. Returns whether all of them counted the same.
 bool phones(int seed, List<double> skill, List<int>? sides) {
   final n = skill.length, two = [for (var i = 0; i < n; i++) Mate(name: 'x', hero: i)];
-  final plays = [for (var i = 0; i < n; i++) LiveDuel(seat: i, seed: seed, two: two, sides: sides)], bots = [for (var i = 0; i < n; i++) Bot(skill[i], seed * 3 + i)];
+  final plays = [for (var i = 0; i < n; i++) LiveDuel(seat: i, seed: seed, two: two, sides: sides, time: _time)], bots = [for (var i = 0; i < n; i++) Bot(skill[i], seed * 3 + i)];
   for (var i = 0; i < n; i++) {
     plays[i].send = (m) {
       for (var o = 0; o < n; o++) {
@@ -107,7 +110,7 @@ bool phones(int seed, List<double> skill, List<int>? sides) {
       }
     };
   }
-  for (var f = 0; f < 60 * 240 && !plays.every((p) => p.ended); f++) {
+  for (var f = 0; f < 60 * 400 && !plays.every((p) => p.ended); f++) {
     for (final (i, p) in plays.indexed) {
       if (p.choosing) {
         if (p.now.level == 2 + i) p.shuffle();

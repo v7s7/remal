@@ -8,6 +8,7 @@ import 'package:rimal/ui/home_screen.dart';
 import 'package:rimal/ui/sheets.dart';
 
 import 'support/harness.dart';
+import 'support/lists.dart';
 import 'support/rooms.dart';
 import 'together_test.dart' show open;
 
@@ -32,6 +33,98 @@ Future<void> _go(Player p, List<BotFriend> all) async {
 }
 
 void main() {
+  testWidgets('a friend in the room becomes a friend in the lists: one tap, and he says yes', (t) async {
+    final lists = FakeLists();
+    final (p, rooms) = await open(t, bot: 0.8, online: lists.call);
+    p.app.openTogether(mode: Play.team);
+    await p.run(0.6);
+    final f = (await _come(p, rooms, 1)).single, me = p.app.meeting!.seat!, him = f.room.seat!;
+    expect(find.text('Add a friend'), findsWidgets);
+    // without the server nobody is asked, he is told, and may try again
+    lists.down = true;
+    await t.tap(find.text('Add a friend').last);
+    await p.run(0.6);
+    expect([p.app.meeting!.guests[him]!.asked, find.text('It did not work. Try again later').evaluate().isNotEmpty], [false, true]);
+    lists.down = false;
+    await t.tap(find.text('Add a friend').last);
+    await p.run(0.6);
+    // his first list was made by it, and the friend is asked once
+    final code = lists.groups.keys.single;
+    expect([p.app.meeting!.guests[him]!.asked, f.room.guests[me]!.invites?.$1], [true, code]);
+    expect([find.text('Asked').evaluate().isNotEmpty, find.text('Add a friend').evaluate().isEmpty], [true, true]);
+    f.room.guests[me]!.invites = null;
+    p.app.meeting!.askFriend(him, code, 'again');
+    await p.run(0.4);
+    expect(f.room.guests[me]!.invites, isNull, reason: 'nobody is asked twice');
+    (lists.groups[code]!['members'] as List).add(FakeLists.friend('abcdefabcdef', 'Abood'));
+    f.room.answerFriend(me, true);
+    await p.run(1);
+    expect(p.app.meeting!.guests[him]!.agreed, true);
+    expect(p.app.online!.friends.map((r) => r.name), contains('Abood'));
+    f.close();
+    p.app.cancelRoom();
+    await p.run(0.5);
+    await p.close();
+  });
+
+  testWidgets('he is asked himself: later changes nothing, and yes brings him into the list', (t) async {
+    final lists = FakeLists()..group('K7PQ2M', 'Team Abood', [FakeLists.friend('0bcdefabcdef', 'Abood')]);
+    final (p, rooms) = await open(t, bot: 0.8, online: lists.call);
+    p.app.openTogether(mode: Play.solo);
+    await p.run(0.6);
+    final all = await _come(p, rooms, 2), me = p.app.meeting!.seat!;
+    all.last.room.askFriend(me, 'K7PQ2M', 'x');
+    await p.run(0.5);
+    await t.tap(find.text('Later').last);
+    await p.run(0.5);
+    expect([all.last.room.guests[me]!.agreed, lists.groups['K7PQ2M']!['members'].length], [false, 1]);
+    all.first.room.askFriend(me, 'K7PQ2M', 'Team Abood');
+    await p.run(0.5);
+    expect(find.textContaining('Team Abood'), findsWidgets);
+    await t.tap(find.text('Yes, add me').last);
+    await p.run(1);
+    expect([all.first.room.guests[me]!.agreed, p.app.online!.friends.any((r) => r.name == 'Abood')], [true, true]);
+    for (final f in all) {
+      f.close();
+    }
+    p.app.cancelRoom();
+    await p.run(0.5);
+    await p.close();
+  });
+
+  testWidgets('weapon and length: chosen by one, the same for all, also for who comes later', (t) async {
+    final (p, rooms) = await open(t, bot: 0.8);
+    p.app.openTogether(mode: Play.solo);
+    await p.run(0.6);
+    final f = (await _come(p, rooms, 1)).single;
+    expect([f.room.arm, f.room.time], [null, clashUsual]);
+    f.room.setReady(true);
+    await p.run(0.4);
+    await t.tap(find.byKey(const ValueKey('rules')));
+    await p.run(0.5);
+    await t.tap(find.byKey(const ValueKey('weapon 7')));
+    await p.run(0.3);
+    await t.tap(find.byKey(const ValueKey('time 180')));
+    await p.run(0.4);
+    await t.tap(find.text('Done').last);
+    await p.run(0.4);
+    expect([f.room.arm, f.room.time, f.room.ready], [7, 180, false], reason: 'who was ready says it again');
+    final late = BotFriend(rooms, code: p.app.meeting!.code, name: 'Salem', id: '9bcdefabcdef', dial: rooms.dial('late'));
+    await p.run(0.8);
+    expect([late.room.arm, late.room.time], [7, 180]);
+    await _go(p, [f, late]);
+    final all = [p.game.live!, f.live, late.live];
+    expect({for (final l in all) (l.seed, l.time, l.now.length, l.now.loadout.arm)}, {(all.first.seed, 180.0, 180.0, 7)});
+    for (final o in [f, late]) {
+      o.close();
+    }
+    await p.run(0.5);
+    p.app.leaveRun();
+    p.app.cancelRoom();
+    await p.run(0.5);
+    await p.close();
+  });
+
   testWidgets('three for themselves: from the room to the places, and once more', (t) async {
     final (p, rooms) = await open(t, bot: 0.8);
     p.app.openTogether(mode: Play.solo);
@@ -53,7 +146,7 @@ void main() {
     await t.tap(find.text('Shuffle').last);
     await p.run(1.4);
     expect([sim.offer.any(before.contains), sim.canShuffle()], [false, false]);
-    expect(await p.run(130, until: () => find.byType(DuelResult).evaluate().isNotEmpty), true);
+    expect(await p.run(170, until: () => find.byType(DuelResult).evaluate().isNotEmpty), true);
     await p.run(2);
     // all three have counted the same, and he is told his place
     final points = [for (var i = 0; i < 3; i++) live.pointsOf(i)];
@@ -107,7 +200,7 @@ void main() {
     gone.close();
     await p.run(1.5);
     expect([live.leftOf(seat), live.left, live.ended], [true, false, false]);
-    expect(await p.run(130, until: () => find.byType(DuelResult).evaluate().isNotEmpty), true);
+    expect(await p.run(170, until: () => find.byType(DuelResult).evaluate().isNotEmpty), true);
     await p.run(2);
     expect([p.app.duel!.mine, p.app.duel!.theirs], [mate.live.mineNow, mate.live.hisNow]);
     expect([last.live.mineNow, last.live.hisNow], [mate.live.hisNow, mate.live.mineNow]);

@@ -662,8 +662,21 @@ class S {
   String get together => _t('Together', 'مع بعض');
   String get togetherRule => _t('One road. You two against them all', 'طريق واحد، وأنتما ضدهم جميعًا');
   String get teamRule => _t('One road for both. Each brings his own weapon', 'طريق واحد للاثنين، وكل واحد بسلاحه وقوته');
-  String get versusRule => _t('90 seconds, equal strength. $clashEvery headshots in a row send an enemy to a friend. Most points win', 'دقيقة ونصف وقوة متساوية. $clashEvery في الرأس ورا بعض ترسل عدوًا إلى صديقك، والأكثر نقاطًا يفوز');
+  String versusRule(double time) => _t('${duelLong(time)}, equal strength. $clashEvery headshots in a row send an enemy to a friend. Most points win', '${duelLong(time)} وقوة متساوية. $clashEvery في الرأس ورا بعض ترسل عدوًا إلى صديقك، والأكثر نقاطًا يفوز');
   String get sidesRule => _t('Two against two. A power or a big strike of one works for both', 'اثنين ضد اثنين. المهارة والضربة الكبيرة لواحد تنفع الاثنين');
+  /// How long a live duel takes, in words and short.
+  String duelLong(double time) => switch (time.round()) { 90 => _t('90 seconds', 'دقيقة ونصف'), 120 => _t('2 minutes', 'دقيقتان'), final n => _t('${n ~/ 60} minutes', '${n ~/ 60} دقائق') };
+  String get duelRules => _t('Weapon and time', 'السلاح والوقت');
+  String get sameWeapon => _t('The same weapon and strength for everybody', 'نفس السلاح ونفس القوة للكل');
+  String get anyWeapon => _t('The game chooses', 'اللعبة تختار');
+  String get howLong => _t('How long?', 'كم المدة؟');
+  String get asked => _t('Asked', 'أرسلنا له');
+  String wantsYou(String name) => _t('${_by(name)} wants to be your friend here', '$name يبي يضيفك لربعه');
+  String joinsList(String group) => group.isEmpty ? _t('His friends will see your name and your results', 'ربعه يشوفون اسمك ونتائجك') : _t('You join "$group". They see your name and your results', 'تدخل «$group»، ويشوفون اسمك ونتائجك');
+  String get agree => _t('Yes, add me', 'موافق');
+  String nowFriends(String name) => _t('${_by(name)} is one of your friends now', '$name صار من ربعك');
+  String eyeOf(String name) => _t('${_by(name)}: The Tracker\'s Eye', 'عين القصّاص من $name');
+  String get eyeSlow => _t('Enemies are slow for a moment, for both of you', 'الأعداء يبطؤون شوي، لكم أنتم الاثنين');
   String get clashHow => _t('$clashEvery headshots in a row', '$clashEvery في الرأس ورا بعض');
   String clashHowMore(String name) => _t('send an enemy to ${_by(name)}', 'ترسل عدوًا إلى $name');
   String get clashHowMany => _t('send an enemy to your rivals, in turn', 'ترسل عدوًا إلى خصومك بالدور');
@@ -789,11 +802,11 @@ class S {
   String get newPairBest => _t('YOUR BEST TOGETHER!', 'أبعد مسافة معًا!');
   String get leaveRoom => _t('Leave', 'اخرج');
   String mateWaits(String name) => _t('${_by(name)} is waiting for you', '$name ينتظرك');
-  String roomMessage(String code, Play play) {
+  String roomMessage(String code, Play play, [double time = clashUsual]) {
     final what = switch (play) {
       Play.team => ar ? 'رمال | تعال نلعب مع بعض 🏹\nطريق واحد، وأنا وأنت ضدهم كلهم.' : 'Rimal | Come and play with me 🏹\nOne road, you and me against all of them.',
-      Play.solo => ar ? 'رمال | أتحداكم 🏹\nمباشر، من 2 إلى 4، دقيقة ونصف، والأكثر نقاطًا يفوز.' : 'Rimal | I challenge you 🏹\nLive, 2 to 4 players, 90 seconds, most points win.',
-      Play.sides => ar ? 'رمال | نلعب 2 ضد 2 🏹\nمباشر، دقيقة ونصف، واختار فريقك.' : 'Rimal | Let us play 2 against 2 🏹\nLive, 90 seconds, choose your team.',
+      Play.solo => ar ? 'رمال | أتحداكم 🏹\nمباشر، من 2 إلى 4، ${duelLong(time)}، والأكثر نقاطًا يفوز.' : 'Rimal | I challenge you 🏹\nLive, 2 to 4 players, ${duelLong(time)}, most points win.',
+      Play.sides => ar ? 'رمال | نلعب 2 ضد 2 🏹\nمباشر، ${duelLong(time)}، واختار فريقك.' : 'Rimal | Let us play 2 against 2 🏹\nLive, ${duelLong(time)}, choose your team.',
     };
     return '$what ${ar ? 'افتح الرابط، أو اكتب الرمز $code:' : 'Open the link, or enter the code $code:'}';
   }
