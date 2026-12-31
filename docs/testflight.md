@@ -129,7 +129,8 @@ changes with the owner's yes, see "The name" in `stores.md`.
    streak, no arrow that hangs, `8.0.0+18` easy stars in the first levels, the new page at the end of a level, weights, aiming further down, gear apart, names for the
    outfits, Arabic first, phones that fold, `8.0.0+19` the window of the trainers, a way from every locked prize, a fairer trainer 10,
    `8.0.0+20` the second choice of powers at the start comes by itself, `8.0.0+21` a look of his own for every enemy, an arrow that comes down with a short
-   slide, the window for saving after the third level). The same number stands in `buildNumber`
+   slide, the window for saving after the third level, `8.0.0+22` up to four friends in one room, 2 against 2, the shuffle, less delay, every
+   headshot counts). The same number stands in `buildNumber`
    (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
    --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`,
