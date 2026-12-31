@@ -866,6 +866,12 @@ const double duelTime = 90, duelStep = 1 / 360;
 /// every point counts double. Whoever is beaten with a headshot brings [clashHead] times his points, so that aiming decides it.
 /// Four and no longer three since 31 December 2026: every shot of a pull can be the headshot now, and with three twice as many were sent.
 const int clashEvery = 4, clashFall = 150, clashHead = 3;
+
+/// The seconds at which everybody in a live duel chooses a power, all at the same moment. The first one comes before it begins.
+const List<double> clashPicks = [11, 25, 41, 58];
+
+/// Two against two: what one partner takes works for both, and so does his big strike. So their enemies take so many times more.
+const double pairTough = 2.3;
 const double clashWarn = 1.6, clashApart = 0.7, clashStun = 1.4, clashLast = 30;
 
 /// An enemy that was sent has more health than the others of his kind, and brings no points.
@@ -939,6 +945,11 @@ enum Power {
   /// It makes his helper stronger, not himself.
   bool get helps => this == claw || this == call;
 }
+
+/// "Shuffle" in a row of chosen powers: three other cards instead of a power. He has [shuffleFirst] in a run, and on the Endless Road
+/// one more with every new world, at most [shuffleMost]. Free and the same for everybody.
+final int shuffled = Power.values.length;
+const int shuffleFirst = 1, shuffleMost = 3;
 
 /// Two powers that do something more when he has both, from the first step of each.
 /// The card says so before he chooses. Not in a duel: there the rules stay as they are.

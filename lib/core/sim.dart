@@ -126,10 +126,14 @@ enum Ev {
 
   /// A live duel: he sends an enemy to the other one ([SimEvent.n] is 1 when it goes back), one from the other comes onto his road,
   /// an enemy has reached him, and the last seconds begin.
+  /// [SimEvent.who] is the seat it goes to or comes from, or -1.
   sends,
   sent,
   caught,
   last,
+
+  /// Two against two: his partner has taken a power, and it works for him too.
+  gift,
 }
 
 class SimEvent {
@@ -170,6 +174,9 @@ class Enemy {
 
   /// In a live duel: which kind the other player sent, or -1 for everybody who comes by himself.
   int sent = -1;
+
+  /// The seat of who sent him, or -1.
+  int from = -1;
 
   /// Seconds he is still dizzy, from spice powder or his own boulder.
   double dizzy = 0;
@@ -603,6 +610,18 @@ class Gap {
   int back;
 }
 
+/// Who else plays in a live duel, seen from one of them. A seat is his number among all who play, 0 to 3.
+class Lineup {
+  const Lineup({required this.rivals, this.mate});
+
+  /// The seats of his opponents, in the order in which his attacks go to them.
+  final List<int> rivals;
+
+  /// His partner, when two play against two: who strikes on this road too.
+  final Loadout? mate;
+  bool get pair => mate != null;
+}
+
 /// One who shoots, with his own weapon arm, powers and aim. Alone there is one of them, in a run with a friend two.
 class Fighter {
   Fighter(this.who, this.loadout, this.cards, [this.hand]);
@@ -646,8 +665,8 @@ class Fighter {
   /// His big strikes in a live duel: the step of each and where he aimed, and once more when a spear or a net left his hand.
   final List<(int, int)> calls = [];
 
-  /// Powers he may still choose at once.
-  int _more = 0;
+  /// Powers he may still choose at once, and how often he may still ask for other cards.
+  int _more = 0, shuffles = shuffleFirst;
 
   /// How often he has shot with a bow that sends an arrow of light now and then.
   int _volley = 0;
@@ -723,6 +742,7 @@ class Fighter {
     offer = [...o.offer];
     cards.state = o.cards.state;
     _more = o._more;
+    shuffles = o.shuffles;
     _volley = o._volley;
     _blows = o._blows;
     _heads = o._heads;
@@ -742,13 +762,14 @@ class Fighter {
 /// The rules of one run. It knows nothing about pictures, sound or screens, so
 /// a bot can play thousands of runs in a test.
 class Sim {
-  Sim({required this.era, required Loadout loadout, required this.seed, this.endless = false, this.daily, this.stage, this.ease = 1, this.hard = false, this.duel = false, this.clash = false, this.tape, int? first})
+  Sim({required this.era, required Loadout loadout, required this.seed, this.endless = false, this.daily, this.stage, this.ease = 1, this.hard = false, this.duel = false, this.lineup, this.tape, int? first})
       : rng = Rng.row(seed, 0),
         fighters = [Fighter(0, loadout, Rng.row(seed, 1))],
         hitRng = Rng.row(seed, 2),
         _first = first ?? era.id {
     secondWinds = (duel && !clash || loadout._is(guard) && !clash ? 1 : 0) + loadout.worn.winds;
     me._more = loadout.worn.cards;
+    if (!armed) me.shuffles = 0;
     _offer(me);
   }
 
@@ -762,7 +783,7 @@ class Sim {
         ease = 1,
         hard = false,
         duel = false,
-        clash = false,
+        lineup = null,
         tape = null,
         rng = Rng.row(seed, 0),
         fighters = [Fighter(0, two[0], Rng.row(seed, 1), hands[0]), Fighter(1, two[1], Rng.row(seed, 9001), hands[1])],
@@ -866,18 +887,38 @@ class Sim {
 
   /// A duel that both play at the same moment (`versus.dart`). Good shots send enemies to the other one, nobody falls for good, and he
   /// has his big strike. A duel by link knows nothing of it, so old links stay good.
-  final bool clash;
+  final Lineup? lineup;
+  bool get clash => lineup != null;
 
-  /// The kinds of enemies he sent, in their order, and how many of them only went back to where they came from.
-  final List<int> sends = [];
+  /// The enemies he sent, in their order: the kind of each and the seat it goes to. And how many of them only went back to where
+  /// they came from.
+  final List<(int, int)> sends = [];
   int returned = 0;
 
-  /// Those that come to him: the [tick] at which each one is there and its kind. `versus.dart` fills it.
-  final List<(int, int)> comes = [];
-  int came = 0;
+  // What comes onto his road from the others. His own phone decides at which [tick] and writes it down here (`versus.dart`), and
+  // every phone that plays his run again reads it from the same rows.
 
-  /// What the other one got because enemies reached him, and how often they did.
-  int given = 0, falls = 0;
+  /// Enemies: the tick, the kind and who sent it.
+  final List<(int, int, int)> comes = [];
+
+  /// Powers that his partner took: the tick and the number of the power.
+  final List<(int, int)> gifts = [];
+
+  /// Big strikes of his partner: the tick and where he aimed.
+  final List<(int, int)> aids = [];
+
+  /// Opponents who left: the tick from which no attack goes to them any more, and the seat.
+  final List<(int, int)> outs = [];
+  int came = 0, gifted = 0, aided = 0;
+
+  /// His partner as he strikes on this road. He does nothing else here: his own shots fly on his own road.
+  late final Fighter? mate = lineup?.mate == null ? null : (Fighter(1, lineup!.mate!, Rng(1))..shuffles = 0);
+  Fighter _of(int who) => who < fighters.length ? fighters[who] : mate!;
+
+  /// What each of the others got because enemies reached him, by seat, and how often they did.
+  final List<int> gave = [0, 0, 0, 0];
+  int get given => gave.fold(0, (a, b) => a + b);
+  int falls = 0;
   bool get lastPart => clash && time >= duelTime - clashLast;
   int get _twice => lastPart ? 2 : 1;
 
@@ -887,17 +928,38 @@ class Sim {
   /// Which one the next [clashEvery] headshots in a row send.
   int get nextKind => lastPart ? 4 : (time < duelTime - 2 * clashLast ? 1 : 2 + (sends.length.isEven ? 1 : 0));
   void _send(int kind, {Enemy? back, required double x, required double y}) {
-    sends.add(kind);
+    // in turn to each of them. Who was sent goes back to the one who sent him
+    final all = lineup!.rivals, here = [for (final r in all) if (!outs.any((o) => o.$2 == r && o.$1 <= tick)) r], open = here.isEmpty ? all : here;
+    final to = back?.from ?? open[(sends.length - returned) % open.length];
+    sends.add((kind, to));
     if (back != null) returned++;
-    events.add(SimEvent(Ev.sends, x: x, y: y, id: sentKind(era, kind), value: kind.toDouble(), n: back == null ? 0 : 1));
+    events.add(SimEvent(Ev.sends, x: x, y: y, id: sentKind(era, kind), value: kind.toDouble(), who: to, n: back == null ? 0 : 1));
   }
+
+  double _clashHp(double p) => clashHp(p) * (lineup!.pair ? pairTough : 1);
 
   void _takeSent() {
     while (came < comes.length && comes[came].$1 <= tick) {
-      final kind = comes[came++].$2, e = _add(enemies[sentKind(era, kind)]!, spawnX, called: true, tough: clashTough)
+      final (_, kind, from) = comes[came++];
+      final e = _add(enemies[sentKind(era, kind)]!, spawnX, called: true, tough: clashTough)
         ..sent = kind
+        ..from = from
         ..strong = true;
-      events.add(SimEvent(Ev.sent, x: e.x, id: e.def.id, foe: e));
+      events.add(SimEvent(Ev.sent, x: e.x, id: e.def.id, foe: e, who: from));
+    }
+  }
+
+  /// What his partner took works for him too, and his strike falls here as well.
+  void _takeHelp() {
+    while (gifted < gifts.length && gifts[gifted].$1 <= tick) {
+      final p = Power.values[gifts[gifted++].$2];
+      if (me.power(p) >= p.max) continue;
+      _gains(me, p);
+      events.add(SimEvent(Ev.gift, id: p.name, x: me.x, y: groundAt(me.x) + waistY));
+    }
+    while (aided < aids.length && aids[aided].$1 <= tick) {
+      final aim = aimOf(aids[aided++].$2);
+      if (mate!.blow == null) _begins(mate!, aim);
     }
   }
 
@@ -905,10 +967,16 @@ class Sim {
   void _caught(Enemy by) {
     final pay = clashFall * _twice;
     falls++;
-    given += pay;
+    if (by.from >= 0) {
+      gave[by.from] += pay;
+    } else {
+      for (final o in lineup!.rivals) {
+        gave[o] += pay ~/ lineup!.rivals.length;
+      }
+    }
     streak = 0;
     stun = clashStun;
-    events.add(SimEvent(Ev.caught, x: heroX, y: groundAt(heroX) + waistY, value: pay.toDouble(), id: by.def.id));
+    events.add(SimEvent(Ev.caught, x: heroX, y: groundAt(heroX) + waistY, value: (by.from >= 0 ? pay : pay ~/ lineup!.rivals.length).toDouble(), id: by.def.id, foe: by, who: by.from));
   }
 
   /// When set, the shots of this run follow another one: its aims.
@@ -1101,20 +1169,38 @@ class Sim {
 
   // ---- choices ----
 
-  void _offer(Fighter f) {
+  void _offer(Fighter f, {List<Power> seen = const []}) {
+    // in a live duel the cards follow from the seed and the moment alone: two partners see the same three, whoever has shuffled before
+    if (clash && seen.isEmpty) f.cards.state = Rng.row(seed, 7000 + level).state;
     final pool = [
       for (final p in Power.values)
-        if (f.power(p) < p.max && (p != Power.sandstorm || _both(p) < p.max) && (p != Power.eagle || f.loadout.aimLine && !duel) && (p != Power.trade || paid) && (p != Power.quick || duel || _quicker(f)) && (!p.helps || f.loadout.helper != null)) p,
+        if (!seen.contains(p) && f.power(p) < p.max && !(p.helps && (lineup?.pair ?? false)) && (p != Power.sandstorm || _both(p) < p.max) && (p != Power.eagle || f.loadout.aimLine && !duel) && (p != Power.trade || paid) && (p != Power.quick || duel || _quicker(f)) && (!p.helps || f.loadout.helper != null)) p,
     ];
     final offer = <Power>[];
     while (offer.length < 3 && pool.isNotEmpty) {
       offer.add(pool.removeAt(f.cards.below(pool.length)));
+    }
+    // so much he has learned already that there are not three others
+    for (final p in seen) {
+      if (offer.length < 3) offer.add(p);
     }
     // whoever walks with a falcon or a dog finds something for it every second time
     final his = [for (final p in pool) if (p.helps) p];
     if (level.isOdd && his.isNotEmpty && !offer.any((p) => p.helps)) offer[f.cards.below(offer.length)] = his[f.cards.below(his.length)];
     f.offer = offer;
     phase = offer.isEmpty ? Phase.running : Phase.choosing;
+  }
+
+  /// He may ask for three other cards.
+  bool canShuffle([Fighter? f]) => phase == Phase.choosing && (f ?? me).offer.isNotEmpty && (f ?? me).shuffles > 0;
+
+  /// Three other cards, never one of those he sees now. With a friend it goes into his [Hand], as a choice does.
+  void shuffle() => team ? null : _shuffle(me);
+  void _shuffle(Fighter f) {
+    if (!canShuffle(f)) return;
+    f.shuffles--;
+    if (duel) f.picks.add(shuffled);
+    _offer(f, seen: f.offer);
   }
 
   /// Both friends choose at the same moment, each from his own cards, and the run waits for them.
@@ -1128,15 +1214,8 @@ class Sim {
 
   void _choose(Fighter f, Power p) {
     if (phase != Phase.choosing || !f.offer.contains(p)) return;
-    final fresh = brings(p, f);
-    f.powers[p] = f.power(p) + 1;
     if (duel) f.picks.add(p.index);
-    // he sees at once what he has chosen for it
-    if (p.helps) helpIn = math.min(helpIn, 1);
-    for (final c in fresh) {
-      events.add(SimEvent(Ev.combo, id: c.name, x: f.x, y: groundAt(f.x) + waistY, who: f.who));
-    }
-    if (p == Power.wind) secondWinds++;
+    _gains(f, p);
     f.offer = [];
     if (f._more > 0) {
       f._more--;
@@ -1145,6 +1224,18 @@ class Sim {
     if (fighters.any((o) => o.offer.isNotEmpty)) return;
     phase = Phase.running;
     _checkLevel();
+  }
+
+  /// One step more of this power.
+  void _gains(Fighter f, Power p) {
+    final fresh = brings(p, f);
+    f.powers[p] = f.power(p) + 1;
+    // he sees at once what he has chosen for it
+    if (p.helps) helpIn = math.min(helpIn, 1);
+    for (final c in fresh) {
+      events.add(SimEvent(Ev.combo, id: c.name, x: f.x, y: groundAt(f.x) + waistY, who: f.who));
+    }
+    if (p == Power.wind) secondWinds++;
   }
 
   /// The powers the two friends chose, as far as they are known. For one who is away it is the first card.
@@ -1157,7 +1248,12 @@ class Sim {
       if (f.away) {
         _choose(f, f.offer.first);
       } else if (f.chosen < hand.picks.length) {
-        final p = Power.values[hand.picks[f.chosen++]];
+        final n = hand.picks[f.chosen++];
+        if (n == shuffled) {
+          _shuffle(f);
+          continue;
+        }
+        final p = Power.values[n];
         _choose(f, f.offer.contains(p) ? p : f.offer.first);
       }
     }
@@ -1200,6 +1296,13 @@ class Sim {
   bool get roundOver => stage != null && stage!.boss == null && time >= stage!.length && foes.isEmpty;
 
   void _checkLevel() {
+    if (clash) {
+      // everybody chooses at the same moment, and has as many powers as the others
+      if (phase != Phase.running || level > clashPicks.length || time < clashPicks[level - 1]) return;
+      level++;
+      events.add(SimEvent(Ev.levelUp, value: level.toDouble()));
+      return _offer(me);
+    }
     // a new power would be of no use when the round is over
     if (phase != Phase.running || xp < xpNeed || roundOver) return;
     xp -= xpNeed;
@@ -1207,6 +1310,14 @@ class Sim {
     level++;
     events.add(SimEvent(Ev.levelUp, value: level.toDouble()));
     team ? _offerAll() : _offer(me);
+  }
+
+  /// How far he is on the way to his next power, 0-1.
+  double get nextPower {
+    if (!clash) return xp / xpNeed;
+    if (level > clashPicks.length) return 1;
+    final from = level == 1 ? 0.0 : clashPicks[level - 2];
+    return ((time - from) / (clashPicks[level - 1] - from)).clamp(0.0, 1.0);
   }
 
   // ---- time ----
@@ -1249,6 +1360,7 @@ class Sim {
     }
     lively ? _clock(fast) : _spawn(fast);
     if (clash) {
+      _takeHelp();
       _takeSent();
       if (lastPart && time - fast < duelTime - clashLast) events.add(const SimEvent(Ev.last));
     }
@@ -1265,6 +1377,7 @@ class Sim {
         _strikeOn(f, dt);
         if (phase != Phase.running) break;
       }
+      if (mate case final m? when phase == Phase.running) _strikeOn(m, dt);
     }
     if (lively && phase == Phase.running) {
       _moveJars(fast);
@@ -1428,7 +1541,7 @@ class Sim {
   Enemy _add(EnemyDef def, double x, {bool called = false, double tough = 1}) {
     final rng = !called ? this.rng : (team ? Rng.row(seed, 77000 + _called) : hitRng);
     final strong = (hard || endless && round > 1) && !def.isBoss && ++_came % strongEvery == 0;
-    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? (clash ? clashHp : duelHp)(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent) * _crowd : era.hpMul) * (lively ? roadHandy : 1))) * (strong ? strongHp : 1) * tough;
+    final hp = def.hp * ((stage == null ? null : stage!.tough * ease * (hard ? stage!.hard : 1)) ?? (duel ? (clash ? _clashHp : duelHp)(time / duelTime) * era.even : (endless ? roadHp(eras[_first], era, lap, lent: loadout.lent) * _crowd : era.hpMul) * (lively ? roadHandy : 1))) * (strong ? strongHp : 1) * tough;
     final e = Enemy(def, x, def.flies ? rng.range(120, 175) : 0, hp, hp, called && team ? 500000 + _called++ : _uid++, rng.next())
       ..shield = def.shield * hp
       ..maxShield = def.shield * hp
@@ -2490,14 +2603,14 @@ class Sim {
     e.dead = true;
     kills++;
     if (head) headKills++;
-    if (armed) _fill(fighters[e.by], chargeKill);
+    if (armed) _fill(_of(e.by), chargeKill);
     // who was sent brings nothing. With a headshot he goes back
     if (e.sent >= 0 && head) _send(e.sent, back: e, x: e.x, y: enemyBase(e) + e.def.h / 2);
     if (team) {
-      fighters[e.by].kills++;
-      if (head) fighters[e.by].headKills++;
+      _of(e.by).kills++;
+      if (head) _of(e.by).headKills++;
     }
-    final won = duel && e.sent < 0 ? (e.def.points * (head ? (clash && !_sees(fighters[e.by]) ? clashHead : 2) : 1) * streakMul).round() * _twice : 0;
+    final won = duel && e.sent < 0 ? (e.def.points * (head ? (clash && !_sees(_of(e.by)) ? clashHead : 2) : 1) * streakMul).round() * _twice : 0;
     points += won;
     felled[e.def.page] = (felled[e.def.page] ?? 0) + 1;
     for (final id in e.def.leaves) {
@@ -2508,13 +2621,16 @@ class Sim {
     }
     final earned = !paid ? 0.0 : math.max(1, (e.def.gold * _flow * goldMul * streakMul * (e.strong ? strongGold : 1) * (head && has(Combo.prize) ? 1 + prizeGold : 1)).round()).toDouble();
     gold += earned;
-    xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold * _flow)) * (1 + fighters[e.by].loadout.worn.xp);
+    xp += (e.def.isBoss ? bossXp : math.min(bossXp, e.def.gold * _flow)) * (1 + _of(e.by).loadout.worn.xp);
     events.add(SimEvent(Ev.kill, x: e.x, y: enemyBase(e), value: duel ? won.toDouble() : earned, id: e.def.id, head: head, foe: e, who: e.by));
     if (e.def.isBoss) {
       bossKills++;
       bossOut = false;
       if (endless) {
         lap++;
+        for (final f in fighters) {
+          f.shuffles = math.min(shuffleMost, f.shuffles + 1);
+        }
         era = eras[(_first + lap) % eras.length];
         time = era.length * lapStart;
         _due = 0;
@@ -2673,7 +2789,7 @@ class Sim {
 
     [tick, phase.index, time, scroll, ground, spawnIn, lap, xp, level, kills, headKills, if (team) pairs, secondWinds, rng.state % 100003, hitRng.state % 100003].forEach(add);
     for (final f in fighters) {
-      [f.reload, f.stun, f.fired, f.landed, f.streak, f.kills, f.pulls, f.chosen, f.away ? 1 : 0].forEach(add);
+      [f.reload, f.stun, f.fired, f.landed, f.streak, f.kills, f.pulls, f.chosen, f.shuffles, f.away ? 1 : 0].forEach(add);
       f.powers.values.forEach(add);
     }
     for (final e in foes) {
@@ -2715,6 +2831,7 @@ class Sim {
         'endless': endless, 'daily': daily, 'stage': stage?.index, 'ease': ease, 'hard': hard, 'closest': closest, 'more': me._more, 'fresh': _freshSeen, 'giant': _giantOut, 'came': _came, 'first': _first, 'lap': lap, 'bossKills': bossKills, 'help': helpIn, 'felled': felled,
         if (me._volley > 0) 'volley': me._volley,
         if (rescued) 'rescued': true,
+        'shuffles': me.shuffles,
         if (_back) 'back': true,
         if (lively) 'self': [charge, _rushes, _thieves, _jarred ? 1 : 0, strikesDone, _due, haste],
         if (blow case final b?) 'blow': [b.aim, b.x, b.y, b.t, ...b.struck],
@@ -2767,6 +2884,7 @@ class Sim {
       .._volley = j['volley'] as int? ?? 0
       .._blows = (j['blows'] as List?)?[0] as int? ?? 0
       .._heads = (j['blows'] as List?)?[1] as int? ?? 0
+      ..shuffles = j['shuffles'] as int? ?? shuffleFirst
       .._more = j['more'] as int? ?? 0;
     if (j['self'] case final List own?) {
       s
