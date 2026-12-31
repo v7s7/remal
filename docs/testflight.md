@@ -20,10 +20,13 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
+- جديد: طلقاتك ذهبية، وطلقات صديقك فيروزية وباهتة. العبوا «فريق واحد». هل تعرف طلقاتك من أول نظرة؟
+- جديد: السرعة ثابتة عند الكل حتى لو جوال واحد بطيء. هل صار عندك بطء وأنت تلعب مع صديقك؟
+- جديد: «أضف صديقًا» في الغرفة، تحت من ليس من ربعك. هل وصله الطلب ووافق؟
+- جديد: قبل اللعب ضد بعض تختارون السلاح والمدة (1:30 أو 2:00 أو 3:00). أي مدة أحلى؟
 - جديد: ثلاثة أو أربعة في غرفة واحدة. من «ربعي» اضغط «العبوا الحين»، واختاروا «كل واحد لنفسه». كل 4 ضربات رأس ورا بعض ترسل عدوًا إلى واحد من الباقين بالدور. هل فهمت من أرسل لك ومن الأول؟
 - جديد: «2 ضد 2». اضغط على صديقك ليصير شريكك. القوة التي يختارها واحد تشتغل عند الاثنين، والضربة الكبيرة تنزل في الطريقين. هل حسّيتم أنكم فريق؟
 - جديد: زر «اخلط» بجانب بطاقات القوى يعطيك ثلاث بطاقات غيرها، مرة واحدة في اللعبة. هل استعملته؟ وهل مرة واحدة كافية؟
-- جديد: تأخير أقل بين الجوالات. هل حركة صديقك وضرباته تصلك في وقتها؟
 - تم إصلاحه: كل طلقة تصيب الرأس تُحسب، أيضًا الطلقات الإضافية. هل يزيد عدد ضربات الرأس كل مرة؟
 - السهم ينزل أسرع. حرّك إصبعك قليلًا إلى تحت وتصيب العدو القريب منك. هل بقي وحش قريب ما تقدر تصيبه؟ وهل التصويب على البعيد ما زال دقيقًا؟
 - كل عدو له شكل خاص به. افتح كتاب الأعداء من «عتادي». هل ترى اثنين متشابهين؟
@@ -33,9 +36,6 @@ daily challenge. It works offline and has no ads and no purchases.
 - ثلاث نجوم أسهل في المراحل الأولى. ابدأ من المرحلة الأولى أو أعدها. هل أخذت النجوم بسهولة؟ وهل صارت أسهل من اللازم؟
 - صفحة نهاية المرحلة. النجوم تنزل واحدة بعد الثانية. هل أعجبتك؟ وهل فهمت لماذا ضاعت نجمة؟
 - الأعداء ثلاثة أوزان: خفيف ومتوسط وثقيل. الضربات لا ترجعهم بلا نهاية مثل قبل. هل صارت اللعبة عادلة؟
-- الكلب يمسك العدو ولا يدفعه. هل تشوف فائدته؟
-- «تفكيك» في العتاد يرجع لك كل الذهب، والقطعة تبقى لك. هل فهمت ماذا يرجع وماذا لا يرجع؟
-- إذا جوالك قابل للطي، افتحه وأنت تلعب. هل تملأ اللعبة الشاشة كلها؟
 - «1 ضد 1» مباشر، في الغرفة نفسها. نفس القوة لكما، والأكثر نقاطًا يفوز. إذا ضربت العدو المرسل لك في الرأس يرجع لصاحبه. آخر 30 ثانية النقاط مضاعفة. سهلة أم صعبة؟
 - جائزة الأونلاين. أول ثلاث ألعاب مع صديقك كل يوم فيها ذهب لكما معًا، فزت أو خسرت، والأولى مضاعفة. وتكبر الجائزة كلما تطوّرت.
 - «قافلتك» في الشاشة الرئيسية تجمع لك ذهبًا وأنت بعيد، وتمتلئ بعد 8 ساعات. هل الكمية مناسبة أم كثيرة أم قليلة؟
@@ -54,10 +54,13 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
+- New: your shots are golden, your friend's are teal and pale. Play "One team". Do you know your own shots at once?
+- New: the speed stays the same for all, even when one phone is slow. Was anything slow while you played with a friend?
+- New: "Add a friend" in the room, below whoever is not on your list yet. Did the request arrive?
+- New: before you play against each other you choose the weapon and the time (1:30, 2:00 or 3:00). Which time is the most fun?
 - New: three or four friends in one room. In "My friends" tap "Play now" and choose "Each for himself". Four headshots in a row send an enemy to one of the others, each in his turn. Did you see who sent it and who leads?
 - New: "2 against 2". Tap a friend to make him your partner. A power one of you takes works for both, and a big strike falls on both roads. Does it feel like a team?
 - New: the "Shuffle" button beside the power cards brings three others, once in a game. Did you use it? Is once enough?
-- New: less delay between the phones. Do you see your friend move and shoot in time?
 - Fixed: every shot that hits a head counts, the extra shots too. Does the row of headshots grow every time?
 - The arrow comes down faster. Slide your finger a little way down and you hit an enemy right in front of you. Is there still one you cannot hit? Is aiming at far enemies still exact?
 - Every enemy has a look of his own. Open the enemy book in "My gear". Do two of them look the same?
@@ -67,9 +70,6 @@ daily challenge. It works offline and has no ads and no purchases.
 - Three stars are easier in the first levels. Start with level 1 or play it again. Did you get the stars easily? Is it too easy now?
 - The page at the end of a level. The stars come down one after the other. Do you like it? Did you understand why a star was missing?
 - Enemies have three weights: light, middle and heavy. Shots no longer push them back without end. Is the game fair now?
-- The dog holds an enemy and does not push him. Do you see what he is good for?
-- "Take apart" in the gear gives all gold back, and the piece stays yours. Did you understand what comes back and what does not?
-- If your phone folds, open it while you play. Does the game fill the whole screen?
 - "1 against 1", live, in the same room. The same strength for both, most points win. A headshot sends an enemy back to whoever sent it. Points are double in the last 30 seconds. Too easy or too hard?
 - The online prize. Your first three games with a friend each day bring gold for both of you, win or lose, and the first one is double. The prize grows with your upgrades.
 - Your caravan on the home screen gathers gold while you are away, and is full after 8 hours. Is the amount good? Too much or too little?
@@ -130,7 +130,7 @@ changes with the owner's yes, see "The name" in `stores.md`.
    outfits, Arabic first, phones that fold, `8.0.0+19` the window of the trainers, a way from every locked prize, a fairer trainer 10,
    `8.0.0+20` the second choice of powers at the start comes by itself, `8.0.0+21` a look of his own for every enemy, an arrow that comes down with a short
    slide, the window for saving after the third level, `8.0.0+22` up to four friends in one room, 2 against 2, the shuffle, less delay, every
-   headshot counts). The same number stands in `buildNumber`
+   headshot counts, `8.0.0+23` whose shot is whose, no slow motion from a slow phone, adding a friend in the room, weapon and time of a live duel). The same number stands in `buildNumber`
    (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
    --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`,
