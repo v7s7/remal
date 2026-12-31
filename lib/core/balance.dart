@@ -1052,6 +1052,10 @@ const double chargeTime = 1 / 60, chargeKill = 0.04, chargeHead = 0.035, chargeS
 const double rainHit = 1.8, rainEvery = 0.22, swarmHit = 1.3, swarmBird = 1.6, seineHit = 2, pushHit = 1.8, spearHit = 8, packHit = 4.2;
 const int rainWaves = 3, swarm = 3, pack = 4;
 
+/// In a live duel the rain does a third more. There it was the weakest of the seven: equal players with any other hero won 62 of 100 games
+/// against the archer, and he is the hero everybody begins with. Now it is about 50 (`tool/versus.dart heroes 72`).
+const double clashRain = 2.4;
+
 /// When the first arrows of the rain leave his string, and how steep; when he lets go of the spear and of the net, and pushes with the shield.
 const double rainGo = 0.44, rainUp = 1.28, spearAt = 0.34, seineGo = 0.34, pushAt = 0.32;
 

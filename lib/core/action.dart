@@ -234,7 +234,7 @@ extension Action on Sim {
             e
               ..slow = math.max(e.slow, 0.3)
               ..shove = math.max(e.shove, rainFar * e.def.weight.moved);
-            hurt(e, rainHit);
+            hurt(e, clash ? clashRain : rainHit);
           });
           events.add(SimEvent(Ev.rain, value: i.toDouble(), who: f.who, n: b.n * 8 + i));
         }

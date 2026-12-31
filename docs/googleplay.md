@@ -44,7 +44,7 @@ On a computer set to Arabic, Java writes `classes٢.dex` with an Arabic digit an
   about deleting.
 - What the form says exactly stands under "What is filled in" below.
 - Users interact: yes, they see names other players chose. There is a word filter and a way to report a name. No chat: two
-  friends on one road have four fixed signs. The friend's phone gets the nickname, the hero and the picture, and the room forgets them after about three hours.
+  friends on one road have four fixed signs. The phones in a room (four at most) get the nickname, the hero and the picture, and the room forgets them after about three hours.
 - Permissions: only the internet. `AndroidManifest.xml` takes out the two for fingerprints that Google's login library brings along.
 
 ## What is filled in (28 December 2026)

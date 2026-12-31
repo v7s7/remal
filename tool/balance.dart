@@ -30,6 +30,7 @@ import 'package:rimal/core/sim.dart';
 ///                                     (whole day: for players who take every prize of a day, after every 14 runs)
 /// dart run tool/balance.dart endless  the three upgrades far beyond the last level: what a run on the endless road pays,
 ///                                     what a level costs, and the hours of play to come there
+/// dart run tool/balance.dart shuffle  what other cards are worth to somebody who always takes the best one: levels won and metres, with and without
 /// dart run tool/balance.dart spend    is every upgrade worth its gold? Twenty hours of play with seven ways to spend it
 Future<void> main(List<String> args) async {
   final what = args.isEmpty ? 'all' : args.first;
@@ -53,6 +54,13 @@ Future<void> main(List<String> args) async {
   }
   if (what == 'power') {
     await _powers(raw: args.contains('raw'), only: {for (final a in args) ?int.tryParse(a)});
+    return;
+  }
+  if (what == 'shuffle') {
+    for (final skill in [0.3, 0.7]) {
+      final [a, b] = await Future.wait([for (final mixes in [false, true]) Isolate.run(() => _shuffle(skill, mixes, args.length > 1 ? int.parse(args[1]) : 5))]);
+      print('skill $skill: levels won ${a.$1.toStringAsFixed(1)}% without, ${b.$1.toStringAsFixed(1)}% with other cards   road ${a.$2.round()} m, ${b.$2.round()} m');
+    }
     return;
   }
   if (what == 'cards') {
@@ -400,3 +408,40 @@ List<(int, bool, int)> _duel(int step) => [
           return (points, r.sim.phase == Phase.won, run.code.length);
         }(),
     ];
+
+/// A player who always takes the best card, and with [mixes] asks for others when none of the best three is among them.
+(double, double) _shuffle(double skill, bool mixes, int seeds) {
+  const best = [Power.twin, Power.quick, Power.pierce, Power.crit, Power.thorns, Power.marksman, Power.heavy, Power.sandstorm, Power.wind];
+  int worth(Power p) => best.contains(p) ? best.indexOf(p) : best.length;
+  Sim play(Sim s, int seed, double most) {
+    final bot = Bot(skill, seed);
+    for (var t = 0.0; t < most && s.phase != Phase.won && s.phase != Phase.lost; t += 1 / 60) {
+      if (s.phase == Phase.choosing) {
+        if (mixes && s.canShuffle() && s.offer.map(worth).reduce(math.min) > 2) s.shuffle();
+        s.choose(([...s.offer]..sort((a, b) => worth(a) - worth(b))).first);
+        continue;
+      }
+      bot.play(s, 1 / 60);
+      s
+        ..step(1 / 60)
+        ..events.clear();
+    }
+    return s;
+  }
+
+  // the upgrades and the weapon a player has in each world, a little higher because he wears no gear here, so that the levels are close
+  const level = [11, 16, 20, 23, 25, 26, 27], arms = [3, 10, 9, 9, 9, 9, 11];
+  var won = 0, all = 0, metres = 0.0;
+  for (var g = 0; g < seeds; g++) {
+    for (final l in allLevels) {
+      if (l.index % 10 < 5) continue;
+      final up = level[l.world];
+      if (play(Sim.level(l, loadout: Loadout(weapon: up, rate: up, income: up, arm: arms[l.world]), seed: 100 * g + l.index), 7 * g + l.index, 400).phase == Phase.won) won++;
+      all++;
+    }
+    for (var r = 0; r < 4; r++) {
+      metres += play(Sim(era: eras[0], loadout: const Loadout(weapon: 18, rate: 18, income: 18, arm: 8), seed: 900 + 10 * g + r, endless: true), g * 10 + r, 900).metres / (4 * seeds);
+    }
+  }
+  return (100 * won / all, metres);
+}

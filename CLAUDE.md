@@ -35,13 +35,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 
 | Folder | What it is |
 |---|---|
-| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `action.dart` (what he does himself besides aiming), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `team.dart` (two friends on one road, live), `versus.dart` (two friends against each other, live), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
+| `lib/core` | The rules, in plain Dart: `sim.dart` (one run), `action.dart` (what he does himself besides aiming), `balance.dart` (every number), `levels.dart` (the 70 levels), `gear.dart` (what he wears), `book.dart` (enemy book, star prizes), `faces.dart` (the pictures for the profile), `profile.dart` (saved progress), `daily.dart` (Daily Challenge), `duel.dart` (1 against 1 in a link), `team.dart` (two friends on one road, live), `versus.dart` (two to four friends against each other, or two against two, live), `ladder.dart` (the friends' lists of the week and the month), `lands.dart` (the countries and their names), `exact.dart` (sine and powers that are the same everywhere), `bot.dart` (test players). No Flutter imports. |
 | `lib/game` | Draws the run with Flame: `run_game` (the run), `action` (draws the big strikes, the jar, the thief), `clash` (what a live duel shows), `hero`, `scenery`, `air` (light and weather), `effects`, `flex` (bends a picture), `spring`, `throw` (what his hands do for a big strike), `outline` (where an enemy is really painted), `golem` (the first boss, a puppet), `hound` (the hunter's dog), `creature` (an enemy as a net of triangles), `rig` (his legs and his walk), `fall` (how he falls), `legs.g.dart` (measured, see `tool/walk.dart`), `steps` (the steps and footprints of the hero), `slinger` (his sling), `machines` (the light of the machines in world 7). |
-| `lib/ui` | Home, level map, bag (`collection` with `gear_tab`, `book_tab` and `training`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `strike_button` (the one button of a run), `duel` (all of a duel), `trainers` (the ten trainers on one road), `friends` (groups, the road of the day), `together_page` (the room of two friends, together or against each other, its sign on every page, the run and the result), `results` and `crest` (the page at the end of a run and its stars), `share_sheet` (the result as a picture), `admin_page` (the page of the owner). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
+| `lib/ui` | Home, level map, bag (`collection` with `gear_tab`, `book_tab` and `training`), `shop` (weapons, heroes, outfits, pictures), `leaders` (friends, country, world, countries, the match) with `land_page`, `profile_page` (his and that of others), `faces` (buying and choosing a picture), `keep_page` (login), `settings`, sheets, cards, pause, results, `strike_button` (the one button of a run), `duel` (all of a duel), `trainers` (the ten trainers on one road), `friends` (groups, the road of the day), `together_page` (the room of up to four friends, its sign on every page, the run and the result), `results` and `crest` (the page at the end of a run and its stars), `share_sheet` (the result as a picture), `admin_page` (the page of the owner). `kit.dart` holds the look and the screen transitions, `pages.dart` the parts of a full page (`GamePage`, tabs, slabs), `figures.dart` heroes and weapons as pictures, `numbers.dart` the numbers of upgrades and gear and the two lines of a weapon. |
 | `lib/app` | Words in both languages, sound, saving, app state, `share.dart` (sending a result, and the link in it), `online.dart` (talks to the server of the lists), `together.dart` (the room where two friends meet), `live.dart` (what the owner sets for everybody while they play), `cloud.dart` and `sign_in.dart` (login and saved progress). |
 | `art/raw` | Original paintings, most on a green screen. |
 | `assets` | What the game loads. `assets/images` and `lib/core/art_data.g.dart` are generated: do not edit them. |
-| `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`). `live.js`: the owner's page. `server/rooms`: a Worker of its own for two friends who walk together, online. See its README. |
+| `server` | The server of the lists (Cloudflare Worker, D1), online for the page for testers: friends, and countries and world (`world.js`). `live.js`: the owner's page. `server/rooms`: a Worker of its own for the rooms of up to four friends, online. See its README. |
 | `tool` | Art, icon and sound builders, the balance bots, screenshots, the page for testers. `release`: sending a build to TestFlight. |
 
 ## Commands
@@ -88,16 +88,17 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   to sharp, and prints the tries for every level (`whole free`: players who never buy a gun). `power` shows how
   strong every weapon really is, `endless` what a run pays and a level costs far beyond the last level, `spend` whether every upgrade
   is worth its gold (`whole rate`, `whole income`, `whole weapon`: players who never buy that one). `cards twin pierce 'twin + pierce'` shows what a power is worth in each step, in times the health of the
-  enemies. Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
+  enemies. `shuffle` shows what the shuffle is worth. Also `road`, `daily`, `duel`, `weapons`, `heroes`, and
   `0` to `5` for a whole world in one run. Compiled it is much faster: `dart compile exe tool/balance.dart -o build/tools/balance`.
 - After a change of the rules of a duel: raise `duelRules`, run `dart run tool/trainers.dart` (records the
   ten trainers again) and store the new numbers in `test/duel_test.dart`.
-- The live duel: `dart run tool/versus.dart` lets computer players from clumsy to sharp play it (`heroes`: every hero against the archer), and `flutter test tool/clash.dart`
+- The live duel: `dart run tool/versus.dart` lets computer players from clumsy to sharp play it (`all 40`; `heroes`: every hero against the archer; `four 20`: three and four for themselves; `sides 20`, `sides 20 heroes`, `sides 20 shuffle`: two against two; `phones 1`: does every phone count the same?), and `flutter test tool/clash.dart`
   (`SHOW=sends,near,back,caught,his,last`, `LANG=en`, `BACK=true`, `UP=true`) films its moments into `renders/clash`.
 - Two friends on one road: `dart run tool/team.dart net 20 60,120` plays two phones with a slow connection against each other and says whether both saw
   the same, `alone 40` how far two come and one, `pairs 20` how far two of different strength come. `SET=team` of the shots shows
-  every screen of it, `SET=versus` the live duel and the windows of Home. The big strike of the friend, close up and slow: `flutter test tool/pair.dart` (`HERO=0,4`, `ARM=4`,
-  `BOTH=true`, `BACK=true`, `WIDE=true`), then `renders/pair`. With real pages and the real server: `server/README.md`, "The rooms".
+  every screen of it, `SET=versus` the live duel and the windows of Home, `SET=four` everything with four friends (`PART=solo|sides`, `ONLY=ar,en,se,tab,up,fold`). The big strike of the friend, close up and slow: `flutter test tool/pair.dart` (`HERO=0,4`, `ARM=4`,
+  `BOTH=true`, `BACK=true`, `WIDE=true`, `SIDES=true`: the partner in 2 against 2), then `renders/pair`. How the cards are shuffled and how the partner's power flies over: `tool/mix.dart`
+  (`SHOW=mix,gift`), then `renders/mix`. With real pages and the real server: `server/README.md`, "The rooms".
 - A change of `sim.dart` that should change nothing: `dart run tool/finger.dart` before and after it. It plays 52 runs of every kind and prints a number for
   each; both lists have to be the same.
 - After a change of the rules `test/team_test.dart` may say that they are not those of `teamRules`: then raise it and write the new number there. Phones with other rules cannot
@@ -200,13 +201,20 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   once. A beginner with a star a day gets the first, a good player all three.
 - Duel (1 against 1): 90 seconds, the same road, weapon and strength for both, most points win. He
   plays, and his run goes to a friend inside a link (`#d=…`), which opens in the browser at once; in the app
-  he pastes it. No server and no account. **Live** (`lib/core/versus.dart`, `Sim.clash`): in the same room as the team, both at the same moment; each sees the other pale beside
+  he pastes it. No server and no account. **Live** (`lib/core/versus.dart`, `Sim.clash`): in the same room as the team, two to four at the same moment (more in the next point); with one opponent each sees the other pale beside
   him, with his points. Equal for both, whatever they own. Each has his own road, but what one does well comes to the other (the owner, 28 December 2026: "who kills more?
   … not just waiting"): four headshots in a row (`clashEvery`) send an enemy to him, seen 1.6 s before at the edge; with a headshot he goes back. He brings no points. Whoever is reached is stunned
   for a moment, the other one gets 150, and nobody is out before the time is up. The last 30 seconds count double. Both have their big strike. Looked at: Tetris 99, Rush Royale, Clash Royale.
-  Thrown out: one shared road, because the faster phone would win every enemy. After a change of these numbers: `tool/versus.dart all 80` (equal players win about half each, a
-  sharp one 80% against a middle one and 96% against a clumsy one, and each sends 11 to 22 enemies; 16 games are too few to tell). A win over a friend brings no gold, so nobody has a reason to lose to
+  Thrown out: one shared road, because the faster phone would win every enemy. After a change of these numbers: `tool/versus.dart all 60` (equal players win about half each, a
+  sharp one about 68% against a middle one and 90% against a clumsy one, and each sends 12 to 23 enemies; 20 games are too few to tell) and `heroes 72` (every hero against the archer: 39 to 58%; the rain of arrows does a third more in a live duel, `clashRain`). A win over a friend brings no gold, so nobody has a reason to lose to
   himself. Ten trainers for those who play alone: computer players, and the game says so.
+- **Up to four in one room** (the owner, 31 December 2026: "3 at the same time, 4, or 2v2 where they choose the teams, a bigger lobby, more fun"; `docs/four-friends.md` says why and what was
+  thrown out). Three ways: «فريق واحد» (two), «كل واحد لنفسه» (two to four) and «2 ضد 2» (four; a tap on a friend makes him the partner). Attacks go to the opponents in turn (`Lineup.rivals`), nobody chooses
+  whom he attacks and nothing goes to the leader on purpose. **All choose their powers at the same moments** (`clashPicks`), and the game stands still for all of them: nobody runs ahead of the others.
+- **Two against two, what one has the other has too** (the owner's wish): both see the same three cards, a card of one works for both (`Sim.gifts`), and the big strike of one falls on both roads out of his own
+  hands («فزعة!», `Sim.aids`, `Sim.mate`). The enemies are tougher for it (`pairTough`).
+- **The shuffle** («اخلط», the owner's wish): three other cards, never one of those he just saw, once in a run and one more with every world of the Endless Road (`shuffleFirst`, `shuffleMost`). Free and the
+  same for everybody, never for sale. Not in a duel by link: old links stay good. It is worth 2 to 3 more levels won out of 100 to somebody who always takes the best card.
 - The trainers have a window of their own (`SheetKind.trainers`, `trainers.dart`; the owner, 30 December 2026: "how to beat المدرب, this is in the achievement but can't see it"): the ten on
   one road, what waits at 5, 8 and 10, and for the one he looks at the points he has to beat (`trainerScore`, written by `tool/trainers.dart`), the prize and the button. It opens from «المدربون» in
   «ربعي» and from every locked frame or picture that names a trainer, which then stands on top as his goal. A trainer who was beaten can be played again, without gold.
@@ -486,11 +494,12 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   level the result names the star prize of its world when at most three stars are missing.
 - Every window stands in the middle of the screen (`BesideKeys` in `pages.dart`; the owner, 28 December 2026: "some stand at the side"). Only on an upright phone with the keyboard open
   does it move to the left.
-- Two friends have **one room** for both ways, «فريق واحد» and «1 ضد 1» (`Meeting` in `together.dart`). It stays until he taps «إلغاء الغرفة»: he may look at his gear, buy, play a level or
-  have the phone close the game, and comes back into the same one within three hours (`App.roomHours`). So long its sign «1 من 2» or «2 من 2» (`RoomPill`) stands at the top of Home, of every page
-  and in the pause window; one tap brings him back. Friends of one group find each other without a code (`pairRoom`).
+- Friends have **one room** for all ways (`Meeting` in `together.dart`, `Play`). It stays until he taps «إلغاء الغرفة»: he may look at his gear, buy, play a level or
+  have the phone close the game, and comes back into the same one within three hours (`App.roomHours`). So long its sign «1 من 2» or «3 من 4» (`RoomPill`) stands at the top of Home, of every page
+  and in the pause window; one tap brings him back. Two of one group find each other without a code (`pairRoom`), and a whole group too (`groupRoom`). "Again" keeps room and teams, and small stars over the names count the wins.
 - No bare countdown: every number that runs down says what happens at its end («تكمل وحدك بعد 5 ثوانٍ», «اللعبة تختار لك بعد …», `RunNews`). The owner had seen one and did not know what it meant.
-- When the friend leaves a live duel, he has won at once. When the line only broke, nobody has.
+- What goes to another phone goes at once, and what comes from it is shown as soon as the line allows (`liveBeat`, `liveLag`). The delay the owner felt was not the line (0.13 s) but our own waiting (half a second).
+- When the friend leaves a live duel, he has won at once; of three or four the others play on, and whoever left stands last. When the line only broke, nobody has.
 - The big strike of the friend comes out of his own hands, also on the other phone (`_shows`, one for each of the two), once, whatever is played again (`strikesShown`), and his name is
   gone so long, because it stood over his raised hands.
 - Panels close through `Shown`, screens change through `StarDoor`. Show and hide new panels the

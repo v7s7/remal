@@ -47,4 +47,20 @@ and the figure follows as closely as the line allows.
 
 ## Where it stands
 
-Nothing is built yet.
+Built on 31 December 2026: rules, room server, lobby, run, result, shuffle. **Not online yet:** the new room server, the next build for iPhone and
+Android and the web page have to go out together, because phones with other rules cannot meet in a room. Phones with build 21 go on playing with
+each other on the new server.
+
+Measured with computer players (`tool/versus.dart`):
+
+- Every phone counts the same points for everybody: 2, 3 and 4 players and all ways to make two teams, on slow lines and after a cut.
+- Equal players win about equally often. A sharp one wins 68% against a middle one and 90% against a clumsy one (1 against 1, 60 games).
+- Every hero is worth about the same: with equal players the other six win 39 to 58% against the archer, 49% on average (72 games each). Before, it was 62%, also in
+  the version online: his rain was the weakest strike in a live duel. So there it does a third more (`clashRain`). Slowing the enemies instead did not help.
+- Nobody on the screen: 2 to 4% of the time.
+- How many enemies are sent depends on the weapon and the world the game chose, the same for all: about 20 on average, 5 to 10 with a heavy gun, up to 50 with the
+  quick bow in the desert or the mountains.
+- What the shuffle is worth to somebody who always takes the best card: 2 to 3 more levels won out of 100, and nothing worth naming on the Endless
+  Road (`tool/balance.dart shuffle`). So nothing had to be made harder for it.
+
+Not tried yet: four real phones on four networks.

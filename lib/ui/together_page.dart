@@ -177,9 +177,9 @@ class _TogetherPageState extends State<TogetherPage> {
             top: 0,
             bottom: foot,
             child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-              // over his head, not over the end of his bow
+              // over his head, not over the end of his bow, and never over the edge of the screen
               Transform.translate(
-                offset: Offset(tall * (turned ? 0.13 : -0.13), 0),
+                offset: Offset(team ? tall * (turned ? 0.13 : -0.13) : (turned ? math.min(tall * 0.13, w - 8 - wide * 0.1025 - x) : math.max(-tall * 0.13, 8 + wide * 0.1025 - x)), 0),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   SizedBox(height: 34, width: team ? 220 : wide * 0.205, child: FittedBox(fit: BoxFit.scaleDown, child: over)),
                   if (team) SizedBox(height: 30, child: kit == null ? null : _Kit(kit)),
@@ -244,6 +244,8 @@ class _TogetherPageState extends State<TogetherPage> {
         );
       }
 
+      // on a square screen they stand so close that nothing can be read between their feet: there the name of a team stands over its heads
+      final high = h - foot - full > 170;
       return Stack(fit: StackFit.expand, children: [
         // two against two: the ground of each team in its colour
         if (mode == Play.sides)
@@ -257,7 +259,7 @@ class _TogetherPageState extends State<TogetherPage> {
         for (final (i, seat) in places.indexed) friend(i, seat),
         if (mode == Play.sides)
           for (final (x, name, color) in [(0.245, s.yourTeam, const Color(0xFF8CF5E2)), (0.755, s.theirTeam, const Color(0xFFFFB09A))])
-            Positioned(left: at(x) - 50, width: 100, bottom: foot + 3, height: 24, child: IgnorePointer(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(name, size: 18, width: 3.6, color: color)))),
+            Positioned(left: at(x) - (high ? 90 : 50), width: high ? 180 : 100, bottom: high ? foot + tall + 48 : foot + 3, height: high ? 32 : 24, child: IgnorePointer(child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(name, size: high ? 25 : 18, width: 3.6, color: color)))),
         stands(
           const ValueKey('me'),
           mine,

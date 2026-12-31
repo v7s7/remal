@@ -555,7 +555,7 @@ class S {
   static String percent(double v) => '${(v * 100).round()}%';
 
   /// What the next step of Piercing adds, and what he has of it. [left]: how strong a shot still is behind each enemy.
-  String pierceMore(double left) => _t('Shots pass through one more enemy and hit the one behind at ${percent(left)}', 'تخترق الرمية عدوًّا إضافيًّا وتصيب من خلفه بقوة ${percent(left)}');
+  String pierceMore(double left) => _t('Shots also hit the next enemy, at ${percent(left)} strength', 'تخترق الرمية عدوًّا إضافيًّا وتصيب من خلفه بقوة ${percent(left)}');
   String pierceNow(List<double> left) => _t('Behind each enemy your shot is weaker: ${left.map(percent).join(', ')}', 'رميتك تضعف خلف كل عدو: ${left.map(percent).join(' ثم ')}');
 
   String comboName(Combo c, [Helper? h]) => switch (c) {

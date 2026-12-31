@@ -20,31 +20,32 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
-- جديد: السهم ينزل أسرع. حرّك إصبعك قليلًا إلى تحت وتصيب العدو القريب منك. هل بقي وحش قريب ما تقدر تصيبه؟ وهل التصويب على البعيد ما زال دقيقًا؟
-- جديد: كل عدو له شكل خاص به. افتح كتاب الأعداء من «عتادي». هل ترى اثنين متشابهين؟
-- جديد: بعد المرحلة الثالثة تسألك اللعبة إذا تبي تحفظ تقدمك. هل فهمت لماذا؟ وهل الوقت مناسب؟
-- تم إصلاحه: إذا لبست 6 قطع من نفس الطقم تختار قوتين في بداية المرحلة، وكانت اللعبة تعلّق بعد الأولى. هل تظهر البطاقات الثانية وحدها؟
+- جديد: ثلاثة أو أربعة في غرفة واحدة. من «ربعي» اضغط «العبوا الحين»، واختاروا «كل واحد لنفسه». كل 4 ضربات رأس ورا بعض ترسل عدوًا إلى واحد من الباقين بالدور. هل فهمت من أرسل لك ومن الأول؟
+- جديد: «2 ضد 2». اضغط على صديقك ليصير شريكك. القوة التي يختارها واحد تشتغل عند الاثنين، والضربة الكبيرة تنزل في الطريقين. هل حسّيتم أنكم فريق؟
+- جديد: زر «اخلط» بجانب بطاقات القوى يعطيك ثلاث بطاقات غيرها، مرة واحدة في اللعبة. هل استعملته؟ وهل مرة واحدة كافية؟
+- جديد: تأخير أقل بين الجوالات. هل حركة صديقك وضرباته تصلك في وقتها؟
+- تم إصلاحه: كل طلقة تصيب الرأس تُحسب، أيضًا الطلقات الإضافية. هل يزيد عدد ضربات الرأس كل مرة؟
+- السهم ينزل أسرع. حرّك إصبعك قليلًا إلى تحت وتصيب العدو القريب منك. هل بقي وحش قريب ما تقدر تصيبه؟ وهل التصويب على البعيد ما زال دقيقًا؟
+- كل عدو له شكل خاص به. افتح كتاب الأعداء من «عتادي». هل ترى اثنين متشابهين؟
+- بعد المرحلة الثالثة تسألك اللعبة إذا تبي تحفظ تقدمك. هل فهمت لماذا؟ وهل الوقت مناسب؟
 - «المدربون». من «ربعي» اضغط «العب» تحت «المدربون»، وتشوف العشرة على طريق واحد، وكم نقطة تحتاج وما هي الجائزة. هل فهمت كيف تغلب المدرب؟ وإلى أي مدرب وصلت؟
 - كل إطار أو صورة مقفلة زر يأخذك إلى المكان الذي تكسبها فيه. جرّبه من ملفك ومن المتجر. هل وصلت إلى المكان الصحيح؟
-- المدرب 10 كان شبه مستحيل وصار أعدل. هل غلبته؟
 - ثلاث نجوم أسهل في المراحل الأولى. ابدأ من المرحلة الأولى أو أعدها. هل أخذت النجوم بسهولة؟ وهل صارت أسهل من اللازم؟
 - صفحة نهاية المرحلة. النجوم تنزل واحدة بعد الثانية. هل أعجبتك؟ وهل فهمت لماذا ضاعت نجمة؟
 - الأعداء ثلاثة أوزان: خفيف ومتوسط وثقيل. الضربات لا ترجعهم بلا نهاية مثل قبل. هل صارت اللعبة عادلة؟
 - الكلب يمسك العدو ولا يدفعه. هل تشوف فائدته؟
 - «تفكيك» في العتاد يرجع لك كل الذهب، والقطعة تبقى لك. هل فهمت ماذا يرجع وماذا لا يرجع؟
 - إذا جوالك قابل للطي، افتحه وأنت تلعب. هل تملأ اللعبة الشاشة كلها؟
-- «1 ضد 1» مباشر. من «ربعي» اضغط «العبوا الحين»، وادعُ صديقك إلى الغرفة. نفس القوة لكما، والأكثر نقاطًا يفوز. ثلاث ضربات في الرأس ورا بعض ترسل عدوًا إلى صديقك، وإذا ضربه في الرأس يرجع لك. آخر 30 ثانية النقاط مضاعفة. هل كانت ممتعة وسلسة عندكما؟ سهلة أم صعبة؟
+- «1 ضد 1» مباشر، في الغرفة نفسها. نفس القوة لكما، والأكثر نقاطًا يفوز. إذا ضربت العدو المرسل لك في الرأس يرجع لصاحبه. آخر 30 ثانية النقاط مضاعفة. سهلة أم صعبة؟
 - جائزة الأونلاين. أول ثلاث ألعاب مع صديقك كل يوم فيها ذهب لكما معًا، فزت أو خسرت، والأولى مضاعفة. وتكبر الجائزة كلما تطوّرت.
 - «قافلتك» في الشاشة الرئيسية تجمع لك ذهبًا وأنت بعيد، وتمتلئ بعد 8 ساعات. هل الكمية مناسبة أم كثيرة أم قليلة؟
 - «صندوق اليوم» في المهام: أربع مهام صغيرة كل يوم. هل وجدته؟ وهل أكملته؟
 - «سلسلة الفوز». اكسب مراحل جديدة ورا بعض، وتبدأ المرحلة التالية وضربتك الكبيرة جاهزة. هل حسّيت أنك تبي تحافظ عليها؟
 - في «فريق واحد» كل واحد بسلاحه وتطويراته، ولكل واحد ضربته الكبيرة. اضغطا معًا فتصير أقوى. هل تحسّان أنكما فريق؟
-- الغرفة تبقى. أرسل الدعوة، واطلع وعدّل عتادك، ثم ارجع من علامة «1 من 2» في الأعلى. هل رجعت إلى نفس الغرفة؟
-- مهم: لا يلتقي جوالان إلا إذا كانت عندهما نفس النسخة. حدّثا معًا.
+- الغرفة تبقى. أرسل الدعوة، واطلع وعدّل عتادك، ثم ارجع من علامة الغرفة في الأعلى. هل رجعت إلى نفس الغرفة؟
+- مهم: لا تلتقي الجوالات إلا إذا كانت عندها نفس النسخة. حدّثوا كلكم.
 - زر الضربة الكبيرة. يمتلئ وأنت تلعب، ولكل بطل ضربة مختلفة. هل تصل إليه بإصبعك بسهولة؟ وهل تحس بقوتها؟
-- حركة السهام جديدة: يأخذ السهم من الجعبة ويشدّه ويطلقه، والسهم يثبت في العدو. ولا يبقى سهم معلّق تحت القوس السريع. جرّب كل الأبطال. هل ترى سهمًا أو يدًا في مكان غلط؟
 - السلاح والسرعة والدخل في الشاشة الرئيسية بلا حد أعلى. اضغط مطولًا حتى تشتري أكثر. هل الأسعار عادلة؟
-- صفحة المتصدرين قائمة واحدة من الأول إلى الأخير. هل رقم نجومك صحيح؟
 - كل مساعد له عمل مختلف: الصقر ينقضّ، والشبكة تمسك، والكلب يحرس. درّبهم من صفحة الأبطال.
 - سجّل الدخول من صفحة ملفك، ثم افتح اللعبة على جهاز آخر. هل رجع تقدمك؟
 - هل المراحل سهلة أم مناسبة أم صعبة؟ وهل تتوقف اللعبة أو تتقطع؟
@@ -53,32 +54,32 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
-- New: the arrow comes down faster. Slide your finger a little way down and you hit an enemy right in front of you. Is there still one you cannot hit? Is aiming at far enemies still exact?
-- New: every enemy has a look of his own. Open the enemy book in "My gear". Do two of them look the same?
-- New: after the third level the game asks if you want to save your progress. Did you understand why? Is it the right moment?
-- Fixed: with 6 pieces of one set you choose two powers at the start, and the game used to hang after the first. Do the second cards come by themselves?
+- New: three or four friends in one room. In "My friends" tap "Play now" and choose "Each for himself". Four headshots in a row send an enemy to one of the others, each in his turn. Did you see who sent it and who leads?
+- New: "2 against 2". Tap a friend to make him your partner. A power one of you takes works for both, and a big strike falls on both roads. Does it feel like a team?
+- New: the "Shuffle" button beside the power cards brings three others, once in a game. Did you use it? Is once enough?
+- New: less delay between the phones. Do you see your friend move and shoot in time?
+- Fixed: every shot that hits a head counts, the extra shots too. Does the row of headshots grow every time?
+- The arrow comes down faster. Slide your finger a little way down and you hit an enemy right in front of you. Is there still one you cannot hit? Is aiming at far enemies still exact?
+- Every enemy has a look of his own. Open the enemy book in "My gear". Do two of them look the same?
+- After the third level the game asks if you want to save your progress. Did you understand why? Is it the right moment?
 - "Trainers". In "My friends" tap "PLAY" under "Trainers": all ten stand on one road, with the points you need and the prize. Did you understand how to beat a trainer? How far did you get?
 - Every locked frame or picture is a button that takes you to where you earn it. Try it in your profile and in the shop. Did it lead to the right place?
-- Trainer 10 was almost impossible and is fairer now. Did you beat him?
 - Three stars are easier in the first levels. Start with level 1 or play it again. Did you get the stars easily? Is it too easy now?
 - The page at the end of a level. The stars come down one after the other. Do you like it? Did you understand why a star was missing?
 - Enemies have three weights: light, middle and heavy. Shots no longer push them back without end. Is the game fair now?
 - The dog holds an enemy and does not push him. Do you see what he is good for?
 - "Take apart" in the gear gives all gold back, and the piece stays yours. Did you understand what comes back and what does not?
 - If your phone folds, open it while you play. Does the game fill the whole screen?
-- "1 against 1", live. In "My friends" tap "Play now" and invite a friend into the room. The same strength for both, most points win. Three headshots in a row send an enemy to your friend, and his headshot sends it back to you. Points are double in the last 30 seconds. Was it fun, and smooth on both phones? Too easy or too hard?
+- "1 against 1", live, in the same room. The same strength for both, most points win. A headshot sends an enemy back to whoever sent it. Points are double in the last 30 seconds. Too easy or too hard?
 - The online prize. Your first three games with a friend each day bring gold for both of you, win or lose, and the first one is double. The prize grows with your upgrades.
 - Your caravan on the home screen gathers gold while you are away, and is full after 8 hours. Is the amount good? Too much or too little?
 - "Today's chest" in the missions: four small tasks a day. Did you find it, and did you finish it?
 - A win streak. Win new levels one after the other and the next one starts with your big strike ready. Did you want to keep it?
 - In "One team" each has his own weapon and upgrades, and his own big strike. Press at the same moment and both are stronger. Does it feel like a team?
-- The room stays. Send the invite, leave to change your gear, then come back with the sign "1 of 2" at the top. Was it the same room?
-- Important: two phones only meet when both have the same build. Update both.
+- The room stays. Send the invite, leave to change your gear, then come back with the sign of the room at the top. Was it the same room?
+- Important: phones only meet when all have the same build. Update all of them.
 - The button for the big strike. It fills while you play, and every hero has a different one. Can your thumb reach it easily? Does it feel strong?
-- Arrows move in a new way: he takes one out of the quiver, draws and lets go, and it stays in the enemy. No arrow hangs below
-  a quick bow any more. Try every hero. Do you see an arrow or a hand in a wrong place?
 - Weapon, fire rate and income on Home have no highest level. Hold a button to buy more. Are the prices fair?
-- Leaders is one list, from the first to the last. Is the number of your stars right?
 - Every helper has a job of its own: the falcon strikes, the net holds, the dog guards. Train them on the heroes page.
 - Sign in on your profile page, then open the game on another device. Is your progress there?
 - Are the levels easy, good or hard? Does the game stop or stutter?
@@ -91,8 +92,8 @@ daily challenge. It works offline and has no ads and no purchases.
 - Notes: The game needs no sign-in, has no ads and no purchases, and works offline. Progress is saved on
   the phone. The lists are optional: only when a player makes or joins a group of friends, or chooses a country for the
   lists by country ("Leaders" on the home screen), does the game send his chosen nickname, his character and his scores to our own
-  small server. Names go through a word filter, and any name can be reported in the game; three reports hide it. There is no chat. "Together" lets two friends
-  who share a room code play at the same time, as a team or against each other, over a second small server of ours: the friend sees the nickname, the character and
+  small server. Names go through a word filter, and any name can be reported in the game; three reports hide it. There is no chat. "Together" lets two to four friends
+  who share a room code play at the same time, as a team or against each other, over a second small server of ours: the friends in the room see the nickname, the character and
   the weapon, and the only messages are four fixed words. To try it, open "My friends" on the home screen on two devices; one makes the room, the other types its code. Signing in with Apple or
   Google is optional too (tap the picture on the home screen, then "Save my progress"): it only keeps a copy of his progress,
   and we store no email and no real name. "Delete my account and data" on the same page removes all of it from our
