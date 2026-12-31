@@ -76,10 +76,10 @@ void main() {
       // the stage of an upright phone is turned: its height runs along the width of the phone
       Offset at(double y) => up ? Offset(size.width * (1 - y), size.height * 0.7) : Offset(size.width * 0.7, size.height * y);
       final g = await t.startGesture(at(0.5));
-      Future<double> slide(double from, double to) async {
+      Future<double> slide(double from, double to, {int pieces = 20}) async {
         final a = s.aim;
-        for (var i = 1; i <= 20; i++) {
-          await g.moveTo(at(from + (to - from) * i / 20));
+        for (var i = 1; i <= pieces; i++) {
+          await g.moveTo(at(from + (to - from) * i / pieces));
         }
         return s.aim - a;
       }
@@ -89,6 +89,17 @@ void main() {
       // and the same way up again
       await slide(0.95, 0.5);
       expect(s.aim, greaterThan(-0.1), reason: '$size');
+      // a quick swipe comes in few pieces: it brings him as far as a slow one, and back to where he was
+      final ends = <double>[];
+      for (final pieces in const [2, 5, 60]) {
+        s.aim = 0.1;
+        await slide(0.5, 0.8, pieces: pieces);
+        ends.add(s.aim);
+        await slide(0.8, 0.5, pieces: pieces);
+        expect(s.aim, closeTo(0.1, 0.02), reason: '$size: back up in $pieces pieces');
+      }
+      expect(ends[0], closeTo(ends[2], 0.02), reason: '$size: 2 pieces against 60');
+      expect(ends[1], closeTo(ends[2], 0.02), reason: '$size: 5 pieces against 60');
       // 5% of the height, close to level: about 4 degrees, as it always was
       s.aim = 0.1;
       expect(await slide(0.5, 0.55) * 180 / math.pi, closeTo(-0.17 * 0.05 * short / Stage.of(t.element(find.byType(RunScreen))).scale, 0.1), reason: '$size');

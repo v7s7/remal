@@ -461,7 +461,14 @@ class RunGame extends Game {
   /// For whoever is far away every unit counts. Further down, where somebody stands close and is large, it goes faster and faster,
   /// so that a finger from the middle of the screen reaches the lowest aim before the screen ends (before, it needed 315 of the
   /// 440 units of its height, and players said that the arrow does not come down).
-  void dragAim(double up) => _turn(up * 0.17 * math.pi / 180 * (1 + 2.5 * _close));
+  /// Two units at a time: a quick swipe comes in a few large pieces, and has to bring him exactly as far as a slow one.
+  void dragAim(double up) {
+    for (var left = up; left != 0;) {
+      final piece = left.clamp(-2.0, 2.0);
+      _turn(piece * 0.17 * math.pi / 180 * (1 + 2.5 * _close));
+      left -= piece;
+    }
+  }
 
   /// How near he aims: 0 down to 10 degrees below level (nobody is closer than about 200 units there), 1 from 35 degrees on.
   double get _close => ((-sim.aim * 180 / math.pi - 10) / 25).clamp(0, 1);
