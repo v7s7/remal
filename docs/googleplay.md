@@ -125,6 +125,8 @@ The words for "Release notes" (at most 500 letters for each language):
 
 ## With build 21
 
+Sent to Google's review in the closed test on 31 December 2026.
+
 It brings the testers everything of builds 19 to 21, which Google never had. The rules for live rooms are those of build 18 (`teamRules` 4), so it meets 18 to 20 too.
 
 The words for "Release notes" (at most 500 letters for each language):
