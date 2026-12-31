@@ -48,7 +48,7 @@ void main() {
   test('a duel by link keeps its old lowest aim, so old links stay good', () {
     expect(Sim.level(allLevels[0], loadout: const Loadout(), seed: 1).aimLow, aimDeep);
     expect(Sim(era: eras[0], loadout: const Loadout(), seed: 1, endless: true).aimLow, aimDeep);
-    expect(duelSim(1, hero: 0, outfit: 0, clash: true).aimLow, aimDeep, reason: 'live, both have this version');
+    expect(duelSim(1, hero: 0, outfit: 0, lineup: const Lineup(rivals: [1])).aimLow, aimDeep, reason: 'live, both have this version');
     expect(duelSim(1, hero: 0, outfit: 0).aimLow, aimMin);
   });
 

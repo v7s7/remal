@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flame/game.dart';
+import 'package:flame/game.dart' hide Matrix4;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
@@ -12,6 +12,7 @@ import '../app/strings.dart';
 import '../core/balance.dart';
 import '../core/ladder.dart';
 import '../core/sim.dart';
+import '../core/team.dart' show Mate;
 import '../game/run_game.dart';
 import 'duel.dart';
 import 'figures.dart' show FoePic, helperPic;
@@ -19,6 +20,7 @@ import 'friends.dart';
 import 'kit.dart';
 import 'level_map.dart';
 import 'numbers.dart';
+import 'pages.dart' show barColors, seam;
 import 'results.dart';
 import 'settings.dart';
 import 'strike_button.dart';
@@ -228,6 +230,8 @@ class _Hud extends StatelessWidget {
     final top = safe.top + 10;
     final day = game.duel?.day == null ? null : game.duel;
     final mark = sim.endless && sim.daily == null ? sim.loadout.mark(sim.marks) : null;
+    // the places of three opponents need the room of the headline
+    final many = !(game.live?.pairs ?? true) && game.live!.two.length > 2;
     return Stack(children: [
       Positioned(
         left: safe.left + 14,
@@ -237,10 +241,11 @@ class _Hud extends StatelessWidget {
           if (!game.ended) Chunky(onTap: onPause, width: 46, height: 48, radius: 15, pad: EdgeInsets.zero, colors: Look.amber, label: s.paused, child: const SignIcon(Sign.pause, size: 23)),
           const SizedBox(width: 10),
           IgnorePointer(
-            child: SizedBox(
+            child: Container(
+              padding: EdgeInsets.only(top: many ? 66 : 0),
               width: sim.duel || sim.team ? 104 : 160,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(fit: BoxFit.scaleDown, child: InkWords(day != null ? (day.attempt > 0 ? s.tryOf(day.attempt, ladderTries) : s.practice) : (level == null ? s.eraName(sim.era.id) : s.levelName(level.index, hard: sim.hard)), size: 20)),
+                if (!many) FittedBox(fit: BoxFit.scaleDown, child: InkWords(day != null ? (day.attempt > 0 ? s.tryOf(day.attempt, ladderTries) : s.practice) : (level == null ? s.eraName(sim.era.id) : s.levelName(level.index, hard: sim.hard)), size: 20)),
                 const SizedBox(height: 3),
                 Row(textDirection: TextDirection.ltr, children: [
                   SizedBox(
@@ -249,7 +254,7 @@ class _Hud extends StatelessWidget {
                     child: CustomPaint(painter: const _LevelStar(), child: Center(child: InkWords('${sim.level}', size: 16, width: 3.4))),
                   ),
                   const SizedBox(width: 3),
-                  Expanded(child: InkBar(value: sim.xp / sim.xpNeed, height: 12, colors: const [Color(0xFF6FD3FF), Color(0xFF2A86D9)])),
+                  Expanded(child: InkBar(value: sim.nextPower, height: 12, colors: const [Color(0xFF6FD3FF), Color(0xFF2A86D9)])),
                 ]),
               ]),
             ),
@@ -564,7 +569,7 @@ class _Cards extends StatefulWidget {
   State<_Cards> createState() => _CardsState();
 }
 
-class _CardsState extends State<_Cards> {
+class _CardsState extends State<_Cards> with SingleTickerProviderStateMixin {
   /// A thumb that is still sliding must not pick a card by accident.
   bool _awake = false;
   Power? _picked;
@@ -579,10 +584,15 @@ class _CardsState extends State<_Cards> {
   static const _slide = 48.0;
 
   /// Kept, because the cards are still fading out when the choice is gone.
-  late final List<(Power, int)> _offer = [for (final p in widget.game.sim.offer) (p, widget.game.sim.power(p))];
+  late List<Power> _offer = [...widget.game.sim.offer];
   late final int _level = widget.game.sim.level;
-  late final Map<Power, List<Combo>> _combos = {for (final p in widget.game.sim.offer) p: widget.game.sim.brings(p)};
-  late final bool _anyCombo = _combos.values.any((c) => c.isNotEmpty);
+  late Map<Power, List<Combo>> _combos = {for (final p in _offer) p: widget.game.sim.brings(p)};
+  bool get _anyCombo => _combos.values.any((c) => c.isNotEmpty);
+
+  /// He asked for other cards: the three go together, lie on their faces, are shuffled and dealt again.
+  late final AnimationController _mix = AnimationController(vsync: this, duration: const Duration(milliseconds: 1050), animationBehavior: AnimationBehavior.preserve)..addListener(_mixed);
+  bool _swapped = true, _plates = false;
+  static const _gather = 0.3, _deal = 0.6;
   late final Timer _wake = Timer(const Duration(milliseconds: 300), () => setState(() => _awake = true));
   Timer? _go;
 
@@ -590,17 +600,76 @@ class _CardsState extends State<_Cards> {
   void initState() {
     super.initState();
     _wake;
+    _plates = _anyCombo;
   }
 
   @override
   void dispose() {
+    _mix.dispose();
     _wake.cancel();
     _go?.cancel();
     super.dispose();
   }
 
+  /// Whether he may still ask for others. A duel by link has none.
+  bool get _canShuffle => _picked == null && (widget.game.shared?.canShuffle ?? widget.game.sim.canShuffle());
+
+  void _shuffle() {
+    if (!_awake || _mix.isAnimating || widget.game.held || !_canShuffle) return;
+    final game = widget.game, app = game.app, t = game.shared;
+    _pressed = null;
+    _swapped = false;
+    t == null ? game.sim.shuffle() : t.shuffle();
+    app
+      ..saveRun()
+      ..buzz(1);
+    app.sfx.play('whoosh', volume: 0.7);
+    game.calm ? _swap() : _mix.forward(from: 0);
+  }
+
+  /// The new ones are known: from now on these are on the faces.
+  void _swap() {
+    final now = widget.game.sim.offer;
+    if (now.isEmpty || _swapped || now.length == _offer.length && now.every(_offer.contains)) return;
+    setState(() {
+      _swapped = true;
+      _offer = [...now];
+      _combos = {for (final p in now) p: widget.game.sim.brings(p)};
+    });
+  }
+
+  double _was = 0;
+  void _mixed() {
+    final v = _mix.value;
+    if (v >= 0.45 && !_swapped) _swap();
+    // the friend's phone has to know it first: so long they are shuffled on
+    if (v >= _deal && !_swapped && widget.game.sim.offer.isNotEmpty) _mix.forward(from: _gather);
+    if (_was < _gather && v >= _gather) widget.game.app.sfx.play('grit', volume: 0.6);
+    if (_was < _deal && v >= _deal) widget.game.app.sfx.play('pick', volume: 0.5);
+    _was = v;
+    if (_swapped && v >= 0.45) _plates = _anyCombo;
+  }
+
+  /// Card [i] of three while they are shuffled: how far it is from its place toward the middle one, how far it lies beside the
+  /// others, and how it is turned (0 face up, 1 face down).
+  (double, double, double) _lies(int i) {
+    final v = _mix.value;
+    if (!_mix.isAnimating) return (0, 0, 0);
+    if (v < _gather) {
+      final k = Curves.easeInOutCubic.transform(v / _gather);
+      return (k, 0, smooth(v / _gather));
+    }
+    if (v < _deal) {
+      // out to both sides and in again, twice, the second time the other way round
+      final k = (v - _gather) / (_deal - _gather), way = (i - 1) * (k < 0.5 ? 1 : -1);
+      return (1, way * math.sin(math.pi * ((k * 2) % 1)), 1);
+    }
+    final k = ((v - _deal) / (1 - _deal) - 0.12 * i).clamp(0.0, 0.76) / 0.76;
+    return (1 - Curves.easeOutCubic.transform(k), 0, 1 - smooth(k / 0.8));
+  }
+
   void _pick(Power p) {
-    if (!_awake || _picked != null || widget.game.held) return;
+    if (!_awake || _picked != null || _mix.isAnimating || widget.game.held) return;
     final app = widget.game.app;
     app.sfx.play('pick', volume: 0.8);
     app.buzz(1);
@@ -613,7 +682,7 @@ class _CardsState extends State<_Cards> {
   }
 
   void _down(Power p, PointerDownEvent e) {
-    if (!_awake || _picked != null || _pressed != null) return;
+    if (!_awake || _picked != null || _pressed != null || _mix.isAnimating) return;
     _finger = e.pointer;
     _from = e.position;
     setState(() => _pressed = p);
@@ -628,59 +697,185 @@ class _CardsState extends State<_Cards> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.game.app.s, h = Stage.of(context).size.height;
+    final game = widget.game, app = game.app, s = app.s, stage = Stage.of(context), h = stage.size.height, live = game.live, left = app.profile.leftThumb;
+    // two against two: what his partner has taken already
+    final mate = live?.partner, his = mate == null ? null : live!.takenBy(mate);
     return Stack(children: [
       const Shade(alpha: 0.62),
       Positioned.fill(
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          PopIn(child: InkWords(_level == 1 ? s.chooseTitle : s.levelUp(_level), size: 38, gradient: const [Color(0xFFFFF7C2), Color(0xFFF5B93A)])),
-          if (_level > 1 && !_anyCombo) InkWords(s.chooseTitle, size: 20),
-          // with a friend the run waits for both, but not for ever
-          if (widget.game.shared case final t? when t.chooseLeft != null) ...[
-            Padding(padding: const EdgeInsets.only(top: 6), child: SizedBox(width: 220, child: InkBar(value: t.chooseLeft! / t.chooseMost, height: 11, colors: Look.amber))),
-            InkWords(s.pickIn(t.chooseLeft!.ceil()), size: 16, width: 3.4),
-          ],
-          SizedBox(height: h * (_anyCombo ? 0.015 : 0.035)),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (final (i, (p, _)) in _offer.indexed)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                child: PopIn(
-                  delay: 0.12 * i,
-                  rise: 60,
-                  child: AnimatedScale(
-                    // it gives way under the finger at once, so he sees the touch
-                    scale: _picked == null ? (_pressed == p ? 0.95 : 1) : (_picked == p ? 1.12 : 0.84),
-                    duration: Duration(milliseconds: _picked == null ? 80 : 220),
-                    curve: _picked == null ? Curves.easeOut : Curves.easeOutBack,
-                    child: AnimatedOpacity(
-                      opacity: _picked == null || _picked == p ? 1 : 0.35,
-                      duration: const Duration(milliseconds: 160),
-                      // not a tap recognizer: that one drops a tap whose finger moved a few points
-                      child: Semantics(
-                        button: true,
-                        onTap: () => _pick(p),
-                        child: Listener(
-                          behavior: HitTestBehavior.opaque,
-                          onPointerDown: (e) => _down(p, e),
-                          onPointerUp: _up,
-                          onPointerCancel: (e) => _up(e, meant: false),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            _Card(power: p, sim: widget.game.sim, helper: widget.game.sim.loadout.helper, combo: _combos[p]!.isNotEmpty, height: _anyCombo ? 238 : 254),
-                            // the same height for all, so the three cards stay in one line
-                            if (_anyCombo) SizedBox(height: 70, child: _combos[p]!.isEmpty ? null : _ComboPlate(power: p, combos: _combos[p]!, helper: widget.game.sim.loadout.helper)),
-                          ]),
+        child: AnimatedBuilder(
+          animation: _mix,
+          builder: (context, _) => TweenAnimationBuilder<double>(
+            // the room for the gold plates opens and closes while they are shuffled
+            tween: Tween(end: _plates ? 1 : 0),
+            duration: const Duration(milliseconds: 180),
+            builder: (context, plates, _) => Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              PopIn(child: InkWords(_level == 1 ? s.chooseTitle : s.levelUp(_level), size: 38, gradient: const [Color(0xFFFFF7C2), Color(0xFFF5B93A)])),
+              if (mate != null)
+                InkWords(s.bothGet, size: 18)
+              else if (_level > 1 && plates < 1)
+                ClipRect(child: Align(heightFactor: 1 - plates, child: InkWords(s.chooseTitle, size: 20))),
+              // with a friend the run waits for both, but not for ever
+              if (game.shared case final t? when t.chooseLeft != null) ...[
+                Padding(padding: const EdgeInsets.only(top: 6), child: SizedBox(width: 220, child: InkBar(value: t.chooseLeft! / t.chooseMost, height: 11, colors: Look.amber))),
+                InkWords(s.pickIn(t.chooseLeft!.ceil()), size: 16, width: 3.4),
+              ],
+              SizedBox(height: h * (0.035 - 0.02 * plates)),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                for (final (i, p) in _offer.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    child: PopIn(
+                      delay: 0.12 * i,
+                      rise: 60,
+                      child: _moved(
+                        i,
+                        AnimatedScale(
+                          // it gives way under the finger at once, so he sees the touch
+                          scale: _picked == null ? (_pressed == p ? 0.95 : 1) : (_picked == p ? 1.12 : 0.84),
+                          duration: Duration(milliseconds: _picked == null ? 80 : 220),
+                          curve: _picked == null ? Curves.easeOut : Curves.easeOutBack,
+                          child: AnimatedOpacity(
+                            opacity: _picked == null || _picked == p ? 1 : 0.35,
+                            duration: const Duration(milliseconds: 160),
+                            // not a tap recognizer: that one drops a tap whose finger moved a few points
+                            child: Semantics(
+                              button: true,
+                              onTap: () => _pick(p),
+                              child: Listener(
+                                behavior: HitTestBehavior.opaque,
+                                onPointerDown: (e) => _down(p, e),
+                                onPointerUp: _up,
+                                onPointerCancel: (e) => _up(e, meant: false),
+                                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                  Stack(clipBehavior: Clip.none, children: [
+                                    _Card(power: p, sim: game.sim, helper: game.sim.loadout.helper, combo: _combos[p]!.isNotEmpty, height: 254 - 16 * plates),
+                                    if (his == p) PositionedDirectional(top: -14, end: -8, child: PopIn(child: _Taken(live!.two[mate!]))),
+                                  ]),
+                                  // the same height for all, so the three cards stay in one line
+                                  if (plates > 0) SizedBox(height: 70 * plates, child: plates < 1 || _combos[p]!.isEmpty ? null : _ComboPlate(power: p, combos: _combos[p]!, helper: game.sim.loadout.helper)),
+                                ]),
+                              ),
+                            ),
+                          ),
                         ),
+                        height: 254 - 16 * plates,
                       ),
                     ),
                   ),
-                ),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+      // he has shuffled, or his friend: then the friend's card is not one of these three
+      if (his != null && !_offer.contains(his))
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: math.max(8, stage.safe.bottom * 0.5),
+          child: Center(child: PopIn(child: Pill(pad: const EdgeInsets.fromLTRB(8, 3, 14, 3), child: Row(mainAxisSize: MainAxisSize.min, children: [_Taken(live!.two[mate!], size: 26), const SizedBox(width: 8), PowerPic(his, null, 28), const SizedBox(width: 6), InkWords(s.powerName(his), size: 18, color: Look.gold)])))),
+        ),
+      // beside the cards on the side of his free thumb, away from where the strike lies
+      Positioned(
+        left: left ? null : stage.safe.left + 10,
+        right: left ? stage.safe.right + 10 : null,
+        top: 0,
+        bottom: 0,
+        width: 88,
+        child: Center(
+          child: AnimatedOpacity(
+            opacity: _canShuffle || _mix.isAnimating && _mix.value < _gather ? 1 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: ExcludeSemantics(excluding: !_canShuffle, child: IgnorePointer(
+              ignoring: !_canShuffle,
+              child: PopIn(
+                delay: 0.4,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Chunky(
+                    width: 82,
+                    height: 82,
+                    radius: 20,
+                    pad: EdgeInsets.zero,
+                    colors: Look.teal,
+                    quiet: true,
+                    label: s.shuffle,
+                    onTap: _shuffle,
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const SignIcon(Sign.shuffle, size: 36), FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.shuffle, size: 20))]),
+                  ),
+                  const SizedBox(height: 5),
+                  InkWords(s.shufflesLeft(math.max(1, game.sim.me.shuffles)), size: 15, width: 3.2),
+                ]),
               ),
-          ]),
-        ]),
+            )),
+          ),
+        ),
       ),
     ]);
   }
+
+  /// A card on its way: it goes to the middle, turns over, and comes back with another face.
+  Widget _moved(int i, Widget card, {required double height}) {
+    final (away, beside, turned) = _lies(i);
+    final rtl = Directionality.of(context) == TextDirection.rtl ? -1 : 1, down = turned > 0.5;
+    if (!_mix.isAnimating) return card;
+    final x = (away * (1 - i) * _wide * rtl + beside * 62 * rtl), k = math.cos(math.pi * turned).abs();
+    return Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.translationValues(x, away * (i - 1) * -3.0, 0)
+        ..rotateZ(0.09 * beside + 0.03 * away * (i - 1))
+        ..scaleByDouble(math.max(0.02, k), 1, 1, 1),
+      child: Stack(alignment: Alignment.topCenter, children: [
+        Visibility.maintain(visible: !down, child: card),
+        if (down) CustomPaint(size: Size(_wide - 18, height), painter: const _CardBack()),
+      ]),
+    );
+  }
+
+  /// From one card to the next.
+  static const _wide = 212.0;
+}
+
+/// Who has taken this card already.
+class _Taken extends StatelessWidget {
+  const _Taken(this.who, {this.size = 40});
+
+  final Mate who;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Avatar(hero: who.hero, outfit: who.outfit, face: who.face, size: size);
+}
+
+/// The back of a card: leather with a gold seam and an eight-point star.
+class _CardBack extends CustomPainter {
+  const _CardBack();
+
+  @override
+  void paint(Canvas c, Size s) {
+    final box = RRect.fromRectAndRadius(Offset.zero & s, const Radius.circular(18)), at = s.center(Offset.zero);
+    c.drawRRect(box, Paint()..color = Look.ink);
+    c.drawRRect(box.deflate(3), Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: barColors).createShader(Offset.zero & s));
+    Paint line(double w, [Color color = seam]) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..color = color;
+    c.drawRRect(box.deflate(10), line(1.8));
+    c.drawRRect(box.deflate(15), line(1.1, seam.withValues(alpha: 0.6)));
+    for (final (r, w) in const [(62.0, 2.2), (50.0, 1.4)]) {
+      c.drawPath(star8(at, r), line(w));
+    }
+    c.drawPath(star8(at, 30), Paint()..color = seam);
+    c.drawPath(star8(at, 17), Paint()..color = barColors.last);
+    for (final x in [-1, 1]) {
+      for (final y in [-1, 1]) {
+        c.drawPath(star8(at + Offset(x * (s.width / 2 - 32), y * (s.height / 2 - 32)), 9), Paint()..color = seam);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CardBack old) => false;
 }
 
 /// Under a card: this power goes together with one he already has, and what the two
@@ -977,7 +1172,7 @@ class _PausePanel extends StatelessWidget {
                   GoalLine(s.goalNear(level.near), on: near, gone: !near),
                   const SizedBox(height: 9),
                 ],
-                if (game.shared case final t? when !t.alone) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.waitsAMinute(mateName(s, t.mate)), size: 15.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 3)),
+                if (game.shared case final t? when !t.alone) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words((game.live?.two.length ?? 2) > 2 ? s.allWaitAMinute : s.waitsAMinute(mateName(s, t.mate)), size: 15.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 3)),
                 if (counted) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.tryCounts(d.attempt, ladderTries), size: 14.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center, lines: 3)),
                 if (level != null && app.profile.winRow > 0 && app.profile.isNew(level.index, hard: sim.hard)) Padding(padding: const EdgeInsets.only(bottom: 9), child: Words(s.rowEnds(app.profile.winRow), size: 14.5, weight: 700, color: const Color(0xFFB02B17), align: TextAlign.center)),
                 const SwitchList(),

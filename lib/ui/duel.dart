@@ -5,11 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
+import '../app/together.dart' show Play;
 import '../core/art_data.g.dart';
 import '../core/balance.dart';
 import '../core/duel.dart';
 import '../core/faces.dart';
 import '../core/sim.dart';
+import '../core/team.dart' show Mate;
+import '../core/versus.dart';
 import '../game/art.dart';
 import '../game/run_game.dart';
 import 'faces.dart';
@@ -97,7 +100,8 @@ String myName(App app) => app.profile.name.isEmpty ? app.s.you : app.profile.nam
 
 // ---- during the duel ----
 
-/// Both players, their points and the clock.
+/// All who play, their points and the clock: one against one with their names beside them, two against two in pairs, and three or four
+/// for themselves with a small place for each of the others. The measures are those of [BarSize]: what he sends flies to these pictures.
 class DuelBar extends StatelessWidget {
   const DuelBar(this.game, {super.key});
 
@@ -105,28 +109,82 @@ class DuelBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sim = game.sim, app = game.app, r = game.rival, left = math.max(0, (duelTime - sim.time).ceil()), mine = game.mineNow, theirs = game.hisNow;
-    final last = sim.lastPart && sim.phase != Phase.won;
-    final row = Row(mainAxisSize: MainAxisSize.min, children: [
-      _Side(picture: myAvatar(app, size: 36), name: myName(app), points: mine, pulse: game.minePulse, leads: r != null && mine > theirs, end: true),
-      const SizedBox(width: 9),
+    final sim = game.sim, app = game.app, r = game.rival, l = game.live, left = math.max(0, (duelTime - sim.time).ceil()), mine = game.mineNow, theirs = game.hisNow;
+    final last = sim.lastPart && sim.phase != Phase.won, against = l?.now.lineup!.rivals ?? const <int>[];
+    Widget face(int seat) {
+      final m = l!.two[seat];
+      return Opacity(opacity: l.goneOf(seat) ? 0.45 : 1, child: Avatar(hero: m.hero, outfit: m.outfit, frame: m.frame, face: m.face, size: BarSize.picture));
+    }
+
+    final streak = Transform.scale(scale: 1 + 0.16 * game.streakPulse, child: _ToSend(sim));
+    final Widget me, others;
+    if (l != null && l.pairs) {
+      final foes = [...against]..sort();
+      me = _Side(picture: myAvatar(app, size: BarSize.picture), second: face(l.partner!), name: app.s.yourTeam, points: mine, pulse: math.max(game.pulses[l.seat], game.pulses[l.partner!]), leads: mine > theirs, end: true);
+      others = _Side(picture: face(foes.first), second: face(foes.last), name: app.s.theirTeam, points: theirs, pulse: math.max(game.pulses[foes.first], game.pulses[foes.last]), leads: theirs > mine);
+    } else {
+      final self = _Side(picture: myAvatar(app, size: BarSize.picture), name: myName(app), points: mine, pulse: game.minePulse, leads: (r != null || l != null) && mine > theirs, end: true), many = l != null && against.length > 1;
+      // the names of three opponents stand where his row of headshots would hang, so it hangs below himself
+      me = many ? Column(mainAxisSize: MainAxisSize.min, children: [self, const SizedBox(height: 4), streak]) : self;
+      if (many) {
+        others = Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [for (final s in against) _Among(l.two[s], game.nameOf(s), l.pointsOf(s), pulse: game.pulses[s], leads: l.pointsOf(s) > mine && l.pointsOf(s) == theirs, gone: l.goneOf(s))]);
+      } else {
+        // against a friend who is live his picture, else the head of his hero
+        others = r == null ? const SizedBox() : _Side(picture: l != null ? face(against.first) : Opacity(opacity: r.sim.phase == Phase.lost ? 0.5 : 1, child: Avatar.of(r.run, size: BarSize.picture)), name: rivalName(app, r.run), points: theirs, pulse: game.theirsPulse, leads: theirs > mine);
+      }
+    }
+    // the clock stays in the middle, however many stand on one side
+    final wide = l == null || against.length < 2 ? null : math.max(BarSize.alone - BarSize.clock - BarSize.gap + BarSize.picture / 2 + BarSize.edge + (l.pairs ? BarSize.second : 0), l.pairs ? 0.0 : math.max(160.0, BarSize.narrow * against.length));
+    Widget half(Widget it, {required bool end}) => wide == null ? it : SizedBox(width: wide, child: Align(alignment: end ? AlignmentDirectional.topEnd : AlignmentDirectional.topStart, child: it));
+    final row = Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      half(me, end: true),
+      const SizedBox(width: BarSize.gap),
       Pill(
         pad: const EdgeInsets.fromLTRB(11, 1, 11, 2),
-        child: SizedBox(width: 50, child: Center(child: InkWords('${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}', size: 25, color: (left <= 10 || last) && sim.phase == Phase.running ? const Color(0xFFFF8A5C) : Look.cream))),
+        child: SizedBox(width: 2 * BarSize.clock - 22, child: Center(child: InkWords('${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}', size: 25, color: (left <= 10 || last) && sim.phase == Phase.running ? const Color(0xFFFF8A5C) : Look.cream))),
       ),
-      const SizedBox(width: 9),
-      if (r != null) _Side(picture: Opacity(opacity: r.sim.phase == Phase.lost ? 0.5 : 1, child: Avatar.of(r.run, size: 36)), name: rivalName(app, r.run), points: theirs, pulse: game.theirsPulse, leads: theirs > mine),
+      const SizedBox(width: BarSize.gap),
+      half(others, end: false),
     ]);
     if (!sim.clash) return row;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
+    final alone = !(l?.pairs ?? true) && against.length > 1;
+    // it hangs below the clock and does not move the row
+    return Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
       row,
-      const SizedBox(height: 2),
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Transform.scale(scale: 1 + 0.16 * game.streakPulse, child: _ToSend(sim)),
-        if (last) ...[const SizedBox(width: 6), const Pill(pad: EdgeInsets.fromLTRB(8, 1, 8, 2), child: InkWords('×2', size: 17, color: Color(0xFFFF8A5C)))],
-      ]),
+      Padding(
+        padding: const EdgeInsets.only(top: 40),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (!alone) streak,
+          if (last) ...[if (!alone) const SizedBox(width: 6), const Pill(pad: EdgeInsets.fromLTRB(8, 1, 8, 2), child: InkWords('×2', size: 17, color: Color(0xFFFF8A5C)))],
+        ]),
+      ),
     ]);
   }
+}
+
+/// One of two or three opponents: his picture, his points, and his name below it.
+class _Among extends StatelessWidget {
+  const _Among(this.who, this.name, this.points, {required this.pulse, required this.leads, required this.gone});
+
+  final Mate who;
+  final String name;
+  final int points;
+  final double pulse;
+  final bool leads, gone;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+        opacity: gone ? 0.45 : 1,
+        child: SizedBox(
+          width: BarSize.narrow,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(height: 5),
+            Avatar(hero: who.hero, outfit: who.outfit, frame: 0, face: who.face, size: 30),
+            Transform.scale(scale: 1 + 0.22 * pulse, child: InkWords('$points', size: 19, width: 3.6, color: leads ? Look.gold : Look.cream)),
+            SizedBox(width: BarSize.narrow - 6, height: 15, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(name, size: 12, width: 2.8))),
+          ]),
+        ),
+      );
 }
 
 /// How many headshots in a row he has of those that send an enemy to his friend, and which one it will be.
@@ -150,9 +208,11 @@ class _ToSend extends StatelessWidget {
 }
 
 class _Side extends StatelessWidget {
-  const _Side({required this.picture, required this.name, required this.points, required this.pulse, required this.leads, this.end = false});
+  const _Side({required this.picture, this.second, required this.name, required this.points, required this.pulse, required this.leads, this.end = false});
 
+  /// [second]: his partner, a little behind him on the outer side.
   final Widget picture;
+  final Widget? second;
   final String name;
   final int points;
   final double pulse;
@@ -173,7 +233,19 @@ class _Side extends StatelessWidget {
         ),
       ]),
     );
-    final pic = Padding(padding: const EdgeInsets.symmetric(horizontal: 13), child: picture);
+    final pic = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: BarSize.edge),
+      child: second == null
+          ? picture
+          : SizedBox(
+              width: BarSize.picture + BarSize.second,
+              height: BarSize.picture,
+              child: Stack(children: [
+                PositionedDirectional(start: end ? 0 : null, end: end ? null : 0, child: second!),
+                PositionedDirectional(end: end ? 0 : null, start: end ? null : 0, child: picture),
+              ]),
+            ),
+    );
     return Row(mainAxisSize: MainAxisSize.min, children: end ? [pic, words] : [words, pic]);
   }
 }
@@ -228,7 +300,7 @@ class _DuelMenuState extends State<DuelMenu> {
                 online: true,
                 title: s.together,
                 about: Words(s.togetherRule, size: 14.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
-                button: Chunky(height: 54, width: double.infinity, pulse: true, onTap: () => app.openTogether(against: false), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playTogether, size: 25))),
+                button: Chunky(height: 54, width: double.infinity, pulse: true, onTap: () => app.openTogether(mode: Play.team), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.playTogether, size: 25))),
               ),
             ),
             SizedBox(width: gap),
@@ -237,13 +309,23 @@ class _DuelMenuState extends State<DuelMenu> {
             child: _Choice(
               picture: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 myAvatar(app, size: 54),
-                Padding(padding: EdgeInsets.symmetric(horizontal: app.canMeet ? 12 : 20), child: const Pic('ic_crit', width: 34, height: 34)),
-                Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 1) % heroes.length, outfit: 0, size: 54)),
+                Padding(padding: EdgeInsets.symmetric(horizontal: app.canMeet ? 9 : 20), child: const Pic('ic_crit', width: 34, height: 34)),
+                if (app.canMeet)
+                  // up to three of them
+                  SizedBox(
+                    width: 92,
+                    height: 54,
+                    child: Stack(alignment: Alignment.center, children: [
+                      for (final (i, x) in const [(3, 52.0), (2, 26.0), (1, 0.0)]) PositionedDirectional(start: x, child: Opacity(opacity: 0.7, child: Avatar(hero: (p.hero + i) % heroes.length, outfit: 0, size: 40))),
+                    ]),
+                  )
+                else
+                  Opacity(opacity: 0.55, child: Avatar(hero: (p.hero + 1) % heroes.length, outfit: 0, size: 54)),
               ]),
               online: app.canMeet,
               title: s.withFriend,
               about: Words(app.canMeet ? s.versusLive : s.duelRule, size: 14.5, weight: 600, color: Look.brown, align: TextAlign.center, lines: 2),
-              button: Chunky(height: 54, width: double.infinity, pulse: !app.canMeet, onTap: app.canMeet ? () => app.openTogether(against: true) : app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(app.canMeet ? s.playVersus : s.playAndSend, size: 25))),
+              button: Chunky(height: 54, width: double.infinity, pulse: !app.canMeet, onTap: app.canMeet ? () => app.openTogether(mode: app.mode == Play.sides ? Play.sides : Play.solo) : app.playDuel, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(app.canMeet ? s.playVersus : s.playAndSend, size: 25))),
             ),
           ),
           SizedBox(width: gap),
@@ -562,8 +644,10 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context), s = app.s, r = widget.result, d = r.duel!, rival = d.rival, run = rival?.run, won = rival != null && d.lead > 0 && !d.cut, trainer = d.step > 0, live = d.live;
-    final next = trainer && won && d.step < trainers;
+    final app = AppScope.of(context), s = app.s, r = widget.result, d = r.duel!, rival = d.rival, run = rival?.run, won = (rival != null || d.live != null) && d.lead > 0 && !d.cut, trainer = d.step > 0, live = d.live;
+    final next = trainer && won && d.step < trainers, many = live != null && live.two.length > 2;
+    // among three or four for themselves he is told his place
+    final rank = many && !live.pairs ? _placeOf(live, live.seat) : 0;
     Widget send(List<Color> colors, String text, {bool main = false}) => Chunky(key: _button, height: 56, colors: colors, pulse: main && !_sent, onTap: _send, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: main ? 25 : 20)));
     Widget button(String text, VoidCallback tap, {List<Color> colors = Look.red, bool main = false}) => Chunky(height: 56, colors: colors, pulse: main, onTap: tap, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(text, size: main ? 25 : 20)));
     return Stack(alignment: Alignment.center, children: [
@@ -575,7 +659,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              InkWords(d.cut ? s.noWinner : rival == null ? s.duelFirst : (d.lead == 0 ? s.duelDraw : (won ? s.duelWon : s.duelLost)), size: 50, gradient: won || rival == null ? const [Color(0xFFFFF7C2), Color(0xFFF29A1F)] : const [Color(0xFFFFFFFF), Color(0xFFE2C9A0)]),
+              InkWords(d.cut ? s.noWinner : rival == null && live == null ? s.duelFirst : (d.lead == 0 ? s.duelDraw : (won ? s.duelWon : (rank > 1 ? s.place(rank) : s.duelLost))), size: 50, gradient: won || rival == null && live == null ? const [Color(0xFFFFF7C2), Color(0xFFF29A1F)] : const [Color(0xFFFFFFFF), Color(0xFFE2C9A0)]),
               Panel(
                 width: 580,
                 pad: const EdgeInsets.fromLTRB(26, 20, 26, 20),
@@ -584,6 +668,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                     animation: _count,
                     builder: (context, _) {
                       final k = Curves.easeOut.transform(_count.value);
+                      if (many) return live.pairs ? _Teams(live, k) : _Ranks(live, k);
                       return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         Expanded(child: _Player(myAvatar(app, size: 68), myName(app), (d.mine * k).round(), best: d.lead >= 0, sent: live?.now)),
                         if (run != null) ...[
@@ -591,7 +676,7 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                             const Pic('ic_crit', width: 46, height: 46),
                             if (d.lead > 0 && !(live?.left ?? false)) Words('+${s.points(d.lead)}', size: 14, weight: 700, color: Look.brown),
                           ]),
-                          Expanded(child: _Player(Avatar.of(run, size: 68), trainer ? s.trainerIs(d.step, run.name) : rivalName(app, run), (d.theirs * k).round(), best: d.lead <= 0, sent: live?.rival.sim)),
+                          Expanded(child: _Player(live != null ? _faceOf(live.mate, 68) : Avatar.of(run, size: 68), trainer ? s.trainerIs(d.step, run.name) : rivalName(app, run), (d.theirs * k).round(), best: d.lead <= 0, sent: rival?.live ?? false ? rival!.sim : null)),
                         ],
                       ]);
                     },
@@ -624,8 +709,8 @@ class _DuelResultState extends State<DuelResult> with SingleTickerProviderStateM
                         GoldText(m.reward(AppScope.of(context).profile.worth), size: 17, plus: true),
                       ]),
                     ),
-                  if (live != null && (d.cut || live.left)) ...[const SizedBox(height: 9), Words(d.cut ? s.noWinnerText : s.mateLeft(rivalName(app, run!)), size: 17, weight: 700, color: Look.brown)] else if (rival != null && d.lead < 0) ...[const SizedBox(height: 9), Words(s.behind(-d.lead), size: 18, weight: 700, color: const Color(0xFFB02B17)), if (trainer) Words(s.headDouble, size: 15.5, weight: 600, color: Look.brown)],
-                  if (rival == null || won && !trainer && live == null) ...[const SizedBox(height: 9), Words(s.sendNow, size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center)],
+                  if (live != null && (d.cut || live.left)) ...[const SizedBox(height: 9), Words(d.cut ? s.noWinnerText : (many ? s.allLeft : s.mateLeft(rivalName(app, run!))), size: 17, weight: 700, color: Look.brown)] else if ((rival != null || live != null) && d.lead < 0) ...[const SizedBox(height: 9), Words(s.behind(-d.lead), size: 18, weight: 700, color: const Color(0xFFB02B17)), if (trainer) Words(s.headDouble, size: 15.5, weight: 600, color: Look.brown)],
+                  if (live == null && (rival == null || won && !trainer)) ...[const SizedBox(height: 9), Words(s.sendNow, size: 15.5, weight: 600, color: Look.brown, align: TextAlign.center)],
                   const SizedBox(height: 13),
                   Row(children: [
                     // live: back into the room, and he is ready there for the next one
@@ -698,4 +783,109 @@ class _Player extends StatelessWidget {
       InkWords('$points', size: 42, color: best ? Look.gold : Look.cream),
       if (sent case final s?) Words('${AppScope.of(context).s.sentWord}: ${s.sends.length}', size: 14, weight: 600, color: Look.brown),
     ]);
+}
+
+Widget _faceOf(Mate m, double size, {int? frame}) => Avatar(hero: m.hero, outfit: m.outfit, frame: frame ?? m.frame, face: m.face, size: size);
+
+/// His place among all, from 1 on.
+int _placeOf(LiveDuel l, int seat) => l.leftOf(seat) ? l.ranking.indexOf(seat) + 1 : 1 + [for (var i = 0; i < l.two.length; i++) if (!l.leftOf(i) && l.pointsOf(i) > l.pointsOf(seat)) i].length;
+String _nameIn(App app, LiveDuel l, int seat) => seat == l.seat ? myName(app) : (l.nameOf(seat).isEmpty ? app.s.friend : l.nameOf(seat));
+
+/// Three or four who played for themselves, the best first: his place, picture, name and points. His own place is marked.
+class _Ranks extends StatelessWidget {
+  const _Ranks(this.live, this.part);
+
+  final LiveDuel live;
+
+  /// 0-1: how far the points have been counted.
+  final double part;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), order = live.ranking, wide = order.length == 3 ? 150.0 : 126.0;
+    return Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+      for (final (i, seat) in order.indexed)
+        Container(
+          width: wide,
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+          decoration: seat == live.seat ? BoxDecoration(color: const Color(0x59FFC94A), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFA5601E), width: 1.6)) : null,
+          child: Opacity(
+            opacity: live.leftOf(seat) ? 0.5 : 1,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // two with the same points have the same place
+              _Place(_placeOf(live, seat)),
+              const SizedBox(height: 13),
+              seat == live.seat ? myAvatar(app, size: i == 0 ? 62 : 52) : _faceOf(live.two[seat], i == 0 ? 62 : 52),
+              const SizedBox(height: 11),
+              FittedBox(fit: BoxFit.scaleDown, child: Words(_nameIn(app, live, seat), size: 18, big: true)),
+              InkWords('${(live.pointsOf(seat) * part).round()}', size: i == 0 ? 38 : 31, color: i == 0 ? Look.gold : Look.cream),
+              Words('${app.s.sentWord}: ${live.simOf(seat).sends.length}', size: 12.5, weight: 600, color: Look.brown),
+            ]),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// A place from first to fourth on a round plate: gold, silver, bronze, leather.
+class _Place extends StatelessWidget {
+  const _Place(this.place);
+
+  final int place;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 31,
+        height: 31,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: Look.ink, width: 2.4),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: switch (place) { 1 => const [Color(0xFFFFE68F), Color(0xFFF2A52B)], 2 => const [Color(0xFFF7F4EC), Color(0xFFB9B6AE)], 3 => const [Color(0xFFF0B27A), Color(0xFFB66A33)], _ => const [Color(0xFF9A6A4A), Color(0xFF6B3A1C)] }),
+        ),
+        child: InkWords('$place', size: 19, width: 3),
+      );
+}
+
+/// Two against two: both teams with what they have together, and below it what each of them brought.
+class _Teams extends StatelessWidget {
+  const _Teams(this.live, this.part);
+
+  final LiveDuel live;
+  final double part;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), s = app.s;
+    Widget team(List<int> seats, String name, int points, bool best) => Expanded(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Words(name, size: 19, big: true, color: Look.brown),
+            InkWords('${(points * part).round()}', size: 46, color: best ? Look.gold : Look.cream),
+            const SizedBox(height: 12),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (final i in seats)
+                Opacity(
+                  opacity: live.leftOf(i) ? 0.5 : 1,
+                  child: SizedBox(
+                    width: 112,
+                    child: Column(children: [
+                      i == live.seat ? myAvatar(app, size: 50) : _faceOf(live.two[i], 50),
+                      const SizedBox(height: 10),
+                      FittedBox(fit: BoxFit.scaleDown, child: Words(_nameIn(app, live, i), size: 17, big: true)),
+                      Words(s.points((live.pointsOf(i) * part).round()), size: 14, weight: 700, color: Look.brown),
+                      Words('${s.sentWord}: ${live.simOf(i).sends.length}', size: 12, weight: 600, color: Look.brown),
+                    ]),
+                  ),
+                ),
+            ]),
+          ]),
+        );
+    final mine = live.mineNow, theirs = live.hisNow;
+    return Row(children: [
+      team([live.seat, live.partner!], s.yourTeam, mine, mine >= theirs),
+      const Pic('ic_crit', width: 44, height: 44),
+      team([...live.now.lineup!.rivals]..sort(), s.theirTeam, theirs, theirs >= mine),
+    ]);
+  }
 }

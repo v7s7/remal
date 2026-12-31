@@ -81,10 +81,15 @@ class LiveDuel extends Shared {
   /// The points of a side, and of the best one of the others.
   int sideOf(int side) => [for (final (i, v) in sides.indexed) if (v == side) pointsOf(i)].fold(0, (a, b) => a + b);
   int get mineNow => sideOf(sides[seat]);
-  int get hisNow => [for (final v in sides.toSet()) if (v != sides[seat]) sideOf(v)].reduce(math.max);
 
-  /// All of them, the best first. Two with the same points stand as they sit.
-  List<int> get ranking => [for (var i = 0; i < two.length; i++) i]..sort((a, b) => switch (pointsOf(b) - pointsOf(a)) { 0 => a - b, final d => d });
+  /// Whoever has left does not count any more, unless all of them have.
+  int get hisNow {
+    final all = {for (final v in sides) if (v != sides[seat]) v}, here = {for (final (i, v) in sides.indexed) if (v != sides[seat] && !leftOf(i)) v};
+    return [for (final v in here.isEmpty ? all : here) sideOf(v)].reduce(math.max);
+  }
+
+  /// All of them, the best first, and whoever has left at the end. Two with the same points stand as they sit.
+  List<int> get ranking => [for (var i = 0; i < two.length; i++) i]..sort((a, b) => leftOf(a) != leftOf(b) ? (leftOf(a) ? 1 : -1) : switch (pointsOf(b) - pointsOf(a)) { 0 => a - b, final d => d });
 
   /// Enemies that are on their way to him: the kind, the seconds until each is there, and who sent it.
   List<(int, double, int)> get nears => [for (var i = now.came; i < now.comes.length; i++) (now.comes[i].$2, math.max(0, (now.comes[i].$1 - now.tick) * duelStep), now.comes[i].$3)];
@@ -137,6 +142,7 @@ class LiveDuel extends Shared {
 
   /// The one he waits for: whoever has been silent for longest.
   _Other get _slowest => _others.values.where((o) => !o.gone).fold(_others.values.first, (a, b) => a.gone || b.quiet > a.quiet ? b : a);
+  int get slowest => _others.entries.firstWhere((e) => e.value == _slowest).key;
   @override
   double get quiet => _slowest.quiet;
   @override

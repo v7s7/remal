@@ -10,7 +10,7 @@ import '../core/duel.dart';
 import '../core/team.dart';
 import '../core/versus.dart';
 
-/// Where the rooms are in which two friends meet (`--dart-define=ROOMS=wss://…`, see `server/README.md`).
+/// Where the rooms are in which friends meet (`--dart-define=ROOMS=wss://…`, see `server/README.md`).
 /// While there is none, a player sees nothing of walking together.
 const roomsAddress = String.fromEnvironment('ROOMS');
 
@@ -76,13 +76,32 @@ String pairRoom(String group, String a, String b) {
 String roomKey(String secret, String code) => sha256.convert(utf8.encode('$secret.$code')).toString().substring(0, 20);
 String newSecret() => _letters('abcdefghijklmnopqrstuvwxyz0123456789', 32);
 
-/// Two friends in one room: they meet, both say that they are ready, and play ([play]): one road together, or against each other.
-/// The room stays until one of them gives it up, also while he looks at his gear or walks a road of his own.
+/// The room of a whole group: whoever of them opens it meets the others there.
+String groupRoom(String group) => pairRoom(group, 'all', '');
+
+/// What they play in a room: two on one road, everybody for himself, or two against two.
+enum Play { team, solo, sides }
+
+/// One of the others in the room.
+class Guest {
+  Guest(this.who);
+
+  Mate who;
+
+  /// He is here now, he is ready, and he is in a run at the moment.
+  bool there = true, ready = false, plays = false;
+
+  /// How often he (or his pair) has won in this room.
+  int wins = 0;
+}
+
+/// Two to four friends in one room: they meet, all say that they are ready, and play ([play]): two together, everybody for himself,
+/// or two against two. The room stays until he gives it up, also while he looks at his gear or walks a road of his own.
 ///
-/// It talks to the server on a clock of its own, so that the friend hears from him also while his game
-/// stands still.
+/// It talks to the server on a clock of its own, so that the friends hear from him also while his game stands still. The one with the
+/// lowest seat of all who are here ([leads]) begins the runs.
 class Meeting extends ChangeNotifier {
-  Meeting({required this._me, required this.secret, String? code, bool? host, this.pair = false, this._versus = false, Dial? dial, required this.begin, this.halt, this.bestWith, this.back})
+  Meeting({required this._me, required this.secret, String? code, bool? host, this.pair = false, this._mode = Play.team, Dial? dial, required this.begin, this.halt, this.bestWith, this.back})
       : host = host ?? (pair || code == null),
         _code = code ?? _letters(codeLetters, codeLength),
         _dial = dial ?? roomsAt(roomsAddress) {
@@ -90,21 +109,31 @@ class Meeting extends ChangeNotifier {
     _clock = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
   }
 
+  /// So many have a chair here.
+  static const seats = 4;
+
+  /// Seconds after which those who are ready begin without somebody who is not.
+  static const lateStart = 12.0;
+
   /// Who he is, with what he wears and carries at this moment.
   Mate get me => _me;
   Mate _me;
 
-  /// He made the room, the friend came. In the room of a [pair] whoever is first makes it.
+  /// He made the room, the friends came. In the room of a [pair] or a group whoever is first makes it.
   bool host;
   final bool pair;
   final Dial _dial;
   final String secret;
 
-  /// They play against each other, and not together.
-  bool get versus => _versus;
-  bool _versus;
+  /// What they play, and for two against two who is with whom: the seats s and s ^ [pairing] are partners. With four seats there are
+  /// only three ways, 1 to 3.
+  Play get mode => _mode;
+  Play _mode;
+  int get pairing => _pairing;
+  int _pairing = 2;
+  bool get versus => _mode != Play.team;
 
-  /// A run begins, or it is called off because the friend was not there any more when it began.
+  /// A run begins, or it is called off because a friend was not there any more when it began.
   final void Function(Shared) begin;
   final VoidCallback? halt;
 
@@ -116,27 +145,54 @@ class Meeting extends ChangeNotifier {
 
   String _code;
 
-  /// The code to tell the friend. Null until the server has said that nobody else has it.
+  /// The code to tell the friends. Null until the server has said that nobody else has it.
   String? get code => seat == null ? null : _code;
 
   /// The same, also before that.
   String get wanted => _code;
   int? seat;
 
-  /// The friend, as soon as he has been here, and whether he is here now.
-  Mate? mate;
-  bool there = false;
-
-  /// He has left for good.
-  bool left = false;
-  bool ready = false, mateReady = false;
+  /// The others by seat, as long as they keep their chair, also when they are not here at the moment.
+  final Map<int, Guest> guests = {};
+  bool ready = false;
+  int wins = 0;
   NoRoom? trouble;
 
-  /// How many are in the room now.
-  int get count => there && !left ? 2 : 1;
+  /// Who has left last, and whoever wanted to come in with an older game. Until somebody comes.
+  String? leftName, oldName;
 
-  /// The run they are in, or the last one.
+  /// Who has come in last.
+  Mate? newest;
+
+  /// The seats of all who are here now.
+  List<int> get here => [for (var i = 0; i < seats; i++) if (i == seat || (guests[i]?.there ?? false)) i];
+  int get count => math.max(1, here.length);
+  bool get there => guests.values.any((g) => g.there);
+  bool get leads => seat != null && here.first == seat;
+  Guest? get _first => (guests.keys.toList()..sort()).map((k) => guests[k]).firstOrNull;
+
+  /// The friend, when there is only one.
+  Mate? get mate => _first?.who;
+  bool get mateReady => guests.values.any((g) => g.there && g.ready);
+
+  /// The friend was here and has left for good.
+  bool get left => guests.isEmpty && leftName != null;
+
+  /// Who sits there, and whether he is ready.
+  Mate? at(int s) => s == seat ? _me : guests[s]?.who;
+  bool readyAt(int s) => s == seat ? ready : (guests[s]?.there ?? false) && guests[s]!.ready;
+  int winsAt(int s) => s == seat ? wins : guests[s]?.wins ?? 0;
+  int partnerOf(int s) => s ^ _pairing;
+
+  /// So many places it has now: as a team two, else four.
+  int get places => _mode == Play.team ? 2 : seats;
+
+  /// How many are missing before it can begin.
+  int get missing => math.max(0, (_mode == Play.sides ? 4 : 2) - count);
+
+  /// The run they are in, or the last one, and the seats of those who play it.
   Shared? play;
+  List<int> _at = const [];
   TeamPlay? get team => play is TeamPlay ? play! as TeamPlay : null;
 
   // ---- the line ----
@@ -145,9 +201,12 @@ class Meeting extends ChangeNotifier {
   Timer? _clock;
   int _try = 0;
   bool _gone = false, _open = false;
+
+  /// He has just come in and does not know yet what they play here.
+  bool _fresh = true;
   double _sinceHeard = 0, _sincePing = 0, _callIn = 0;
 
-  /// How long the server has not answered to a ping. A line can be dead in one direction only: then the friend is still heard.
+  /// How long the server has not answered to a ping. A line can be dead in one direction only: then the friends are still heard.
   double _unanswered = 0;
   static final Stopwatch _watch = Stopwatch()..start();
 
@@ -165,7 +224,7 @@ class Meeting extends ChangeNotifier {
     final n = ++_try;
     try {
       _line = _dial(_code, (t) => n == _try ? _heard(t) : null, () => n == _try ? _dead() : null);
-      _line!.say(jsonEncode({'k': 'in', 'key': roomKey(secret, _code), 'who': _me.toJson(), 'v': roomRules, if (host) 'new': true}));
+      _line!.say(jsonEncode({'k': 'in', 'key': roomKey(secret, _code), 'who': _me.toJson(), 'v': roomRules, 'seats': seats, if (host) 'new': true}));
     } catch (_) {
       _dead();
     }
@@ -180,7 +239,9 @@ class Meeting extends ChangeNotifier {
     _line = null;
     if (_open) {
       _open = false;
-      there = false;
+      for (final g in guests.values) {
+        g.there = false;
+      }
       notifyListeners();
     }
   }
@@ -206,6 +267,10 @@ class Meeting extends ChangeNotifier {
     // a line that looks open and is dead: a phone that went from the house to the street
     if (_line != null && _unanswered > 7) _dead();
     play?.beat(dt, linked: linked);
+    final before = startsIn;
+    _some ? _halfFor += dt : _halfFor = 0;
+    if (before != startsIn) notifyListeners();
+    _both();
   }
 
   /// The app is in front again: whoever was in another app has a dead line.
@@ -228,103 +293,186 @@ class Meeting extends ChangeNotifier {
     } catch (_) {
       return;
     }
-    final p = play;
+    final f = j['f'], p = play;
+    if (j['k'] == 'in') {
+      _enters(j);
+      return notifyListeners();
+    }
+    if (j['k'] == 'no') {
+      _refused(j['why']);
+      return notifyListeners();
+    }
+    if (j['k'] == 'old') {
+      oldName = Mate.fromJson(j['who']).name;
+      return notifyListeners();
+    }
+    if (f is! int || f < 0 || f >= seats || f == seat) return;
+    final player = _at.indexOf(f), mine = p != null && j['run'] == p.seed;
+    if (j['k'] == 'there') {
+      _comes(f, j['who']);
+      _hello(f);
+      if (leads && _mode == Play.team && count > 2) setMode(Play.solo);
+      return notifyListeners();
+    }
+    if (j['k'] == 'bye') {
+      if (_playing && player >= 0) p!.leaves(player);
+      leftName = guests.remove(f)?.who.name;
+      return notifyListeners();
+    }
+    final g = guests[f];
+    if (g == null) return;
     switch (j['k']) {
-      case 'in':
-        _open = true;
-        _unanswered = 0;
-        _callIn = 0;
-        seat = j['seat'] == 1 ? 1 : 0;
-        if (j['who'] != null) _meet(j);
-        there = j['there'] == true;
-        if (there) _hello();
-      case 'no':
-        final why = j['why'];
-        if (why == 'taken') {
-          // the friend was faster and has made their room, or somebody else has this code: another one
-          pair ? host = false : _code = _letters(codeLetters, codeLength);
-          _callIn = 0.1;
-          return;
-        }
-        if (why == 'none' && pair) {
-          host = true;
-          _callIn = 0.1;
-          return;
-        }
-        trouble = why == 'full' ? NoRoom.full : NoRoom.none;
-        _line?.close();
-      case 'there':
-        _meet(j);
-        there = true;
-        _hello();
       case 'gone':
-        there = false;
-        if (!_playing) mateReady = false;
+        g.there = g.ready = false;
       case 'have':
-        left = false;
-        if (j['who'] != null) mate = Mate.fromJson(j['who']);
-        // the first seat says what they play
-        if (seat == 1) _agree(j['m'] == 1);
-        mateReady = j['ready'] == true && (j['m'] == 1) == versus;
-        final run = j['run'];
-        if (p != null && run == p.seed) {
-          p.resume(j);
-        } else if (run is int && run > 0 && j['two'] != null && ready && seat == 1) {
-          _start(run, j);
-        }
-        _both();
+        _hears(f, g, j);
       case 'who':
-        mate = Mate.fromJson(j['who']);
+        g.who = Mate.fromJson(j['who']);
       case 'mode':
-        _agree(j['m'] == 1);
-        // both may have touched it in the same moment: what the first seat says last is what counts
-        if (seat == 0) _say({'k': 'mode', 'm': versus ? 1 : 0});
+        _agree(j);
+        // two may have touched it in the same moment: what the first seat says last is what counts
+        if (leads) _sayMode();
       case 'ready':
-        mateReady = j['on'] == true && (j['m'] == 1) == versus;
+        g.ready = j['on'] == true && _sameMode(j);
+        g.plays = false;
         _both();
       case 'go':
-        if (j['run'] case final int run when seat == 1 && run > 0 && run != p?.seed) {
-          // he has just turned away: then nothing begins
-          ready ? _start(run, j) : _say({'k': 'halt', 'run': run});
+        if (j['run'] case final int run when run > 0 && run != p?.seed) {
+          final at = j['at'];
+          if (at is! List || !at.contains(seat)) {
+            // they have begun without him
+            for (final o in at is List ? at : const []) {
+              guests[o]
+                ?..ready = false
+                ..plays = true;
+            }
+          } else {
+            // he has just turned away: then nothing begins
+            ready ? _start(run, j) : _say({'k': 'halt', 'run': run});
+          }
         }
       case 'halt':
-        if (p == null || j['run'] != p.seed) return;
+        if (!mine) return;
         play = null;
-        mateReady = false;
+        g.ready = false;
         halt?.call();
       case 'quit':
-        if (_playing && j['run'] == p!.seed) p.leaves();
-      case 'bye':
-        left = true;
-        there = mateReady = false;
-        if (_playing) p!.leaves();
+        if (mine && _playing && player >= 0) p.leaves(player);
+        g.plays = false;
       case _:
-        if (p != null && j['r'] == p.seed) p.hear(j);
+        if (p != null && j['r'] == p.seed && player >= 0) p.hear(j, player);
         return;
     }
     notifyListeners();
   }
 
-  void _meet(Map<String, dynamic> j) {
-    mate = Mate.fromJson(j['who']);
-    left = false;
-    if (j['v'] == roomRules) return;
-    trouble = NoRoom.old;
+  void _enters(Map<String, dynamic> j) {
+    final s = j['seat'];
+    // a server that knows only rooms of two
+    if (j['all'] is! List || s is! int || s < 0 || s >= seats) {
+      trouble = NoRoom.old;
+      _line?.close();
+      return;
+    }
+    _open = true;
+    _unanswered = _callIn = 0;
+    seat = s;
+    final now = <int>{};
+    for (final o in j['all'] as List) {
+      if (o is! Map || o['f'] is! int) continue;
+      now.add(o['f'] as int);
+      _comes(o['f'] as int, o['who']);
+      guests[o['f']]!.there = o['there'] == true;
+    }
+    // whoever left while this phone was away
+    for (final k in [...guests.keys]) {
+      if (now.contains(k)) continue;
+      leftName = guests.remove(k)!.who.name;
+      if (_playing && _at.contains(k)) play!.leaves(_at.indexOf(k));
+    }
+    if (there) {
+      _hello();
+    } else {
+      _fresh = false;
+    }
+  }
+
+  void _comes(int f, Object? who) {
+    final m = Mate.fromJson(who), old = guests[f];
+    // the same one again, or somebody else on his chair
+    if (old != null && old.who.id == m.id && old.who.name == m.name) {
+      old
+        ..who = m
+        ..there = true;
+    } else {
+      guests[f] = Guest(m);
+      newest = m;
+    }
+    leftName = oldName = null;
+  }
+
+  void _refused(Object? why) {
+    if (why == 'taken') {
+      // the friend was faster and has made their room, or somebody else has this code: another one
+      pair ? host = false : _code = _letters(codeLetters, codeLength);
+      _callIn = 0.1;
+      return;
+    }
+    if (why == 'none' && pair) {
+      host = true;
+      _callIn = 0.1;
+      return;
+    }
+    trouble = switch (why) { 'full' => NoRoom.full, 'old' => NoRoom.old, _ => NoRoom.none };
     _line?.close();
   }
 
   bool get _playing => play != null && !play!.ended && !play!.alone;
 
-  /// The first word to somebody who is there (again): what this phone knows.
-  void _hello() => _say({
+  /// The first word to everybody, or to one who has just come ([to]): what this phone knows.
+  void _hello([int? to]) => _say({
         'k': 'have',
+        'to': ?to,
         'who': _me.toJson(),
         'ready': ready,
-        'm': versus ? 1 : 0,
-        'run': play == null || ready ? 0 : play!.seed,
-        if (_playing && seat == 0) 'two': [for (final m in play!.two) m.toJson()],
-        ...?play?.have,
+        ..._modeNow,
+        if (_fresh) 'new': true,
+        'w': [for (var i = 0; i < seats; i++) winsAt(i)],
+        if (_playing) ...{
+          'run': play!.seed,
+          'at': _at,
+          'two': [for (final m in play!.two) m.toJson()],
+          'has': {for (final (i, s) in _at.indexed) if (s != seat) '$s': play!.haveOf(i)},
+        },
       });
+
+  void _hears(int f, Guest g, Map<String, dynamic> j) {
+    if (j['to'] != null && j['to'] != seat) return;
+    final p = play, run = j['run'], has = j['has'];
+    g
+      ..who = Mate.fromJson(j['who'])
+      ..there = true
+      ..plays = run is int && run != p?.seed;
+    // whoever comes in takes what they play here, and after that the first seat says it
+    if (j['new'] != true && (_fresh || f < seat! && here[0] == f)) {
+      _agree(j);
+      if (_fresh && j['w'] is List && (j['w'] as List).length == seats) {
+        for (final (i, n) in (j['w'] as List).indexed) {
+          if (n is! int) continue;
+          i == seat ? wins = n : guests[i]?.wins = n;
+        }
+      }
+      _fresh = false;
+    }
+    g.ready = j['ready'] == true && _sameMode(j);
+    if (run is int && p != null && run == p.seed) {
+      p.resume(has is Map ? has['$seat'] : null, math.max(0, _at.indexOf(f)));
+    } else if (run is int && run > 0 && ready && j['at'] is List && (j['at'] as List).contains(seat)) {
+      // the word that it begins got lost on the way
+      _start(run, j);
+    }
+    _both();
+  }
 
   // ---- what he does in the room ----
 
@@ -335,46 +483,97 @@ class Meeting extends ChangeNotifier {
     _say({'k': 'who', 'who': m.toJson()});
   }
 
-  /// Together, or against each other. Then both have to say again that they are ready.
-  void setVersus(bool v) {
-    if (versus == v) return;
-    _agree(v);
-    _say({'k': 'mode', 'm': v ? 1 : 0});
+  Map<String, dynamic> get _modeNow => {'m': _mode.index, 'p': _pairing};
+  bool _sameMode(Map j) => j['m'] == _mode.index && (_mode != Play.sides || j['p'] == _pairing);
+  void _sayMode() => _say({'k': 'mode', ..._modeNow});
+
+  /// Another game. Then all have to say again that they are ready. One road for more than two there is not.
+  void setMode(Play m) {
+    if (_mode == m || m == Play.team && count > 2) return;
+    _set(m, _pairing);
+    _sayMode();
     notifyListeners();
   }
 
-  void _agree(bool v) {
-    if (versus == v) return;
-    _versus = v;
-    ready = mateReady = false;
+  /// Two against two: this one is his partner.
+  void choosePartner(int s) {
+    if (seat == null || s == seat || partnerOf(seat!) == s) return;
+    _set(_mode, s ^ seat!);
+    _sayMode();
+    notifyListeners();
+  }
+
+  void _agree(Map j) {
+    final m = j['m'], p = j['p'];
+    _set(m is int && m >= 0 && m < Play.values.length ? Play.values[m] : _mode, p is int && p > 0 && p < seats ? p : _pairing);
+  }
+
+  void _set(Play m, int p) {
+    if (_mode == m && _pairing == p) return;
+    _mode = m;
+    _pairing = p;
+    ready = false;
+    for (final g in guests.values) {
+      g.ready = false;
+    }
   }
 
   void setReady(bool on) {
     if (ready == on) return;
     ready = on;
-    _say({'k': 'ready', 'on': on, 'm': versus ? 1 : 0});
+    _say({'k': 'ready', 'on': on, ..._modeNow});
     _both();
     notifyListeners();
   }
 
-  /// Who sits in front chooses the road.
+  /// Some are ready and others are not: everybody for himself begins without them after a while, so that nobody holds up the rest.
+  bool get _some => _mode == Play.solo && [for (final s in here) if (readyAt(s)) s].length > 1 && !here.every(readyAt);
+  double _halfFor = 0;
+  int? get startsIn => _some ? math.max(0, (lateStart - _halfFor).ceil()) : null;
+
+  /// The first seat chooses the road, when all are ready.
   void _both() {
-    if (seat != 0 || !ready || !mateReady || !there || trouble != null) return;
-    final r = math.Random(), run = versus ? 1 + r.nextInt(0x7ffffffe) : teamRoad(r, back?.call() ?? false), two = [_me, mate!];
-    final go = {'k': 'go', 'run': run, 'm': versus ? 1 : 0, 'two': [for (final m in two) m.toJson()]};
+    if (!_open || !leads || trouble != null || play != null && _playing) return;
+    final at = [for (final s in here) if (readyAt(s)) s];
+    final all = at.length == here.length || _mode == Play.solo && _halfFor >= lateStart;
+    if (!all || at.length < 2 || _mode == Play.team && at.length != 2 || _mode == Play.sides && at.length != 4) return;
+    final r = math.Random(), run = versus ? 1 + r.nextInt(0x7ffffffe) : teamRoad(r, back?.call() ?? false);
+    final go = {'k': 'go', 'run': run, 'at': at, ..._modeNow, 'two': [for (final s in at) this.at(s)!.toJson()]};
     _say(go);
-    _start(run, go);
+    if (at.contains(seat)) return _start(run, go);
+    for (final s in at) {
+      guests[s]!
+        ..ready = false
+        ..plays = true;
+    }
   }
 
-  /// Both phones begin with exactly what stands in this [word], whatever one of them has put on since.
+  /// All phones begin with exactly what stands in this [word], whatever one of them has put on since.
   void _start(int run, Map<String, dynamic> word) {
-    ready = mateReady = false;
-    final said = word['two'], two = said is List && said.length == 2 ? [for (final m in said) Mate.fromJson(m)] : [if (seat == 1) mate!, _me, if (seat == 0) mate!];
-    final Shared p = word['m'] == 1 ? LiveDuel(seat: seat!, seed: run, two: two) : TeamPlay(seat: seat!, seed: run, two: two, best: bestWith?.call(mate!) ?? 0);
+    final at = [for (final s in word['at'] as List) if (s is int) s], said = word['two'], me = at.indexOf(seat!);
+    if (said is! List || said.length != at.length || me < 0 || at.length < 2) return;
+    ready = false;
+    _halfFor = 0;
+    for (final g in guests.values) {
+      g.ready = false;
+    }
+    final two = [for (final m in said) Mate.fromJson(m)], pairs = word['m'] == Play.sides.index && at.length == 4, with_ = word['p'] is int ? word['p'] as int : _pairing;
+    final Shared p = word['m'] == Play.team.index
+        ? TeamPlay(seat: me, seed: run, two: two, best: bestWith?.call(two[1 - me]) ?? 0)
+        : LiveDuel(seat: me, seed: run, two: two, sides: pairs ? [for (final s in at) math.min(s, s ^ with_)] : null);
     // the words of an earlier run mean nothing in the next one
     p.send = (w) => _say({...w, 'r': run});
+    _at = at;
     play = p;
     begin(p);
+  }
+
+  /// These players of the last run have won it: a star for each.
+  void won(Iterable<int> players) {
+    for (final i in players) {
+      final s = _at[i];
+      s == seat ? wins++ : guests[s]?.wins++;
+    }
   }
 
   /// He leaves the run and stays in the room.

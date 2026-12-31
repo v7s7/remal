@@ -954,6 +954,28 @@ void main() {
   });
 
   group('the endless road', () {
+    test('one more shuffle with every new world, never more than three', () {
+      final s = Sim(era: eras[0], loadout: const Loadout(), seed: 4, endless: true);
+      expect(s.me.shuffles, shuffleFirst);
+      s.choose(s.offer.first);
+      final seen = [s.me.shuffles];
+      for (var lap = 1; lap <= 4; lap++) {
+        s
+          ..powers.clear()
+          ..foes.clear()
+          ..spawnIn = 999
+          ..xp = 0;
+        final b = put(s, s.era.boss, 420, hp: 0.5);
+        s.bossOut = true;
+        final (x, y) = s.headOf(b);
+        shootAt(s, x, y);
+        expect(s.lap, lap);
+        seen.add(s.me.shuffles);
+        if (s.phase == Phase.choosing) s.choose(s.offer.first);
+      }
+      expect(seen, [1, 2, 3, 3, 3]);
+    });
+
     test('beating a boss leads to the next world, with tougher enemies', () {
       final s = Sim(era: eras[0], loadout: const Loadout(), seed: 1, endless: true);
       s.choose(s.offer.first);

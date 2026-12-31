@@ -7,7 +7,7 @@ import '../core/lands.dart';
 import '../core/profile.dart';
 import '../core/sim.dart' show Helper, Lesson;
 import 'online.dart';
-import 'together.dart' show NoRoom;
+import 'together.dart' show NoRoom, Play;
 
 /// All text in the game, in English and Arabic.
 class S {
@@ -662,9 +662,11 @@ class S {
   String get together => _t('Together', 'مع بعض');
   String get togetherRule => _t('One road. You two against them all', 'طريق واحد، وأنتما ضدهم جميعًا');
   String get teamRule => _t('One road for both. Each brings his own weapon', 'طريق واحد للاثنين، وكل واحد بسلاحه وقوته');
-  String get versusRule => _t('90 seconds, equal strength. $clashEvery headshots in a row send an enemy to your friend. Most points win', 'دقيقة ونصف وقوة متساوية. $clashEvery في الرأس ورا بعض ترسل عدوًا إلى صديقك، والأكثر نقاطًا يفوز');
+  String get versusRule => _t('90 seconds, equal strength. $clashEvery headshots in a row send an enemy to a friend. Most points win', 'دقيقة ونصف وقوة متساوية. $clashEvery في الرأس ورا بعض ترسل عدوًا إلى صديقك، والأكثر نقاطًا يفوز');
+  String get sidesRule => _t('Two against two. A power or a big strike of one works for both', 'اثنين ضد اثنين. المهارة والضربة الكبيرة لواحد تنفع الاثنين');
   String get clashHow => _t('$clashEvery headshots in a row', '$clashEvery في الرأس ورا بعض');
   String clashHowMore(String name) => _t('send an enemy to ${_by(name)}', 'ترسل عدوًا إلى $name');
+  String get clashHowMany => _t('send an enemy to your rivals, in turn', 'ترسل عدوًا إلى خصومك بالدور');
   String fromHim(String name) => _t('From ${_by(name)}', 'من $name');
   String get sendBackHow => _t('A headshot sends him back', 'اضربه في الرأس ويرجع له');
   String reachedHim(String name) => _t('They reached ${_by(name)}!', 'وصلوا إلى $name!');
@@ -674,8 +676,32 @@ class S {
   String get allDouble => _t('All points count double', 'كل النقاط مضاعفة');
   String get sentWord => _t('Enemies sent', 'أعداء أرسلهم');
   String get teamTab => _t('One team', 'فريق واحد');
-  String get versusTab => _t('1 against 1', '1 ضد 1');
-  String get versusLive => _t('Live, both at the same time', 'مباشر، في نفس الوقت');
+  String get soloTab => _t('Each for himself', 'كل واحد لنفسه');
+  String get sidesTab => _t('2 against 2', '2 ضد 2');
+  String get versusLive => _t('Live, 2 to 4 players, or 2 against 2', 'مباشر، من 2 إلى 4\u00A0لاعبين، أو\u00A02\u00A0ضد\u00A02');
+  String get onlyTwo => _t('This one is for two only', 'هذي لاثنين بس');
+  String missing(int n) => _t(n == 1 ? 'One more friend for 2 against 2' : '$n more friends for 2 against 2', n == 1 ? 'باقي واحد عشان تلعبون 2 ضد 2' : 'باقي $n عشان تلعبون 2 ضد 2');
+  String get threeCan => _t('With three you can play each for himself', 'أنتم ثلاثة: تقدرون تلعبون كل واحد لنفسه');
+  String get tapPartner => _t('Tap a friend to have him on your team', 'اضغط على صديقك ليكون معك');
+  String get yourTeam => _t('Your team', 'فريقك');
+  String get theirTeam => _t('Their team', 'فريقهم');
+  String beginsIn(int n) => _t('We start without the others in $n s', 'نبدأ بدون الباقي ${inSeconds(n)}');
+  String theyAreReady(String names) => _t('$names are ready and wait for you', '$names جاهزين وينتظرونك');
+  String get theyPlay => _t('They are playing. You are in the next game', 'يلعبون الحين، وتدخل معهم الجولة الجاية');
+  String oldGame(String name) => _t('${_by(name)} has to update the game to come in', '$name لازم يحدّث اللعبة عشان يدخل');
+  String get wholeGroup => _t('The whole group', 'كل المجموعة');
+  String seekingGroup(String name) => _t('The room of "$name". Whoever taps it comes in here', 'غرفة «$name». كل من يضغط عليها يدخل هنا');
+  /// Several names in one line.
+  String names(List<String> all) => all.length < 2 ? all.join() : ar ? all.join(' و') : '${all.sublist(0, all.length - 1).join(', ')} and ${all.last}';
+  // the cards
+  String get shuffle => _t('Shuffle', 'اخلط');
+  String shufflesLeft(int n) => _t(n == 1 ? 'Once' : '$n times', n == 1 ? 'مرة وحدة' : (n == 2 ? 'مرتين' : '$n مرات'));
+  String forBoth(String name) => _t('The card of ${_by(name)} is yours too', 'بطاقة $name لك أيضًا');
+  String get bothGet => _t('Every card works for both of you', 'كل بطاقة تنفعكم أنتم الاثنين');
+  String get helpsYou => _t('Your friend helps you!', 'فزعة!');
+  String place(int n) => _t(switch (n) { 1 => 'FIRST', 2 => 'SECOND', 3 => 'THIRD', _ => 'FOURTH' }, switch (n) { 1 => 'المركز الأول', 2 => 'المركز الثاني', 3 => 'المركز الثالث', _ => 'المركز الرابع' });
+  String get everyOther => _t('The others', 'كل واحد منهم');
+  String get allLeft => _t('All others have left', 'خرج كل الباقين');
   String get playVersus => _t('Play now', 'العبوا الحين');
   String get versusWord => _t('VS', 'ضد');
   // what waits for him when he comes back
@@ -691,12 +717,13 @@ class S {
   String rowEnds(int n) => _t('Restarting ends your win streak of $n', 'الإعادة تنهي سلسلة الفوز ($n)');
   // what a game with a friend brings
   String get onlineTitle => _t('Online prize today', 'جائزة الأونلاين اليوم');
+  String get onlineToday => _t('Today', 'اليوم');
   String get onlineBoth => _t('For both, win or lose', 'لكما معًا، فزت أو خسرت');
   String onlineGame(int n, int of) => n == 1 ? _t('First online game today', 'أول لعبة أونلاين اليوم') : _t('Online game $n of $of today', 'لعبة أونلاين $n من $of اليوم');
   String onlineShort(int seconds) => _t('The online prize needs $seconds seconds of play', 'جائزة الأونلاين تحتاج $seconds ثانية لعب');
   // the room that stays
   String get room => _t('Room', 'الغرفة');
-  String ofTwo(int n) => _t('$n of 2', '$n من 2');
+  String ofSeats(int n, int of) => _t('$n of $of', '$n من $of');
   String get cancelRoom => _t('Close room', 'إلغاء الغرفة');
   String get backToRoom => _t('Back to the room', 'ارجع للغرفة');
   String get myGear => _t('My gear', 'عدّل عتادك');
@@ -733,11 +760,12 @@ class S {
   String get noLine => _t('No connection. Trying again', 'انقطع الاتصال، نحاول مرة ثانية');
   String noRoom(NoRoom why) => switch (why) {
         NoRoom.none => _t('This room is gone. Ask for a new code.', 'هذه الغرفة ما عادت موجودة. اطلب رمزًا جديدًا.'),
-        NoRoom.full => _t('Two players are in this room already.', 'في هذه الغرفة لاعبان من قبل.'),
+        NoRoom.full => _t('This room is full.', 'الغرفة ممتلئة.'),
         NoRoom.old => _t('You two have different versions of the game. Update it on both phones.', 'نسختا اللعبة مختلفتان. حدّثوا اللعبة في الجوالين.'),
       };
   String mateLeft(String name) => _t('${_by(name)} has left', 'خرج $name');
   String mateChooses(String name) => _t('${_by(name)} is choosing', '$name يختار');
+  String theyChoose(String names) => _t('$names are choosing', '$names يختارون');
   String matePaused(String name) => _t('${_by(name)} has paused', '$name أوقف اللعبة');
   String mateSilent(String name) => _t('We cannot hear ${_by(name)}', 'النت ضعيف عند $name');
   String aloneIn(int n) => _t('You go on alone in $n s', 'تكمل وحدك ${inSeconds(n)}');
@@ -747,6 +775,7 @@ class S {
   String hePauses(String name) => _t('Paused', 'موقّف');
   String get cutOff => _t('Offline', 'انقطع');
   String pickIn(int n) => _t('The game chooses in $n s', 'اللعبة تختار لك ${inSeconds(n)}');
+  String get allWaitAMinute => _t('The others are waiting for you. After a minute they go on without you', 'الباقي ينتظرونك، وبعد دقيقة يكملون بدونك');
   String waitsAMinute(String name) => _t('${_by(name)} is waiting for you. After a minute he goes on alone', '$name ينتظرك، وبعد دقيقة يكمل وحده');
   String get noWinner => _t('LINE BROKEN', 'انقطع الاتصال');
   String get noWinnerText => _t('Nobody has won. Play again?', 'ما فاز أحد. تلعبون مرة ثانية؟');
@@ -760,8 +789,14 @@ class S {
   String get newPairBest => _t('YOUR BEST TOGETHER!', 'أبعد مسافة معًا!');
   String get leaveRoom => _t('Leave', 'اخرج');
   String mateWaits(String name) => _t('${_by(name)} is waiting for you', '$name ينتظرك');
-  String roomMessage(String code) => ar ? 'رمال | تعال نلعب مع بعض 🏹\nطريق واحد، وأنا وأنت ضدهم كلهم. افتح الرابط، أو اكتب الرمز $code:' : 'Rimal | Come and play with me 🏹\nOne road, you and me against all of them. Open the link, or enter the code $code:';
-  String versusMessage(String code) => ar ? 'رمال | أتحداك 1 ضد 1 🏹\nمباشر، دقيقة ونصف، والأكثر نقاطًا يفوز. افتح الرابط، أو اكتب الرمز $code:' : 'Rimal | I challenge you, 1 against 1 🏹\nLive, 90 seconds, most points win. Open the link, or enter the code $code:';
+  String roomMessage(String code, Play play) {
+    final what = switch (play) {
+      Play.team => ar ? 'رمال | تعال نلعب مع بعض 🏹\nطريق واحد، وأنا وأنت ضدهم كلهم.' : 'Rimal | Come and play with me 🏹\nOne road, you and me against all of them.',
+      Play.solo => ar ? 'رمال | أتحداكم 🏹\nمباشر، من 2 إلى 4، دقيقة ونصف، والأكثر نقاطًا يفوز.' : 'Rimal | I challenge you 🏹\nLive, 2 to 4 players, 90 seconds, most points win.',
+      Play.sides => ar ? 'رمال | نلعب 2 ضد 2 🏹\nمباشر، دقيقة ونصف، واختار فريقك.' : 'Rimal | Let us play 2 against 2 🏹\nLive, 90 seconds, choose your team.',
+    };
+    return '$what ${ar ? 'افتح الرابط، أو اكتب الرمز $code:' : 'Open the link, or enter the code $code:'}';
+  }
   String get friends => _t('My friends', 'ربعي');
   String get withFriend => _t('Against a friend', 'ضد ربعك');
   String get byLink => _t('Challenge by link', 'تحدي برابط، يلعبه بعدين');

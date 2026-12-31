@@ -108,7 +108,7 @@ class Duel {
   int face = 0;
 
   /// Above 0 he won, below 0 he lost, 0 is a draw.
-  int get lead => rival == null ? 1 : (live?.left ?? false ? math.max(1, mine - theirs) : mine - theirs);
+  int get lead => rival == null && live == null ? 1 : (live?.left ?? false ? math.max(1, mine - theirs) : mine - theirs);
 
   /// The line to the friend broke before he was through: nobody has won.
   bool get cut => live?.cut ?? false;
@@ -193,6 +193,9 @@ class App extends ChangeNotifier {
 
   /// The friend for whom the room is, when he has chosen one of his list.
   String sought = '';
+
+  /// It is the name of a group and not of a friend.
+  bool soughtGroup = false;
 
   /// The run on the screen is played with the friend of the room.
   bool get sharing => sim != null && identical(sim, meeting?.play?.now);
@@ -426,7 +429,11 @@ class App extends ChangeNotifier {
       d
         ..mine = l.mineNow
         ..theirs = l.hisNow;
-      if (!d.cut) profile.payDuel(won: d.lead > 0);
+      if (!d.cut) {
+        profile.payDuel(won: d.lead > 0);
+        final best = l.left ? l.mineNow : math.max(l.mineNow, l.hisNow);
+        meeting?.won([for (var i = 0; i < l.two.length; i++) if (l.left ? l.sides[i] == l.sides[l.seat] : !l.leftOf(i) && l.sideOf(l.sides[i]) == best) i]);
+      }
       online = profile.payOnline(today, s.time);
     } else if (rival != null) {
       d.theirs = rival.run.points;
@@ -454,20 +461,21 @@ class App extends ChangeNotifier {
   // ---- with a friend ----
 
   /// Opens the room he is in, or the page where he makes one.
-  /// [against]: he has chosen what they play, too.
-  void openTogether({bool? against}) {
+  /// [mode]: he has chosen what they play, too.
+  void openTogether({Play? mode}) {
     if (meeting?.trouble != null) _leaveRoom();
-    if (against != null) setVersus(against);
+    if (mode != null) setMode(mode);
     together = true;
     notifyListeners();
   }
 
-  /// What he wants to play in the next room, or in the one he is in: against each other, or as a team.
-  bool get versus => meeting?.versus ?? _versus;
-  bool _versus = false;
-  void setVersus(bool v) {
-    _versus = v;
-    meeting?.setVersus(v);
+  /// What he wants to play in the next room, or in the one he is in.
+  Play get mode => meeting?.mode ?? _mode;
+  int get places => mode == Play.team ? 2 : Meeting.seats;
+  Play _mode = Play.team;
+  void setMode(Play m) {
+    _mode = m;
+    meeting?.setMode(m);
     notifyListeners();
   }
 
@@ -499,7 +507,7 @@ class App extends ChangeNotifier {
   /// Makes a room, or goes into the one with this [code]. The one he is in stays when it is the same.
   void meet([String? code]) {
     if (code != null && code == meeting?.wanted && meeting!.trouble == null) return openTogether();
-    _enterRoom(code: code, versus: code == null && _versus);
+    _enterRoom(code: code, mode: code == null ? _mode : Play.team);
     together = true;
     notifyListeners();
   }
@@ -518,14 +526,24 @@ class App extends ChangeNotifier {
     final group = _groupWith(f.id);
     if (group == null) return;
     final code = pairRoom(group, online!.me, f.id);
-    if (code != meeting?.wanted || meeting!.trouble != null) _enterRoom(code: code, pair: true, name: f.name, versus: _versus);
+    if (code != meeting?.wanted || meeting!.trouble != null) _enterRoom(code: code, pair: true, name: f.name, mode: _mode);
     together = true;
     notifyListeners();
   }
 
-  void _enterRoom({String? code, bool? host, bool pair = false, bool versus = false, String name = ''}) {
+  /// His groups with somebody in them: all of a group can meet in a room of its own.
+  List<Group> get seekableGroups => canMeet ? [for (final g in online?.groups ?? const <Group>[]) if (g.friends.any((f) => f.id != online!.me)) g] : const [];
+  void seekGroup(Group g) {
+    final code = groupRoom(g.code);
+    if (code != meeting?.wanted || meeting!.trouble != null) _enterRoom(code: code, pair: true, name: g.name, group: true, mode: _mode == Play.team ? Play.solo : _mode);
+    together = true;
+    notifyListeners();
+  }
+
+  void _enterRoom({String? code, bool? host, bool pair = false, Play mode = Play.team, String name = '', bool group = false}) {
     _leaveRoom();
     sought = name;
+    soughtGroup = group;
     _seenCount = 1;
     _seenReady = false;
     meeting = Meeting(
@@ -534,7 +552,7 @@ class App extends ChangeNotifier {
       code: code,
       host: host,
       pair: pair,
-      versus: versus,
+      mode: mode,
       dial: dial,
       begin: _startShared,
       halt: _callOff,
@@ -560,12 +578,12 @@ class App extends ChangeNotifier {
 
   /// The phone may close the game while he sends the code to his friend: then he comes back into the same room.
   void _keepRoom() {
-    final m = meeting, now = m == null ? '' : '${m.wanted} ${m.host} ${m.versus} $together';
+    final m = meeting, now = m == null ? '' : '${m.wanted} ${m.host} ${m.mode.index} $together';
     if (now == _kept) return;
     _kept = now;
     store.saveRoom({
       'secret': _roomSecret,
-      if (m != null) 'room': {'code': m.wanted, 'host': m.host, 'pair': m.pair, 'versus': m.versus, 'name': sought, 'open': together, 'at': _clock().millisecondsSinceEpoch},
+      if (m != null) 'room': {'code': m.wanted, 'host': m.host, 'pair': m.pair, 'mode': m.mode.index, 'name': sought, 'group': soughtGroup, 'open': together, 'at': _clock().millisecondsSinceEpoch},
     });
   }
 
@@ -574,7 +592,7 @@ class App extends ChangeNotifier {
     if (r is! Map) return;
     final code = r['code'], at = r['at'], age = at is int ? _clock().millisecondsSinceEpoch - at : -1;
     if (code is! String || roomIn(code) != code || age < 0 || age > roomHours * 3600000) return;
-    _enterRoom(code: code, host: r['host'] == true, pair: r['pair'] == true, versus: r['versus'] == true, name: r['name'] is String ? cleanName(r['name'] as String) : '');
+    _enterRoom(code: code, host: r['host'] == true, pair: r['pair'] == true, mode: switch (r['mode']) { final int i when i > 0 && i < Play.values.length => Play.values[i], _ => Play.team }, group: r['group'] == true, name: r['name'] is String ? cleanName(r['name'] as String) : '');
     together = r['open'] == true;
     _keepRoom();
   }
@@ -650,7 +668,7 @@ class App extends ChangeNotifier {
   }
 
   /// The words that go with the link to his room.
-  String get roomText => '${meeting!.versus ? s.versusMessage(meeting!.code!) : s.roomMessage(meeting!.code!)}\n${roomLink(meeting!.code!)}';
+  String get roomText => '${s.roomMessage(meeting!.code!, meeting!.mode)}\n${roomLink(meeting!.code!)}';
 
   /// Straight into a level, from the results.
   void playLevel(int i, {bool hard = false}) {

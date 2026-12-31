@@ -9,9 +9,12 @@ import 'package:rimal/core/sim.dart';
 import 'package:rimal/core/team.dart';
 import 'package:rimal/core/versus.dart';
 
-/// One of two phones in a duel that both play at the same time.
+/// One of the phones in a duel that all play at the same time.
 class Phone {
-  Phone(int seat, int seed, this.skill, int hero) : play = LiveDuel(seat: seat, seed: seed, two: [Mate(name: 'a', arm: 9, weapon: 80, hero: hero), const Mate(name: 'b', hero: 4)]), bot = Bot(skill, seed * 3 + seat);
+  Phone(int seat, int seed, this.skill, List<Mate> all, List<int>? sides) : play = LiveDuel(seat: seat, seed: seed, two: all, sides: sides), bot = Bot(skill, seed * 3 + seat);
+
+  /// He asks for other cards as often as he may.
+  bool shuffles = false;
 
   final LiveDuel play;
   final double skill;
@@ -25,6 +28,7 @@ class Phone {
     if (play.choosing) {
       think += dt;
       if (think > 1.1) {
+        if (shuffles && play.canShuffle) return play.shuffle();
         play.choose(play.now.offer.last);
         think = 0;
       }
@@ -36,10 +40,12 @@ class Phone {
   }
 }
 
-/// Both of them, and a made-up line between them.
+/// All of them, and a made-up line between them.
 class Lab {
-  Lab(this.seed, {this.delay = 0.08, double a = 0.7, double b = 0.6, int hero = 0}) : r = math.Random(seed) {
-    phones = [Phone(0, seed, a, hero), Phone(1, seed, b, hero)];
+  Lab(int seed, {double delay = 0.08, double a = 0.7, double b = 0.6, int hero = 0}) : this.of(seed, [a, b], heroes: [hero, 4], delay: delay);
+  Lab.of(this.seed, List<double> skills, {List<int> heroes = const [0, 4, 1, 5], List<int>? sides, this.delay = 0.08}) : r = math.Random(seed) {
+    final all = [for (var i = 0; i < skills.length; i++) Mate(name: 'abcd'[i], arm: 9 * (i % 2), weapon: 1 + 79 * (i % 2), hero: heroes[i])];
+    phones = [for (final (i, s) in skills.indexed) Phone(i, seed, s, all, sides)];
     for (final (i, p) in phones.indexed) {
       p.play.send = (m) => _post(i, m);
     }
@@ -52,11 +58,14 @@ class Lab {
   double t = 0;
 
   void _post(int from, Map<String, dynamic> m) {
-    final to = phones[1 - from];
-    if (!phones[from].linked || !to.linked) return;
-    to
-      ..last = math.max(to.last, t + delay * (1 + 0.3 * r.nextDouble()) + (r.nextDouble() < 0.01 ? 2 * delay + 0.2 : 0))
-      ..box.add((to.last, jsonEncode(m)));
+    // the server sends it on to all others at once, with the seat it comes from
+    final at = t + delay * (1 + 0.3 * r.nextDouble()) + (r.nextDouble() < 0.01 ? 2 * delay + 0.2 : 0);
+    for (final (i, to) in phones.indexed) {
+      if (i == from || !phones[from].linked || !to.linked) continue;
+      to
+        ..last = math.max(to.last, at)
+        ..box.add((to.last, jsonEncode({...m, 'f': from})));
+    }
   }
 
   void cut(int who) {
@@ -69,7 +78,9 @@ class Lab {
   void mend(int who) {
     phones[who].linked = true;
     for (final (i, p) in phones.indexed) {
-      p.play.resume(jsonDecode(jsonEncode(phones[1 - i].play.have)));
+      for (final (o, q) in phones.indexed) {
+        if (o != i && p.linked && q.linked) p.play.resume(jsonDecode(jsonEncode(q.play.haveOf(i))), o);
+      }
     }
   }
 
@@ -78,7 +89,8 @@ class Lab {
       t += 1 / 60;
       for (final p in phones) {
         while (p.box.isNotEmpty && p.box.first.$1 <= t) {
-          p.play.hear((jsonDecode(p.box.removeAt(0).$2) as Map).cast<String, dynamic>());
+          final m = (jsonDecode(p.box.removeAt(0).$2) as Map).cast<String, dynamic>();
+          p.play.hear(m, m['f'] as int);
         }
         p.frame(1 / 60);
         p.play.beat(1 / 60, linked: p.linked);
@@ -96,7 +108,7 @@ void main() {
       expect([a.mineNow, a.hisNow], [b.hisNow, b.mineNow], reason: '$ms ms');
       expect([a.mineNow, b.mineNow], everyElement(greaterThan(100)));
       // everything that went from one to the other is the same on both phones, and it did go
-      for (final (own, seen) in [(a.now, b.rival.sim), (b.now, a.rival.sim)]) {
+      for (final (own, seen) in [(a.now, b.rival!.sim), (b.now, a.rival!.sim)]) {
         expect([own.sends, own.returned, own.comes, own.falls, own.given, own.kills, own.strikesDone, own.time >= duelTime], [seen.sends, seen.returned, seen.comes, seen.falls, seen.given, seen.kills, seen.strikesDone, true], reason: '$ms ms');
         expect([own.sends.length > 2, own.comes.length > 1, own.strikesDone > 1], [true, true, true], reason: '$ms ms');
       }
@@ -115,7 +127,7 @@ void main() {
     expect(a.now.tick, greaterThan(300));
     for (var t = 8.0; t < 60 && !a.mine && !b.mine; t += 2) {
       l.play(t);
-      expect(b.now.tick - a.rival.sim.tick, lessThan(4 * liveLag), reason: 'at $t s');
+      expect(b.now.tick - a.rival!.sim.tick, lessThan(0.6 / duelStep), reason: 'at $t s');
     }
   });
 
@@ -127,7 +139,7 @@ void main() {
     l.mend(1);
     l.play();
     expect([a.ended, b.ended, a.cut, b.cut], [true, true, false, false]);
-    expect([a.mineNow, a.hisNow, a.now.comes.length, b.now.comes.length], [b.hisNow, b.mineNow, b.rival.sim.comes.length, a.rival.sim.comes.length]);
+    expect([a.mineNow, a.hisNow, a.now.comes.length, b.now.comes.length], [b.hisNow, b.mineNow, b.rival!.sim.comes.length, a.rival!.sim.comes.length]);
     final dead = Lab(12, a: 0.9, b: 0.9)..play(20);
     dead.cut(1);
     dead.play(170);
@@ -140,10 +152,11 @@ void main() {
     a.leaves();
     expect([a.left, a.cut, a.alone, a.ended, a.now.phase], [true, false, true, true, Phase.won]);
     // whoever is through already may go: his points stay, and the other one plays on for more
-    final o = Lab(23, a: 0.9, b: 0.02)..play(20), q = o.phones[0].play, gone = o.phones[1].play;
-    // this one looks away for a moment, so the other one is through before him
+    final o = Lab(23, a: 0.9, b: 0.02)..play(clashPicks.last + 9), q = o.phones[0].play, gone = o.phones[1].play;
+    expect([q.now.picked, gone.now.picked], everyElement(clashPicks.length + 1));
+    // after the last cards this one looks away for a moment, so the other one is through before him
     o.phones[0].held = true;
-    o.play(26);
+    o.play(o.t + 6);
     o.phones[0].held = false;
     while (!gone.mine && o.t < 120) {
       o.play(o.t + 1);
@@ -154,7 +167,7 @@ void main() {
     o.cut(1);
     expect([q.left, q.mine], [false, false]);
     o.play();
-    expect([q.rival.sim.points, q.rival.over, q.cut], [gone.now.points, true, false]);
+    expect([q.rival!.sim.points, q.rival!.over, q.cut], [gone.now.points, true, false]);
     final m = Lab(22, a: 0.9, b: 0.9)..play(10), p = m.phones[0].play;
     m.phones[1]
       ..held = true
@@ -171,13 +184,13 @@ void main() {
   test('every hero strikes at the same moment and to the same place on both phones', () {
     for (var hero = 0; hero < heroes.length; hero++) {
       final l = Lab(40 + hero, a: 0.8, b: 0.8, hero: hero)..play(), a = l.phones[0].play, b = l.phones[1].play;
-      expect([a.now.strikesDone > 1, a.mineNow, a.hisNow, a.now.kills], [true, b.hisNow, b.mineNow, b.rival.sim.kills], reason: heroes[hero].id);
+      expect([a.now.strikesDone > 1, a.mineNow, a.hisNow, a.now.kills], [true, b.hisNow, b.mineNow, b.rival!.sim.kills], reason: heroes[hero].id);
     }
   });
 
   group('what one does comes to the other', () {
     Sim start() {
-      final s = duelSim(3, hero: 0, outfit: 0, clash: true);
+      final s = duelSim(3, hero: 0, outfit: 0, lineup: const Lineup(rivals: [1]));
       while (s.phase == Phase.choosing) {
         s.choose(s.offer.first);
       }
@@ -200,6 +213,9 @@ void main() {
     Enemy first(Sim s) {
       for (var i = 0; i < 6000; i++) {
         s.shots.clear();
+        while (s.phase == Phase.choosing) {
+          s.choose(s.offer.first);
+        }
         s.step(duelStep);
         for (final e in s.foes) {
           if (e.front < stageW - 80 && !e.def.flies && e.shield <= 0) return e;
@@ -222,7 +238,7 @@ void main() {
     test('who was sent brings no points, and goes back only with a headshot', () {
       for (final head in [true, false]) {
         final s = start();
-        s.comes.add((s.tick + 1, 1));
+        s.comes.add((s.tick + 1, 1, 1));
         s.step(duelStep);
         final e = s.foes.singleWhere((e) => e.sent == 1);
         expect([e.def.id, e.strong], [s.era.medium, true]);
@@ -232,7 +248,7 @@ void main() {
           ..hp = 0.01
           ..shield = 0;
         shoot(s, e, head: head);
-        expect([e.dead, s.points, s.sends, s.returned], [true, 0, head ? [1] : <int>[], head ? 1 : 0], reason: head ? 'head' : 'body');
+        expect([e.dead, s.points, s.sends, s.returned], [true, 0, head ? [(1, 1)] : <(int, int)>[], head ? 1 : 0], reason: head ? 'head' : 'body');
       }
     });
 
@@ -257,6 +273,116 @@ void main() {
     });
   });
 
+  /// Every phone has counted the same points for everybody, and the same runs.
+  void same(Lab l, String why) {
+    final all = [for (final p in l.phones) p.play];
+    for (final p in all) {
+      expect([p.ended, p.cut, p.left], [true, false, false], reason: why);
+      expect([for (var i = 0; i < all.length; i++) p.pointsOf(i)], [for (var i = 0; i < all.length; i++) all[i].pointsOf(i)], reason: why);
+      for (var i = 0; i < all.length; i++) {
+        final own = all[i].now, seen = p.simOf(i);
+        expect([seen.sends, seen.comes, seen.outs, seen.gifts, seen.aids, seen.gave, seen.kills, seen.me.powers], [own.sends, own.comes, own.outs, own.gifts, own.aids, own.gave, own.kills, own.me.powers], reason: '$why, player $i');
+      }
+    }
+  }
+
+  test('three and four for themselves: every phone counts the same, and the attacks go in turn', () {
+    for (final (n, ms) in [(3, 60), (4, 90), (4, 300)]) {
+      final l = Lab.of(50 + n, [0.8, 0.75, 0.7, 0.8].sublist(0, n), delay: ms / 1000)
+        ..phones[1].shuffles = true
+        ..play();
+      same(l, '$n players, $ms ms');
+      for (final (i, p) in l.phones.indexed) {
+        expect([p.play.rival, p.play.partner, p.play.pairs], [null, null, false], reason: 'nobody stands beside him');
+        final to = [for (final (_, who) in p.play.now.sends) who];
+        expect(to.contains(i), false);
+        // what he sends himself goes round, only what goes back has its own address
+        if (p.play.now.returned == 0 && to.length > 1) expect([for (var k = 1; k < to.length; k++) to[k] != to[k - 1]], everyElement(true), reason: '$to');
+      }
+      // everybody chooses at the same moment, so all have as many powers
+      expect({for (final p in l.phones) p.play.now.picked}.length, 1);
+      expect(l.phones.first.play.now.picked, clashPicks.length + 1);
+    }
+  });
+
+  test('two against two: a card and a strike of one work for both, and the points of both count together', () {
+    for (final sides in [[0, 0, 2, 2], [0, 1, 0, 1], [0, 1, 1, 0]]) {
+      final l = Lab.of(70 + sides[1], [0.8, 0.8, 0.8, 0.8], sides: sides)
+        ..phones[2].shuffles = true
+        ..play();
+      same(l, '$sides');
+      for (final (i, p) in l.phones.indexed) {
+        final mate = p.play.partner!, his = l.phones[mate].play;
+        expect([sides[mate] == sides[i], p.play.mineNow, p.play.hisNow], [true, his.mineNow, his.hisNow]);
+        expect(p.play.mineNow, p.play.pointsOf(i) + p.play.pointsOf(mate));
+        // so many cards each, and those of the partner on top
+        expect(p.play.now.picks.where((c) => c != shuffled).length, clashPicks.length + 1);
+        expect(p.play.now.gifts.length, clashPicks.length + 1);
+        expect(p.play.now.me.powers, his.now.me.powers, reason: 'both have the same powers');
+        expect(p.play.now.aids.length, greaterThan(0));
+        expect((p.play.now.aids.length - his.now.strikesDone).abs(), lessThan(2));
+        expect(p.play.now.sends.every((s) => sides[s.$2] != sides[i]), true, reason: 'nobody attacks his partner');
+      }
+    }
+  });
+
+  test('two partners see the same three cards', () {
+    final l = Lab.of(9, [0.8, 0.8, 0.8, 0.8], sides: [0, 0, 2, 2])..play(0.5);
+    expect({for (final p in l.phones) p.play.now.offer.join(' ')}.length, 1);
+    final [a, b, ...] = [for (final p in l.phones) p.play];
+    final card = a.now.offer[1];
+    a.choose(card);
+    l.play(0.9);
+    expect([b.takenBy(0), b.choosing], [card, true], reason: 'his partner sees it while he looks at his own');
+  });
+
+  test('somebody leaves: the others go on, and nothing is sent to him any more', () {
+    final l = Lab.of(31, [0.9, 0.9, 0.9])..play(20);
+    for (final i in [0, 1]) {
+      l.phones[i].play.leaves(2);
+    }
+    l.phones[2].linked = false;
+    l.play();
+    final [a, b, _] = [for (final p in l.phones) p.play];
+    expect([a.left, b.left, a.leftOf(2), a.ended, b.ended, a.cut], [false, false, true, true, true, false]);
+    expect([a.now.time >= duelTime, a.pointsOf(1), b.pointsOf(0)], [true, b.pointsOf(1), a.pointsOf(0)]);
+    final out = a.now.outs.single.$1;
+    expect(a.now.outs.single.$2, 2);
+    expect(out, greaterThan(0));
+    // the last one of all is alone, and has won at once
+    final m = Lab.of(32, [0.9, 0.9, 0.9])..play(15), last = m.phones[0].play;
+    last
+      ..leaves(1)
+      ..leaves(2);
+    expect([last.left, last.ended, last.now.phase], [true, true, Phase.won]);
+  });
+
+  test('a cut in the line of one of four loses nothing', () {
+    final l = Lab.of(33, [0.8, 0.8, 0.8, 0.8], sides: [0, 1, 0, 1])..play(20);
+    l
+      ..cut(3)
+      ..play(26)
+      ..mend(3)
+      ..play();
+    same(l, 'cut');
+  });
+
+  test('a shuffle brings three others, once, and the friend whose turn runs out has still time to look', () {
+    final l = Lab(5)..play(0.2), a = l.phones[0].play;
+    l.phones[0].held = true;
+    final first = [...a.now.offer];
+    expect([a.canShuffle, a.now.me.shuffles], [true, shuffleFirst]);
+    a.shuffle();
+    expect(a.now.offer.toSet().intersection(first.toSet()), isEmpty);
+    expect([a.canShuffle, a.now.picks, a.chooseLeft! >= liveAgain], [false, [shuffled], true]);
+    final now = [...a.now.offer];
+    a.shuffle();
+    expect(a.now.offer, now, reason: 'only once');
+    l.phones[0].held = false;
+    l.play();
+    same(l, 'shuffle');
+  });
+
   test('nonsense from the line changes nothing', () {
     final d = LiveDuel(seat: 0, seed: 5, two: const [Mate(), Mate()])..send = (_) {};
     for (final w in <Map<String, dynamic>>[
@@ -273,6 +399,6 @@ void main() {
       d.hear(w);
     }
     d.resume('x');
-    expect([d.rival.run.aims, d.rival.run.picks, d.rival.sim.comes, d.rival.sim.me.calls, d.said], [[], [], [], [], isEmpty]);
+    expect([d.rival!.run.aims, d.rival!.run.picks, d.rival!.sim.comes, d.rival!.sim.me.calls, d.said], [[], [], [], [], isEmpty]);
   });
 }

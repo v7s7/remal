@@ -159,7 +159,7 @@ extension ActionShow on RunGame {
         app.buzz(1);
         readyPulse = 1;
       case Ev.strike:
-        _beginStrike(sim.fighters[e.who]);
+        _beginStrike(_fighterOf(e.who));
       case Ev.joined:
         // both at once: a wave of light over the two of them, and it is said
         for (final f in sim.fighters) {
@@ -227,6 +227,7 @@ extension ActionShow on RunGame {
     final v = _shows[f.who] = _Show(b, f.who);
     _begun[f.who] = b.n;
     strikesShown[f.who]++;
+    if (his != null && _pal != null) fx.word(app.s.helpsYou, f.x + 14, sim.groundAt(f.x) + 168, size: 24, color: const Color(0xFFFFC94A));
     if (his == null) {
       app.buzz(3);
       _punch.push(1);
@@ -235,9 +236,9 @@ extension ActionShow on RunGame {
     fx.ring(f.x, sim.groundAt(f.x) + 60, 16, 520, 0.4, const Color(0xFFFFE9A8));
     // with a gun he shoots into the sky for the rain, and that needs no other hand
     if (b.kind.busy > 0 && (f.arm.isBow || b.kind != Strike.rain)) {
-      final now = his == null ? _arms : Arms.of(sim, f), before = his == null ? _before : his.before;
-      v.act = Throw(_painterOf(f), b.kind, f.fired != (his?.shots ?? _shotsSeen) ? now : before ?? now);
-      if (b.kind != Strike.rain) his == null ? _backAt = f.fired : his.backAt = f.fired;
+      final now = his == null ? _arms : Arms.of(_pal == null ? sim : rival!.sim, his.hands()), before = his == null ? _before : his.before, fired = _firedOf(f);
+      v.act = Throw(_painterOf(f), b.kind, fired != (his?.shots ?? _shotsSeen) ? now : before ?? now);
+      if (b.kind != Strike.rain) his == null ? _backAt = fired : his.backAt = fired;
     }
     switch (b.kind) {
       case Strike.rain:
@@ -264,7 +265,7 @@ extension ActionShow on RunGame {
 
   /// The arrows, the spear or the net leave his hand, or his shield pushes.
   void _letGoOf(_Show v) {
-    final b = v.blow, f = sim.fighters[v.who], bow = f.arm.isBow, mine = v.who == sim.seat, much = mine ? 1.0 : 0.5, recoil = _recoilOf(f);
+    final b = v.blow, f = _fighterOf(v.who), bow = f.arm.isBow, mine = v.who == sim.seat, much = mine ? 1.0 : 0.5, recoil = _recoilOf(f);
     switch (b.kind) {
       case Strike.rain:
         // every arrow of the bundle leaves from where it lies on the string, and the balls from the barrel
@@ -323,7 +324,7 @@ extension ActionShow on RunGame {
   /// Moves what is seen of the strike, [dt] seconds of the run.
   void _moveShow(double dt) {
     readyPulse = math.max(0, readyPulse - dt * 1.6);
-    for (final f in sim.fighters) {
+    for (final f in [...sim.fighters, ?sim.mate]) {
       // a run he left in the middle of a strike goes on with it
       if (_shows[f.who] == null && sim.phase == Phase.running && f.blow != null) _beginStrike(f);
       _moveShowOf(f, dt);

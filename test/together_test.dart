@@ -245,9 +245,14 @@ void main() {
     await p.run(1);
     expect([p.app.meeting!.seat, f.room.mate!.name, f.room.there], [1, 'Aziz', true]);
     expect(find.text('Abood'), findsWidgets);
-    final third = BotFriend(rooms, code: f.room.code);
+    // four chairs, and nobody more
+    final more = [for (final n in ['three', 'four', 'five']) BotFriend(rooms, code: f.room.code, name: n, id: '${n}aaaaaaaaaaaa'.substring(0, 12), dial: rooms.dial(n))];
     await p.run(0.5);
-    expect(third.room.trouble, NoRoom.full);
+    expect([for (final m in more) m.room.trouble], [null, null, NoRoom.full]);
+    expect([f.room.count, p.app.meeting!.count], [4, 4]);
+    for (final m in more) {
+      m.close();
+    }
     f.close();
     await p.run(0.5);
     expect(find.text('Abood has left'), findsWidgets);
@@ -258,7 +263,6 @@ void main() {
     await t.tap(find.text('Close').last);
     await p.run(0.6);
     expect([p.app.together, p.app.meeting], [true, null], reason: 'he can make a room of his own at once');
-    third.close();
     await p.close();
   });
 
@@ -353,42 +357,45 @@ void main() {
     await p.run(0.8);
     await t.tap(find.text('Play now').last);
     await p.run(0.8);
-    expect([p.app.together, p.app.versus], [true, true]);
+    expect([p.app.together, p.app.mode], [true, Play.solo]);
     await t.tap(find.text('Invite').last);
     await p.run(1);
     final f = BotFriend(rooms, code: p.app.meeting!.code, skill: 0.5);
     await p.run(1);
-    expect(f.room.versus, true, reason: 'the room says what they play');
+    expect(f.room.mode, Play.solo, reason: 'the room says what they play');
     // a tap on the other tab counts for both, and so does the one back
     await t.tap(find.text('One team').last);
     await p.run(0.5);
-    expect([f.room.versus, p.app.versus], [false, false]);
-    f.room.setVersus(true);
+    expect([f.room.mode, p.app.mode], [Play.team, Play.team]);
+    f.room.setMode(Play.solo);
     await p.run(0.5);
-    expect(p.app.versus, true);
+    expect(p.app.mode, Play.solo);
     f.room.setReady(true);
     await t.tap(find.text('Ready').last);
     expect(await p.run(3, until: () => p.app.sim != null), true);
     await p.run(0.5);
     final sim = p.app.sim!, mine = p.app.duel!.live!;
     expect([sim.duel, sim.loadout.weapon, f.live.now.loadout.damage], [true, isNot(40), sim.loadout.damage], reason: 'his own strength does not count here');
-    expect(await p.run(130, until: () => p.game.waitsForHim || p.game.ended && f.live.mine), true);
-    if (p.game.waitsForHim) {
-      await p.run(0.4);
-      expect(find.text('Abood is still playing'), findsWidgets);
-    }
+    // the phone of the friend stands still for a moment, so he is through later
+    expect(await p.run(130, until: () => sim.time > duelTime - 5 && sim.phase == Phase.running), true);
+    f.frozen = true;
+    await p.run(3);
+    f.frozen = false;
+    expect(await p.run(10, until: () => p.game.waitsForHim), true);
+    await p.run(0.5);
+    expect(find.text('Abood is still playing'), findsWidgets);
     expect(await p.run(100, until: () => f.live.ended && mine.ended), true);
     await p.run(5);
     expect(find.byType(DuelResult), findsOneWidget);
     final d = p.app.duel!;
-    expect([d.mine, d.theirs, d.cut], [sim.points + mine.rival.sim.given, mine.rival.sim.points + sim.given, false]);
-    if (mine.rival.over && f.live.rival.over) expect([d.mine, d.theirs], [f.live.hisNow, f.live.mineNow], reason: 'both see the same result');
+    expect([d.mine, d.theirs, d.cut], [sim.points + mine.rival!.sim.given, mine.rival!.sim.points + sim.given, false]);
+    if (mine.rival!.over && f.live.rival!.over) expect([d.mine, d.theirs], [f.live.hisNow, f.live.mineNow], reason: 'both see the same result');
     // the first game of the day with a friend pays, whoever has won, and he is told
     expect([p.app.profile.onlineOn(p.app.today), find.text('First online game today').evaluate().isNotEmpty], [1, true]);
     // and once more, in the same room
     await t.tap(find.text('Once more').last);
     await p.run(0.5);
-    expect([p.app.inRoom, p.app.meeting!.ready, p.app.versus], [true, true, true]);
+    expect([p.app.inRoom, p.app.meeting!.ready, p.app.mode], [true, true, Play.solo]);
     f.room.setReady(true);
     expect(await p.run(3, until: () => p.app.sim != null), true);
     expect(p.app.sim!.seed == sim.seed, false);
