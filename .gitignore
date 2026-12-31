@@ -41,3 +41,6 @@ coverage/
 server/.wrangler/
 server/rooms/.wrangler/
 .claude/worktrees/
+
+# Notes of the Kotlin compiler about one build
+.kotlin/
