@@ -110,8 +110,10 @@ bash tool/release/ios.sh send         # ASC_KEY_ID and ASC_ISSUER_ID. Only after
 node tool/release/testflight.js       # who has which build; test, texts and submit write (a yes first)
 ```
 
-Since 30 December 2026 the scripts are in the repo; before, they lay in a temporary folder of one Mac. `build` and `pack` in this form have not sent a build yet: the
-commands are those of build 20, put together anew. Look at every line with `ok` or `BAD` the first time.
+Since 30 December 2026 the scripts are in the repo; before, they lay in a temporary folder of one Mac. Build 21 was the first one sent with them (31 December 2026).
+
+**Before April 2027:** Apple then takes only apps built with the iOS 27 SDK, which means Xcode 27 (its warning 90725 at the upload of build 21, which was built with
+Xcode 26.6). Try the game with it early, because Flutter 3.50.4 may need a newer version for that too.
 
 The app is in App Store Connect since 25 December 2026 (`com.rimal.rimal2`). It was made there as «رمال 2»: the name in both stores
 changes with the owner's yes, see "The name" in `stores.md`.
