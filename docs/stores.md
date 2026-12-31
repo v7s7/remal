@@ -92,7 +92,7 @@ No ads and no loot boxes: you see everything and its price in gold before you ta
 - Category: Games → Action, second Adventure. Price: free. No ads. No purchases (change this the day that changes).
 - Age: cartoon or fantasy violence, mild; bows and old guns are shown; no blood. No gambling, no loot boxes, no contests, no web access, no
   chat. Players see nicknames others chose: filtered, and any can be reported.
-- Privacy page: `privacy.html`. Terms of use: `terms.html` (written on 30 December 2026, not online yet; what the law of Bahrain asks for stands in
+- Privacy page: `privacy.html`. Terms of use: `terms.html` (online since 31 December 2026; what the law of Bahrain asks for stands in
   `handover.md`). Help page (Apple calls it Support URL): `help.html`. Both beside the page for testers,
   online since 26 December 2026.
 - Apple's privacy questions, the same as in `ios/Runner/PrivacyInfo.xcprivacy`: User ID, Gameplay Content and Other User Content (the
