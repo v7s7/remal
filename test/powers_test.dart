@@ -221,8 +221,9 @@ void main() {
           one.add(s.shots.fold(0.0, (a, x) => a + x.power));
           expect(one.last / one.first, closeTo(const [1, 1.75, 2.5, 3][steps], 1e-9), reason: 'weapon $arm');
           expect(s.volleyShare(), closeTo(const [1, 1.75, 2.5, 3][steps], 1e-9));
-          // only the first arrow counts for the row of headshots
-          expect(s.shots.where((x) => !x.side), hasLength(1), reason: 'weapon $arm, $steps steps');
+          // each may count for the row of headshots, but only the first can end it
+          expect(s.shots.where((x) => x.side), isEmpty);
+          expect(s.shots.where((x) => !x.extra), hasLength(1), reason: 'weapon $arm, $steps steps');
         }
       }
     });

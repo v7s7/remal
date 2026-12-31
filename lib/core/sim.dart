@@ -343,14 +343,18 @@ class Enemy {
 double _d(Object? v) => (v as num).toDouble();
 
 class Shot {
-  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false, this.bounce = 0, this.light = false, this.hammer = false}) : power = light ? rayPower : 1;
+  Shot(this.x, this.y, this.vx, this.vy, this.pierce, {this.side = false, this.extra = false, this.bounce = 0, this.light = false, this.hammer = false}) : power = light ? rayPower : 1;
 
   double x, y, vx, vy;
   int pierce;
 
-  /// One of the outer balls of a scatter gun, an extra shot of Twin Shot, or one that has gone through an enemy: it hurts, but
-  /// it neither makes nor breaks a headshot streak.
+  /// It has gone through an enemy, or another shot of the same pull has already hit a head: it hurts, but it neither makes nor
+  /// breaks a headshot streak.
   bool side;
+
+  /// An extra shot of Twin Shot, or one of the outer balls of a scatter gun. A head it hits counts for the whole pull, like that
+  /// of the first shot. A body it hits breaks nothing, because only the first one goes where he aims.
+  final bool extra;
 
   /// How many enemies it has gone through.
   int through = 0;
@@ -880,7 +884,7 @@ class Sim {
   /// The five kinds that can be sent, from the smallest to the biggest.
   static String sentKind(EraDef era, int kind) => [era.weak, era.medium, era.jumper, era.shielded, era.tank][kind.clamp(0, 4)];
 
-  /// Which one the next three headshots in a row send.
+  /// Which one the next [clashEvery] headshots in a row send.
   int get nextKind => lastPart ? 4 : (time < duelTime - 2 * clashLast ? 1 : 2 + (sends.length.isEven ? 1 : 0));
   void _send(int kind, {Enemy? back, required double x, required double y}) {
     sends.add(kind);
@@ -1400,13 +1404,14 @@ class Sim {
     final fan = has(Combo.volley, f) ? volleyFan : twinFan, blow = !more && ++f._blows % hammerEvery == 0 && has(Combo.hammer, f);
     f.fired += n;
     final (x, y) = muzzle(aim, f);
-    final first = (f.pulls * 4 + (more ? f._sent : 0)) * 64;
+    // alone nobody counts his pulls, but every shot still needs a number of its own
+    final first = (team ? f.pulls * 8 + (more ? f._sent : 0) : f.fired) * 64;
     for (var i = 0; i < n; i++) {
       // the first shot always goes exactly where he aims, extras fan out
       final mid = aim + (i.isOdd ? 1 : -1) * ((i + 1) ~/ 2) * fan;
       for (var k = 0; k < w.pellets; k++) {
         final a = mid + (k == 0 ? 0 : (k.isOdd ? 1 : -1) * ((k + 1) ~/ 2) * pelletSpread);
-        final shot = Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + f.power(Power.pierce), side: k > 0 || armed && i > 0, bounce: w.bounce, light: light, hammer: blow);
+        final shot = Shot(x, y, exact.cos(a) * w.speed, exact.sin(a) * w.speed, light ? 99 : w.pierce + f.power(Power.pierce), side: !armed && k > 0, extra: armed && (i > 0 || k > 0), bounce: w.bounce, light: light, hammer: blow);
         if (armed) shot.power *= twinShare[i];
         shots.add(shot
           ..who = f.who
@@ -2272,11 +2277,11 @@ class Sim {
       final (hx, hy) = headOf(e);
       // not on the screen yet: in a duel that means his head, else all of him
       if (_oldHits ? hx > stageW - 12 : e.left + e.def.box.$1 * e.def.w > stageW) continue;
-      final ball = e.rolled, head = ball ? null : _circle(s.x, s.y, nx, ny, hx, hy, e.def.headR);
+      final ball = e.rolled, head = ball ? null : _headOn(e, s.x, s.y, nx, ny);
       final base = enemyBase(e), b = e.def.box, w = e.def.w, h = e.def.h;
       // whoever hits the small one under a lantern hits the lantern
       final low = e.loaded ? hangs(e) + 6 : base + (1 - b.$4) * h;
-      final body = _box(s.x, s.y, nx, ny, e.left + b.$1 * w, low, e.left + b.$3 * w, base + (1 - b.$2) * h);
+      final body = _box(s.x, s.y, nx, ny, e.left + b.$1 * w, low, e.left + b.$3 * w, _shoulders(e));
       if (head == null && body == null) continue;
       // The shot may touch a paw just before the head: look along its line so
       // a well aimed shot still counts as a headshot.
@@ -2284,7 +2289,7 @@ class Sim {
       final ux = (nx - s.x) / len, uy = (ny - s.y) / len;
       final t0 = body ?? head!;
       final px = s.x + (nx - s.x) * t0, py = s.y + (ny - s.y) * t0;
-      final onHead = !ball && (_oldHits || hx - e.def.headR < stageW) && (_sees(fighters[s.who]) || head != null || _circle(px, py, px + ux * far, py + uy * far, hx, hy, e.def.headR) != null);
+      final onHead = !ball && (_oldHits || hx - e.def.headR < stageW) && (_sees(fighters[s.who]) || head != null || _headOn(e, px, py, px + ux * far, py + uy * far) != null);
       found.add((math.min(head ?? 9, body ?? 9), e, onHead));
     }
     found.sort((a, b) => a.$1.compareTo(b.$1));
@@ -2297,6 +2302,35 @@ class Sim {
       s.pierce--;
       if (armed) _weaker(s);
     }
+  }
+
+  /// When a shot on this way first touches his head, 0-1 along it: the round middle, or what he wears and has above it
+  /// ([EnemyDef.crown]). A ball that only brushes the top of it has hit him too: he sees it touch.
+  double? _headOn(Enemy e, double x0, double y0, double x1, double y1) {
+    final (hx, hy) = headOf(e);
+    final r = e.def.headR, a = _circle(x0, y0, x1, y1, hx, hy, r);
+    if (_oldHits) return a;
+    final b = _circle(x0, y0, x1, y1, hx, hy + e.def.crown + shotEdge, r);
+    return a == null || b != null && b < a ? b : a;
+  }
+
+  /// Where his body ends above. It reaches up to his head, so that no shot flies through his neck.
+  double _shoulders(Enemy e) {
+    final top = enemyBase(e) + (1 - e.def.box.$2) * e.def.h;
+    return _oldHits ? top : math.max(top, headOf(e).$2 - e.def.headR);
+  }
+
+  /// The other shots of the same pull that are still on their way and have not counted yet.
+  Iterable<Shot> _withIt(Shot s) => shots.where((o) => !identical(o, s) && !o.gone && !o.side && o.who == s.who && o.n ~/ 64 == s.n ~/ 64);
+
+  /// This one will hit the head of [e] in a moment.
+  bool _onItsWay(Shot s, Enemy e) {
+    if (e.rolled || s.vx <= 0 || s.hit.contains(e.uid)) return false;
+    final b = e.def.box, w = e.def.w, t = math.max(0.0, e.left + w - s.x) / s.vx, nx = s.x + s.vx * t, ny = s.y + s.vy * t;
+    final head = _headOn(e, s.x, s.y, nx, ny);
+    if (head == null) return false;
+    final body = _box(s.x, s.y, nx, ny, e.left + b.$1 * w, enemyBase(e) + (1 - b.$4) * e.def.h, e.left + b.$3 * w, _shoulders(e));
+    return body == null || (head - body) * (nx - s.x) <= headGrace;
   }
 
   /// It has gone through somebody. What comes after was not aimed at, so it leaves the row of headshots alone.
@@ -2363,13 +2397,19 @@ class Sim {
         f.headshots++;
         f.streak++;
         f.bestStreak = math.max(f.bestStreak, f.streak);
-        if (armed) _headFills(f);
+        if (armed) {
+          _headFills(f);
+          // one pull is one headshot, however many of its shots hit
+          for (final o in _withIt(s)) {
+            o.side = true;
+          }
+        }
         // the calm eye of the tracker hits every head by itself: that sends nobody
         if (clash && !_sees(f) && f.streak % clashEvery == 0) _send(nextKind, x: x, y: y);
         if (f.streak % 5 == 0) events.add(SimEvent(Ev.streak, value: f.streak.toDouble(), x: x, y: y, who: s.who, n: s.n));
         if (f.streak % streakForTreasure == 0 && paid) _drop(e.x, golden: true);
       }
-    } else if (!s.side) {
+    } else if (!s.side && !s.extra && !(armed && _withIt(s).any((o) => _onItsWay(o, e)))) {
       f.streak = 0;
     }
     final steady = head && !s.side && ++f._heads % steadyEvery == 0 && has(Combo.steady, f);
@@ -2599,7 +2639,7 @@ class Sim {
       ..clear()
       ..addAll([
         for (final s in o.shots)
-          Shot(s.x, s.y, s.vx, s.vy, s.pierce, side: s.side, bounce: s.bounce, light: s.light, hammer: s.hammer)
+          Shot(s.x, s.y, s.vx, s.vy, s.pierce, side: s.side, extra: s.extra, bounce: s.bounce, light: s.light, hammer: s.hammer)
             ..who = s.who
             ..n = s.n
             ..power = s.power

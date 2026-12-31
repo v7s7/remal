@@ -742,7 +742,8 @@ void main() {
       await p.run(6);
       p.expectFullGame();
       final sky = await p.sky();
-      expect(sky.r + sky.g + sky.b, greaterThan(0.59), reason: 'the painting must still be behind the results');
+      // one point of the sky, and by night it is dark between the stars; without the painting only the veil is there, below 0.22
+      expect(sky.r + sky.g + sky.b, greaterThan(0.4), reason: 'the painting must still be behind the results');
       expect(sim.phase, level == 0 ? Phase.lost : Phase.won);
       expect(p.app.profile.gold, greaterThan(gold));
       expect(find.text(level == 0 ? p.app.s.tryAgain : p.app.s.home), findsWidgets);

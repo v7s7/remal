@@ -149,7 +149,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   seven are worth about the same (enemies with 1.6 to 1.9 times the health). It stands on the side of the thumb that does not aim (`Profile.leftThumb`,
   measured while he plays), and a finger that begins on it aims on. The space bar on a computer.
 - Because of all that the enemies have more health (`_handy` in `levels.dart`, `roadHandy` in `balance.dart`), so a player wins as often as before. The two weaker
-  powers (Twin Shot and Piercing, below) took a little of it away again (`_fairer`).
+  powers (Twin Shot and Piercing, below) took a little of it away again (`_fairer`), and the fairer headshots gave about 6% back (31 December 2026).
 - The three upgrades on Home (weapon, fire rate, income) have **no last level** (the owner's wish: unlimited, "not only 999", and all of it balanced).
   Up to level 22 a level costs 55% more than the one before it, which goes with the 70 levels. After that the price rises exactly as the
   income does (`upgradeCost`), so a good run of the Endless Road always buys two levels or more, at level 22 and at level 100,000. All
@@ -202,10 +202,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   plays, and his run goes to a friend inside a link (`#d=…`), which opens in the browser at once; in the app
   he pastes it. No server and no account. **Live** (`lib/core/versus.dart`, `Sim.clash`): in the same room as the team, both at the same moment; each sees the other pale beside
   him, with his points. Equal for both, whatever they own. Each has his own road, but what one does well comes to the other (the owner, 28 December 2026: "who kills more?
-  … not just waiting"): three headshots in a row send an enemy to him, seen 1.6 s before at the edge; with a headshot he goes back. He brings no points. Whoever is reached is stunned
+  … not just waiting"): four headshots in a row (`clashEvery`) send an enemy to him, seen 1.6 s before at the edge; with a headshot he goes back. He brings no points. Whoever is reached is stunned
   for a moment, the other one gets 150, and nobody is out before the time is up. The last 30 seconds count double. Both have their big strike. Looked at: Tetris 99, Rush Royale, Clash Royale.
   Thrown out: one shared road, because the faster phone would win every enemy. After a change of these numbers: `tool/versus.dart all 80` (equal players win about half each, a
-  sharp one 70% against a middle one and 91% against a clumsy one; 16 games are too few to tell). A win over a friend brings no gold, so nobody has a reason to lose to
+  sharp one 80% against a middle one and 96% against a clumsy one, and each sends 11 to 22 enemies; 16 games are too few to tell). A win over a friend brings no gold, so nobody has a reason to lose to
   himself. Ten trainers for those who play alone: computer players, and the game says so.
 - The trainers have a window of their own (`SheetKind.trainers`, `trainers.dart`; the owner, 30 December 2026: "how to beat المدرب, this is in the achievement but can't see it"): the ten on
   one road, what waits at 5, 8 and 10, and for the one he looks at the points he has to beat (`trainerScore`, written by `tool/trainers.dart`), the prize and the button. It opens from «المدربون» in
@@ -369,8 +369,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   one for each player, 73 of them, and a browser gives a page only about 50: 23 failed and those sounds were missing (30 December 2026). Never use `audioplayers` on the web page again.
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
-- The owner finished the old game quickly and asked for a harder one. Now the bots need about 37
-  minutes of pure playing (sharp) to 69 (clumsy) for the first 30 levels, and 110 to 200 for all 70. The first three bosses take a
+- The owner finished the old game quickly and asked for a harder one. Now the bots need about 39
+  minutes of pure playing (sharp) to 69 (clumsy) for the first 30 levels, and 105 to 175 for all 70. The first three bosses take a
   clumsy player about 4, 8 and 6 tries. Run
   `tool/balance.dart whole` after every change to the numbers.
 - The ladder of the weapons is in `weapons` in `balance.dart`: `power` is the shown number (`weaponPower(id)`), `raw` how strong
@@ -528,8 +528,13 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - Whoever is held shows why: the dog stays at him and pulls (`_Feel.tugs`), a net lies over him, or he sees stars. The four dogs of the big strike each stay with the last one they bite until he breaks
   loose, and then run on (`_moveHunter`). Who is caught in the middle of a leap comes down first (`Sim._lands`) and braces himself with small steps (`Rig.calm`): a galloper's legs hung in the air.
 - The weights do not count in a duel by link and on the friends' road (`Sim.armed`), so old links stay good.
-- Only what he aimed counts for the row of headshots: what a shot hits after it has gone through somebody, and the extra arrows of Twin Shot, neither make it longer
-  nor end it (`Shot.side`).
+- **One pull of the trigger is one headshot**, whichever of its shots hits the head (a tester's film, 31 December 2026: the upper ball of Twin Shot hit the head every time, with
+  star and number, and the row stayed empty, because only the first ball counted and that one hit the shield). The extra arrows of Twin Shot and the outer balls of a scatter gun
+  (`Shot.extra`) make the row longer like the first one, but only the first one can end it, and not when another of the same pull hits the head in the same moment (`_onItsWay`). What a
+  shot hits after it has gone through somebody still neither makes the row longer nor ends it (`Shot.side`). So what the screen shows as a headshot always counts.
+- **A head is as high as it is painted** (`crown` in `EnemyDef`): helmets, ears and crests count, horns, wings, flags and tails do not. A ball whose edge touches the top of a head has hit
+  it (`shotEdge`), and nobody can be shot through the neck (`_shoulders`). After a new enemy or a new painting: `flutter test tool/heads.dart` (`--dart-define=CLOSE=true` for the heads
+  large), then `renders/heads`; red is painted and cannot be hit. None of this counts in a duel by link and on the friends' road, so old links stay good. `test/heads_test.dart` holds it.
 - Who runs, charges, dives or leaps goes on when his body is hit (`Enemy.runs`); before, every hit made him stop for a moment. A headshot, the net, the dog or a big strike
   ends a charge, and then he stumbles, slides on for 0.3 s and comes down from a leap (`_halt`, `skid`). `test/runners_test.dart` plays it with all of them.
 - A small clock beside the button of the strike says when his falcon, his net or his dog comes again (`HelperClock`). It is no button: the animal comes by itself, and a run has

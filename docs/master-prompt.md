@@ -76,8 +76,8 @@ You are the lead developer, game designer, animator and artist of **Rimal / رم
 
 **Hits.**
 
-- Headshot: damage × 2, plus what the weapon, the spyglass, the knight and the Marksman power add. A shot that touches a paw first still counts as a headshot when the head is within 16 units behind it.
-- Headshots in a row: each adds 10% to the gold of a kill, at most × 2. A body hit ends the row. Only the shot he aimed counts, not what it does behind the first enemy.
+- Headshot: damage × 2, plus what the weapon, the spyglass, the knight and the Marksman power add. A shot that touches a paw first still counts as a headshot when the head is within 16 units behind it. The head is as high as it is painted: helmet, ears and crest count, horns, wings and flags do not, and a ball whose edge touches the top has hit it.
+- Headshots in a row: each adds 10% to the gold of a kill, at most × 2. A body hit ends the row. One pull of the trigger counts once, whichever of its shots (Twin Shot, scatter gun) hits the head; only the first shot can end the row, and not when another of the same pull hits the head. What a shot does behind the first enemy does not count.
 - Every 10th enemy leaves a chest (15 gold), every 10th headshot in a row a golden chest (40 gold). They open by themselves.
 - **Everybody has a weight:** light (small ones, jumpers, birds), middle (men, animals of the size of a wolf) or heavy (large ones, stone, bronze; a boss even more). A hit pushes a light one far, a middle one a little, a heavy one hardly. But hits only take something from his way as long as he gives way, and that comes back only with his own steps. So however fast the shots come, **nobody ever walks backwards**. The enemy book shows the weight.
 - Runners, chargers and divers go on when the body is hit; a headshot stops their charge, and then they stumble and slide on for 0.3 s.
@@ -250,7 +250,7 @@ A boss gets **angry at half health** and throws or calls sooner. The full table 
 - 10, 20 and 30 stars of a world bring 60, 180 and 500 gold (times the number of the world) and 4, 8 and 14 of its material.
 - **Hard mode** opens when the boss of the world is beaten: more health, every sixth enemy is a strong one with a red tint (2.5 times the health, 3 times the gold), a medal for the first win.
 - The enemy gap in a level goes from 3.6 s down to 1.3 s, divided by the crowd number, and from the second world on 10% longer (each enemy brings 10% more gold and experience for it). From 45% of the way small ones come in pairs. A giant comes at 70%, a boss at 75%.
-- Difficulty is measured, not guessed: computer players from clumsy to sharp play the whole game. For all 70 levels they need about 110 (sharp) to 200 (clumsy) minutes of pure playing, the first three bosses take a clumsy player about 4, 8 and 6 tries.
+- Difficulty is measured, not guessed: computer players from clumsy to sharp play the whole game. For all 70 levels they need about 105 (sharp) to 175 (clumsy) minutes of pure playing, the first three bosses take a clumsy player about 4, 8 and 6 tries.
 - **How the worlds look:** 1 golden dunes and flat rocks in a rose evening sky; 2 a turquoise sea with dhows; 3 green terraced mountains in blue haze; 4 violet dunes under the moon and the Milky Way; 5 green hills with mist and waterfalls; 6 dark lava fields and a volcano under a red sky; 7 pale gold sand, water channels and a city of wind towers.
 - **World 7 is Arab first and future second:** wind towers, mashrabiya, an aqueduct with a train, dhows that fly, bronze machines as in Al-Jazari's book, Sadu patterns made of light. No generic science fiction. Machines break into bronze and light.
 
@@ -305,7 +305,7 @@ Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a 
 
 **One room for two friends, live.** It has two ways, «فريق واحد» and «1 ضد 1», a code of six letters and a link; friends of one group need no code. It stays until he closes it («إلغاء الغرفة»), also while he changes his gear, plays a level or the phone closes the game (three hours), and a sign on every page says «1 من 2» or «2 من 2». Every countdown says what happens at its end.
 
-**1 against 1, live.** 90 seconds at the same moment, equal for both, whatever they own. Each has his own road with the same enemies, and the friend is seen pale beside him. **What one does well comes to the other:** three headshots in a row send an enemy to him (a medium one in the first 30 s, then a jumper or a shield man, a big one in the last 30 s), with 1.4 times the health, announced 1.6 s before by his picture at the edge. He wears the sender's name, brings no points, and goes back when he is beaten with a headshot. Nobody falls: whoever is reached is stunned for 1.4 s, all enemies are pushed back, and the other one gets 150 points. A headshot counts three times the points of the enemy. In the last 30 seconds all points are double. Both have their big strike (the calm eye sends nobody). Health of the enemies 3 + 2p, one every 2.8 − 1.2p seconds (p = 0 to 1 through the 90 s). Two equal players win about half each; a sharp one wins 70% against a middle one and 91% against a clumsy one. Who leaves has lost; when only the line broke, nobody has won.
+**1 against 1, live.** 90 seconds at the same moment, equal for both, whatever they own. Each has his own road with the same enemies, and the friend is seen pale beside him. **What one does well comes to the other:** four headshots in a row send an enemy to him (a medium one in the first 30 s, then a jumper or a shield man, a big one in the last 30 s), with 1.4 times the health, announced 1.6 s before by his picture at the edge. He wears the sender's name, brings no points, and goes back when he is beaten with a headshot. Nobody falls: whoever is reached is stunned for 1.4 s, all enemies are pushed back, and the other one gets 150 points. A headshot counts three times the points of the enemy. In the last 30 seconds all points are double. Both have their big strike (the calm eye sends nobody). Health of the enemies 3 + 2p, one every 2.8 − 1.2p seconds (p = 0 to 1 through the 90 s). Two equal players win about half each; a sharp one wins 80% against a middle one and 96% against a clumsy one. Who leaves has lost; when only the line broke, nobody has won.
 
 **Together («مع بعض»), one team on one road.** Each with his own weapon, upgrades, gear and hero; the weaker one is lifted to half the strength of the other, and the enemies take 3 times the health for two equals. Both have their big strike, and two that begin within 1.5 s hurt 60% more. No strangers, no chat, four fixed signs («كفو!» «يلا!» «انتبه!» «الراس!»). When both hit the same enemy within 0.35 s, the second hit is 60% stronger. No gold on the way, no medals, only their best distance together. When a line breaks, the other goes on alone after 10 s and the friend can come back.
 
@@ -578,71 +578,71 @@ Strength = how many times the health of appendix A. Heads = enemies to beat by a
 | 1.3 | 32 | – | – | scorpion 1, hyena 2 | 6 | 5 | 1.25 | 2.11 | boots |
 | 1.4 | 34 | kite | – | scorpion 1, hyena 1, kite 1.4 | 8 | 5 | 1.15 | 1.96 | – |
 | 1.5 | 38 | – | big_ibex | scorpion 1, hyena 2, kite 0.6 | 9 | 5 | 1 | 2.31 | arm guard |
-| 1.6 | 36 | locust | – | scorpion 0.8, hyena 0.8, locust 1.6 | 9 | 5 | 1 | 2.61 | water skin |
-| 1.7 | 40 | – | – | hyena 1.4, kite 1, locust 1 | 9 | 5 | 1.1 | 3.54 | – |
-| 1.8 | 42 | ibex | – | ibex 1.1, scorpion 0.8, hyena 1, kite 0.6 | 12 | 5 | 1 | 5.32 | spyglass |
-| 1.9 | 46 | – | – | ibex 0.9, hyena 1.2, kite 1, locust 1.1 | 12 | 5 | 1.15 | 8.25 | – |
-| 1.10 | 48 | – | golem | ibex 0.7, scorpion 0.8, hyena 1.2, kite 0.8, locust 0.8 | 14 | 5 | 1 | 13.78 | vest |
-| 2.1 | 34 | corsair | – | corsair 1 | 12 | 30 | 1.35 | 13.87 | – |
-| 2.2 | 36 | marine | – | corsair 1, marine 1.3 | 13 | 20 | 1.25 | 13.65 | quiver |
-| 2.3 | 38 | crow | – | corsair 1, marine 1, crow 1.3 | 12 | 15 | 1 | 15.1 | boots |
-| 2.4 | 40 | crab | – | corsair 1, marine 0.6, crab 1.6 | 9 | 15 | 1 | 18.1 | – |
-| 2.5 | 42 | – | big_brute | corsair 1.4, marine 1, crow 0.6 | 16 | 15 | 1.1 | 19.27 | arm guard |
-| 2.6 | 42 | marine_s | – | corsair 1, marine_s 1.4, crow 0.5 | 15 | 15 | 1 | 21.59 | water skin |
-| 2.7 | 44 | – | – | crab 1.2, crow 1.2, marine 1 | 13 | 10 | 1.1 | 25.68 | – |
-| 2.8 | 46 | brute | – | brute 1.1, corsair 1.2, marine_s 0.8 | 16 | 20 | 1 | 27.96 | spyglass |
-| 2.9 | 50 | – | – | brute 0.8, marine_s 0.8, corsair 0.8, crab 1, crow 0.9 | 18 | 15 | 1.15 | 35.68 | – |
-| 2.10 | 52 | – | captain | brute 0.7, marine 1, corsair 1, crab 0.7, crow 0.8 | 20 | 10 | 1 | 42.46 | vest |
-| 3.1 | 38 | jackal | – | jackal 1 | 26 | 30 | 1.6 | 41.14 | – |
-| 3.2 | 40 | wolf | – | jackal 1, wolf 1.4 | 23 | 25 | 1.35 | 39.61 | quiver |
-| 3.3 | 42 | vulture | – | jackal 1, wolf 0.8, vulture 1.5 | 14 | 10 | 0.85 | 42.89 | boots |
-| 3.4 | 44 | baboon | – | jackal 0.8, wolf 0.8, baboon 1.6 | 13 | 10 | 0.85 | 50.33 | – |
-| 3.5 | 46 | – | big_bear | jackal 1.2, wolf 1.4, vulture 0.7 | 20 | 15 | 1.1 | 52.46 | arm guard |
-| 3.6 | 46 | brute_s | – | wolf 1.6, jackal 1.4, brute_s 0.8 | 18 | 15 | 0.9 | 53.94 | water skin |
-| 3.7 | 48 | – | – | baboon 1.3, vulture 1.3, wolf 1 | 14 | 10 | 1 | 58.87 | – |
-| 3.8 | 50 | bear | – | bear 0.55, jackal 1.1, baboon 0.8 | 16 | 15 | 0.8 | 58.84 | spyglass |
-| 3.9 | 54 | – | – | bear 0.9, wolf 1, vulture 1, baboon 1, brute_s 0.6 | 16 | 10 | 0.95 | 68.89 | – |
-| 3.10 | 58 | – | chief | bear 0.8, wolf 1.2, jackal 0.8, vulture 0.8, baboon 0.8 | 25 | 5 | 0.9 | 75.23 | vest |
-| 4.1 | 40 | viper | – | viper 1 | 25 | 30 | 1.5 | 74.4 | – |
-| 4.2 | 42 | dhabb | – | viper 1, dhabb 1.4 | 20 | 15 | 1.1 | 68.13 | quiver |
-| 4.3 | 44 | owl | – | viper 1, dhabb 0.7, owl 1.4 | 15 | 10 | 0.9 | 70.16 | boots |
-| 4.4 | 44 | jerboa | – | viper 0.8, dhabb 0.8, jerboa 1.6 | 14 | 15 | 0.95 | 78.3 | – |
-| 4.5 | 46 | – | big_viper | viper 1.2, dhabb 1.2, owl 0.7 | 18 | 10 | 1 | 77.62 | arm guard |
-| 4.6 | 48 | raider | – | raider 1.6, viper 1, jerboa 0.6 | 20 | 15 | 1.1 | 77.67 | water skin |
-| 4.7 | 50 | – | – | jerboa 1.2, owl 1.2, raider 1 | 16 | 10 | 1 | 82.51 | – |
-| 4.8 | 52 | rider | – | rider 0.6, viper 1.05, dhabb 0.9 | 20 | 10 | 0.85 | 80.25 | spyglass |
-| 4.9 | 56 | – | – | rider 0.8, dhabb 1, owl 1, jerboa 1, raider 0.6 | 18 | 5 | 0.95 | 91.45 | – |
-| 4.10 | 60 | – | king_dhabb | rider 0.6, viper 1, dhabb 0.8, owl 0.8, jerboa 0.8 | 22 | 5 | 0.9 | 97.19 | vest |
-| 5.1 | 40 | mongoose | – | mongoose 1 | 26 | 25 | 1.6 | 96.41 | – |
-| 5.2 | 42 | slinger | – | mongoose 1, slinger 1.3 | 18 | 20 | 1 | 87.59 | quiver |
-| 5.3 | 44 | stork | – | mongoose 1, slinger 0.7, stork 1.4 | 14 | 10 | 0.9 | 89.5 | boots |
-| 5.4 | 46 | caracal | – | mongoose 0.8, slinger 0.6, caracal 1.6 | 13 | 10 | 0.9 | 99.1 | – |
-| 5.5 | 48 | – | big_bull | mongoose 1.2, slinger 1, stork 0.7 | 18 | 10 | 1 | 97.48 | arm guard |
-| 5.6 | 48 | bearer | – | bearer 0.9, mongoose 1.4, slinger 0.6 | 20 | 10 | 1 | 97.06 | water skin |
-| 5.7 | 50 | – | – | caracal 1.2, stork 1.2, slinger 1 | 14 | 5 | 0.95 | 102.6 | – |
-| 5.8 | 52 | bull | – | bull 0.68, mongoose 1, bearer 0.7 | 18 | 10 | 0.85 | 99.3 | spyglass |
-| 5.9 | 56 | – | – | bull 0.6, slinger 0.9, stork 1, caracal 0.8, bearer 0.5, mongoose 0.6 | 16 | 5 | 0.85 | 112.61 | – |
-| 5.10 | 60 | – | king_leopard | bull 0.6, mongoose 1.2, slinger 0.8, stork 0.8, caracal 0.7 | 22 | 5 | 0.9 | 119.09 | vest |
-| 6.1 | 42 | beetle | – | beetle 1 | 28 | 30 | 1.45 | 104.3 | – |
-| 6.2 | 44 | porcupine | – | beetle 1, porcupine 1.3 | 18 | 15 | 1 | 94.76 | quiver |
-| 6.3 | 46 | eagle | – | beetle 1, porcupine 0.7, eagle 1.4 | 15 | 10 | 0.9 | 96.82 | boots |
-| 6.4 | 46 | basalt | – | beetle 0.8, eagle 0.5, basalt 1.5 | 20 | 10 | 0.85 | 107.21 | – |
-| 6.5 | 48 | – | big_basalt | beetle 1.2, porcupine 1, eagle 0.7 | 18 | 10 | 1 | 105.45 | arm guard |
-| 6.6 | 50 | smith | – | smith 0.9, beetle 1.4, porcupine 0.8 | 18 | 10 | 0.85 | 105 | water skin |
-| 6.7 | 52 | – | – | basalt 1, eagle 1.2, porcupine 1 | 18 | 5 | 0.9 | 110.99 | – |
-| 6.8 | 54 | oryx | – | oryx 0.85, beetle 1, basalt 0.7 | 18 | 10 | 0.84 | 107.43 | spyglass |
-| 6.9 | 58 | – | – | oryx 0.8, smith 0.6, eagle 1, porcupine 1, basalt 0.8, beetle 0.6 | 18 | 5 | 0.82 | 121.82 | – |
-| 6.10 | 60 | – | volcano | oryx 0.3, smith 0.3, beetle 1.4, porcupine 0.6, eagle 0.8, basalt 0.6 | 20 | 5 | 0.62 | 128.83 | vest |
-| 7.1 | 42 | fennec | – | fennec 1 | 30 | 30 | 1.4 | 129.53 | – |
-| 7.2 | 44 | fixer | – | fennec 1.3, fixer 1 | 18 | 15 | 1 | 117.35 | quiver |
-| 7.3 | 46 | lantern | – | fennec 0.8, fixer 0.6, lantern 1.4 | 14 | 10 | 0.9 | 119.57 | boots |
-| 7.4 | 46 | gazelle | – | fennec 1, lantern 0.5, gazelle 1.4 | 15 | 10 | 0.9 | 131.91 | – |
-| 7.5 | 48 | – | big_hawk | fennec 1.2, fixer 0.8, gazelle 0.8 | 18 | 10 | 0.95 | 129.26 | arm guard |
-| 7.6 | 50 | sentinel | – | sentinel 1.1, fennec 1.2, fixer 0.8 | 18 | 10 | 0.9 | 128.23 | water skin |
-| 7.7 | 52 | – | – | gazelle 1, lantern 1.1, fixer 0.8, fennec 0.6 | 15 | 5 | 0.9 | 135.04 | – |
-| 7.8 | 54 | camel | – | camel 1, fennec 1, sentinel 0.8 | 29 | 10 | 0.84 | 130.22 | spyglass |
-| 7.9 | 58 | – | – | camel 0.6, sentinel 0.8, lantern 0.9, gazelle 0.9, fixer 0.8, fennec 0.6 | 18 | 5 | 0.82 | 147.12 | – |
-| 7.10 | 60 | – | lion | camel 0.3, sentinel 0.5, lantern 0.7, gazelle 0.7, fixer 0.6, fennec 1.2 | 18 | 5 | 0.65 | 155 | vest |
+| 1.6 | 36 | locust | – | scorpion 0.8, hyena 0.8, locust 1.6 | 9 | 5 | 1 | 2.74 | water skin |
+| 1.7 | 40 | – | – | hyena 1.4, kite 1, locust 1 | 9 | 5 | 1.1 | 3.76 | – |
+| 1.8 | 42 | ibex | – | ibex 1.1, scorpion 0.8, hyena 1, kite 0.6 | 12 | 5 | 1 | 5.68 | spyglass |
+| 1.9 | 46 | – | – | ibex 0.9, hyena 1.2, kite 1, locust 1.1 | 12 | 5 | 1.15 | 8.80 | – |
+| 1.10 | 48 | – | golem | ibex 0.7, scorpion 0.8, hyena 1.2, kite 0.8, locust 0.8 | 14 | 5 | 1 | 14.7 | vest |
+| 2.1 | 34 | corsair | – | corsair 1 | 12 | 30 | 1.35 | 14.9 | – |
+| 2.2 | 36 | marine | – | corsair 1, marine 1.3 | 13 | 20 | 1.25 | 14.6 | quiver |
+| 2.3 | 38 | crow | – | corsair 1, marine 1, crow 1.3 | 12 | 15 | 1 | 16.2 | boots |
+| 2.4 | 40 | crab | – | corsair 1, marine 0.6, crab 1.6 | 9 | 15 | 1 | 19.4 | – |
+| 2.5 | 42 | – | big_brute | corsair 1.4, marine 1, crow 0.6 | 16 | 15 | 1.1 | 20.6 | arm guard |
+| 2.6 | 42 | marine_s | – | corsair 1, marine_s 1.4, crow 0.5 | 15 | 15 | 1 | 23.1 | water skin |
+| 2.7 | 44 | – | – | crab 1.2, crow 1.2, marine 1 | 13 | 10 | 1.1 | 27.5 | – |
+| 2.8 | 46 | brute | – | brute 1.1, corsair 1.2, marine_s 0.8 | 16 | 20 | 1 | 29.9 | spyglass |
+| 2.9 | 50 | – | – | brute 0.8, marine_s 0.8, corsair 0.8, crab 1, crow 0.9 | 18 | 15 | 1.15 | 38.2 | – |
+| 2.10 | 52 | – | captain | brute 0.7, marine 1, corsair 1, crab 0.7, crow 0.8 | 20 | 10 | 1 | 45.5 | vest |
+| 3.1 | 38 | jackal | – | jackal 1 | 26 | 30 | 1.6 | 44.1 | – |
+| 3.2 | 40 | wolf | – | jackal 1, wolf 1.4 | 23 | 25 | 1.35 | 42.4 | quiver |
+| 3.3 | 42 | vulture | – | jackal 1, wolf 0.8, vulture 1.5 | 14 | 10 | 0.85 | 45.9 | boots |
+| 3.4 | 44 | baboon | – | jackal 0.8, wolf 0.8, baboon 1.6 | 13 | 10 | 0.85 | 53.9 | – |
+| 3.5 | 46 | – | big_bear | jackal 1.2, wolf 1.4, vulture 0.7 | 20 | 15 | 1.1 | 56.2 | arm guard |
+| 3.6 | 46 | brute_s | – | wolf 1.6, jackal 1.4, brute_s 0.8 | 18 | 15 | 0.9 | 57.8 | water skin |
+| 3.7 | 48 | – | – | baboon 1.3, vulture 1.3, wolf 1 | 14 | 10 | 1 | 63.1 | – |
+| 3.8 | 50 | bear | – | bear 0.55, jackal 1.1, baboon 0.8 | 16 | 15 | 0.8 | 63.0 | spyglass |
+| 3.9 | 54 | – | – | bear 0.9, wolf 1, vulture 1, baboon 1, brute_s 0.6 | 16 | 10 | 0.95 | 73.8 | – |
+| 3.10 | 58 | – | chief | bear 0.8, wolf 1.2, jackal 0.8, vulture 0.8, baboon 0.8 | 25 | 5 | 0.9 | 80.6 | vest |
+| 4.1 | 40 | viper | – | viper 1 | 25 | 30 | 1.5 | 78.8 | – |
+| 4.2 | 42 | dhabb | – | viper 1, dhabb 1.4 | 20 | 15 | 1.1 | 72.2 | quiver |
+| 4.3 | 44 | owl | – | viper 1, dhabb 0.7, owl 1.4 | 15 | 10 | 0.9 | 74.3 | boots |
+| 4.4 | 44 | jerboa | – | viper 0.8, dhabb 0.8, jerboa 1.6 | 14 | 15 | 0.95 | 83.0 | – |
+| 4.5 | 46 | – | big_viper | viper 1.2, dhabb 1.2, owl 0.7 | 18 | 10 | 1 | 82.2 | arm guard |
+| 4.6 | 48 | raider | – | raider 1.6, viper 1, jerboa 0.6 | 20 | 15 | 1.1 | 82.3 | water skin |
+| 4.7 | 50 | – | – | jerboa 1.2, owl 1.2, raider 1 | 16 | 10 | 1 | 87.4 | – |
+| 4.8 | 52 | rider | – | rider 0.6, viper 1.05, dhabb 0.9 | 20 | 10 | 0.85 | 85.0 | spyglass |
+| 4.9 | 56 | – | – | rider 0.8, dhabb 1, owl 1, jerboa 1, raider 0.6 | 18 | 5 | 0.95 | 96.9 | – |
+| 4.10 | 60 | – | king_dhabb | rider 0.6, viper 1, dhabb 0.8, owl 0.8, jerboa 0.8 | 22 | 5 | 0.9 | 103 | vest |
+| 5.1 | 40 | mongoose | – | mongoose 1 | 26 | 25 | 1.6 | 103 | – |
+| 5.2 | 42 | slinger | – | mongoose 1, slinger 1.3 | 18 | 20 | 1 | 93.5 | quiver |
+| 5.3 | 44 | stork | – | mongoose 1, slinger 0.7, stork 1.4 | 14 | 10 | 0.9 | 95.6 | boots |
+| 5.4 | 46 | caracal | – | mongoose 0.8, slinger 0.6, caracal 1.6 | 13 | 10 | 0.9 | 106 | – |
+| 5.5 | 48 | – | big_bull | mongoose 1.2, slinger 1, stork 0.7 | 18 | 10 | 1 | 104 | arm guard |
+| 5.6 | 48 | bearer | – | bearer 0.9, mongoose 1.4, slinger 0.6 | 20 | 10 | 1 | 104 | water skin |
+| 5.7 | 50 | – | – | caracal 1.2, stork 1.2, slinger 1 | 14 | 5 | 0.95 | 110 | – |
+| 5.8 | 52 | bull | – | bull 0.68, mongoose 1, bearer 0.7 | 18 | 10 | 0.85 | 106 | spyglass |
+| 5.9 | 56 | – | – | bull 0.6, slinger 0.9, stork 1, caracal 0.8, bearer 0.5, mongoose 0.6 | 16 | 5 | 0.85 | 120 | – |
+| 5.10 | 60 | – | king_leopard | bull 0.6, mongoose 1.2, slinger 0.8, stork 0.8, caracal 0.7 | 22 | 5 | 0.9 | 127 | vest |
+| 6.1 | 42 | beetle | – | beetle 1 | 28 | 30 | 1.45 | 110 | – |
+| 6.2 | 44 | porcupine | – | beetle 1, porcupine 1.3 | 18 | 15 | 1 | 100 | quiver |
+| 6.3 | 46 | eagle | – | beetle 1, porcupine 0.7, eagle 1.4 | 15 | 10 | 0.9 | 102 | boots |
+| 6.4 | 46 | basalt | – | beetle 0.8, eagle 0.5, basalt 1.5 | 20 | 10 | 0.85 | 113 | – |
+| 6.5 | 48 | – | big_basalt | beetle 1.2, porcupine 1, eagle 0.7 | 18 | 10 | 1 | 112 | arm guard |
+| 6.6 | 50 | smith | – | smith 0.9, beetle 1.4, porcupine 0.8 | 18 | 10 | 0.85 | 111 | water skin |
+| 6.7 | 52 | – | – | basalt 1, eagle 1.2, porcupine 1 | 18 | 5 | 0.9 | 117 | – |
+| 6.8 | 54 | oryx | – | oryx 0.85, beetle 1, basalt 0.7 | 18 | 10 | 0.84 | 114 | spyglass |
+| 6.9 | 58 | – | – | oryx 0.8, smith 0.6, eagle 1, porcupine 1, basalt 0.8, beetle 0.6 | 18 | 5 | 0.82 | 129 | – |
+| 6.10 | 60 | – | volcano | oryx 0.3, smith 0.3, beetle 1.4, porcupine 0.6, eagle 0.8, basalt 0.6 | 20 | 5 | 0.62 | 136 | vest |
+| 7.1 | 42 | fennec | – | fennec 1 | 30 | 30 | 1.4 | 139 | – |
+| 7.2 | 44 | fixer | – | fennec 1.3, fixer 1 | 18 | 15 | 1 | 126 | quiver |
+| 7.3 | 46 | lantern | – | fennec 0.8, fixer 0.6, lantern 1.4 | 14 | 10 | 0.9 | 128 | boots |
+| 7.4 | 46 | gazelle | – | fennec 1, lantern 0.5, gazelle 1.4 | 15 | 10 | 0.9 | 141 | – |
+| 7.5 | 48 | – | big_hawk | fennec 1.2, fixer 0.8, gazelle 0.8 | 18 | 10 | 0.95 | 138 | arm guard |
+| 7.6 | 50 | sentinel | – | sentinel 1.1, fennec 1.2, fixer 0.8 | 18 | 10 | 0.9 | 137 | water skin |
+| 7.7 | 52 | – | – | gazelle 1, lantern 1.1, fixer 0.8, fennec 0.6 | 15 | 5 | 0.9 | 145 | – |
+| 7.8 | 54 | camel | – | camel 1, fennec 1, sentinel 0.8 | 29 | 10 | 0.84 | 139 | spyglass |
+| 7.9 | 58 | – | – | camel 0.6, sentinel 0.8, lantern 0.9, gazelle 0.9, fixer 0.8, fennec 0.6 | 18 | 5 | 0.82 | 157 | – |
+| 7.10 | 60 | – | lion | camel 0.3, sentinel 0.5, lantern 0.7, gazelle 0.7, fixer 0.6, fennec 1.2 | 18 | 5 | 0.65 | 166 | vest |
 
 ## MY TASK
 

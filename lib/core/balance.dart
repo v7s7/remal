@@ -427,8 +427,8 @@ double lapGap(int lap) => math.max(0.6, exact.power(0.95, lap));
 
 /// Enemies of the Endless Road and of the Daily Challenge have this many times the health of the first version, because he
 /// has his big strike, jars and boulders to use there ([Strike]). Not on the road with a friend. It was 1.55 while every shot of
-/// Twin Shot was whole ([twinShare]).
-const double roadHandy = 1.37;
+/// Twin Shot was whole ([twinShare]), and 1.37 while only the first of them could be a headshot.
+const double roadHandy = 1.46;
 
 /// Health of the enemies on the road, as a share of what stands in [enemies].
 /// In the Daily Challenge the weapon is [lent] and stays the same. On his own road
@@ -476,6 +476,9 @@ const double shoveMul = 0.2, hitSlow = 0.12;
 /// A shot that touches a paw first still counts as a headshot when the head is
 /// this close behind it.
 const double headGrace = 16;
+
+/// Half as thick as a ball or an arrow is drawn: one whose edge touches the top of a head has hit it.
+const double shotEdge = 2.5;
 
 /// What thorns in the skin do per second for each level, as a share of a normal hit.
 const double thornShare = 0.25;
@@ -570,6 +573,7 @@ class EnemyDef {
     required this.gold,
     required this.head,
     required this.headR,
+    this.crown = 0,
     required this.box,
     this.pic,
     this.own = false,
@@ -635,6 +639,10 @@ class EnemyDef {
   /// Head radius in game units.
   final double headR;
 
+  /// How far his painted head stands out above that circle, in game units: a helmet, ears, a crest. Not horns, wings or what
+  /// he holds up. `flutter test tool/heads.dart` shows and measures it.
+  final double crown;
+
   /// Solid part of the body as shares of the picture: left, top, right, bottom.
   final (double, double, double, double) box;
 
@@ -661,11 +669,11 @@ const Map<String, EnemyDef> enemies = {
   'scorpion': EnemyDef('scorpion', Rank.weak, Motion.skitter,
       hp: 3, speed: 40, gold: 2, head: (0.42, 0.65), headR: 8, box: (0.10, 0.50, 0.86, 0.96)),
   'hyena': EnemyDef('hyena', Rank.medium, Motion.bound,
-      hp: 11, speed: 35, gold: 5, head: (0.14, 0.40), headR: 11, box: (0.10, 0.14, 0.92, 0.96)),
+      hp: 11, speed: 35, gold: 5, head: (0.14, 0.40), headR: 11, crown: 4, box: (0.10, 0.14, 0.92, 0.96)),
   'ibex': EnemyDef('ibex', Rank.tank, Motion.trot,
-      hp: 36, speed: 20, gold: 12, head: (0.20, 0.61), headR: 11, box: (0.16, 0.26, 0.94, 0.97), charges: true),
+      hp: 36, speed: 20, gold: 12, head: (0.20, 0.61), headR: 11, crown: 5, box: (0.16, 0.26, 0.94, 0.97), charges: true),
   'kite': EnemyDef('kite', Rank.flyer, Motion.fly,
-      hp: 5, speed: 50, gold: 3, head: (0.30, 0.58), headR: 8, box: (0.26, 0.44, 0.72, 0.86), sway: 20),
+      hp: 5, speed: 50, gold: 3, head: (0.30, 0.58), headR: 8, crown: 4, box: (0.26, 0.44, 0.72, 0.86), sway: 20),
   'golem': EnemyDef('golem', Rank.boss, Motion.stomp,
       hp: 195, speed: 10, gold: 60, head: (0.41, 0.165), headR: 13.5, box: (0.14, 0.12, 0.86, 1)),
   'corsair': EnemyDef('corsair', Rank.weak, Motion.run,
@@ -679,11 +687,11 @@ const Map<String, EnemyDef> enemies = {
   'captain': EnemyDef('captain', Rank.boss, Motion.stomp,
       hp: 220, speed: 11, gold: 80, head: (0.46, 0.165), headR: 13, box: (0.26, 0.12, 0.78, 1)),
   'jackal': EnemyDef('jackal', Rank.weak, Motion.bound,
-      hp: 4, speed: 42, gold: 3, head: (0.14, 0.34), headR: 9, box: (0.10, 0.16, 0.86, 0.96)),
+      hp: 4, speed: 42, gold: 3, head: (0.14, 0.34), headR: 9, crown: 4, box: (0.10, 0.16, 0.86, 0.96)),
   'wolf': EnemyDef('wolf', Rank.medium, Motion.bound,
-      hp: 13, speed: 36, gold: 6, head: (0.13, 0.35), headR: 11, box: (0.10, 0.12, 0.88, 0.96)),
+      hp: 13, speed: 36, gold: 6, head: (0.13, 0.35), headR: 11, crown: 4, box: (0.10, 0.12, 0.88, 0.96)),
   'bear': EnemyDef('bear', Rank.tank, Motion.trot,
-      hp: 42, speed: 19, gold: 14, head: (0.13, 0.41), headR: 13, box: (0.10, 0.08, 0.95, 0.97), charges: true),
+      hp: 42, speed: 19, gold: 14, head: (0.13, 0.41), headR: 13, crown: 2, box: (0.10, 0.08, 0.95, 0.97), charges: true),
   'vulture': EnemyDef('vulture', Rank.flyer, Motion.fly,
       hp: 7, speed: 50, gold: 4, head: (0.09, 0.64), headR: 7.5, box: (0.10, 0.40, 0.70, 0.92), sway: 30),
   'chief': EnemyDef('chief', Rank.boss, Motion.stomp,
@@ -692,9 +700,9 @@ const Map<String, EnemyDef> enemies = {
   'locust': EnemyDef('locust', Rank.medium, Motion.hop,
       hp: 6, speed: 38, gold: 4, head: (0.16, 0.43), headR: 8, box: (0.10, 0.28, 0.90, 0.80), leap: 110, heft: Weight.light),
   'crab': EnemyDef('crab', Rank.medium, Motion.hop,
-      hp: 12, speed: 32, gold: 5, head: (0.43, 0.37), headR: 8.5, box: (0.05, 0.08, 0.92, 0.88), leap: 70),
+      hp: 12, speed: 32, gold: 5, head: (0.43, 0.37), headR: 8.5, crown: 4, box: (0.05, 0.08, 0.92, 0.88), leap: 70),
   'baboon': EnemyDef('baboon', Rank.medium, Motion.hop,
-      hp: 14, speed: 38, gold: 6, head: (0.25, 0.39), headR: 9, box: (0.12, 0.10, 0.88, 0.88), leap: 100),
+      hp: 14, speed: 38, gold: 6, head: (0.25, 0.39), headR: 9, crown: 2, box: (0.12, 0.10, 0.88, 0.88), leap: 100),
   // men behind a shield: headshots go past it
   'marine_s': EnemyDef('marine_s', Rank.medium, Motion.walk,
       hp: 14, speed: 24, gold: 7, head: (0.44, 0.105), headR: 10, box: (0.10, 0.12, 0.86, 1), pic: 'marine', shield: 0.9),
@@ -702,37 +710,37 @@ const Map<String, EnemyDef> enemies = {
       hp: 34, speed: 18, gold: 15, head: (0.475, 0.135), headR: 11, box: (0.18, 0.14, 0.88, 1), pic: 'brute', shield: 0.7),
   // giants, in the middle of every world
   'big_ibex': EnemyDef('big_ibex', Rank.tank, Motion.trot,
-      hp: 105, speed: 17, gold: 35, head: (0.20, 0.61), headR: 17, box: (0.16, 0.26, 0.94, 0.97), pic: 'ibex', own: true, scale: 1.6, charges: true),
+      hp: 105, speed: 17, gold: 35, head: (0.20, 0.61), headR: 17, crown: 8, box: (0.16, 0.26, 0.94, 0.97), pic: 'ibex', own: true, scale: 1.6, charges: true),
   'big_brute': EnemyDef('big_brute', Rank.tank, Motion.stomp,
       hp: 125, speed: 15, gold: 45, head: (0.475, 0.135), headR: 16, box: (0.18, 0.14, 0.88, 1), pic: 'brute', own: true, scale: 1.4, shield: 0.4),
   'big_bear': EnemyDef('big_bear', Rank.tank, Motion.trot,
-      hp: 140, speed: 16, gold: 55, head: (0.13, 0.41), headR: 19, box: (0.10, 0.08, 0.95, 0.97), pic: 'bear', own: true, scale: 1.5, charges: true),
+      hp: 140, speed: 16, gold: 55, head: (0.13, 0.41), headR: 19, crown: 5, box: (0.10, 0.08, 0.95, 0.97), pic: 'bear', own: true, scale: 1.5, charges: true),
   // the Empty Quarter by night
   'viper': EnemyDef('viper', Rank.weak, Motion.slither,
-      hp: 4, speed: 42, gold: 3, head: (0.12, 0.39), headR: 9, box: (0.05, 0.26, 0.94, 1)),
+      hp: 4, speed: 42, gold: 3, head: (0.12, 0.39), headR: 9, crown: 3, box: (0.05, 0.26, 0.94, 1)),
   'jerboa': EnemyDef('jerboa', Rank.medium, Motion.hop,
-      hp: 9, speed: 42, gold: 6, head: (0.13, 0.38), headR: 10, box: (0.08, 0.20, 0.62, 0.96), leap: 95, heft: Weight.light),
+      hp: 9, speed: 42, gold: 6, head: (0.13, 0.38), headR: 10, crown: 8, box: (0.08, 0.20, 0.62, 0.96), leap: 95, heft: Weight.light),
   'dhabb': EnemyDef('dhabb', Rank.medium, Motion.skitter,
-      hp: 14, speed: 30, gold: 7, head: (0.11, 0.34), headR: 10.5, box: (0.05, 0.08, 0.92, 0.96), trick: Trick.dig),
+      hp: 14, speed: 30, gold: 7, head: (0.11, 0.34), headR: 10.5, crown: 2, box: (0.05, 0.08, 0.92, 0.96), trick: Trick.dig),
   'owl': EnemyDef('owl', Rank.flyer, Motion.fly,
-      hp: 7, speed: 46, gold: 5, head: (0.13, 0.67), headR: 8, box: (0.06, 0.42, 0.62, 0.94), sway: 9, trick: Trick.swoop),
+      hp: 7, speed: 46, gold: 5, head: (0.13, 0.67), headR: 8, crown: 2, box: (0.06, 0.42, 0.62, 0.94), sway: 9, trick: Trick.swoop),
   'rider': EnemyDef('rider', Rank.tank, Motion.trot,
       hp: 30, speed: 22, gold: 12, head: (0.60, 0.08), headR: 11.5, box: (0.06, 0.20, 0.90, 1), leaves: ['raider']),
   'raider': EnemyDef('raider', Rank.medium, Motion.run,
       hp: 11, speed: 40, gold: 6, head: (0.40, 0.11), headR: 9.5, box: (0.22, 0.12, 0.74, 1)),
   'big_viper': EnemyDef('big_viper', Rank.tank, Motion.slither,
-      hp: 145, speed: 17, gold: 60, head: (0.12, 0.39), headR: 19, box: (0.05, 0.26, 0.94, 1), pic: 'viper', own: true, scale: 2.3, charges: true),
+      hp: 145, speed: 17, gold: 60, head: (0.12, 0.39), headR: 19, crown: 6, box: (0.05, 0.26, 0.94, 1), pic: 'viper', own: true, scale: 2.3, charges: true),
   'king_dhabb': EnemyDef('king_dhabb', Rank.boss, Motion.trot,
-      hp: 215, speed: 10.5, gold: 120, head: (0.12, 0.35), headR: 14.5, box: (0.05, 0.20, 0.90, 1), trick: Trick.dig),
+      hp: 215, speed: 10.5, gold: 120, head: (0.12, 0.35), headR: 14.5, crown: 3, box: (0.05, 0.20, 0.90, 1), trick: Trick.dig),
   // the rainy season in Dhofar
   'mongoose': EnemyDef('mongoose', Rank.weak, Motion.bound,
-      hp: 3.6, speed: 46, gold: 3, head: (0.10, 0.36), headR: 9, box: (0.06, 0.10, 0.90, 0.96)),
+      hp: 3.6, speed: 46, gold: 3, head: (0.10, 0.36), headR: 9, crown: 2, box: (0.06, 0.10, 0.90, 0.96)),
   'slinger': EnemyDef('slinger', Rank.medium, Motion.walk,
       hp: 13, speed: 27, gold: 7, head: (0.47, 0.265), headR: 9.5, box: (0.12, 0.26, 0.92, 1), trick: Trick.sling),
   'stork': EnemyDef('stork', Rank.flyer, Motion.fly,
       hp: 7, speed: 48, gold: 5, head: (0.12, 0.64), headR: 7.5, box: (0.08, 0.44, 0.80, 0.86), sway: 40),
   'caracal': EnemyDef('caracal', Rank.medium, Motion.hop,
-      hp: 10, speed: 36, gold: 7, head: (0.17, 0.46), headR: 10.5, box: (0.08, 0.26, 0.92, 0.95), leap: 120, heft: Weight.light),
+      hp: 10, speed: 36, gold: 7, head: (0.17, 0.46), headR: 10.5, crown: 7, box: (0.08, 0.26, 0.92, 0.95), leap: 120, heft: Weight.light),
   'bearer': EnemyDef('bearer', Rank.medium, Motion.walk,
       hp: 18, speed: 24, gold: 9, head: (0.38, 0.35), headR: 9, box: (0.14, 0.34, 0.80, 1), trick: Trick.banner),
   'bull': EnemyDef('bull', Rank.tank, Motion.trot,
@@ -740,12 +748,12 @@ const Map<String, EnemyDef> enemies = {
   'big_bull': EnemyDef('big_bull', Rank.tank, Motion.trot,
       hp: 130, speed: 16, gold: 65, head: (0.15, 0.49), headR: 19, box: (0.10, 0.06, 0.94, 0.97), pic: 'bull', own: true, scale: 1.45, charges: true),
   'king_leopard': EnemyDef('king_leopard', Rank.boss, Motion.trot,
-      hp: 200, speed: 10, gold: 140, head: (0.12, 0.51), headR: 14.5, box: (0.06, 0.24, 0.90, 0.98), trick: Trick.pounce),
+      hp: 200, speed: 10, gold: 140, head: (0.12, 0.51), headR: 14.5, crown: 3, box: (0.06, 0.24, 0.90, 0.98), trick: Trick.pounce),
   // the black lava fields
   'beetle': EnemyDef('beetle', Rank.weak, Motion.skitter,
       hp: 3.6, speed: 38, gold: 3, head: (0.15, 0.45), headR: 10, box: (0.06, 0.05, 0.92, 0.95), shield: 0.5, heft: Weight.mid),
   'porcupine': EnemyDef('porcupine', Rank.medium, Motion.trot,
-      hp: 14, speed: 30, gold: 8, head: (0.13, 0.60), headR: 10.5, box: (0.08, 0.18, 0.90, 0.96), trick: Trick.roll),
+      hp: 14, speed: 30, gold: 8, head: (0.13, 0.60), headR: 10.5, crown: 2, box: (0.08, 0.18, 0.90, 0.96), trick: Trick.roll),
   'eagle': EnemyDef('eagle', Rank.flyer, Motion.fly,
       hp: 7, speed: 46, gold: 6, head: (0.14, 0.65), headR: 8.5, box: (0.08, 0.45, 0.68, 0.95), sway: 20, shield: 0.9, heft: Weight.mid),
   'basalt': EnemyDef('basalt', Rank.medium, Motion.stomp,
@@ -753,30 +761,30 @@ const Map<String, EnemyDef> enemies = {
   'basalt_s': EnemyDef('basalt_s', Rank.weak, Motion.stomp,
       hp: 5, speed: 33, gold: 2, head: (0.36, 0.17), headR: 9, box: (0.08, 0.12, 0.92, 1), pic: 'basalt', scale: 0.58, small: true, heft: Weight.mid),
   'oryx': EnemyDef('oryx', Rank.tank, Motion.bound,
-      hp: 32, speed: 20, gold: 16, head: (0.14, 0.50), headR: 11.5, box: (0.08, 0.40, 0.94, 1), charges: true),
+      hp: 32, speed: 20, gold: 16, head: (0.14, 0.50), headR: 11.5, crown: 3, box: (0.08, 0.40, 0.94, 1), charges: true),
   'smith': EnemyDef('smith', Rank.tank, Motion.stomp,
       hp: 25, speed: 17, gold: 18, head: (0.53, 0.085), headR: 11, box: (0.04, 0.14, 0.92, 1), shield: 0.9),
   'big_basalt': EnemyDef('big_basalt', Rank.tank, Motion.stomp,
-      hp: 115, speed: 14, gold: 70, head: (0.36, 0.17), headR: 19, box: (0.08, 0.12, 0.92, 1), pic: 'basalt', own: true, scale: 1.55, leaves: ['basalt', 'basalt']),
+      hp: 115, speed: 14, gold: 70, head: (0.36, 0.17), headR: 19, crown: 2, box: (0.08, 0.12, 0.92, 1), pic: 'basalt', own: true, scale: 1.55, leaves: ['basalt', 'basalt']),
   'volcano': EnemyDef('volcano', Rank.boss, Motion.stomp,
       hp: 165, speed: 9.5, gold: 160, head: (0.51, 0.255), headR: 13.5, box: (0.14, 0.25, 0.88, 1)),
   // the Arab future: machines that nobody steers any more
   'fennec': EnemyDef('fennec', Rank.weak, Motion.bound,
-      hp: 3.8, speed: 46, gold: 3, head: (0.13, 0.49), headR: 9.5, box: (0.06, 0.36, 0.92, 0.97)),
+      hp: 3.8, speed: 46, gold: 3, head: (0.13, 0.49), headR: 9.5, crown: 9, box: (0.06, 0.36, 0.92, 0.97)),
   'fixer': EnemyDef('fixer', Rank.medium, Motion.walk,
       hp: 12, speed: 25, gold: 8, head: (0.456, 0.192), headR: 9.5, box: (0.18, 0.17, 0.86, 1), trick: Trick.mend),
   'lantern': EnemyDef('lantern', Rank.flyer, Motion.hover,
       hp: 9, speed: 42, gold: 6, head: (0.50, 0.457), headR: 9.5, box: (0.10, 0.12, 0.90, 0.80), sway: 8, trick: Trick.carry),
   'gazelle': EnemyDef('gazelle', Rank.medium, Motion.hop,
-      hp: 11, speed: 36, gold: 8, head: (0.165, 0.33), headR: 10.5, box: (0.08, 0.42, 0.92, 0.95), leap: 105, trick: Trick.mirage, heft: Weight.light),
+      hp: 11, speed: 36, gold: 8, head: (0.165, 0.33), headR: 10.5, crown: 1, box: (0.08, 0.42, 0.92, 0.95), leap: 105, trick: Trick.mirage, heft: Weight.light),
   'sentinel': EnemyDef('sentinel', Rank.medium, Motion.walk,
-      hp: 17, speed: 24, gold: 9, head: (0.496, 0.154), headR: 10, box: (0.08, 0.28, 0.88, 1), shield: 0.7, trick: Trick.refill, heft: Weight.heavy),
+      hp: 17, speed: 24, gold: 9, head: (0.496, 0.154), headR: 10, crown: 5, box: (0.08, 0.28, 0.88, 1), shield: 0.7, trick: Trick.refill, heft: Weight.heavy),
   'camel': EnemyDef('camel', Rank.tank, Motion.trot,
-      hp: 32, speed: 19, gold: 18, head: (0.10, 0.165), headR: 12.5, box: (0.14, 0.12, 0.97, 1), leaves: ['fennec', 'fennec']),
+      hp: 32, speed: 19, gold: 18, head: (0.10, 0.165), headR: 12.5, crown: 1, box: (0.14, 0.12, 0.97, 1), leaves: ['fennec', 'fennec']),
   'big_hawk': EnemyDef('big_hawk', Rank.flyer, Motion.fly,
       hp: 95, speed: 17, gold: 75, head: (0.12, 0.545), headR: 15, box: (0.08, 0.45, 0.78, 0.92), pic: 'hawk', scale: 1.2, sway: 12, trick: Trick.swoop, heft: Weight.heavy),
   'lion': EnemyDef('lion', Rank.boss, Motion.trot,
-      hp: 150, speed: 9.5, gold: 180, head: (0.137, 0.342), headR: 14.5, box: (0.06, 0.20, 0.90, 1), trick: Trick.mane),
+      hp: 150, speed: 9.5, gold: 180, head: (0.137, 0.342), headR: 14.5, crown: 1, box: (0.06, 0.20, 0.90, 1), trick: Trick.mane),
 };
 
 /// A jump: how long one takes, and how much of it he crouches on the ground.
@@ -856,7 +864,8 @@ const double duelTime = 90, duelStep = 1 / 360;
 /// A live duel ([Sim.clash]): so many headshots in a row send an enemy to the other one, who sees him coming [clashWarn] seconds before.
 /// Whoever is reached is stunned for [clashStun] seconds, and the other one gets [clashFall] points. In the last [clashLast] seconds
 /// every point counts double. Whoever is beaten with a headshot brings [clashHead] times his points, so that aiming decides it.
-const int clashEvery = 3, clashFall = 150, clashHead = 3;
+/// Four and no longer three since 31 December 2026: every shot of a pull can be the headshot now, and with three twice as many were sent.
+const int clashEvery = 4, clashFall = 150, clashHead = 3;
 const double clashWarn = 1.6, clashApart = 0.7, clashStun = 1.4, clashLast = 30;
 
 /// An enemy that was sent has more health than the others of his kind, and brings no points.

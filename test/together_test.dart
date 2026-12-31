@@ -214,7 +214,8 @@ void main() {
   testWidgets('pause: the friend waits, and is told', (t) async {
     final (p, rooms) = await open(t, bot: 0.9);
     final f = await begin(p, rooms, skill: 0.9), mine = p.app.meeting!.team!;
-    await p.run(6);
+    // the road is another one every time: soon enough that nobody can be choosing a power in the pause
+    await p.run(3);
     p.screen.pause();
     await p.run(4);
     expect(find.textContaining('Abood is waiting for you. After a minute'), findsWidgets);
