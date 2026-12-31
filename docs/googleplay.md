@@ -122,3 +122,12 @@ The words for "Release notes" (at most 500 letters for each language):
 
 - ar: جديد: ثلاث نجوم أسهل في المراحل الأولى، وصفحة أجمل في نهاية كل مرحلة. الأعداء بأوزان مختلفة ولا يرجعون بلا نهاية. تصوّب إلى تحت أكثر. فكّك عتادك واسترجع ذهبك. واللعبة تملأ شاشة الجوال القابل للطي. للعب مع صديقك، حدّثا اللعبة معًا.
 - en-US: New: three stars are easier in the first levels, and a nicer page ends every level. Enemies have different weights and are no longer pushed back without end. Aim further down. Take gear apart and get your gold back. The game fills phones that fold. To play with a friend, both of you need this version.
+
+## With build 21
+
+It brings the testers everything of builds 19 to 21, which Google never had. The rules for live rooms are those of build 18 (`teamRules` 4), so it meets 18 to 20 too.
+
+The words for "Release notes" (at most 500 letters for each language):
+
+- ar: جديد: كل عدو له شكل خاص به. السهم ينزل بحركة صغيرة من إصبعك، فتصيب القريب منك. صفحة «المدربون» تريك كيف تغلب كل مدرب. كل جائزة مقفلة تأخذك إلى مكانها. وتقدر تحفظ تقدمك بعد المرحلة الثالثة. وأصلحنا تعليق اللعبة بعد اختيار القوة الأولى.
+- en-US: New: every enemy has a look of his own. A small slide of the finger brings the arrow down to an enemy right in front of you. The "Trainers" page shows how to beat each trainer. Every locked prize takes you to where you earn it. Save your progress after the third level. Fixed: the game could hang after choosing the first power.

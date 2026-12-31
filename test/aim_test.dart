@@ -8,6 +8,9 @@ import 'package:rimal/core/levels.dart';
 import 'package:rimal/core/profile.dart';
 import 'package:rimal/core/sim.dart';
 import 'package:rimal/ui/kit.dart';
+import 'package:rimal/ui/run_screen.dart';
+
+import 'support/harness.dart';
 
 /// Notes of the CEO, 29 December 2026: "you cannot take the arrow down far enough, so some monsters slip through", Arabic as the
 /// first language, and a phone that folds open with a black bar.
@@ -57,6 +60,40 @@ void main() {
         expect(aimStep(stepAim(step, low), low), step);
       }
       expect([stepAim(aimStep(low, low), low), stepAim(aimStep(aimMax, low), low)], [closeTo(low, 1e-9), closeTo(aimMax, 1e-3)]);
+    }
+  });
+
+  testWidgets('a finger from the middle of the screen brings the arrow all the way down, and stays exact for who is far away', (t) async {
+    for (final size in const [Size(844, 390), Size(667, 375), Size(1180, 820), Size(390, 844)]) {
+      final p = await Player.open(t, size: size, setup: (p) => p.reach(3));
+      p.app.newRun(seed: 5);
+      await p.run(0.5);
+      // every run begins with a power, and the cards take the finger
+      p.app.sim!.choose(p.app.sim!.offer.first);
+      await p.run(0.3);
+      expect(p.app.sim!.phase, Phase.running);
+      final s = p.app.sim!, up = size.width < size.height, short = math.min(size.width, size.height);
+      // the stage of an upright phone is turned: its height runs along the width of the phone
+      Offset at(double y) => up ? Offset(size.width * (1 - y), size.height * 0.7) : Offset(size.width * 0.7, size.height * y);
+      final g = await t.startGesture(at(0.5));
+      Future<double> slide(double from, double to) async {
+        final a = s.aim;
+        for (var i = 1; i <= 20; i++) {
+          await g.moveTo(at(from + (to - from) * i / 20));
+        }
+        return s.aim - a;
+      }
+
+      s.aim = 0;
+      expect(await slide(0.5, 0.95), closeTo(aimDeep, 0.001), reason: '$size: the arrow does not come down');
+      // and the same way up again
+      await slide(0.95, 0.5);
+      expect(s.aim, greaterThan(-0.1), reason: '$size');
+      // 5% of the height, close to level: about 4 degrees, as it always was
+      s.aim = 0.1;
+      expect(await slide(0.5, 0.55) * 180 / math.pi, closeTo(-0.17 * 0.05 * short / Stage.of(t.element(find.byType(RunScreen))).scale, 0.1), reason: '$size');
+      await g.up();
+      await p.close();
     }
   });
 
