@@ -288,7 +288,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   Only a duel by link keeps 30° (`Sim.aimLow`), so old links stay good. He bends only so far (`bendOf`, a little more with a gun, or his coat opens), and his arms go down the rest;
   `Sim.muzzle` counts exactly the same, so the shot still leaves from the weapon. From 10° below level on the finger turns him
   faster and faster (`_close` in `run_game.dart`; 30 December 2026: players still said that the arrow does not come down, because the finger needed 70% of the height of the screen and ran
-  out of it at 38°). Now it needs 40%, and far enemies are aimed at as finely as ever. `test/aim_test.dart` tries every enemy, hero, bow and gun.
+  out of it at 38°). Now it needs 40%, and far enemies are aimed at as finely as ever. A quick swipe comes in a few large
+  pieces, so `dragAim` takes two units at a time: quick and slow go equally far. `test/aim_test.dart` tries every enemy, hero, bow and gun.
 - The spear of the knight stands in the sand where it comes down, trembles, and the sand covers it. Thrown flat, it slides over the sand as far as the rules let it hit somebody
   (`_spearAt` in `action.dart`). Before, it flew on below the ground.
 - A quick archer (faster than `quickRate`, 2.35 shots a second) does not reach back: the next arrow turns out of his fist and onto the string in one movement. None waits
