@@ -47,9 +47,8 @@ and the figure follows as closely as the line allows.
 
 ## Where it stands
 
-Built on 31 December 2026: rules, room server, lobby, run, result, shuffle. **Not online yet:** the new room server, the next build for iPhone and
-Android and the web page have to go out together, because phones with other rules cannot meet in a room. Phones with build 21 go on playing with
-each other on the new server.
+Built on 31 December 2026: rules, room server, lobby, run, result, shuffle. **Online since 31 December 2026:** the room server, build 22 in TestFlight (team) and the web page. Google Play and the public link of
+TestFlight still have build 21, which cannot meet 22 in a room. Phones with build 21 go on playing with each other on the new server.
 
 Measured with computer players (`tool/versus.dart`):
 
