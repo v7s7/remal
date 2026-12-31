@@ -1353,7 +1353,7 @@ void main() {
           await look('window_${k.name}');
           if (k != SheetKind.duel) home.back();
         }
-        p.app.openTogether(against: true);
+        p.app.openTogether(mode: Play.solo);
         await p.run(1.2);
         await look('start');
         await t.tap(find.text(p.app.s.invite).last);
@@ -1403,6 +1403,81 @@ void main() {
         await p.run(0.5);
         await p.close();
       });
+    }
+  }
+
+  // three, four and two against two: the room, the cards with a shuffle, the run and the end
+  if (_set == 'four') {
+    const only = String.fromEnvironment('ONLY'), part = String.fromEnvironment('PART');
+    for (final (name, lang, size) in [('ar', 'ar', const Size(844, 390)), ('en', 'en', const Size(844, 390)), ('se', 'ar', const Size(667, 375)), ('tab', 'ar', const Size(1024, 768)), ('up', 'ar', const Size(390, 844)), ('fold', 'en', const Size(884, 800))]) {
+      if (only.isNotEmpty && !only.split(',').contains(name)) continue;
+      for (final mode in [Play.solo, Play.sides]) {
+        if (part.isNotEmpty && part != mode.name) continue;
+        testWidgets('${mode.name} $name', (t) async {
+          final rooms = Rooms(delay: const Duration(milliseconds: 60)), ar = lang == 'ar';
+          Meeting.clock = () => t.binding.clock.now().microsecondsSinceEpoch / 1e6;
+          final p = await Player.open(t, bot: 0.8, size: size, dial: rooms.dial('me'), setup: (p) => p
+            ..lang = lang
+            ..name = ar ? 'عزيز' : 'Aziz'
+            ..reach(6));
+          Future<void> look(String what) => p.shot('four_${mode.name}_${what}_$name');
+          final home = t.state<HomeScreenState>(find.byType(HomeScreen));
+          home.show(SheetKind.duel);
+          await p.run(1.2);
+          if (mode == Play.solo) await look('menu');
+          p.app.openTogether(mode: mode);
+          await p.run(1.2);
+          await look('0start');
+          p.app.meet();
+          await p.run(1.2);
+          await look('1room');
+          final names = ar ? ['عبود', 'أم سالم', 'خالد الكبير'] : ['Abood', 'Umm Salem', 'Khalid'], friends = <BotFriend>[];
+          for (final (i, n) in names.indexed) {
+            friends.add(BotFriend(rooms, code: p.app.meeting!.code, name: n, id: '${i}bcdefabcdef', hero: const [3, 1, 5][i], skill: const [0.8, 0.6, 0.9][i], dial: rooms.dial('friend$i')));
+            await p.run(1.2);
+            await look('${i + 2}people');
+          }
+          for (final f in friends.take(2)) {
+            f.room.setReady(true);
+          }
+          await p.run(0.6);
+          await look('5ready');
+          p.app.meeting!.setReady(true);
+          friends.last
+            ..frozen = true
+            ..room.setReady(true);
+          await p.run(6, until: () => p.app.sim?.offer.isNotEmpty ?? false);
+          await p.run(0.8);
+          await look('6cards');
+          p.game.live!.shuffle();
+          await p.run(1.6);
+          await look('7shuffled');
+          friends.last.frozen = false;
+          final sim = p.app.sim!;
+          await p.run(60, until: () => sim.phase == Phase.running && sim.time > 14 && sim.foes.where((e) => e.x < 640).length > 1 && sim.shots.isNotEmpty);
+          friends[1].live.sign(3);
+          await p.run(0.4);
+          await look('8run');
+          p.screen.pause();
+          await p.run(1);
+          await look('9pause');
+          p.screen.resume();
+          await p.run(200, until: () => find.byType(DuelResult).evaluate().isNotEmpty);
+          await p.run(2.5);
+          await look('result');
+          p.app.again();
+          await p.run(1);
+          await look('again');
+          debugPrint('$name ${mode.name}: ${[for (var i = 0; i < 4; i++) friends.first.live.pointsOf(i)]}');
+          for (final f in friends) {
+            f.close();
+          }
+          await p.run(0.5);
+          p.app.cancelRoom();
+          await p.run(0.5);
+          await p.close();
+        });
+      }
     }
   }
 

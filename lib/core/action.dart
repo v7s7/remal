@@ -112,7 +112,7 @@ extension Action on Sim {
       ..strikesDone += 1;
     if (kind.busy > 0) {
       // a string that is nearly drawn he lets go first. Else the arrow goes back into the quiver
-      if (_nearly(f)) team ? _pull(f) : _fire(f);
+      if (_nearly(f) && f != mate) team ? _pull(f) : _fire(f);
       if (f.away) return;
       f
         .._again = 0
@@ -156,7 +156,7 @@ extension Action on Sim {
   }
 
   void _fill(Fighter f, double by) {
-    if (!strikes || f.blow != null || f.charge >= 1) return;
+    if (!strikes || f == mate || f.blow != null || f.charge >= 1) return;
     f.charge = math.min(1, f.charge + by);
     if (f.charge >= 1) events.add(SimEvent(Ev.ready, x: f.x, y: groundAt(f.x) + waistY, who: f.who, n: f.strikesDone));
   }
@@ -168,7 +168,7 @@ extension Action on Sim {
   }
 
   /// The calm eye of the tracker: everybody is slow for both friends, but only he himself hits every head.
-  bool get focused => fighters.any(_sees);
+  bool get focused => fighters.any(_sees) || mate != null && _sees(mate!);
   bool _sees(Fighter f) => f.blow?.kind == Strike.focus;
 
   void _strikeOn(Fighter f, double dt) {
@@ -212,7 +212,7 @@ extension Action on Sim {
       events.add(SimEvent(Ev.shieldBreak, x: e.x, y: enemyBase(e) + e.def.h * 0.5, foe: e));
     }
 
-    if (!team && now(switch (b.kind) { Strike.spear => spearAt, Strike.net => seineGo, _ => 99 })) {
+    if (!team && f != mate && now(switch (b.kind) { Strike.spear => spearAt, Strike.net => seineGo, _ => 99 })) {
       // he aimed until the very moment it left his hand. With a friend the other phone knows only where he aimed when he called it
       final at = clash ? _letsGo(f) : aim;
       final (x, y) = muzzle(at);
@@ -234,7 +234,7 @@ extension Action on Sim {
             e
               ..slow = math.max(e.slow, 0.3)
               ..shove = math.max(e.shove, rainFar * e.def.weight.moved);
-            hurt(e, rainHit);
+            hurt(e, clash ? clashRain : rainHit);
           });
           events.add(SimEvent(Ev.rain, value: i.toDouble(), who: f.who, n: b.n * 8 + i));
         }

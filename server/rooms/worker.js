@@ -14,7 +14,13 @@ class Line {
     return this.ws.deserializeAttachment()?.seat ?? null;
   }
   set seat(seat) {
-    this.ws.serializeAttachment({ seat });
+    this.ws.serializeAttachment({ seat, many: this.many });
+  }
+  get many() {
+    return this.ws.deserializeAttachment()?.many ?? false;
+  }
+  set many(many) {
+    this.ws.serializeAttachment({ seat: this.seat, many });
   }
   send(text) {
     this.ws.send(text);
@@ -49,8 +55,8 @@ export class TeamRoom extends DurableObject {
   }
 
   async fetch() {
-    // two friends, one of them coming back, and nobody else
-    if (this.ctx.getWebSockets().length > 5) return new Response('full', { status: 429 });
+    // four friends, some of them coming back, and nobody else
+    if (this.ctx.getWebSockets().length > 9) return new Response('full', { status: 429 });
     const { 0: his, 1: mine } = new WebSocketPair();
     this.ctx.acceptWebSocket(mine);
     return new Response(null, { status: 101, webSocket: his });
@@ -60,13 +66,13 @@ export class TeamRoom extends DurableObject {
     return this.room.word(this.line(ws), text);
   }
 
-  webSocketClose(ws) {
-    this.room.gone(this.line(ws));
+  async webSocketClose(ws) {
+    await this.room.gone(this.line(ws));
     ws.close();
   }
 
   webSocketError(ws) {
-    this.room.gone(this.line(ws));
+    return this.room.gone(this.line(ws));
   }
 
   async alarm() {

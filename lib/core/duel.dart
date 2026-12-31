@@ -121,7 +121,7 @@ String cleanName(String s) {
 
 /// The other player in a duel. He walks the same road at the same moment.
 class Rival {
-  Rival(this.run, {this.live = false}) : sim = duelSim(run.seed, hero: run.hero, outfit: run.outfit, tape: run.aims, clash: live);
+  Rival(this.run, {Lineup? lineup}) : live = lineup != null, sim = duelSim(run.seed, hero: run.hero, outfit: run.outfit, tape: run.aims, lineup: lineup);
 
   final DuelRun run;
   final Sim sim;
@@ -138,7 +138,13 @@ class Rival {
   void step() {
     while (sim.phase == Phase.choosing) {
       if (waits) return;
-      final p = _pick < run.picks.length ? Power.values[run.picks[_pick++]] : sim.offer.first;
+      final n = _pick < run.picks.length ? run.picks[_pick++] : sim.offer.first.index;
+      if (n == shuffled) {
+        // whoever has no shuffle left and asks for one gets the first card, or this would never end
+        sim.canShuffle() ? sim.shuffle() : sim.choose(sim.offer.first);
+        continue;
+      }
+      final p = Power.values[n];
       sim.choose(sim.offer.contains(p) ? p : sim.offer.first);
     }
     if (over) return;
@@ -163,9 +169,15 @@ const int duelArms = 8;
 int duelArm(int seed) => _kits[seed % _kits.length].$1;
 int duelEra(int seed) => seed ~/ _kits.length % duelWorlds;
 
-Sim duelSim(int seed, {required int hero, required int outfit, bool aimLine = true, List<int>? tape, bool clash = false}) {
+Sim duelSim(int seed, {required int hero, required int outfit, bool aimLine = true, List<int>? tape, Lineup? lineup}) {
   final (arm, weapon, rate) = _kits[seed % _kits.length];
-  return Sim(era: eras[duelEra(seed)], seed: seed, duel: true, clash: clash, tape: tape, loadout: Loadout(weapon: weapon, rate: rate, arm: arm, hero: hero, outfit: outfit, aimLine: aimLine, fair: true));
+  return Sim(era: eras[duelEra(seed)], seed: seed, duel: true, lineup: lineup, tape: tape, loadout: Loadout(weapon: weapon, rate: rate, arm: arm, hero: hero, outfit: outfit, aimLine: aimLine, fair: true));
+}
+
+/// The strength everybody has in this duel, with the hero of one of them.
+Loadout duelKit(int seed, {required int hero, required int outfit}) {
+  final (arm, weapon, rate) = _kits[seed % _kits.length];
+  return Loadout(weapon: weapon, rate: rate, arm: arm, hero: hero, outfit: outfit, fair: true);
 }
 
 /// Ten trainers, from clumsy to sharp: computer players, and the game says so.

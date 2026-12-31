@@ -11,7 +11,7 @@ import 'sim.dart';
 ///
 /// Raise this whenever a number or a rule changes that such a run uses: two phones with different rules
 /// must not play together. `test/team_test.dart` fails when it was forgotten.
-const int teamRules = 5;
+const int teamRules = 6;
 
 /// Seconds to choose a power before the first card is taken, and how long the run waits for a friend
 /// whose phone is silent before the other one goes on alone.
@@ -78,10 +78,10 @@ class Mate {
   }
 }
 
-/// What two friends play in a room, each on his own phone: one road for both ([TeamPlay]), or a duel at the same moment
+/// What friends play in a room, each on his own phone: one road for two ([TeamPlay]), or a duel of two to four at the same moment
 /// (`LiveDuel` in versus.dart). The room only passes their words on.
 abstract class Shared {
-  /// His place in the room, the road, and who the two are.
+  /// His place among those who play, the road, and who they are.
   int get seat;
   int get seed;
   List<Mate> get two;
@@ -111,6 +111,10 @@ abstract class Shared {
   bool get hisTurn;
   void choose(Power p);
 
+  /// He may still ask for three other cards.
+  bool get canShuffle;
+  void shuffle();
+
   /// Goes on by [n] steps of [duelStep], as far as he can. Returns how many it went.
   int advance(int n, double dt);
 
@@ -120,25 +124,25 @@ abstract class Shared {
   /// Called often, also while the game stands still. [linked]: the server answers this phone.
   void beat(double dt, {bool linked});
 
-  /// A word of the friend. Whatever is in it, the game goes on.
-  void hear(Map<String, dynamic> j);
+  /// A word of a friend, who sits at [from]. Whatever is in it, the game goes on.
+  void hear(Map<String, dynamic> j, [int? from]);
 
-  /// How much he has of the friend's hand, and the friend is there again and says how much he [has].
-  Map<String, dynamic> get have;
-  void resume(Object? has);
+  /// How much he has of the hand of the one who sits at [s], and a friend is there again and says how much he [has].
+  Map<String, dynamic> haveOf(int s);
+  void resume(Object? has, [int? from]);
 
   /// The friend was silent for too long, or he left this run.
   void goOn();
-  void leaves();
+  void leaves([int? from]);
 
   // ---- signs ----
 
-  /// The few things two friends can say to each other. There is no other chat.
+  /// The few things friends can say to each other. There is no other chat.
   static const signs = 4;
 
   /// What was said and is not on the screen yet: whose seat, and which one.
   final List<(int, int)> said = [];
-  final _saidAt = [-9.0, -9.0];
+  final _saidAt = [-9.0, -9.0, -9.0, -9.0];
   double _clock = 0;
 
   /// Seconds until he may say something again.
@@ -151,11 +155,12 @@ abstract class Shared {
     send?.call({'k': 'sign', 'i': i});
   }
 
-  void hearSign(Object? i) {
+  void hearSign(Object? i, [int? from]) {
+    final who = from ?? 1 - seat;
     // somebody else's program may send as many as it likes: one in a second is seen
-    if (i is! int || i < 0 || i >= signs || _clock - _saidAt[1 - seat] < 1) return;
-    _saidAt[1 - seat] = _clock;
-    said.add((1 - seat, i));
+    if (i is! int || i < 0 || i >= signs || _clock - _saidAt[who] < 1) return;
+    _saidAt[who] = _clock;
+    said.add((who, i));
   }
 
   void ages(double dt) => _clock += dt;
@@ -457,6 +462,16 @@ class TeamPlay extends Shared {
     speak();
   }
 
+  @override
+  bool get canShuffle => choosing && now.canShuffle();
+  @override
+  void shuffle() {
+    if (!canShuffle) return;
+    _mine.picks.add(shuffled);
+    _thought = math.min(_thought, teamChoose - 3);
+    speak();
+  }
+
   // ---- words ----
 
   int _aimsSent = 0, _picksSent = 0, _callsSent = 0;
@@ -520,7 +535,7 @@ class TeamPlay extends Shared {
 
   /// The first word after the connection is back.
   @override
-  Map<String, dynamic> get have => {'a': _his.aims.length, 'p': _his.picks.length, 'q': _his.calls.length, 'g': _his.gaps.length};
+  Map<String, dynamic> haveOf(int s) => {'a': _his.aims.length, 'p': _his.picks.length, 'q': _his.calls.length, 'g': _his.gaps.length};
 
   /// The next word begins where the friend has nothing more.
   void _sayAgain(Map has) {
@@ -531,7 +546,7 @@ class TeamPlay extends Shared {
   }
 
   @override
-  void resume(Object? has) {
+  void resume(Object? has, [int? from]) {
     _sayAgain(has is Map ? has : const {});
     quiet = 0;
     _lead = _hisLead = null;
@@ -543,7 +558,7 @@ class TeamPlay extends Shared {
   }
 
   @override
-  void hear(Map<String, dynamic> j) {
+  void hear(Map<String, dynamic> j, [int? from]) {
     quiet = 0;
     switch (j['k']) {
       case 's':
@@ -584,9 +599,9 @@ class TeamPlay extends Shared {
     bool hole(String k, List of) => j[k] is int && (j[k] as int) > of.length;
     if (_sinceMore > 1 && (hole('n', _his.aims) || hole('m', _his.picks) || hole('q', _his.calls))) {
       _sinceMore = 0;
-      send?.call({'k': 'more', ...have});
+      send?.call({'k': 'more', ...haveOf(other)});
     }
-    _more(_his.picks, j['m'], j['p'], Power.values.length);
+    _more(_his.picks, j['m'], j['p'], shuffled + 1);
     final had = _his.aims.length;
     _more(_his.aims, j['n'], j['a'], 1024);
     // some of the new ones should have flown already
@@ -627,7 +642,7 @@ class TeamPlay extends Shared {
   // ---- one of them is gone ----
 
   @override
-  void leaves() => goOn();
+  void leaves([int? from]) => goOn();
 
   /// Nothing was heard of the friend for too long, or he left: the other one goes on alone.
   @override

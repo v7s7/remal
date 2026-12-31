@@ -866,6 +866,12 @@ const double duelTime = 90, duelStep = 1 / 360;
 /// every point counts double. Whoever is beaten with a headshot brings [clashHead] times his points, so that aiming decides it.
 /// Four and no longer three since 31 December 2026: every shot of a pull can be the headshot now, and with three twice as many were sent.
 const int clashEvery = 4, clashFall = 150, clashHead = 3;
+
+/// The seconds at which everybody in a live duel chooses a power, all at the same moment. The first one comes before it begins.
+const List<double> clashPicks = [11, 25, 41, 58];
+
+/// Two against two: what one partner takes works for both, and so does his big strike. So their enemies take so many times more.
+const double pairTough = 2.3;
 const double clashWarn = 1.6, clashApart = 0.7, clashStun = 1.4, clashLast = 30;
 
 /// An enemy that was sent has more health than the others of his kind, and brings no points.
@@ -939,6 +945,11 @@ enum Power {
   /// It makes his helper stronger, not himself.
   bool get helps => this == claw || this == call;
 }
+
+/// "Shuffle" in a row of chosen powers: three other cards instead of a power. He has [shuffleFirst] in a run, and on the Endless Road
+/// one more with every new world, at most [shuffleMost]. Free and the same for everybody.
+final int shuffled = Power.values.length;
+const int shuffleFirst = 1, shuffleMost = 3;
 
 /// Two powers that do something more when he has both, from the first step of each.
 /// The card says so before he chooses. Not in a duel: there the rules stay as they are.
@@ -1040,6 +1051,10 @@ const double chargeTime = 1 / 60, chargeKill = 0.04, chargeHead = 0.035, chargeS
 /// each falcon, the big net, the push of the shield, the spear, and the dogs.
 const double rainHit = 1.8, rainEvery = 0.22, swarmHit = 1.3, swarmBird = 1.6, seineHit = 2, pushHit = 1.8, spearHit = 8, packHit = 4.2;
 const int rainWaves = 3, swarm = 3, pack = 4;
+
+/// In a live duel the rain does a third more. There it was the weakest of the seven: equal players with any other hero won 62 of 100 games
+/// against the archer, and he is the hero everybody begins with. Now it is about 50 (`tool/versus.dart heroes 72`).
+const double clashRain = 2.4;
 
 /// When the first arrows of the rain leave his string, and how steep; when he lets go of the spear and of the net, and pushes with the shield.
 const double rainGo = 0.44, rainUp = 1.28, spearAt = 0.34, seineGo = 0.34, pushAt = 0.32;

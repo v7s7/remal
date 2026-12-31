@@ -47,9 +47,16 @@ class Rooms {
 }
 
 class _Room {
-  final List<String> keys = [];
-  final List<Object?> who = [], v = [];
+  final List<String?> keys = List.filled(Meeting.seats, null);
+  final List<Object?> who = List.filled(Meeting.seats, null);
+  Object? v;
   final Map<int, _Wire> at = {};
+
+  void tell(int but, Map<String, dynamic> word) {
+    for (final MapEntry(key: k, value: w) in at.entries) {
+      if (k != but) w._tell(word);
+    }
+  }
 }
 
 class _Wire implements Line {
@@ -71,8 +78,13 @@ class _Wire implements Line {
       if (!open) return;
       if (text == 'ping') return _tell('pong');
       final s = seat, r = rooms._rooms[code];
-      if (s != null) return r!.at[1 - s]?._tell(text);
-      _enter(jsonDecode(text) as Map);
+      final j = (jsonDecode(text) as Map).cast<String, dynamic>();
+      if (s == null) return _enter(j);
+      r!.tell(s, {...j, 'f': s});
+      if (j['k'] != 'bye') return;
+      r.keys[s] = r.who[s] = null;
+      r.at.remove(s);
+      seat = null;
     });
   }
 
@@ -81,21 +93,22 @@ class _Wire implements Line {
     final r = rooms._rooms.putIfAbsent(code, _Room.new);
     var n = r.keys.indexOf(j['key'] as String);
     if (n < 0) {
-      if (j['new'] == true && r.keys.isNotEmpty) return _no('taken');
-      if (r.keys.length > 1) return _no('full');
-      n = r.keys.length;
-      r.keys.add(j['key'] as String);
-      r.who.add(null);
-      r.v.add(null);
+      if (j['new'] == true && r.keys.any((k) => k != null)) return _no('taken');
+      n = r.keys.indexOf(null);
+      if (n < 0) return _no('full');
+    }
+    if (r.v != null && r.v != j['v'] && r.at.isNotEmpty) {
+      r.tell(-1, {'k': 'old', 'who': j['who']});
+      return _no('old');
     }
     r.at[n]?.lost(tell: false);
+    r.keys[n] = j['key'] as String;
     r.who[n] = j['who'];
-    r.v[n] = j['v'];
+    r.v = j['v'];
     r.at[n] = this;
     seat = n;
-    final other = r.at[1 - n];
-    _tell({'k': 'in', 'seat': n, 'there': other != null, 'who': r.who.length > 1 || n == 1 ? r.who[1 - n] : null, 'v': r.v.length > 1 || n == 1 ? r.v[1 - n] : 0});
-    other?._tell({'k': 'there', 'who': j['who'], 'v': j['v']});
+    _tell({'k': 'in', 'seat': n, 'all': [for (final (i, k) in r.keys.indexed) if (k != null && i != n) {'f': i, 'who': r.who[i], 'there': r.at[i] != null}]});
+    r.tell(n, {'k': 'there', 'f': n, 'who': j['who']});
   }
 
   void _no(String why) {
@@ -110,7 +123,7 @@ class _Wire implements Line {
     final r = rooms._rooms[code], s = seat;
     if (r != null && s != null && r.at[s] == this) {
       r.at.remove(s);
-      if (tell) r.at[1 - s]?._tell({'k': 'gone'});
+      if (tell) r.tell(s, {'k': 'gone', 'f': s});
     }
     if (tell) Timer(rooms.delay, dead);
   }
@@ -121,13 +134,13 @@ class _Wire implements Line {
 
 /// A friend with the real code of the app but without a screen: a bot plays for him.
 class BotFriend {
-  BotFriend(Rooms rooms, {String? code, bool pair = false, bool versus = false, this.skill = 0.7, String name = 'Abood', int hero = 3, int arm = 0, int weapon = 1, int rate = 1, String id = 'abcdefabcdef', Dial? dial}) {
+  BotFriend(Rooms rooms, {String? code, bool pair = false, Play mode = Play.team, this.skill = 0.7, String name = 'Abood', int hero = 3, int arm = 0, int weapon = 1, int rate = 1, String id = 'abcdefabcdef', Dial? dial}) {
     room = Meeting(
         me: Mate(id: id, name: name, hero: hero, outfit: 1, arm: arm, weapon: weapon, rate: rate),
         secret: newSecret(),
         code: code,
         pair: pair,
-        versus: versus,
+        mode: mode,
         dial: dial ?? rooms.dial('friend'),
         begin: (p) {
           run = p;
@@ -146,6 +159,9 @@ class BotFriend {
   late final Timer _frames;
   bool frozen = false;
 
+  /// Which card he takes, 0 to 2.
+  int card = 0;
+
   /// He chooses a card after so many pictures.
   int _think = 0;
 
@@ -153,7 +169,7 @@ class BotFriend {
     final p = run;
     if (p == null || frozen || p.ended) return;
     if (p.choosing) {
-      if (++_think > 30) p.choose(p.now.offer.first);
+      if (++_think > 30) p.choose(p.now.offer[card.clamp(0, p.now.offer.length - 1)]);
     } else {
       _think = 0;
       if (p.now.phase == Phase.running) _bot.play(p.now, 1 / 60);

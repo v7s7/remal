@@ -94,7 +94,7 @@ class Lab {
   void mend(int who) {
     phones[who].linked = true;
     for (final (i, p) in phones.indexed) {
-      final has = phones[1 - i].play.have;
+      final has = phones[1 - i].play.haveOf(i);
       p.play.resume(jsonDecode(jsonEncode(has)));
     }
   }

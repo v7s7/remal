@@ -9,7 +9,7 @@ import 'app/away.dart';
 import 'app/hook.dart';
 import 'app/sfx.dart';
 import 'app/store.dart';
-import 'app/together.dart' show roomsAt;
+import 'app/together.dart' show Guest, roomsAt;
 import 'core/faces.dart';
 import 'core/profile.dart';
 import 'game/art.dart';
@@ -148,9 +148,11 @@ class _RimalAppState extends State<RimalApp> with WidgetsBindingObserver {
     _undress?.cancel();
     _undress = Timer(const Duration(seconds: 1), () {
       if (!mounted) return;
-      // the friend he meets stands on the page of the room
-      final m = _app.meeting?.mate;
-      _art?.keepHeroes({..._wanted, if (m != null) ...[...Art.show(m.hero, m.outfit), ...Art.fight(m.hero, m.outfit)]});
+      // the friends he meets stand on the page of the room
+      _art?.keepHeroes({
+        ..._wanted,
+        for (final g in _app.meeting?.guests.values ?? const <Guest>[]) ...[...Art.show(g.who.hero, g.who.outfit), ...Art.fight(g.who.hero, g.who.outfit)],
+      });
     });
   }
 

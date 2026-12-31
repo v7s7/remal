@@ -69,7 +69,7 @@ Three new tables of `schema.sql` (`settings`, `admins`, `counts`) came before th
 
 ## The rooms (`server/rooms`, online since 27 December 2026)
 
-Where two friends meet to walk one road together (`docs/online.md`, part 6). A Worker of its own, without a database: every room is
+Where two to four friends meet (`docs/online.md`, part 6, and `docs/four-friends.md`). A Worker of its own, without a database: every room is
 one Durable Object that passes words from one phone to the other and sleeps while nobody talks. It knows who sits where
 (a secret key for each seat), nothing about the game, and forgets a room after three hours.
 
@@ -88,8 +88,10 @@ one Durable Object that passes words from one phone to the other and sleeps whil
     flutter build web --dart-define=HOOK=true --dart-define=ROOMS=ws://localhost:8790
 
 Then two pages play without a hand on them: `http://localhost:8321/?rooms=ws://localhost:8791&room=new&bot=0.6&tutorial=0`, and with
-the code from its console `…&room=CODE&bot=0.5`. When a run ends, both consoles tell the same number behind `print`. With `&against=1` on both pages they play 1 against 1, and
-each console tells the points of both.
+the code from its console `…&room=CODE&bot=0.5`. When a run ends, both consoles tell the same number behind `print`. With `&against=1` on every page they play each for himself (two to four pages), with `&against=2` two against two (four pages), and
+each console tells the points of all.
+
+A room takes four phones of the same version. Those with a version from before 31 December 2026 (they do not say `seats: 4`) keep rooms of two.
 
 After a change, only after the owner says yes: `cd server/rooms`, `export XDG_CONFIG_HOME=~/.config/rimal-cloudflare`, `npx
 wrangler whoami`, `npx wrangler deploy`, then `measure.mjs` with the new `wss://` address, and

@@ -1,4 +1,4 @@
-# The rooms where two friends meet to walk one road together. A Worker of its own beside the lists: it has no
+# The rooms where two to four friends meet to play together or against each other. A Worker of its own beside the lists: it has no
 # database, and when it reaches a limit of the free plan the lists go on. See ../README.md.
 name = "rimal-rooms"
 main = "worker.js"

@@ -27,7 +27,7 @@ void main() {
         ..reach(6));
       p.app
         ..tryBack = _back
-        ..openTogether(against: true)
+        ..openTogether(mode: Play.solo)
         ..meet();
       await p.run(1);
       final f = BotFriend(rooms, code: p.app.meeting!.code, hero: 3, name: ar ? 'عبود' : 'Abood', skill: 0.8);
@@ -35,7 +35,7 @@ void main() {
       p.app.meeting!.setReady(true);
       f.room.setReady(true);
       await p.run(4, until: () => p.app.sim != null);
-      final sim = p.app.sim!, live = p.game.live!, his = live.rival.sim;
+      final sim = p.app.sim!, live = p.game.live!, his = live.rival!.sim;
       var seen = false;
       p.game.onEvent = (e) => seen |= switch (show) {
             'sends' => e.type == Ev.sends && e.n == 0,

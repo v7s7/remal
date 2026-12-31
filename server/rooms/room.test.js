@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BURST, CODE, LONGEST, Room } from './room.js';
+import { BURST, CODE, HELD, LONGEST, Room } from './room.js';
 
 const key = (c) => c.repeat(20);
 
@@ -8,7 +8,7 @@ function place() {
   const all = [], kept = { room: undefined, puts: 0 }, clock = { now: 0 };
   const room = new Room({ get: async () => kept.room, put: async (r) => ((kept.room = structuredClone(r)), kept.puts++) }, () => all.filter((s) => s.open), () => clock.now);
   const line = () => {
-    const s = { seat: null, open: true, heard: [], shut: null, send: (t) => s.heard.push(t === 'pong' ? t : JSON.parse(t)), close: (code, why) => ((s.open = false), (s.shut = [code, why]), room.gone(s)) };
+    const s = { seat: null, many: false, open: true, heard: [], shut: null, send: (t) => s.heard.push(t === 'pong' ? t : JSON.parse(t)), close: (code, why) => ((s.open = false), (s.shut = [code, why]), room.gone(s)) };
     all.push(s);
     return s;
   };
@@ -17,7 +17,10 @@ function place() {
     await room.word(s, JSON.stringify({ k: 'in', key: k, who: { n: k[0] }, v: 1, ...more }));
     return s;
   };
-  return { room, line, enter, kept, clock };
+  // a phone with the newer game, which knows rooms of four
+  const sit = (k, more = {}) => enter(key(k), { seats: 4, v: 2, ...more });
+  const cut = (s) => ((s.open = false), room.gone(s));
+  return { room, line, enter, sit, cut, kept, clock };
 }
 
 test('two friends meet, and hear each other', async () => {
@@ -90,6 +93,63 @@ test('nonsense, words that are too long and too many of them', async () => {
     await p.room.word(c, '{}');
   }
   assert.ok(c.open);
+});
+
+test('four friends: everybody hears everybody, and who said it', async () => {
+  const p = place(), a = await p.sit('a', { new: true }), b = await p.sit('b'), c = await p.sit('c'), d = await p.sit('d');
+  assert.deepEqual(a.heard[0], { k: 'in', seat: 0, all: [] });
+  assert.deepEqual(d.heard, [{ k: 'in', seat: 3, all: ['a', 'b', 'c'].map((n, f) => ({ f, who: { n }, there: true })) }]);
+  assert.deepEqual(a.heard.slice(1), ['b', 'c', 'd'].map((n, i) => ({ k: 'there', f: i + 1, who: { n } })));
+  await p.room.word(c, '{"k":"s","t":5,"f":0}');
+  for (const s of [a, b, d]) assert.deepEqual(s.heard.at(-1), { k: 's', t: 5, f: 2 }, 'nobody speaks for somebody else');
+  assert.notEqual(c.heard.at(-1).k, 's');
+  assert.deepEqual((await p.sit('e')).heard, [{ k: 'no', why: 'full' }]);
+  // not a word at all
+  const had = a.heard.length;
+  await p.room.word(b, 'x');
+  await p.room.word(b, '{}');
+  assert.equal(a.heard.length, had);
+});
+
+test('who leaves for good frees his chair, who is only away keeps it for a while', async () => {
+  const p = place(), a = await p.sit('a', { new: true }), b = await p.sit('b');
+  await p.sit('c');
+  await p.sit('d');
+  await p.room.word(b, '{"k":"bye"}');
+  assert.deepEqual(a.heard.at(-1), { k: 'bye', f: 1 });
+  await p.cut(b);
+  assert.equal(a.heard.at(-1).k, 'bye', 'and then he is not gone once more');
+  const e = await p.sit('e');
+  assert.deepEqual([e.seat, a.heard.at(-1)], [1, { k: 'there', f: 1, who: { n: 'e' } }]);
+  await p.cut(e);
+  assert.deepEqual(a.heard.at(-1), { k: 'gone', f: 1 });
+  assert.equal((await p.sit('x')).heard[0].why, 'full');
+  assert.equal((await p.sit('e')).seat, 1);
+  await p.cut(p.room.at(1));
+  p.clock.now += HELD + 1;
+  assert.equal((await p.sit('x')).seat, 1);
+  assert.equal((await p.sit('e')).heard[0].why, 'full');
+});
+
+test('games with different rules do not meet, and both are told', async () => {
+  // an old one comes to a new one: it hears the rules of the others, and says by itself that one of them has to update
+  let p = place(), a = await p.sit('a', { new: true }), old = await p.enter(key('o'));
+  assert.deepEqual([old.heard, old.open], [[{ k: 'in', seat: 1, there: true, who: { n: 'a' }, v: 2 }], false]);
+  assert.deepEqual(a.heard.at(-1), { k: 'old', who: { n: 'o' } });
+  assert.equal((await p.sit('b')).seat, 1, 'and he has taken no chair');
+  // a new one comes to an old one
+  p = place();
+  old = await p.enter(key('o'), { new: true });
+  a = await p.sit('a');
+  assert.deepEqual([a.heard, old.heard.at(-1)], [[{ k: 'no', why: 'old' }], { k: 'there', who: { n: 'a' }, v: 2 }]);
+  // and the next version comes to this one
+  p = place();
+  a = await p.sit('a', { new: true });
+  assert.equal((await p.sit('b', { v: 3 })).heard[0].why, 'old');
+  assert.equal(a.heard.at(-1).k, 'old');
+  // whoever is alone may update and come back
+  await p.cut(a);
+  assert.equal((await p.sit('a', { v: 3 })).seat, 0);
 });
 
 test('codes', () => {

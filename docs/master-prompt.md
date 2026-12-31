@@ -63,7 +63,7 @@ You are the lead developer, game designer, animator and artist of **Rimal / رم
 - Friends are called «ربعي» or «أصدقائي», never «رفاجي».
 - Simple and clean: one red button on a screen, one number in a line of a list, at most one line that explains. Anything more goes behind a tap.
 - Nothing is left to chance for the player: gear comes from known levels, treasure after fixed counts, prizes are shown before.
-- No stranger can write to a player. There is no chat, only four fixed signs between two friends.
+- No stranger can write to a player. There is no chat, only four fixed signs between friends.
 - The logo `art/raw/logo.webp` is the owner's. Never redraw, recolour or crop it.
 - The repo is public: never a password, key, signing file, team ID, private link, tester's name or address in it.
 - The old name "Rimal 2" stays only where a change would break something: the app ID `com.rimal.rimal2`, the key of the saved progress `rimal2`, the server addresses. Never "tidy up" one of those.
@@ -160,7 +160,7 @@ They are trained for gold in five steps, and every step teaches one thing:
 
 **The big strikes** are worth about the same as each other. They grow with his weapon and upgrades. ("One hit" here is a second of his own shooting, so a strike stays as good as his weapon.) What is thrown leaves from his hand, and while his hand is busy he does not shoot.
 
-- **Rain of Arrows:** he aims up 73°, shoots three bundles of nine arrows into the sky, they leave the picture, and the same 27 come down 1.12 s later on the same curve. Each bundle does 1.8 hits to every enemy. With a gun it rains balls ("Rain of Shots").
+- **Rain of Arrows:** he aims up 73°, shoots three bundles of nine arrows into the sky, they leave the picture, and the same 27 come down 1.12 s later on the same curve. Each bundle does 1.8 hits to every enemy (2.4 in a live duel, where it was the weakest). With a gun it rains balls ("Rain of Shots").
 - **Three Falcons:** one after the other, 1.3 hits each, birds take 1.6 times that, shields break.
 - **The Great Net:** swung once over his head, 2 hits, holds everybody 4.2 s (a boss 2 s), and his shots hurt them more so long.
 - **Shield Push:** 1.8 hits, throws everybody back (a light one 360 units, a middle one 300, a heavy one 180, a boss 90), breaks shields, and boulders in the air.
@@ -169,6 +169,8 @@ They are trained for gold in five steps, and every step teaches one thing:
 - **The Tracker's Eye:** for 6.5 s enemies move at 38% speed, every hit is a headshot and 1.8 times as strong.
 
 ## 6. Power cards in a run
+
+**The shuffle («اخلط»):** a teal button beside the cards brings three others, never one of those he just saw. Once in a run, free, for everybody the same, never for sale; on the Endless Road one more with every new world, at most three. The cards turn over, are shuffled, and are dealt again. Not in a duel by link.
 
 | Power | Steps | Each step |
 |---|---|---|
@@ -303,9 +305,11 @@ Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a 
 
 **Duel, 1 against 1, in a link.** 90 seconds, the same road, weapon and strength for both (heroes differ only in looks), most points win: a small one 10, a medium one 20, a bird 25, a big one 50, a giant 100, a headshot double, a row of headshots up to double again. He plays, and his run goes to a friend inside a link (`#d=…`, about 220 letters: only the aim of every shot and the chosen powers). The friend's phone plays that run again beside him, so points cannot be written in by hand. No server, no account, no gold. Ten trainers for those who play alone: computer players, and the game says so. They stand in a window of their own, «المدربون», one after the other on one road, with the points to beat (387 for the first, 1824 for the last), the gold (60 to 240, once) and what waits at some of them: a frame at 5, a picture at 8, a frame and a picture at 10.
 
-**One room for two friends, live.** It has two ways, «فريق واحد» and «1 ضد 1», a code of six letters and a link; friends of one group need no code. It stays until he closes it («إلغاء الغرفة»), also while he changes his gear, plays a level or the phone closes the game (three hours), and a sign on every page says «1 من 2» or «2 من 2». Every countdown says what happens at its end.
+**One room for up to four friends, live.** It has three ways: «فريق واحد» (two on one road), «كل واحد لنفسه» (two to four, most points win) and «2 ضد 2» (four, teams they choose with a tap on a friend). A code of six letters and a link; friends of one group need no code, and a whole group can meet with one tap. All stand in the evening desert, empty places as dark shapes with a plus. The room stays until he closes it («إلغاء الغرفة»), also while he changes his gear, plays a level or the phone closes the game (three hours), and a sign on every page says «2 من 4». Everybody for himself: 12 seconds after the first two are ready it begins without the rest. «مرة ثانية» keeps room and teams, and a small star with a number over each name counts the wins. Every countdown says what happens at its end.
 
-**1 against 1, live.** 90 seconds at the same moment, equal for both, whatever they own. Each has his own road with the same enemies, and the friend is seen pale beside him. **What one does well comes to the other:** four headshots in a row send an enemy to him (a medium one in the first 30 s, then a jumper or a shield man, a big one in the last 30 s), with 1.4 times the health, announced 1.6 s before by his picture at the edge. He wears the sender's name, brings no points, and goes back when he is beaten with a headshot. Nobody falls: whoever is reached is stunned for 1.4 s, all enemies are pushed back, and the other one gets 150 points. A headshot counts three times the points of the enemy. In the last 30 seconds all points are double. Both have their big strike (the calm eye sends nobody). Health of the enemies 3 + 2p, one every 2.8 − 1.2p seconds (p = 0 to 1 through the 90 s). Two equal players win about half each; a sharp one wins 80% against a middle one and 96% against a clumsy one. Who leaves has lost; when only the line broke, nobody has won.
+**Against each other, live.** 90 seconds at the same moment, equal for all, whatever they own. Each has his own road with the same enemies. With one opponent he is seen pale beside him, with two or three their pictures, names and points stand at the top. **What one does well comes to the others:** four headshots in a row send an enemy (a medium one in the first 30 s, then a jumper or a shield man, a big one in the last 30 s), with 1.4 times the health, to the opponents in turn, never by choice and never to the leader on purpose. He is announced 1.6 s before by his picture at the edge with the sender's name, brings no points, and goes back to the sender when he is beaten with a headshot. Nobody falls: whoever is reached is stunned for 1.4 s, all enemies are pushed back, and the sender gets 150 points (for an ordinary enemy all opponents share them: 150, 75 or 50 each). A headshot counts three times the points of the enemy. In the last 30 seconds all points are double. All have their big strike (the calm eye sends nobody). **All choose a power at the same moments** (at the start and at 11, 25, 41 and 58 s, at most 6 s), and the game stands still for everybody, so nobody runs ahead. Health of the enemies 3 + 2p, one every 2.8 − 1.2p seconds (p = 0 to 1 through the 90 s). Equal players win about equally often; a sharp one wins about 68% against a middle one and 90% against a clumsy one. Who leaves has lost; when only the line broke, nobody has won.
+
+**2 against 2.** The points of both partners count together, and **what one has the other has too**: both see the same three cards, a card one takes works for both (his picture stands on it, and it flies over to the other), and the big strike of one falls on both roads: his pale figure beside the friend becomes clear and does it there («فزعة!»). The enemies have 2.3 times the health for it, for both teams alike.
 
 **Together («مع بعض»), one team on one road.** Each with his own weapon, upgrades, gear and hero; the weaker one is lifted to half the strength of the other, and the enemies take 3 times the health for two equals. Both have their big strike, and two that begin within 1.5 s hurt 60% more. No strangers, no chat, four fixed signs («كفو!» «يلا!» «انتبه!» «الراس!»). When both hit the same enemy within 0.35 s, the second hit is 60% stronger. No gold on the way, no medals, only their best distance together. When a line breaks, the other goes on alone after 10 s and the friend can come back.
 
@@ -404,7 +408,7 @@ Bosses and arms are cut-out puppets: one painting is cut into parts along lines,
 | `lib/ui` | All screens. `kit` holds the look, `pages` the parts of a page, `numbers` every number that is shown |
 | `lib/app` | Words, sound, saving, app state, server, login, sharing |
 | `art/raw` → `assets` | Original paintings, and what the game loads. `assets/images` and `*.g.dart` are generated: never edit them |
-| `server` | The server of the lists, `server/rooms` the rooms of two friends |
+| `server` | The server of the lists, `server/rooms` the rooms of up to four friends |
 | `tool` | Balance bots, screenshots, films, art and sound builders |
 
 **The rules are deterministic. This is the backbone of the game:**
@@ -492,7 +496,7 @@ Finish and check each step before the next one. After every step the game must r
 9. **Duel in a link** and the ten trainers. From now on old links must stay good.
 10. **Worlds 4 to 7** with their tricks.
 11. **Server:** friends, week and month, countries, login and saved progress, limits, reports, privacy page.
-12. **Two friends in one room:** one team on one road, and 1 against 1, live.
+12. **Up to four friends in one room:** one team on one road, everybody for himself, and 2 against 2, live.
 13. **Stores:** pictures, texts, forms, tests with real people.
 
 ## 22. Done means
