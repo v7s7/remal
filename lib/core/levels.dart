@@ -62,14 +62,15 @@ double levelTough(int i) {
 /// many times, by the place of a level in its world, in the first world and in the others. A strike is worth most where many
 /// small ones come, so the first level of a world got the most. Measured so that a player wins as often as before.
 const _handy = [
-  [0.36, 1.1, 1.4, 1.15, 1.0, 1.05, 1.1, 1.2, 1.35, 1.75],
+  [0.36, 1.1, 1.4, 1.15, 1.0, 1.1, 1.17, 1.28, 1.44, 1.87],
   [2.1, 1.65, 1.55, 1.8, 1.55, 1.7, 1.65, 1.5, 1.6, 1.7],
 ];
 
 /// The extra shots of Twin Shot and those that have gone through somebody are weaker since the end of December 2026
 /// ([twinShare]), and his enemies run on when they are hit, so they have a little less health: how many times, by world.
-/// Measured with `tool/balance.dart whole`, so that a player wins as often as before.
-const _fairer = [1.0, 0.92, 0.845, 0.84, 0.81, 0.77, 0.78];
+/// Measured with `tool/balance.dart whole`, so that a player wins as often as before. On 31 December 2026 they got about 6% of it
+/// back, from level 6 on, because every shot of a pull can be the headshot and a head is as high as it is painted.
+const _fairer = [1.0, 0.985, 0.905, 0.89, 0.865, 0.815, 0.835];
 
 /// His weapons climb the ladder of [weaponPower], and the enemies climb with them:
 /// how many times their health at some levels (counted from 0), evenly in between.

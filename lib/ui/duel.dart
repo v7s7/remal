@@ -129,7 +129,7 @@ class DuelBar extends StatelessWidget {
   }
 }
 
-/// How many headshots in a row he has of the three that send an enemy to his friend, and which one it will be.
+/// How many headshots in a row he has of those that send an enemy to his friend, and which one it will be.
 class _ToSend extends StatelessWidget {
   const _ToSend(this.sim);
 

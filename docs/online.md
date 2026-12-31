@@ -302,7 +302,7 @@ one group need no code: theirs is made from the group and both numbers (`pairRoo
 
 **1 against 1, live** (`lib/core/versus.dart`, 28 December 2026). The same room; both choose «1 ضد 1». Each phone plays its own road, equal
 for both whatever they own, so nobody ever waits for the line. The aims, the powers and the big strikes go to the other phone, which plays them again beside him, a quarter of a second
-later. The points are counted there and never told. Three headshots in a row send an enemy to the other one (`Sim.sends`). His own phone sees that in the friend's run and decides at
+later. The points are counted there and never told. Four headshots in a row send an enemy to the other one (`Sim.sends`). His own phone sees that in the friend's run and decides at
 which step the enemy comes (1.6 s later, `Sim.comes`); that step goes back over the line, so both phones let him come at the same moment of the same run. It ends when both are through. Who leaves has lost; when a line breaks for 15 seconds (60 with
 a pause), nobody has won.
 

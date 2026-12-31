@@ -140,18 +140,21 @@ void main() {
     a.leaves();
     expect([a.left, a.cut, a.alone, a.ended, a.now.phase], [true, false, true, true, Phase.won]);
     // whoever is through already may go: his points stay, and the other one plays on for more
-    final o = Lab(23, a: 0.9, b: 0.02), q = o.phones[0].play, gone = o.phones[1].play;
-    while (!gone.mine && o.t < 95) {
+    final o = Lab(23, a: 0.9, b: 0.02)..play(20), q = o.phones[0].play, gone = o.phones[1].play;
+    // this one looks away for a moment, so the other one is through before him
+    o.phones[0].held = true;
+    o.play(26);
+    o.phones[0].held = false;
+    while (!gone.mine && o.t < 120) {
       o.play(o.t + 1);
     }
     o.play(o.t + 1);
-    if (!q.mine) {
-      q.leaves();
-      o.cut(1);
-      expect([q.left, q.mine], [false, false]);
-      o.play();
-      expect([q.rival.sim.points, q.rival.over, q.cut], [gone.now.points, true, false]);
-    }
+    expect([gone.mine, q.mine], [true, false]);
+    q.leaves();
+    o.cut(1);
+    expect([q.left, q.mine], [false, false]);
+    o.play();
+    expect([q.rival.sim.points, q.rival.over, q.cut], [gone.now.points, true, false]);
     final m = Lab(22, a: 0.9, b: 0.9)..play(10), p = m.phones[0].play;
     m.phones[1]
       ..held = true
@@ -205,13 +208,14 @@ void main() {
       return fail('nobody came');
     }
 
-    test('three headshots in a row send one, and two do not', () {
+    test('four headshots in a row send one, and three do not', () {
       final s = start(), e = first(s)..hp = 1e9;
+      for (var i = 1; i < clashEvery; i++) {
+        shoot(s, e);
+      }
+      expect([s.streak, s.sends.length], [3, 0]);
       shoot(s, e);
-      shoot(s, e);
-      expect([s.streak, s.sends.length], [2, 0]);
-      shoot(s, e);
-      expect([s.streak, s.sends.length, s.returned], [3, 1, 0]);
+      expect([s.streak, s.sends.length, s.returned], [4, 1, 0]);
       expect(s.events.where((e) => e.type == Ev.sends).length, 1);
     });
 

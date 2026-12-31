@@ -16,7 +16,7 @@ const int liveLag = 90;
 /// Two friends against each other at the same moment: the same road, weapon and strength for both, 90 seconds, most points win.
 ///
 /// Each has his own road ([Sim.clash]), so nobody ever waits for the line and nobody loses an enemy to a faster phone. But what one
-/// does well comes to the other: three headshots in a row send an enemy to him, and with a headshot he sends him back. Whoever is
+/// does well comes to the other: [clashEvery] headshots in a row send an enemy to him, and with a headshot he sends him back. Whoever is
 /// reached does not fall, the other one gets points for it.
 ///
 /// The aim of every shot, the powers, the big strikes and the moment in which each sent enemy came go to the friend, and his phone plays
