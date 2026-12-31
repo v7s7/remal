@@ -63,4 +63,7 @@ Measured with computer players (`tool/versus.dart`):
 - What the shuffle is worth to somebody who always takes the best card: 2 to 3 more levels won out of 100, and nothing worth naming on the Endless
   Road (`tool/balance.dart shuffle`). So nothing had to be made harder for it.
 
+Played on 31 December 2026 with real pages of the web build against the room server on this Mac, over a line of 60 ms each way: four pages two against two and three pages each
+for himself. They met in one room, began by themselves within 10 seconds, and all of them told the same points at the end.
+
 Not tried yet: four real phones on four networks.
