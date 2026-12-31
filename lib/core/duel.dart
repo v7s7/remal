@@ -119,6 +119,9 @@ String cleanName(String s) {
   return String.fromCharCodes(one.runes.take(12)).trim();
 }
 
+/// The name of a list of friends that came from another phone.
+String cleanGroup(String s) => String.fromCharCodes(s.replaceAll(RegExp(r'[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]'), ' ').trim().runes.take(20)).trim();
+
 /// The other player in a duel. He walks the same road at the same moment.
 class Rival {
   Rival(this.run, {Lineup? lineup}) : live = lineup != null, sim = duelSim(run.seed, hero: run.hero, outfit: run.outfit, tape: run.aims, lineup: lineup);
@@ -167,6 +170,12 @@ class Rival {
 const _kits = [(0, 4, 4), (4, 4, 4), (1, 4, 3), (2, 4, 4), (5, 4, 4), (3, 4, 5), (6, 4, 4), (7, 3, 4)];
 const int duelArms = 8;
 int duelArm(int seed) => _kits[seed % _kits.length].$1;
+
+/// A road on which everybody has this [arm] in a live duel. Null: whichever the road brings.
+int seedWith(int road, int? arm) {
+  final k = arm == null ? -1 : _kits.indexWhere((kit) => kit.$1 == arm);
+  return k < 0 ? road : road - road % _kits.length + k;
+}
 int duelEra(int seed) => seed ~/ _kits.length % duelWorlds;
 
 Sim duelSim(int seed, {required int hero, required int outfit, bool aimLine = true, List<int>? tape, Lineup? lineup}) {

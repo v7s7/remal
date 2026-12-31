@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../app/app.dart';
-import '../app/online.dart' show Group, Ranked;
+import '../app/online.dart' show Group, Ranked, Trouble;
 import '../app/strings.dart';
 import '../app/together.dart';
 import '../core/balance.dart';
@@ -45,6 +45,9 @@ class _TogetherPageState extends State<TogetherPage> {
 
   /// He wants to write a code.
   bool _writes = false;
+
+  /// He looks at the weapons and the length of a duel.
+  bool _rules = false;
 
   /// He wanted one road for the two, and there are more than two.
   Timer? _only;
@@ -112,11 +115,13 @@ class _TogetherPageState extends State<TogetherPage> {
 
   /// What they wait for, in one line.
   String _line(App app, Meeting? m, String? lifted) {
-    final s = app.s, mode = app.mode, rule = switch (mode) { Play.team => s.teamRule, Play.solo => s.versusRule, Play.sides => s.sidesRule };
+    final s = app.s, mode = app.mode, rule = switch (mode) { Play.team => s.teamRule, Play.solo => s.versusRule(app.duelSeconds), Play.sides => s.sidesRule };
     String who(Guest g) => mateName(s, g.who);
     if (_only != null) return s.onlyTwo;
     if (m == null) return rule;
     if (!m.linked) return s.connecting;
+    if (app.befriendFailed && !m.ready) return s.trouble(switch (app.online?.trouble) { null || Trouble.offline => Trouble.server, final t => t });
+    if (m.guests.values.where((g) => g.agreed == true).firstOrNull case final g? when !m.ready && m.guests.values.every((g) => !g.ready)) return s.nowFriends(who(g));
     if (m.oldName case final old?) return s.oldGame(old.isEmpty ? s.friend : old);
     if (m.left) return s.mateLeft(m.leftName!.isEmpty ? s.friend : m.leftName!);
     if (m.guests.isEmpty) return app.sought.isEmpty ? s.roomStays : (app.soughtGroup ? s.seekingGroup(app.sought) : s.seeking(app.sought));
@@ -168,7 +173,7 @@ class _TogetherPageState extends State<TogetherPage> {
       double placeOf(int i) => team ? middle - apart : (mode == Play.sides ? at(const [0.135, 0.645, 0.865][i]) : at(const [0.45, 0.665, 0.88][i]));
       // they grow and shrink softly when he changes the way to play
       return TweenAnimationBuilder<double>(tween: Tween(end: full), duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic, builder: (context, tall, _) {
-      Widget stands(Key key, double x, Widget figure, Widget over, {bool turned = false, Loadout? kit, VoidCallback? onTap}) => AnimatedPositioned(
+      Widget stands(Key key, double x, Widget figure, Widget over, {bool turned = false, Loadout? kit, VoidCallback? onTap, Widget? befriend}) => AnimatedPositioned(
             key: key,
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
@@ -197,6 +202,8 @@ class _TogetherPageState extends State<TogetherPage> {
                     child: Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
                       Positioned(bottom: -5, child: Container(width: tall * 0.52, height: 13, decoration: const BoxDecoration(color: Color(0x553A1D0E), borderRadius: BorderRadius.all(Radius.elliptical(80, 7))))),
                       Transform.flip(flipX: turned, child: figure),
+                      // at his feet, so that it is clear whom it means, and nobody's head is covered
+                      if (befriend != null) Positioned(bottom: -4, width: math.min(118, team ? 118 : wide * 0.19), child: befriend),
                     ]),
                   ),
                 ),
@@ -237,6 +244,11 @@ class _TogetherPageState extends State<TogetherPage> {
           named(mateName(s, g.who), g.there && g.ready, g.wins),
           turned: turned,
           kit: both?.last,
+          befriend: g.agreed != null || !app.canBefriend(g.who) || g.invites != null
+              ? null
+              : g.asked
+                  ? Center(child: FittedBox(fit: BoxFit.scaleDown, child: Pill(pad: const EdgeInsets.fromLTRB(11, 2, 11, 3), child: InkWords(s.asked, size: 16))))
+                  : AddFriend(height: 38, size: 17, wait: app.befriending, onTap: () => app.befriend(seat)),
           onTap: mode == Play.sides && i > 0 ? () {
             app.tap();
             m!.choosePartner(seat);
@@ -269,6 +281,14 @@ class _TogetherPageState extends State<TogetherPage> {
         ),
         if (!team) Positioned(left: at(mode == Play.sides ? 0.5 : 0.3) - 34, width: 68, bottom: foot + tall * 0.24, child: IgnorePointer(child: PopIn(child: Column(mainAxisSize: MainAxisSize.min, children: [const Pic('ic_crit', width: 42, height: 42), InkWords(s.versusWord, size: 26, color: Look.gold)])))),
         if (far > 20) Positioned(left: middle - apart + 25, width: 2 * apart - 105, top: 12, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Pill(pad: const EdgeInsets.fromLTRB(16, 2, 16, 4), child: InkWords(s.pairBest(far), size: 17, color: Look.gold))))),
+        // against each other: what everybody gets, and how long it takes
+        if (!team && !card)
+          Positioned(
+            left: room.left + 240,
+            right: room.right + 240,
+            top: 6,
+            child: Center(child: _RulesButton(key: const ValueKey('rules'), app.duelWeapon, app.duelSeconds, onTap: () => setState(() => _rules = true))),
+          ),
         // over the empty place: it is for him. With more of them in the corner across from the prizes
         if (plate) Positioned(left: team ? middle - apart - 98 : (s.ar ? w - room.right - 224 : room.left), width: team ? 196 : 224, top: team ? 12 : 8, child: PopIn(child: _Plate(code, label: s.roomCode, below: _sent ? s.linkCopied : null, slim: !team))),
         // on the side of the list nobody stands: there is what a game brings today
@@ -304,6 +324,10 @@ class _TogetherPageState extends State<TogetherPage> {
               ]),
           ]),
         ),
+        if (_rules && !team)
+          Positioned.fill(child: _RulesWindow(arm: app.duelWeapon, time: app.duelSeconds, onChoose: app.setDuel, onClose: () => setState(() => _rules = false)))
+        else if (m?.guests.entries.where((g) => g.value.invites != null).firstOrNull case final g?)
+          Positioned.fill(child: _Invited(key: ValueKey(g.value.invites), name: mateName(s, g.value.who), group: g.value.invites!.$2, answer: (yes) => app.answerFriend(g.key, yes))),
       ]);
       });
     });
@@ -386,6 +410,156 @@ class _TogetherPageState extends State<TogetherPage> {
         ]),
       ),
     );
+  }
+}
+
+/// The weapon of all who play against each other, and how long it takes. A tap opens the window for both.
+class _RulesButton extends StatelessWidget {
+  const _RulesButton(this.arm, this.time, {super.key, required this.onTap});
+
+  final int? arm;
+  final double time;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Chunky(
+        height: 46,
+        colors: Look.amber,
+        label: AppScope.of(context).s.duelRules,
+        onTap: onTap,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(width: 56, height: 32, child: arm == null ? Center(child: InkWords(AppScope.of(context).s.ar ? '؟' : '?', size: 27)) : _pic(arm!)),
+            const SizedBox(width: 12),
+            InkWords(clockOf(time), size: 23),
+          ]),
+        ),
+      );
+}
+
+/// A weapon lying flat, as large as there is room.
+Widget _pic(int arm) => FittedBox(child: RotatedBox(quarterTurns: weapons[arm].isBow ? 1 : 0, child: WeaponPic(arm, 40)));
+
+String clockOf(double seconds) => '${seconds ~/ 60}:${(seconds.round() % 60).toString().padLeft(2, '0')}';
+
+/// All see it at once, and everybody may change it. After a change all say again that they are ready.
+class _RulesWindow extends StatelessWidget {
+  const _RulesWindow({required this.arm, required this.time, required this.onChoose, required this.onClose});
+
+  final int? arm;
+  final double time;
+  final void Function(int? arm, double time) onChoose;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), s = app.s;
+    Widget one(int? k) => Semantics(
+          button: true,
+          selected: k == arm,
+          label: k == null ? s.anyWeapon : s.weaponName(k),
+          excludeSemantics: true,
+          child: GestureDetector(
+            key: ValueKey('weapon $k'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              app.tap();
+              onChoose(k, time);
+            },
+            child: Slab(
+              width: 104,
+              height: 66,
+              colors: k == arm ? Slab.gold : const [Color(0xFFFFF9EA), Color(0xFFF6E3BC)],
+              glow: k == arm,
+              radius: 12,
+              child: Column(children: [
+                const SizedBox(height: 3),
+                SizedBox(width: 84, height: 36, child: k == null ? Center(child: InkWords(s.ar ? '؟' : '?', size: 30)) : _pic(k)),
+                Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: FittedBox(fit: BoxFit.scaleDown, child: Words(k == null ? s.anyWeapon : s.weaponName(k), size: 13.5, weight: 700)))),
+              ]),
+            ),
+          ),
+        );
+    const all = <int?>[null, 0, 1, 4, 5, 2, 6, 3, 7];
+    return Stack(alignment: Alignment.center, children: [
+      const Shade(alpha: 0.6),
+      Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onClose)),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: PopIn(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Slab(
+              pad: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Words(s.duelRules, size: 23, big: true, color: Look.brown),
+                Words(s.sameWeapon, size: 14.5, weight: 600, color: Look.brown),
+                const SizedBox(height: 9),
+                for (final row in [all.sublist(0, 5), all.sublist(5)]) ...[
+                  Row(mainAxisSize: MainAxisSize.min, children: [for (final (i, k) in row.indexed) ...[if (i > 0) const SizedBox(width: 9), one(k)]]),
+                  const SizedBox(height: 9),
+                ],
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Words(s.howLong, size: 18, big: true, color: Look.brown),
+                  for (final t in clashTimes) ...[
+                    const SizedBox(width: 10),
+                    Chunky(key: ValueKey('time ${t.round()}'), width: 104, height: 46, colors: t == time ? Look.teal : Look.grey, onTap: () => onChoose(arm, t), child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(clockOf(t), size: 21))),
+                  ],
+                  const SizedBox(width: 26),
+                  Chunky(width: 120, height: 46, onTap: onClose, child: FittedBox(fit: BoxFit.scaleDown, child: InkWords(s.done, size: 21))),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// A friend in the room wants to have him among his friends. He says yes or later, and is not asked again.
+class _Invited extends StatefulWidget {
+  const _Invited({super.key, required this.name, required this.group, required this.answer});
+
+  final String name, group;
+  final Future<bool> Function(bool yes) answer;
+
+  @override
+  State<_Invited> createState() => _InvitedState();
+}
+
+class _InvitedState extends State<_Invited> {
+  bool _failed = false;
+
+  Future<void> _yes() async {
+    final ok = await widget.answer(true);
+    if (mounted) setState(() => _failed = !ok);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context), s = app.s;
+    return Stack(alignment: Alignment.center, children: [
+      const Shade(alpha: 0.6),
+      PopIn(
+        child: Slab(
+          width: 430,
+          pad: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Words(s.wantsYou(widget.name), size: 23, big: true, color: Look.brown)),
+            const SizedBox(height: 4),
+            Words(_failed ? s.trouble(app.online?.trouble ?? Trouble.server) : s.joinsList(widget.group), size: 16, weight: 600, align: TextAlign.center, color: _failed ? const Color(0xFFB02B17) : Look.brown),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: _TogetherPageState._wide(s.notNow, () => widget.answer(false), colors: Look.teal, height: 50, size: 21)),
+              const SizedBox(width: 12),
+              Expanded(flex: 2, child: _TogetherPageState._wide(app.befriending ? s.moment : s.agree, app.befriending ? null : _yes, height: 50, size: 22)),
+            ]),
+          ]),
+        ),
+      ),
+    ]);
   }
 }
 

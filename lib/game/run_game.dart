@@ -78,10 +78,13 @@ class _Body {
 /// was stopped. An enemy is hit by the rules at the edge of a box around him, so in him it still flies the last bit
 /// ([dx], [dy]) until it reaches his body.
 class _Stuck {
-  _Stuck(this.x, this.y, this.angle, this.since, {this.dx = 0, this.dy = 0, this.speed = 800});
+  _Stuck(this.x, this.y, this.angle, this.since, {this.dx = 0, this.dy = 0, this.speed = 800, this.his = false});
 
   double x;
   final double y, angle, since, dx, dy, speed;
+
+  /// An arrow of the friend on the same road.
+  final bool his;
 
   static const _deep = 0.3;
   double get _far => math.sqrt(dx * dx + dy * dy);
@@ -281,8 +284,6 @@ class RunGame extends Game {
   /// Where he himself stands: with a friend he may be the one behind.
   double get myX => sim.me.x;
 
-  /// Seconds since the run began on the screen, for the names over the two.
-  double _known = 0;
   bool _wasAway = false;
 
   /// Time that is not a whole [duelStep] yet, and the other's picture: how much
@@ -515,9 +516,14 @@ class RunGame extends Game {
 
   // ---- time ----
 
+  /// The longest time one picture may stand for. Alone a phone that cannot follow shows everything a little slower. With friends the
+  /// run has to go on with the clock, or all of them see slow motion because one phone is slow: then only its pictures are fewer.
+  static const longest = 0.05, longestLive = 0.15;
+
   @override
   void update(double dt) {
-    dt = math.min(dt, 0.05);
+    final real = math.min(dt, longestLive);
+    dt = math.min(dt, longest);
     // while the game is paused rain, sand and wind stand still as well
     if (!held) _t += dt;
     if (!held) {
@@ -543,7 +549,7 @@ class RunGame extends Game {
         _sayWaiting();
         var left = dt * (_hintFor > 0 ? 0.25 : (!calm && (_slow > 0 || (ended && _endT < 1.3)) ? 0.4 : 1));
         final exact = !ended && (sim.duel || sim.team), before = team?.returns ?? 0;
-        if (exact) left = _duelSteps(left);
+        if (exact) left = _duelSteps(shared == null ? left : real);
         // with a friend something happens also while the run stands and waits for him: the friend falls, or
         // the moments before were played again
         var go = left > 1e-6 || (team != null && dt > 0);
@@ -733,7 +739,6 @@ class RunGame extends Game {
   /// The friend's picture: his hands, and the shots that came late.
   void _movePartner(double dt) {
     final p = _partner!, f = p.at;
-    if (sim.phase == Phase.running) _known += dt;
     p.recoil.move(dt);
     p.rise.move(dt);
     p.turned = p.painter.turn(_backOf(f));
@@ -1204,7 +1209,7 @@ class RunGame extends Game {
           coinPulse = 1;
         case Ev.stuck:
           if (_armOf(e.who).isBow && _stuck.length < 24) {
-            _stuck.add(_Stuck(e.x, e.y, e.angle, _t));
+            _stuck.add(_Stuck(e.x, e.y, e.angle, _t, his: _isHis(e.who)));
           }
           fx.specks(e.x, e.y, 3, const Color(0xFFE2B47E), 70);
         case Ev.lap:
@@ -1351,7 +1356,7 @@ class RunGame extends Game {
       return;
     }
     // damage is shown ten times as large, here as on every page
-    if (e.crit && !e.head) fx.word('${brief((e.value * 10).round())}!', e.x, e.y + 16, size: 21, color: const Color(0xFFFF8A3D));
+    if (e.crit && !e.head) fx.word('${brief((e.value * 10).round())}!', e.x, e.y + 16, size: his ? 16 : 21, color: his ? _hisColor : const Color(0xFFFF8A3D));
     // a shot that jumps on or a shell of quills keeps no arrow
     if (_armOf(e.who).bounce == 0) _stickIn(e);
     if (_armOf(e.who).sticky > 0) fx.specks(e.x, e.y, 5, const Color(0xFFF0A93A), 90);
@@ -1394,7 +1399,7 @@ class RunGame extends Game {
     if (p == null) return fx.glance(e.x, e.y, e.angle);
     final list = _inFoe.putIfAbsent(f.uid, () => []);
     if (list.length > 3) list.removeAt(0);
-    list.add(_Stuck(p.$1, p.$2, e.angle, _t, dx: p.$1 - x, dy: p.$2 - y, speed: _armOf(e.who).speed));
+    list.add(_Stuck(p.$1, p.$2, e.angle, _t, dx: p.$1 - x, dy: p.$2 - y, speed: _armOf(e.who).speed, his: _isHis(e.who)));
   }
 
   void _fall(SimEvent e) {
@@ -1603,20 +1608,28 @@ class RunGame extends Game {
     }
     _drawRival(c);
     fx.renderUnder(c, sx, sy);
-    if (!ended && app.profile.aimLine && team?.outside != true) _drawAimLine(c);
+    final aims = !ended && app.profile.aimLine && team?.outside != true;
+    if (aims && team == null) _drawAimLine(c);
     _drawPartner(c);
+    // the friend in front of him must not hide where he aims
+    if (aims && team != null) _drawAimLine(c);
     _drawHero(c);
     // in its jump for a stone it is in front of him
     for (final d in _dogs) {
       if (d.at.leap > 0) _drawDog(c, d);
     }
-    for (final s in sim.shots) {
-      _drawShot(c, s);
+    // his own lie over those of the friend
+    if (team != null) {
+      for (final s in sim.shots) {
+        if (_isHis(s.who)) _drawShot(c, s);
+      }
     }
-    final hisBow = _partner?.at.arm.isBow ?? true;
+    for (final s in sim.shots) {
+      if (!_isHis(s.who)) _drawShot(c, s);
+    }
     for (final l in _partner?.late ?? const <_Late>[]) {
       final k = l.t / _Late.time, a = Offset(sx(l.x), sy(l.y)), b = Offset(sx(l.tx), sy(l.ty)), from = Offset.lerp(a, b, smooth(k * 1.4 - 0.4))!, to = Offset.lerp(a, b, math.min(1, k * 1.6))!;
-      c.drawLine(from, to, Paint()..strokeWidth = 3.4..strokeCap = StrokeCap.round..color = (hisBow ? const Color(0xFFFFF6DC) : const Color(0xFFFFC05A)).withValues(alpha: 0.75 * (1 - k)));
+      c.drawLine(from, to, Paint()..strokeWidth = 3.4..strokeCap = StrokeCap.round..color = _hisColor.withValues(alpha: 0.6 * (1 - k)));
     }
     for (final r in sim.rocks) {
       if (r.light) {
@@ -1702,20 +1715,22 @@ class RunGame extends Game {
   /// How far the day has gone, from 0 to 1. The old world leaves in its evening.
   double get day => _left != null ? _leftAt + (sim.progress - _leftAt) * smooth(_fade) : (sim.phase == Phase.won ? 1 : sim.progress);
 
-  void _arrow(Canvas c, double x, double y, double angle, {double sink = 1}) {
+  void _arrow(Canvas c, double x, double y, double angle, {double sink = 1, double alpha = 1}) {
     final (aw, ah) = spriteSize['fx_arrow']!;
     final img = art['fx_arrow'];
     c.save();
     c.translate(x, y);
     c.rotate(-angle);
-    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width * sink, img.height.toDouble()), Rect.fromLTWH(-aw * 0.8 * sink, -ah * 0.4, aw * 0.8 * sink, ah * 0.8), Paint()..filterQuality = FilterQuality.medium);
+    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width * sink, img.height.toDouble()), Rect.fromLTWH(-aw * 0.8 * sink, -ah * 0.4, aw * 0.8 * sink, ah * 0.8), Paint()
+      ..filterQuality = FilterQuality.medium
+      ..color = Color.fromRGBO(0, 0, 0, alpha));
     c.restore();
   }
 
   /// An arrow in the sand or in an enemy, whose place on the screen is ([x], [y]).
   void _pinned(Canvas c, _Stuck s, double x, double y) {
     final (away, seen, angle) = s.at(_t);
-    _arrow(c, x - s.dx * away, y + s.dy * away, angle, sink: seen);
+    _arrow(c, x - s.dx * away, y + s.dy * away, angle, sink: seen, alpha: s.his ? 0.5 : 1);
   }
 
   void _boulder(Canvas c, double x, double y, double size, double turn) {
@@ -1728,9 +1743,14 @@ class RunGame extends Game {
 
   static const _fire = Color(0xFFFFB24A);
 
+  /// Two on one road shoot at the same enemies, and with the same arrows nobody knew any more which ones were his own (the owner, 1 January
+  /// 2027). So everything of the friend is of this colour and pale, and what is his own is golden and strong.
+  static const _hisColor = Color(0xFF7FF0DC), _myColor = Color(0xFFFFD04A);
+  bool _isHis(int who) => team != null && who != sim.seat;
+
   void _drawShot(Canvas c, Shot s) {
     final by = sim.fighters[s.who], bow = by.arm.isBow, a = math.atan2(s.vy, s.vx), k = bow ? 1.0 : (by.arm.pellets > 1 ? 0.6 : 1.0);
-    final len = bow ? 104.0 : 130.0 * k, half = (bow ? 2.6 : 3.1 * k) * (s.hammer ? 2 : 1);
+    final len = bow ? 104.0 : 130.0 * k, his = _isHis(s.who), mine = team != null && !his, half = (bow ? 2.6 : 3.1 * k) * (s.hammer ? 2 : 1) * (mine ? 1.45 : 1);
     // a tail that gets thinner, never longer than the way flown
     final (mx, my) = sim.muzzle(by.aim, by);
     var x = s.x, y = s.y;
@@ -1757,16 +1777,16 @@ class RunGame extends Game {
       c.drawPath(
         tail,
         Paint()
-          ..blendMode = bow ? BlendMode.srcOver : BlendMode.plus
-          ..shader = Gradient.linear(Offset(-flown, 0), Offset(from, 0), [const Color(0x00FFFFFF), s.hammer ? const Color(0xE6FFC94A) : bow ? const Color(0xB3FFF6DC) : const Color(0xE6FFC05A)]),
+          ..blendMode = bow || team != null ? BlendMode.srcOver : BlendMode.plus
+          ..shader = Gradient.linear(Offset(-flown, 0), Offset(from, 0), [his ? _hisColor.withValues(alpha: 0) : const Color(0x00FFFFFF), his ? _hisColor.withValues(alpha: 0.6) : mine ? _myColor.withValues(alpha: 0.95) : s.hammer ? const Color(0xE6FFC94A) : bow ? const Color(0xB3FFF6DC) : const Color(0xE6FFC05A)]),
       );
     }
     if (bow) {
-      _arrow(c, 0, 0, 0);
+      _arrow(c, 0, 0, 0, alpha: his ? 0.5 : 1);
     } else {
-      scenery.air.spot(c, -3, 0, 17 * k, 11 * k, _fire.withValues(alpha: 0.75), blend: BlendMode.plus);
+      scenery.air.spot(c, -3, 0, 17 * k, 11 * k, (his ? _hisColor : _fire).withValues(alpha: his ? 0.45 : 0.75), blend: BlendMode.plus);
       final (bw, bh) = spriteSize['fx_ball']!;
-      _image(c, 'fx_ball', Rect.fromLTWH(-bw * 0.8 * k, -bh * 0.4 * k, bw * 0.8 * k, bh * 0.8 * k));
+      _image(c, 'fx_ball', Rect.fromLTWH(-bw * 0.8 * k, -bh * 0.4 * k, bw * 0.8 * k, bh * 0.8 * k), alpha: his ? 0.55 : 1);
     }
     c.restore();
   }
@@ -2417,8 +2437,8 @@ class RunGame extends Game {
       if (alpha > 0 && _calls[f.who] == null) fx.label(c, text, Offset(sx(f.x), sy(sim.groundAt(f.x)) - 116), 15, color, alpha);
     }
 
-    name(p.at, p.play.mate.name.isEmpty ? app.s.friend : p.play.mate.name, const Color(0xFFFFF4DC), (0.5 + 0.5 * p.there) * p.named);
-    name(sim.me, app.s.you, const Color(0xFFFFC94A), 1 - smooth((_known - 5) / 1.2));
+    name(p.at, p.play.mate.name.isEmpty ? app.s.friend : p.play.mate.name, _hisColor, (0.5 + 0.5 * p.there) * p.named);
+    name(sim.me, app.s.you, const Color(0xFFFFC94A), 1);
     for (final f in sim.fighters) {
       if (_calls[f.who] case (final i, final t) when !f.away) _bubble(c, app.s.teamSign(i), Offset(sx(f.x), sy(sim.groundAt(f.x)) - 112), t, mine: f.who == sim.seat, aside: f.who == 0 ? 16 : -16);
     }
@@ -2535,7 +2555,8 @@ class RunGame extends Game {
 
   void _drawAimLine(Canvas c) {
     final (mx, my) = sim.muzzle(sim.aim);
-    final a = sim.aim, len = 215 * (1 + 0.75 * sim.power(Power.eagle)), bob = _bob;
+    // beside a friend it is longer, larger and golden
+    final two = team != null, a = sim.aim, len = (two ? 300 : 215) * (1 + 0.75 * sim.power(Power.eagle)), bob = _bob;
     // they show the way of his next shot, and there is none while he looks into the sky
     final seen = 1 - _upOf(sim.me);
     if (seen <= 0.01) return;
@@ -2543,9 +2564,9 @@ class RunGame extends Game {
       final x = mx + math.cos(a) * d, y = my + math.sin(a) * d;
       if (y < sim.groundAt(x) + 2 || sx(x) > w) return;
       // the first ones go up and down with the weapon, the far ones show the spot he hits
-      final k = 1 - d / len, at = Offset(sx(x), sy(y) - bob * k), r = 1.3 + 1.5 * k;
+      final k = 1 - d / len, at = Offset(sx(x), sy(y) - bob * k), r = (1.3 + 1.5 * k) * (two ? 1.35 : 1);
       c.drawCircle(at, r + 1, Paint()..color = _ink.withValues(alpha: (0.15 + 0.35 * k) * seen));
-      c.drawCircle(at, r, Paint()..color = const Color(0xFFFFF4DC).withValues(alpha: (0.25 + 0.75 * k) * seen));
+      c.drawCircle(at, r, Paint()..color = (two ? _myColor : const Color(0xFFFFF4DC)).withValues(alpha: ((two ? 0.45 : 0.25) + (two ? 0.55 : 0.75) * k) * seen));
     }
   }
 

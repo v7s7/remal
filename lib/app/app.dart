@@ -479,6 +479,74 @@ class App extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Against each other: the weapon for all of them (null: the game chooses one), and the seconds it takes.
+  int? get duelWeapon => meeting == null ? _duelWeapon : meeting!.arm;
+  double get duelSeconds => meeting?.time ?? _duelSeconds;
+  int? _duelWeapon;
+  double _duelSeconds = clashUsual;
+  void setDuel(int? arm, double seconds) {
+    _duelWeapon = arm;
+    _duelSeconds = seconds;
+    meeting?.setRules(arm, seconds);
+    notifyListeners();
+  }
+
+  // ---- a friend out of the room ----
+
+  /// This one in the room is in none of his lists yet, and can be.
+  bool canBefriend(Mate who) => online != null && (who.id.isEmpty || _groupWith(who.id) == null);
+
+  /// His list is just being made.
+  bool befriending = false;
+
+  /// It could not be made, so nobody was asked.
+  bool befriendFailed = false;
+
+  /// One tap: the one on this seat is asked whether he wants to come into his list. He makes his first one by it. Only friends who
+  /// are in the same room can do that, so nobody gets letters from strangers.
+  Future<void> befriend(int seat) async {
+    final o = online, m = meeting;
+    if (o == null || m == null || befriending || m.guests[seat] == null || m.guests[seat]!.asked) return;
+    befriending = true;
+    befriendFailed = false;
+    notifyListeners();
+    Group? open() => [?o.group, ...o.groups].where((g) => g.friends.length < 30).firstOrNull;
+    if (open() == null) await o.make(s.groupOf(profile.name));
+    befriending = false;
+    if (open() case final g? when meeting == m) {
+      m
+        ..dress(_myself)
+        ..askFriend(seat, g.code, g.name);
+    } else {
+      befriendFailed = meeting == m;
+    }
+    notifyListeners();
+  }
+
+  /// He was asked. Yes: he goes into that list, and both have each other in «ربعي».
+  Future<bool> answerFriend(int seat, bool yes) async {
+    final m = meeting, to = m?.guests[seat]?.invites;
+    if (m == null || to == null || befriending) return true;
+    befriending = true;
+    notifyListeners();
+    final ok = yes && (await online?.join(to.$1) ?? false);
+    befriending = false;
+    if (meeting == m && (ok || !yes)) {
+      // his number first, so that the other phone finds him in the list
+      m
+        ..dress(_myself)
+        ..answerFriend(seat, ok);
+    }
+    notifyListeners();
+    return ok || !yes;
+  }
+
+  void _befriended() {
+    sfx.play('pick', volume: 0.9);
+    buzz(2);
+    online?.sync(now: true);
+  }
+
   /// Back to the room from wherever he is. A road of his own is kept for later.
   void toRoom() {
     if (sharing) return;
@@ -540,7 +608,7 @@ class App extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _enterRoom({String? code, bool? host, bool pair = false, Play mode = Play.team, String name = '', bool group = false}) {
+  void _enterRoom({String? code, bool? host, bool pair = false, Play mode = Play.team, String name = '', bool group = false, int? arm, double? seconds}) {
     _leaveRoom();
     sought = name;
     soughtGroup = group;
@@ -558,6 +626,9 @@ class App extends ChangeNotifier {
       halt: _callOff,
       bestWith: (m) => profile.pairs[m.id] ?? 0,
       back: () => back,
+      agreed: _befriended,
+      arm: arm ?? _duelWeapon,
+      time: seconds ?? _duelSeconds,
     )..addListener(_roomMoved);
     _keepRoom();
   }
@@ -583,7 +654,7 @@ class App extends ChangeNotifier {
     _kept = now;
     store.saveRoom({
       'secret': _roomSecret,
-      if (m != null) 'room': {'code': m.wanted, 'host': m.host, 'pair': m.pair, 'mode': m.mode.index, 'name': sought, 'group': soughtGroup, 'open': together, 'at': _clock().millisecondsSinceEpoch},
+      if (m != null) 'room': {'code': m.wanted, 'host': m.host, 'pair': m.pair, 'mode': m.mode.index, 'arm': m.arm ?? -1, 'len': m.time, 'name': sought, 'group': soughtGroup, 'open': together, 'at': _clock().millisecondsSinceEpoch},
     });
   }
 
@@ -592,7 +663,7 @@ class App extends ChangeNotifier {
     if (r is! Map) return;
     final code = r['code'], at = r['at'], age = at is int ? _clock().millisecondsSinceEpoch - at : -1;
     if (code is! String || roomIn(code) != code || age < 0 || age > roomHours * 3600000) return;
-    _enterRoom(code: code, host: r['host'] == true, pair: r['pair'] == true, mode: switch (r['mode']) { final int i when i > 0 && i < Play.values.length => Play.values[i], _ => Play.team }, group: r['group'] == true, name: r['name'] is String ? cleanName(r['name'] as String) : '');
+    _enterRoom(code: code, host: r['host'] == true, pair: r['pair'] == true, mode: switch (r['mode']) { final int i when i > 0 && i < Play.values.length => Play.values[i], _ => Play.team }, arm: switch (r['arm']) { final int a when a >= 0 && a < duelArms => a, _ => null }, seconds: r['len'] is num ? (r['len'] as num).toDouble() : null, group: r['group'] == true, name: r['name'] is String ? cleanName(r['name'] as String) : '');
     together = r['open'] == true;
     _keepRoom();
   }
@@ -668,7 +739,7 @@ class App extends ChangeNotifier {
   }
 
   /// The words that go with the link to his room.
-  String get roomText => '${s.roomMessage(meeting!.code!, meeting!.mode)}\n${roomLink(meeting!.code!)}';
+  String get roomText => '${s.roomMessage(meeting!.code!, meeting!.mode, meeting!.time)}\n${roomLink(meeting!.code!)}';
 
   /// Straight into a level, from the results.
   void playLevel(int i, {bool hard = false}) {

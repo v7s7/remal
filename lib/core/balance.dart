@@ -867,8 +867,15 @@ const double duelTime = 90, duelStep = 1 / 360;
 /// Four and no longer three since 31 December 2026: every shot of a pull can be the headshot now, and with three twice as many were sent.
 const int clashEvery = 4, clashFall = 150, clashHead = 3;
 
+/// How long a live duel takes: the friends choose one of these in their room, and without a word of theirs it is [clashUsual].
+/// It gets harder by the share that has gone by, so a long one begins as easily as a short one.
+const List<double> clashTimes = [90, 120, 180];
+const double clashUsual = 120;
+
 /// The seconds at which everybody in a live duel chooses a power, all at the same moment. The first one comes before it begins.
+/// A longer one brings more of them.
 const List<double> clashPicks = [11, 25, 41, 58];
+List<double> clashPicksOf(double time) => time <= 90 ? clashPicks : (time <= 120 ? const [11, 25, 42, 61, 82] : const [11, 25, 42, 61, 82, 106, 134]);
 
 /// Two against two: what one partner takes works for both, and so does his big strike. So their enemies take so many times more.
 const double pairTough = 2.3;

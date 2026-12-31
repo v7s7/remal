@@ -66,3 +66,20 @@ Played on 31 December 2026 with real pages of the web build against the room ser
 for himself. They met in one room, began by themselves within 10 seconds, and all of them told the same points at the end.
 
 Not tried yet: four real phones on four networks.
+
+## After the first evenings (1 January 2027)
+
+The owner played with his brother. What he said, and what came of it (not published yet):
+
+| What he said | The cause | Now |
+|---|---|---|
+| "I think his shots are mine, so I aim too low" | both had the same arrows and white dots | the friend is teal and pale, his own is golden, larger and in front |
+| "There was slow motion, is it lag?" | not the line: a phone with few pictures a second slowed down both (18 pictures: 90%, slowest second 58% with 12). And the calm eye of the Tracker slows the enemies for both without a word | always 100%, slowest second 96%, also with 12 pictures a second. The eye says whose it was |
+| "Adding a friend should be easier, a button in the lobby" | only a link did it | a button at his feet, and he says yes |
+| "How is the weapon chosen against each other?" | the game chose one of eight, the same for all, and said it nowhere | they see it in the room and may choose |
+| "Can it be longer than a minute and a half?" | | 2 minutes, or 1:30, or 3:00 |
+
+Thrown out: a button for friends in the lists of the leaders (strangers could ask everybody), each his own weapon in a duel (whoever has the better one wins), an arrow of another shape for the friend
+(a different colour is seen sooner).
+
+Measured with games of 2 minutes: every hero wins 42 to 63% against the archer (72 games each). Every phone counts the same points in 2 and in 3 minutes, with two, three and four players.

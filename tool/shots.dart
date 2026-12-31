@@ -1407,6 +1407,71 @@ void main() {
   }
 
   // three, four and two against two: the room, the cards with a shuffle, the run and the end
+  // a friend in the room who is in no list yet, the window for weapon and time, and whose shots are whose
+  if (_set == 'room') {
+    const only = String.fromEnvironment('ONLY');
+    for (final (name, lang, size) in [('ar', 'ar', const Size(844, 390)), ('en', 'en', const Size(844, 390)), ('se', 'ar', const Size(667, 375)), ('tab', 'ar', const Size(1024, 768)), ('up', 'ar', const Size(390, 844)), ('fold', 'en', const Size(884, 800))]) {
+      if (only.isNotEmpty && !only.split(',').contains(name)) continue;
+      testWidgets('room $name', (t) async {
+        final rooms = Rooms(delay: const Duration(milliseconds: 60)), ar = lang == 'ar';
+        Meeting.clock = () => t.binding.clock.now().microsecondsSinceEpoch / 1e6;
+        final p = await Player.open(t, bot: 0.8, size: size, dial: rooms.dial('me'), online: FakeLists().call, setup: (p) => p
+          ..lang = lang
+          ..name = ar ? 'عزيز' : 'Aziz'
+          ..levels[Upgrade.weapon] = 8
+          ..levels[Upgrade.rate] = 6
+          ..reach(6));
+        Future<void> look(String what) => p.shot('room_${what}_$name');
+        p.app
+          ..openTogether(mode: Play.team)
+          ..meet();
+        await p.run(1);
+        final f = BotFriend(rooms, code: p.app.meeting!.code, name: ar ? 'عبود' : 'Abood', skill: 0.8, arm: name == 'en' ? 4 : 0, weapon: 14, rate: 9);
+        await p.run(1.2);
+        await look('team');
+        await p.app.befriend(f.room.seat!);
+        await p.run(0.5);
+        await look('asked');
+        f.room.askFriend(p.app.meeting!.seat!, 'K7PQ2M', ar ? 'ربع عبود' : 'Team Abood');
+        await p.run(0.6);
+        await look('invited');
+        p.app.meeting!.answerFriend(f.room.seat!, false);
+        p.app.setMode(Play.solo);
+        final g = BotFriend(rooms, code: p.app.meeting!.code, name: ar ? 'أم سالم' : 'Umm Salem', id: 'bbcdefabcdef', hero: 1, dial: rooms.dial('g')), h = BotFriend(rooms, code: p.app.meeting!.code, name: ar ? 'خالد' : 'Khalid', id: 'cbcdefabcdef', hero: 5, dial: rooms.dial('h'));
+        await p.run(1.2);
+        await look('solo');
+        p.app.setMode(Play.sides);
+        await p.run(0.8);
+        await look('sides');
+        await t.tap(find.byKey(const ValueKey('rules')));
+        await p.run(0.6);
+        await t.tap(find.byKey(const ValueKey('weapon 4')));
+        await p.run(0.4);
+        await look('rules');
+        await t.tap(find.text(p.app.s.done).last);
+        await p.run(0.6);
+        await look('chosen');
+        g.close();
+        h.close();
+        await p.run(0.5);
+        p.app.setMode(Play.team);
+        await p.run(0.5);
+        p.app.meeting!.setReady(true);
+        f.room.setReady(true);
+        await p.run(3, until: () => p.app.sim != null);
+        final sim = p.app.sim!;
+        for (var i = 0; i < 3; i++) {
+          final from = sim.tick + 1500;
+          await p.run(60, until: () => sim.tick > from && sim.phase == Phase.running && {for (final s in sim.shots) s.who}.length == 2 && sim.foes.any((e) => e.x < 700));
+          await look('run$i');
+        }
+        f.close();
+        await p.run(0.5);
+        p.app.cancelRoom();
+        await p.close();
+      });
+    }
+  }
   if (_set == 'four') {
     const only = String.fromEnvironment('ONLY'), part = String.fromEnvironment('PART');
     for (final (name, lang, size) in [('ar', 'ar', const Size(844, 390)), ('en', 'en', const Size(844, 390)), ('se', 'ar', const Size(667, 375)), ('tab', 'ar', const Size(1024, 768)), ('up', 'ar', const Size(390, 844)), ('fold', 'en', const Size(884, 800))]) {

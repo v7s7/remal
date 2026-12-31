@@ -16,8 +16,8 @@ const int liveLag = 45;
 /// Seconds between two words when nothing happens. A shot, a card, a strike goes out at once.
 const double liveBeat = 0.15;
 
-/// Two to four friends against each other at the same moment: the same road, weapon and strength for all, 90 seconds, most points
-/// win. Everybody for himself, or two against two ([sides]).
+/// Two to four friends against each other at the same moment: the same road, weapon and strength for all, as long as they have chosen
+/// ([clashTimes]), most points win. Everybody for himself, or two against two ([sides]).
 ///
 /// Each has his own road ([Sim.clash]), so nobody ever waits for the line and nobody loses an enemy to a faster phone. But what one
 /// does well comes to the others: [clashEvery] headshots in a row send an enemy to one of them, each in his turn, and with a headshot
@@ -30,14 +30,16 @@ const double liveBeat = 0.15;
 /// play them again ([Rival]). So the points are counted and never told. When something comes to somebody, his own phone decides:
 /// it sees in the friend's run that it was sent, and lets it come.
 class LiveDuel extends Shared {
-  LiveDuel({required this.seat, required this.seed, required this.two, List<int>? sides}) : sides = sides ?? [for (var i = 0; i < two.length; i++) i] {
+  LiveDuel({required this.seat, required this.seed, required this.two, List<int>? sides, this.time = duelTime}) : sides = sides ?? [for (var i = 0; i < two.length; i++) i] {
     final me = two[seat];
-    now = duelSim(seed, hero: me.hero, outfit: me.outfit, aimLine: me.aimLine, lineup: lineupOf(seat, seed, two, this.sides));
+    now = duelSim(seed, hero: me.hero, outfit: me.outfit, aimLine: me.aimLine, lineup: lineupOf(seat, seed, two, this.sides, time));
     for (final (i, m) in two.indexed) {
-      if (i != seat) _others[i] = _Other(Rival(DuelRun(seed: seed, name: m.name, hero: m.hero, outfit: m.outfit, frame: m.frame, picks: <int>[], aims: <int>[]), lineup: lineupOf(i, seed, two, this.sides)), shown: i == partner || two.length == 2);
+      if (i != seat) _others[i] = _Other(Rival(DuelRun(seed: seed, name: m.name, hero: m.hero, outfit: m.outfit, frame: m.frame, picks: <int>[], aims: <int>[]), lineup: lineupOf(i, seed, two, this.sides, time)), shown: i == partner || two.length == 2);
     }
   }
 
+  /// The seconds it takes.
+  final double time;
   @override
   final int seat, seed;
 
@@ -52,9 +54,10 @@ class LiveDuel extends Shared {
   void Function(Map<String, dynamic>)? send;
 
   /// Against him play all who are not on his side. His attacks go to the next one first, so not all to the same.
-  static Lineup lineupOf(int of, int seed, List<Mate> two, List<int> sides) {
+  static Lineup lineupOf(int of, int seed, List<Mate> two, List<int> sides, [double time = duelTime]) {
     final n = two.length, mates = [for (var i = 0; i < n; i++) if (i != of && sides[i] == sides[of]) i];
     return Lineup(
+      time: time,
       rivals: [for (var i = 1; i < n; i++) if (sides[(of + i) % n] != sides[of]) (of + i) % n],
       mate: mates.isEmpty ? null : duelKit(seed, hero: two[mates.first].hero, outfit: two[mates.first].outfit),
     );
@@ -171,7 +174,7 @@ class LiveDuel extends Shared {
 
   /// He is over, and somebody still plays: so many seconds are left to that one.
   bool get waiting => mine && !ended;
-  int get hisSeconds => [for (final o in _others.values) if (!o.gone && !o.rival.over) (duelTime - o.rival.sim.time).ceil().clamp(0, duelTime.round())].fold(0, math.max);
+  int get hisSeconds => [for (final o in _others.values) if (!o.gone && !o.rival.over) (time - o.rival.sim.time).ceil().clamp(0, time.round())].fold(0, math.max);
 
   /// Seconds until he does not wait any longer for a friend who is silent or has paused.
   @override
@@ -262,8 +265,8 @@ class LiveDuel extends Shared {
         ],
       ];
 
-  /// More steps than a duel has.
-  static const _most = 40000;
+  /// More steps than the longest duel has.
+  static const _most = 80000;
   final _sent = <String, int>{};
   List<(String, String, List<int>, int)> get _ofMine => _rows(now, now.aims, now.picks);
   int get _done => now.aims.length + now.comes.length + now.me.calls.length + now.gifts.length + now.aids.length + now.outs.length;

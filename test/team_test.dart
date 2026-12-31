@@ -7,6 +7,7 @@ import 'package:rimal/core/bot.dart';
 import 'package:rimal/core/duel.dart' show duelSim;
 import 'package:rimal/core/sim.dart';
 import 'package:rimal/core/team.dart';
+import 'package:rimal/game/run_game.dart';
 
 import '../tool/team_lab.dart';
 
@@ -121,6 +122,30 @@ void main() {
       }
     });
   }
+
+  test('a phone that shows few pictures slows nobody down', () {
+    // the lab lets a picture stand for as long as the game does
+    expect(Lab.longest, RunGame.longestLive);
+    for (final hz in [30, 18, 12]) {
+      final l = Lab(1037, delay: 0.065, hzB: hz), from = [0, 0], at = [0.0, 0.0], slowest = [9.0, 9.0];
+      while (!l.over && l.t < 60) {
+        l.go();
+        for (final (i, p) in l.phones.indexed) {
+          final n = p.play.now;
+          if (n.phase != Phase.running || p.play.ended) {
+            at[i] = l.t;
+            from[i] = n.tick;
+          } else if (l.t - at[i] >= 1) {
+            slowest[i] = math.min(slowest[i], (n.tick - from[i]) * duelStep / (l.t - at[i]));
+            at[i] = l.t;
+            from[i] = n.tick;
+          }
+        }
+      }
+      expect(slowest, everyElement(greaterThan(0.92)), reason: '$hz pictures a second');
+      expect(slowest, everyElement(lessThan(2)));
+    }
+  });
 
   test('a short cut in the line: nothing is lost, nobody goes on alone', () {
     final l = Lab(51, delay: 0.08)..play(20);
@@ -350,6 +375,6 @@ void main() {
       final mates = [Mate(hero: seed % heroes.length, arm: seed % weapons.length, weapon: 1 + seed), Mate(hero: (seed + 3) % heroes.length, arm: (seed * 5 + 1) % weapons.length, weapon: 12, rate: 9)];
       all = (all * 31 + write(seed, most: seed < 3 ? 150 : 45, mates: mates).$1.print) % 1000000007;
     }
-    expect((teamRules, all), (6, 818649628));
+    expect((teamRules, all), (7, 818649628));
   });
 }

@@ -260,6 +260,8 @@ extension ActionShow on RunGame {
       case Strike.focus:
         fx.ring(f.x, sim.groundAt(f.x) + 60, 30, 1300, 0.7, const Color(0xCCFFC94A));
         app.sfx.play('combo', volume: 0.8);
+        // the friend did it, and everything around this one is slow too: without a word it looks like a bad connection
+        if (his != null) _sayNext(Shout.wind, app.s.eyeOf(shared!.mate.name.isEmpty ? app.s.friend : shared!.mate.name), app.s.eyeSlow);
     }
   }
 
