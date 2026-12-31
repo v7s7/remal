@@ -47,8 +47,8 @@ and the figure follows as closely as the line allows.
 
 ## Where it stands
 
-Built on 31 December 2026: rules, room server, lobby, run, result, shuffle. **Online since 31 December 2026:** the room server, build 22 in TestFlight (team) and the web page. Google Play and the public link of
-TestFlight still have build 21, which cannot meet 22 in a room. Phones with build 21 go on playing with each other on the new server.
+Built on 31 December 2026: rules, room server, lobby, run, result, shuffle. **Online since 31 December 2026:** the room server, build 22 in TestFlight (team) and the web page; build 23 took its place on 1 January 2027. Google Play and the public link of
+TestFlight still have build 21, which cannot meet 22 or 23 in a room. Phones with build 21 go on playing with each other on the new server.
 
 Measured with computer players (`tool/versus.dart`):
 
@@ -69,7 +69,7 @@ Not tried yet: four real phones on four networks.
 
 ## After the first evenings (1 January 2027)
 
-The owner played with his brother. What he said, and what came of it (not published yet):
+The owner played with his brother. What he said, and what came of it (online since 1 January 2027: build 23 in TestFlight for the team, and the web page):
 
 | What he said | The cause | Now |
 |---|---|---|
