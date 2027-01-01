@@ -6,6 +6,7 @@ import '../app/strings.dart';
 import '../core/duel.dart';
 import '../core/faces.dart';
 import '../core/lands.dart';
+import '../core/levels.dart';
 import 'duel.dart';
 import 'faces.dart';
 import 'kit.dart';
@@ -15,7 +16,7 @@ import 'pages.dart';
 /// The page of one player: the hero as he wears him, his name with his flag,
 /// and four numbers. The same for himself and for anybody he looks at.
 class _PlayerPage extends StatelessWidget {
-  const _PlayerPage({required this.title, required this.onBack, this.end, required this.hero, required this.outfit, required this.arm, required this.frame, required this.face, this.onFace, required this.name, this.beside, required this.under, required this.stars, required this.road, required this.wins, required this.medals, required this.foot});
+  const _PlayerPage({required this.title, required this.onBack, this.end, required this.hero, required this.outfit, required this.arm, required this.frame, required this.face, this.onFace, required this.name, this.beside, required this.under, required this.stars, required this.road, required this.wins, this.hard, required this.medals, required this.foot});
 
   final String title, name;
   final VoidCallback onBack;
@@ -24,6 +25,9 @@ class _PlayerPage extends StatelessWidget {
   final VoidCallback? onFace;
   final int hero, outfit, arm, frame, face, stars, road, wins;
   final List<int>? medals;
+
+  /// How many levels he has won on hard, each a medal. Only his own phone knows it.
+  final int? hard;
   final Widget? end, beside;
   final Widget under, foot;
 
@@ -76,8 +80,17 @@ class _PlayerPage extends StatelessWidget {
             const SizedBox(height: 11),
             Expanded(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (medals case final m?) ...[
-                  tile('ic_medal', s.medals, Row(children: [for (final (i, n) in m.indexed) Padding(padding: const EdgeInsetsDirectional.only(end: 7), child: Medal(i + 1, count: n, size: 33))])),
+                if (hard != null || medals != null) ...[
+                  tile(
+                    'ic_medal',
+                    s.medals,
+                    Row(children: [
+                      if (hard case final n?) Padding(padding: const EdgeInsetsDirectional.only(end: 14), child: number('$n/${allLevels.length}')),
+                      // those of the friends' lists: on his own page only when he has one, or they look like medals that are missing
+                      if (medals case final m? when hard == null || m.any((n) => n > 0))
+                        for (final (i, n) in m.indexed) Padding(padding: const EdgeInsetsDirectional.only(end: 7), child: Medal(i + 1, count: n, size: 33)),
+                    ]),
+                  ),
                   const SizedBox(width: 12),
                 ],
                 tile('ic_crit', s.duelsWon, number('$wins')),
@@ -189,6 +202,7 @@ class ProfilePageState extends State<ProfilePage> {
         stars: p.starTotal,
         road: p.road,
         wins: p.duelsWon,
+        hard: p.medals.fold<int>(0, (a, b) => a + b),
         medals: app.online?.medals,
         foot: Row(children: [
           if (cloud != null) ...[

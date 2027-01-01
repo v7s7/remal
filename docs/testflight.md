@@ -23,6 +23,7 @@ daily challenge. It works offline and has no ads and no purchases.
 - جديد: «أطول طريق» في المتصدرين. من بين ربعك ودولتك والعالم، من وصل أبعد في الطريق بلا نهاية؟ هل تبي ترجع وتلعب حتى تسبق غيرك؟
 - جديد: السلاح والسرعة والدخل في الشاشة الرئيسية أبسط: الاسم والمستوى والسعر. الأرقام تفتحها من الإعدادات: «أرقام التطوير». هل هي أوضح هكذا؟
 - تم إصلاحه: الصوت يطلع مع الطلقة والضربة بالضبط، حتى في الرمي السريع. هل سمعت صوتًا متأخرًا أو ناقصًا؟
+- تم إصلاحه: ميداليات المراحل الصعبة تظهر في ملفك.
 - تم إصلاحه: سرعة الرمي دائمًا برقمين بعد الفاصلة، فلا تبدو أقل بعد الشراء.
 - جديد: طلقاتك ذهبية، وطلقات صديقك فيروزية وباهتة. العبوا «فريق واحد». هل تعرف طلقاتك من أول نظرة؟
 - جديد: السرعة ثابتة عند الكل حتى لو جوال واحد بطيء. هل صار عندك بطء وأنت تلعب مع صديقك؟
@@ -45,7 +46,6 @@ daily challenge. It works offline and has no ads and no purchases.
 - الغرفة تبقى. أرسل الدعوة، واطلع وعدّل عتادك، ثم ارجع من علامة الغرفة في الأعلى. هل رجعت إلى نفس الغرفة؟
 - مهم: لا تلتقي الجوالات إلا إذا كانت عندها نفس النسخة. حدّثوا كلكم.
 - زر الضربة الكبيرة. يمتلئ وأنت تلعب، ولكل بطل ضربة مختلفة. هل تصل إليه بإصبعك بسهولة؟ وهل تحس بقوتها؟
-- السلاح والسرعة والدخل في الشاشة الرئيسية بلا حد أعلى. اضغط مطولًا حتى تشتري أكثر. هل الأسعار عادلة؟
 - كل مساعد له عمل مختلف: الصقر ينقضّ، والشبكة تمسك، والكلب يحرس. درّبهم من صفحة الأبطال.
 - سجّل الدخول من صفحة ملفك، ثم افتح اللعبة على جهاز آخر. هل رجع تقدمك؟
 - هل المراحل سهلة أم مناسبة أم صعبة؟ وهل تتوقف اللعبة أو تتقطع؟
@@ -57,6 +57,7 @@ daily challenge. It works offline and has no ads and no purchases.
 - New: "Longest road" in the leaders. Who came furthest on the Endless Road, among your friends, in your country and in the world? Do you want to play again to pass somebody?
 - New: weapon, fire rate and income on Home are simpler: name, level and price. "Upgrade numbers" in the settings shows the numbers. Is it clearer this way?
 - Fixed: the sound comes exactly with the shot and the hit, also when you shoot fast. Was any sound late or missing?
+- Fixed: medals of hard levels now show in your profile.
 - Fixed: shots a second always show two digits, so the number never looks smaller after you buy.
 - New: your shots are golden, your friend's are teal and pale. Play "One team". Do you know your own shots at once?
 - New: the speed stays the same for all, even when one phone is slow. Was anything slow while you played with a friend?
@@ -79,7 +80,6 @@ daily challenge. It works offline and has no ads and no purchases.
 - The room stays. Send the invite, leave to change your gear, then come back with the sign of the room at the top. Was it the same room?
 - Important: phones only meet when all have the same build. Update all of them.
 - The button for the big strike. It fills while you play, and every hero has a different one. Can your thumb reach it easily? Does it feel strong?
-- Weapon, fire rate and income on Home have no highest level. Hold a button to buy more. Are the prices fair?
 - Every helper has a job of its own: the falcon strikes, the net holds, the dog guards. Train them on the heroes page.
 - Sign in on your profile page, then open the game on another device. Is your progress there?
 - Are the levels easy, good or hard? Does the game stop or stutter?

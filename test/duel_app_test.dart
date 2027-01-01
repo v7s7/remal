@@ -166,11 +166,13 @@ void main() {
     final p = await Player.open(t, setup: (p) => p
       ..lang = 'en'
       ..road = 1240
+      ..medals[0] = 1
+      ..medals[12] = 1
       ..duelsWon = 4);
     t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.profile);
     await p.run(0.6);
     expect(find.text('1240 m'), findsWidgets);
-    expect(find.text('Medals'), findsNothing, reason: 'there are no lists without a server');
+    expect(find.text('2/70'), findsWidgets, reason: 'the medals of the hard levels');
     await t.tap(find.text('Frames').last);
     await p.run(0.4);
     await t.tap(find.bySemanticsLabel(RegExp('Arabic shal')).last);

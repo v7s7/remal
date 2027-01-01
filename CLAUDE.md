@@ -472,7 +472,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   (`goodAgainst`), so never write such words by hand.
 - Lists, challenge and profile stay simple (the owner: "simple and clean, not too advanced"). A line of a list is place,
   picture, name and one number; a tap on it opens the friend's profile. A profile has four boxes: furthest metres on the
-  Endless Road, medals, stars, duels won. One red button on a screen, at most one line that explains. Anything new
+  Endless Road, medals (on his own page those of the hard levels, "12/70", and beside them those of the friends' lists once he has one; 1 January 2027: he missed his), stars, duels won. One red button on a screen, at most one line that explains. Anything new
   goes behind a tap, not into the line.
 - Friends are called «ربعي» or «أصدقائي», never «رفاجي» (the owner's word).
 - A run has three separate rows of random numbers (`Sim.rng`, `cardRng`, `hitRng`): the road, the power
