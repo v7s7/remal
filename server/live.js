@@ -2,12 +2,13 @@
 //
 //   GET  /v1/now?d&w&m&n&b=ios14   every phone asks this now and then: how the game is set. The letters are there with its
 //                                  first question of a day, a week, a month, and ever. Only how many came is written down.
-//   POST /v1/admin                 only for who is in the table `admins`: the numbers, and with {set: {walk: 'back'}} a change
+//   POST /v1/admin                 only for who is in the table `admins`: the numbers, and with {set: {name: value}} a change
 //   POST /v1/admin {code}          a code that `node server/admin.js` made puts this player into that table. It works once
 import { sha256 } from './login.js';
 
-/** Everything that can be set, and what it can be. The first is what the game does when nothing was chosen. */
-export const SETTINGS = { walk: ['ahead', 'back'] };
+/** Everything that can be set, and what it can be. The first is what the game does when nothing was chosen.
+ *  Since 1 January 2027 everybody walks forward (the owner): older games, which still ask for it, hear nothing else. */
+export const SETTINGS = { walk: ['ahead'] };
 export const CODE_DAYS = 30;
 
 const HOLD = 20000, usual = () => Object.fromEntries(Object.entries(SETTINGS).map(([name, [first]]) => [name, first]));

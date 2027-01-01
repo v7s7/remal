@@ -120,6 +120,18 @@ class _SettingsPageState extends State<SettingsPage> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             list(s.theGame, [
               ..._switches(app, row: (name, end) => ListLine(name, end: end)),
+              // only here: in a run there are no upgrades to look at
+              ListLine(
+                s.upNumbers,
+                end: Toggle(
+                  label: s.upNumbers,
+                  on: p.upNumbers,
+                  onTap: () {
+                    p.upNumbers = !p.upNumbers;
+                    app.changed();
+                  },
+                ),
+              ),
               ListLine(
                 s.language,
                 end: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [

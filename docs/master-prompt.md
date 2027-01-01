@@ -318,7 +318,7 @@ Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a 
 ## 11. Friends, lists, profile, countries
 
 - **«ربعي»:** a private group with a link (`#g=CODE`). The week counts points on the road of the day (3 counted tries, the best 5 days of 7). The month counts the furthest metres on the endless road. They bring medals, never gold. One amber button «أضف صديقًا» with the same words everywhere makes the group by itself and opens the share sheet.
-- **Leaders:** four tabs: friends, my country, the world, the countries. The score is the number of stars. One list from the first to the last, the first three with medals. His own line says what is missing to the next one. Every Sunday two countries of about the same strength begin a match of new stars. A country needs 20 players. He chooses one of 193 countries himself (the 22 Arab ones first), once in 30 days. Countries are shown with their flag; Saudi Arabia and Iraq get a palm tree in place of the holy words.
+- **Leaders:** four tabs: friends, my country, the world, the countries. The score is the number of stars, or the furthest metres on the Endless Road (two buttons; not for the countries). One list from the first to the last, the first three with medals. His own line says what is missing to the next one. Every Sunday two countries of about the same strength begin a match of new stars. A country needs 20 players. He chooses one of 193 countries himself (the 22 Arab ones first), once in 30 days. Countries are shown with their flag; Saudi Arabia and Iraq get a palm tree in place of the holy words.
 - Stars are not checked by the server, so the lists of strangers never bring gold or medals.
 - **Profile:** a name (12 letters), his picture in a frame, four boxes: furthest metres, medals, stars, duels won. Frames are earned, never bought. Every locked frame or picture that names a deed is a button that leads to the place where it is done: the trainers, the map, the Endless Road, the gift. A tap on a line of a list opens the profile. A stranger has no duel button, only "Report".
 - Names of strangers go through a word filter in Arabic and English. Three reports hide a name until the owner has looked.
@@ -352,7 +352,7 @@ Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a 
 **Screens**
 
 - **Loading:** logo and bar on brown, drawn before the game has started, the same picture on web and phone.
-- **Home:** his picture at the top, a row with the gift, today's challenge and the missions, the world card, one big red Play button, the hero with his helper, the three quick upgrades on the end side (one tap each), and the caravan above them, and a leather bar with shop, gear, weapons, leaders, levels.
+- **Home:** his picture at the top, a row with the gift, today's challenge and the missions, the world card, one big red Play button, the hero with his helper, the three quick upgrades on the end side (one tap each; name, level and price, their numbers only when switched on in the settings), and the caravan above them, and a leather bar with shop, gear, weapons, leaders, levels.
 - **Level map**, **bag** (gear, heroes, weapons, enemy book), **shop** (weapons, heroes, outfits, pictures), **leaders**, **profile**, **settings**, **save my progress**: full pages that lie on each other, Back goes one step back.
 - **Run:** the way bar at the top (in Arabic it fills from the right), the strike button, a small clock beside it that says when his helper comes again (no button), pause.
 - **Result of a level:** a leather crest with three places for stars, the middle one larger. The stars fall in one after the other from the side of the player (the large one is for the win), press in, throw sparks and are heard, each one heavier. Under each stands what it was for and what he reached; a missing one stays an empty place and says so in red. Then a red ribbon with the word ("Perfect!" in gold with all three, and gold leaves fly up), then his gold is counted, then material, gear or a medal, then at most two lines: what is open now, what waits for him next. One red button for the next level, an amber one with a star when one is missing. A tap shows all of it at once, and the buttons work from the first moment. After a loss: how far he came with a bar, or what was left of the boss. The road and the challenge can be sent as a picture.
@@ -376,7 +376,7 @@ Price of the next level: `5 × 1.55^L` up to level 22, after that it rises in a 
 11. When he wins, the weapon is held over his head and lies behind his fist.
 12. Everybody on the ground has a dark place under his feet and a soft shadow that falls toward us, longer toward the evening. Shadows turn slowly, never in a jump.
 13. What a picture shows is what he has: broken armour stays broken, a stone has one size in the bag, in the sling and in the air.
-14. The hero can walk forward or backward (the owner switches it for all players while they play). Both must look right in everything new.
+14. The hero walks forward.
 15. Follow the phone's "reduce motion": no shaking, zoom or slow motion then.
 
 Bosses and arms are cut-out puppets: one painting is cut into parts along lines, and the parts turn around their joints. Bodies bend as nets of triangles, not as stiff pictures.
@@ -430,7 +430,7 @@ Bosses and arms are cut-out puppets: one painting is cut into parts along lines,
 - **Rooms:** a second Worker with one Durable Object for each room. It only passes words from one phone to the other and forgets a room after 3 hours.
 - **Login is optional**, only to save the progress: Apple and Google, no email and password. The server checks their signed letters itself and keeps a hash and the save (1 to 3 KB), no email and no real name. It is offered after the third level, with "Later", at most three times and days apart. When two phones both have something new, he sees both and chooses. He can sign out, sign out his other phones, and delete everything in the game. In a browser the page itself goes to Google or Apple and comes back with the letter behind the #, so no script of theirs is loaded.
 - **Limits:** per minute 20 new players and 300 questions from an address, 40 from a phone. Reports count only from who has really played.
-- **The owner's page** (inside the settings, only for admins the server knows): how many phones play today, this week and this month, which builds, and one switch that makes the hero of all players walk forward or back.
+- **The owner's page** (inside the settings, only for admins the server knows): how many phones play today, this week and this month, and which builds.
 - Never test with invented players on the real server without deleting them afterwards. Back up the database before every change.
 - The privacy page changes whenever the server stores something new. It says that the data lies outside Bahrain (Western Europe), what rights a player has and how fast he gets an answer. The terms of use stand beside it.
 
@@ -479,7 +479,7 @@ There are tests that watch the owner's rules: no arrow appears in the air, no ha
 - Each build gets a new number in `pubspec.yaml` and in `lib/app/live.dart`. The addresses of the servers and the login switches come in with `--dart-define`. Never publish a build made with the test hook (`HOOK=true`).
 - Keys and signing files live outside the repo.
 
-**Still open:** the closed test on Google Play (age rating, trader status, contact details, the label for AI-made pictures and the Arabic name are the owner's to answer), a test on real Android phones, a decision about purchases (never chance, never strength for money without asking him), the store link in place of the test page, an own web address, whether the hero walks forward or back.
+**Still open:** the closed test on Google Play (age rating, trader status, contact details, the label for AI-made pictures and the Arabic name are the owner's to answer), a test on real Android phones, a decision about purchases (never chance, never strength for money without asking him), the store link in place of the test page, an own web address.
 
 ## 21. When you build it from zero
 

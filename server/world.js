@@ -1,5 +1,5 @@
-// The lists of strangers, by stars: his country, the world, the countries, and the match of the week between two
-// countries. All of it sleeps until the server has WORLD = "on". The rules are written down in docs/online.md.
+// The lists of strangers: his country and the world by stars and by the furthest metres on the Endless Road, the countries,
+// and the match of the week between two countries. All of it sleeps until the server has WORLD = "on". The rules are written down in docs/online.md.
 import { LANDS } from './lands.js';
 import { refuse, weekOf } from './lists.js';
 import { rude } from './words.js';
@@ -22,6 +22,13 @@ export const mostStars = (today) => LEVELS * 4 + 3 * (today + 2 - FIRST_DAY);
 /** New stars that count on one day: thirty levels without a mistake. Who was away has up to three days together. */
 export const A_DAY = 90;
 const CATCH_UP = 3;
+
+/** More metres than this nobody walks: computer players with a hundred thousand levels of every upgrade come 5,600 m far
+ *  (tool/balance.dart endless). Whoever sends more is not in the lists of the road. */
+export const FAR = 12000;
+/** Nearly everybody has metres of his own, so places are counted in steps of so many metres. The first ten are exact. */
+const STEP = 25;
+const walked = (road) => (road <= FAR ? road : 0), stepOf = (metres) => Math.floor(metres / STEP);
 
 /** Who may see his name: everybody, or nobody because of the word filter (1), of three reports until the owner has
  *  looked (2), or of the owner (3). With 4 the owner has said that this name is fine. */
@@ -69,13 +76,20 @@ const HOLDS = 10 * MINUTE;
 /** One count reads about five rows for each player. All counts of a day together may take so many of the 5 million that
  *  are free: with many players the lists hold longer than ten minutes. */
 const READS = 2e6;
-const EMPTY = { count: 0, steps: [], top: [], lands: [], match: null };
+const NOBODY = { count: 0, steps: [], top: [] }, EMPTY = { ...NOBODY, lands: [], match: null, far: NOBODY };
 
 const people = `SELECT id, land, MIN(stars, top) AS s, CASE WHEN week = ?1 THEN MAX(0, MIN(stars, top) - base) ELSE 0 END AS fresh,
-  CASE WHEN hide IN (${OPEN}, ${KEPT}) THEN name ELSE '' END AS name, hero, outfit, frame, face, road, wins FROM players WHERE land <> ''`;
+  CASE WHEN hide IN (${OPEN}, ${KEPT}) THEN name ELSE '' END AS name, hero, outfit, frame, face, road, wins,
+  CASE WHEN road <= ${FAR} THEN road ELSE 0 END AS far FROM players WHERE land <> ''`;
 /** How many players have how many stars (or new stars of this week), with the name of one of them. */
 const stepsOf = (stars, only) => `SELECT land, SUM(n) AS count, json_group_array(json_array(s, n, name)) AS steps
   FROM (SELECT land, ${stars} AS s, COUNT(*) AS n, MAX(name) AS name FROM (${people}) WHERE ${only} GROUP BY 1, 2) GROUP BY land`;
+/** The same for the metres: how many stand on every step, with the one who stands lowest on it. */
+const roadsOf = `SELECT land, SUM(n) AS count, json_group_array(json_array(m, n, name)) AS roads
+  FROM (SELECT land, MIN(far) AS m, COUNT(*) AS n, name FROM (${people}) WHERE far > 0 GROUP BY land, far / ${STEP}) GROUP BY land`;
+/** The first ten of the road in a country (l) and in the world (w). ?2 and ?3 as below. */
+const furthest = `SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY land ORDER BY far DESC, id) AS l, ROW_NUMBER() OVER (ORDER BY far DESC, id) AS w
+  FROM (${people}) WHERE far > 0 AND (far >= ?3 OR far >= json_extract(?2, '$.' || land))) WHERE l <= ${TOP} OR w <= ${TOP}`;
 /** The first ten of a country (l) and of the world (w), and the best three of the week (g). Ranking is dear, so it only
  *  looks at those who can be among them: ?2 holds the stars and new stars that this takes in every country, ?3 in the world. */
 const firstOf = `SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY land ORDER BY s DESC, id) AS l, ROW_NUMBER() OVER (ORDER BY s DESC, id) AS w,
@@ -83,7 +97,7 @@ const firstOf = `SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY land O
   FROM (${people}) WHERE s >= ?3 OR s >= json_extract(?2, '$.' || land || '[0]') OR fresh >= json_extract(?2, '$.' || land || '[1]'))
   WHERE l <= ${TOP} OR w <= ${TOP} OR g <= ${BEST}`;
 
-const down = (a, b) => b[0] - a[0], byStars = (a, b) => b.stars - a.stars || (a.id < b.id ? -1 : 1);
+const down = (a, b) => b[0] - a[0], byStars = (a, b) => b.stars - a.stars || (a.id < b.id ? -1 : 1), byRoad = (a, b) => b.road - a.road || (a.id < b.id ? -1 : 1);
 
 /** The rounded average of the best twenty. */
 export function average(steps) {
@@ -109,11 +123,12 @@ const starsOn = (place, steps) => steps.find(([, n]) => (place -= n) <= 0)?.[0] 
 
 /** Counts all lists and stores them, one row for the world and one for every country. */
 async function count(db, today) {
-  const week = weekOf(today), [steps, news, before] = await db.batch([
-    db.prepare(stepsOf('s', 'true')).bind(week), db.prepare(stepsOf('fresh', 'fresh > 0')).bind(week), db.prepare('SELECT week, land, foe FROM matches WHERE week >= ?').bind(week - AGAIN.length)]);
-  const lands = new Map(steps.results.map((r) => [r.land, { count: r.count, steps: JSON.parse(r.steps).sort(down), top: [], match: null }]));
+  const week = weekOf(today), [steps, news, before, roads] = await db.batch([
+    db.prepare(stepsOf('s', 'true')).bind(week), db.prepare(stepsOf('fresh', 'fresh > 0')).bind(week), db.prepare('SELECT week, land, foe FROM matches WHERE week >= ?').bind(week - AGAIN.length),
+    db.prepare(roadsOf).bind(week)]);
+  const lands = new Map(steps.results.map((r) => [r.land, { count: r.count, steps: JSON.parse(r.steps).sort(down), top: [], match: null, far: { ...NOBODY, top: [] } }]));
   const fresh = new Map(news.results.map((r) => [r.land, JSON.parse(r.steps).sort(down)])), best = new Map([...lands.keys()].map((land) => [land, []]));
-  const sum = new Map(), all = { count: 0, steps: [], top: [], lands: [] };
+  const sum = new Map(), all = { count: 0, steps: [], top: [], lands: [], far: { ...NOBODY, top: [] } };
   for (const l of lands.values()) {
     all.count += l.count;
     for (const [stars, n, name] of l.steps) {
@@ -122,9 +137,23 @@ async function count(db, today) {
     }
   }
   all.steps = [...sum.values()].sort(down);
+  const on = new Map();
+  for (const r of roads.results) {
+    const far = lands.get(r.land)?.far;
+    if (!far) continue;
+    Object.assign(far, { count: r.count, steps: JSON.parse(r.roads).sort(down) });
+    all.far.count += r.count;
+    for (const [m, n, name] of far.steps) {
+      const s = on.get(stepOf(m));
+      if (s) { s[1] += n; if (m < s[0]) [s[0], s[2]] = [m, name]; } else on.set(stepOf(m), [m, n, name]);
+    }
+  }
+  all.far.steps = [...on.values()].sort(down);
 
   const takes = Object.fromEntries([...lands].map(([land, l]) => [land, [starsOn(TOP, l.steps), Math.max(1, starsOn(BEST, fresh.get(land) ?? []))]]));
-  const first = await db.prepare(firstOf).bind(week, JSON.stringify(takes), starsOn(TOP, all.steps)).all(), medals = await medalsOf(db, first.results.map((r) => r.id));
+  const first = await db.prepare(firstOf).bind(week, JSON.stringify(takes), starsOn(TOP, all.steps)).all();
+  const long = await db.prepare(furthest).bind(week, JSON.stringify(Object.fromEntries([...lands].map(([land, l]) => [land, Math.max(1, starsOn(TOP, l.far.steps))]))), Math.max(1, starsOn(TOP, all.far.steps))).all();
+  const medals = await medalsOf(db, [...new Set([...first.results, ...long.results].map((r) => r.id))]);
   for (const { l, w, g, s, fresh: more, id, name, hero, outfit, frame, face, road, wins, land } of first.results) {
     const row = (stars) => ({ id, name, hero, outfit, frame, face, stars, road, wins, land, medals: medals.get(id) });
     // somebody may have come from a new country a moment ago
@@ -133,7 +162,13 @@ async function count(db, today) {
     if (w <= TOP) all.top.push(row(s));
     if (g <= BEST) best.get(land)[g - 1] = row(more);
   }
-  for (const list of [all, ...lands.values()]) list.top.sort(byStars);
+  for (const { l, w, s, id, name, hero, outfit, frame, face, road, wins, land } of long.results) {
+    if (!lands.has(land)) continue;
+    const row = { id, name, hero, outfit, frame, face, stars: s, road, wins, land, medals: medals.get(id) };
+    if (l <= TOP) lands.get(land).far.top.push(row);
+    if (w <= TOP) all.far.top.push(row);
+  }
+  for (const list of [all, ...lands.values()]) { list.top.sort(byStars); list.far.top.sort(byRoad); }
 
   all.lands = [...lands].filter(([, l]) => l.count >= TEAM).map(([land, l]) => ({ land, stars: average(l.steps), count: l.count }))
     .sort((a, b) => b.stars - a.stars || b.count - a.count || (a.land < b.land ? -1 : 1));
@@ -149,7 +184,7 @@ async function count(db, today) {
   }
 
   // D1 says how many rows it has billed, the SQLite of Node does not
-  const read = [steps, news, first].reduce((rows, r) => rows + (r.meta?.rows_read ?? 2 * all.count), 0);
+  const read = [steps, news, first, roads, long].reduce((rows, r) => rows + (r.meta?.rows_read ?? 2 * all.count), 0);
   const wait = Math.max(HOLDS, Math.ceil((read * DAY) / READS)), save = JSON.stringify({ all, ...Object.fromEntries(lands) });
   await db.batch([
     ...pairs.map((p) => db.prepare('INSERT OR IGNORE INTO matches (week, land, foe) VALUES (?, ?, ?)').bind(week, ...p)),
@@ -190,15 +225,28 @@ async function boards(db, land, today, now) {
  *  who is in none of them. */
 export async function world(db, land, him, today, now) {
   const week = weekOf(today), [all, own] = await boards(db, land, today, now);
-  const seen = him && [...all.top, ...own.top].find((r) => r.id === him.id);
+  const seen = him && [...all.top, ...own.top, ...all.far.top, ...own.far.top].find((r) => r.id === him.id);
   // his place comes from the number of players with more stars: nobody is counted again
   const list = ({ steps, count: n, top }) => {
     if (!him) return { at: 0, count: n, next: null, top };
     const above = steps.filter(([stars]) => stars > him.stars), at = 1 + above.reduce((sum, s) => sum + s[1], 0), next = above.at(-1);
     return { at, count: Math.max(n, at), next: next ? { name: next[2], need: next[0] - him.stars + 1 } : null, top: [...top.filter((r) => r.id !== him.id), him].sort(byStars).slice(0, TOP) };
   };
-  const out = { mine: land ? list(own) : null, all: list(all) }, m = own.match?.week === week ? own.match : null;
-  if (him) him.medals = seen?.medals ?? (out.all.top.includes(him) || out.mine?.top.includes(him) ? (await medalsOf(db, [him.id])).get(him.id) : []);
+  // the same for the road: exact among the first ten, behind them by the steps
+  const metres = him ? walked(him.road) : 0;
+  const roads = ({ steps, count: n, top }) => {
+    if (!metres) return { at: 0, count: n, next: null, top };
+    const rows = [...top.filter((r) => r.id !== him.id), him].sort(byRoad).slice(0, TOP);
+    // as far as the tenth: they share that place, although only one of them stands in the list
+    if (rows.includes(him) || rows.at(-1).road === metres) {
+      const above = rows.filter((r) => r.road > metres), next = above.at(-1);
+      return { at: above.length + 1, count: Math.max(n, rows.length), next: next ? { name: next.name, need: next.road - metres + 1 } : null, top: rows };
+    }
+    const above = steps.filter(([m]) => stepOf(m) > stepOf(metres)), at = Math.max(TOP + 1, 1 + above.reduce((sum, s) => sum + s[1], 0)), next = above.at(-1);
+    return { at, count: Math.max(n, at), next: next ? { name: next[2], need: next[0] - metres + 1 } : null, top: rows };
+  };
+  const out = { mine: land ? list(own) : null, all: list(all), far: { mine: land ? roads(own.far) : null, all: roads(all.far) } }, m = own.match?.week === week ? own.match : null;
+  if (him) him.medals = seen?.medals ?? ([out.all, out.mine, out.far.all, out.far.mine].some((l) => l?.top.includes(him)) ? (await medalsOf(db, [him.id])).get(him.id) : []);
   return {
     land,
     stars: him?.stars ?? 0,
@@ -277,9 +325,11 @@ async function strike(db, { id, name, land }, gone) {
   const rows = (await db.prepare("SELECT name, body FROM boards WHERE name IN ('all', ?1) OR instr(body, ?2) > 0 OR instr(body, ?3) > 0").bind(land, id, JSON.stringify(name || id)).all()).results;
   const fix = (list) => (gone ? list.filter((r) => r.id !== id) : list.map((r) => (r.id === id ? { ...r, name: '' } : r))), work = [];
   for (const row of rows) {
-    const b = { ...EMPTY, ...JSON.parse(row.body) };
-    b.top = fix(b.top);
-    b.steps = b.steps.map(([stars, n, who]) => [stars, n, who === name ? '' : who]);
+    const b = { ...structuredClone(EMPTY), ...JSON.parse(row.body) };
+    for (const list of [b, b.far]) {
+      list.top = fix(list.top);
+      list.steps = list.steps.map(([score, n, who]) => [score, n, who === name ? '' : who]);
+    }
     if (b.match) b.match.best = b.match.best.map(fix);
     work.push(db.prepare('UPDATE boards SET body = ? WHERE name = ?').bind(JSON.stringify(b), row.name));
   }

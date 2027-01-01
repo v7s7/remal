@@ -26,7 +26,7 @@ void main() {
         ..told = 255
         ..reach(6));
       p.app
-        ..tryBack = _back
+        ..back = _back
         ..openTogether(mode: Play.solo)
         ..meet();
       await p.run(1);

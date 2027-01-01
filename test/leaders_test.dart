@@ -134,6 +134,55 @@ void main() {
     await p.close();
   });
 
+  testWidgets('the same lists by the furthest metres on the Endless Road', (t) async {
+    final lists = world();
+    for (final (i, f) in lists.people!.indexed) {
+      f['road'] = i == 3 ? 0 : 300 + 100 * i;
+    }
+    lists.group('ABCD23', 'Friday', [FakeLists.friend('a', 'Abood', stars: 58, road: 700), FakeLists.friend('b', 'Saud', stars: 7, road: 1900), FakeLists.friend('c', 'Bader', stars: 3)]);
+    final p = await Player.open(t, online: lists.call, setup: (p) => p
+      ..lang = 'en'
+      ..name = 'Aziz'
+      ..reach(12, step: 1)
+      ..road = 850);
+    Future<void> tap(String text) async {
+      await t.tap(find.text(text).last);
+      await p.run(0.4);
+    }
+
+    await p.app.online!.playFor('bh');
+    await p.app.online!.join('ABCD23');
+    final home = t.state<HomeScreenState>(find.byType(HomeScreen))..show(SheetKind.leaders);
+    await p.run(0.6);
+    expect(find.text('850 m'), findsNothing, reason: 'it opens with the stars, as always');
+    final road = p.app.s.roadShort;
+    await tap(road);
+    expect([find.text('850 m').evaluate().length, find.text('700 m').evaluate().length], everyElement(greaterThan(0)), reason: 'he and Player4');
+    expect(find.text('Player3'), findsNothing, reason: 'has never walked it');
+    expect(find.text('You are first. Keep your place!'), findsWidgets);
+    await tap('World');
+    expect(p.app.online!.world!.roads!.all.next, ('Player6', 51));
+    expect(find.textContaining('51 m to pass Player6'), findsWidgets);
+    await tap('My friends');
+    expect(t.getTopLeft(find.text('Saud').last).dy, lessThan(t.getTopLeft(find.text('Aziz').last).dy));
+    expect([find.text('Bader').evaluate().length, find.text('0 m').evaluate().length], [1, 0], reason: 'a friend who has never walked it');
+    await tap(p.app.s.starsLabel);
+    expect(t.getTopLeft(find.text('Saud').last).dy, greaterThan(t.getTopLeft(find.text('Aziz').last).dy), reason: 'by stars he is the last');
+    await tap('Countries');
+    expect(find.text(road).hitTestable(), findsNothing, reason: 'countries have only stars');
+    while (home.back()) {}
+
+    // a server from before: no second list, and the stars as ever
+    lists.roads = false;
+    await p.app.online!.sync(now: true);
+    t.state<HomeScreenState>(find.byType(HomeScreen)).show(SheetKind.leaders);
+    await p.run(0.6);
+    await tap('World');
+    expect([p.app.online!.world!.roads, find.text(road).hitTestable().evaluate().length], [null, 0]);
+    expect(find.text('Player5'), findsWidgets);
+    await p.close();
+  });
+
   testWidgets('a server without the lists of the world: only his friends', (t) async {
     final lists = FakeLists()..group('ABCD23', 'Friday', [FakeLists.friend('a', 'Abood', stars: 58), FakeLists.friend('b', 'Saud', stars: 70)]);
     final p = await Player.open(t, online: lists.call, setup: (p) => p

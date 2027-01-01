@@ -35,7 +35,9 @@ class Numbers {
   int get today => days.last;
 }
 
-/// What the owner chooses for all players while they play, and his own page for it (`server/live.js`).
+/// The line to the owner: how many play, and his own page for it (`server/live.js`). The server can also send what he
+/// chooses for everybody while they play. At present there is nothing to choose: until 1 January 2027 it was whether the
+/// hero walks forward or back, and now he walks forward.
 ///
 /// Every phone asks when the game opens, when it comes back, before a run and now and then during one, and keeps the last
 /// answer for the time without internet. The server says how often: with many players less often, because the free plan
@@ -43,7 +45,6 @@ class Numbers {
 class Live extends ChangeNotifier {
   Live({required this.online, required this.store, required this.today, required bool played}) {
     final j = store.loadLive();
-    _back = j?['walk'] == 'back';
     admin = j?['admin'] == true;
     _day = j?['day'] as int? ?? -1;
     // a player from before this was counted is not a new one
@@ -53,10 +54,6 @@ class Live extends ChangeNotifier {
   final Online online;
   final Store store;
   final int Function() today;
-
-  /// Everybody walks backwards.
-  bool get back => _back;
-  bool _back = false;
 
   /// This phone has opened the page of the owner before. The server decides every time.
   bool admin = false;
@@ -71,11 +68,7 @@ class Live extends ChangeNotifier {
   DateTime? _asked;
   int _every = 120;
 
-  void _keep() => store.saveLive({'walk': _back ? 'back' : 'ahead', 'day': _day, if (admin) 'admin': true});
-
-  void _take(Object? now) {
-    if (now case {'walk': final String w}) _back = w == 'back';
-  }
+  void _keep() => store.saveLive({'day': _day, if (admin) 'admin': true});
 
   static String get _os => kIsWeb ? 'web' : switch (defaultTargetPlatform) { TargetPlatform.iOS => 'ios', TargetPlatform.android => 'android', _ => 'other' };
 
@@ -88,9 +81,7 @@ class Live extends ChangeNotifier {
     final j = await online.how(!first ? '' : '?d${_day < 0 || weekOf(d) != weekOf(_day) ? '&w' : ''}${_day < 0 || monthOf(d) != monthOf(_day) ? '&m' : ''}${_known ? '' : '&n'}&b=$_os$buildNumber');
     if (j == null) return;
     if (j['every'] case final int s) _every = s.clamp(60, 7200);
-    final was = _back;
-    _take(j['now']);
-    if (!first && was == _back) return;
+    if (!first) return;
     _day = d;
     _known = true;
     _keep();
@@ -109,19 +100,18 @@ class Live extends ChangeNotifier {
 
   bool _looked = false;
 
-  /// Brings the numbers; with a [code] he becomes the owner, with [walkBack] he changes it for everybody. True when it worked.
-  Future<bool> manage({String? code, bool? walkBack}) async {
+  /// Brings the numbers; with a [code] he becomes the owner. True when it worked.
+  Future<bool> manage({String? code}) async {
     if (busy) return false;
     busy = true;
     // a page asks for it while it is being built
     scheduleMicrotask(notifyListeners);
-    final (j, why) = await online.ask('/v1/admin', {'code': ?code, if (walkBack != null) 'set': {'walk': walkBack ? 'back' : 'ahead'}});
+    final (j, why) = await online.ask('/v1/admin', {'code': ?code});
     busy = false;
     trouble = why;
     if (j != null) {
       admin = true;
       numbers = Numbers(j);
-      _take(j['now']);
       _keep();
     } else if (why == Trouble.admin && admin) {
       admin = false;

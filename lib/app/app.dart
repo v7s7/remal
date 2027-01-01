@@ -225,12 +225,9 @@ class App extends ChangeNotifier {
   /// What the owner chose for all players, or null while there is no server.
   late final Live? live;
 
-  /// He walks backwards, away from the enemies. The owner chooses it for everybody, also while they play. Duels stay as
-  /// they are, because old links need their old road, and two friends agree on it when they start.
-  bool get back => tryBack ?? live?.back ?? false;
-
-  /// The owner tries it on his own phone first.
-  bool? tryBack;
+  /// He walks backwards, away from the enemies. Nobody does since 1 January 2027 (the owner's decision); only tests and
+  /// tools set it, so that the rules and the drawing for it stay good.
+  bool back = false;
 
   S get s => S(profile.lang == 'ar');
   int get today => dayNumber(_clock());

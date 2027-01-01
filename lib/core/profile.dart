@@ -182,6 +182,9 @@ class Profile {
   String lang = 'ar';
   bool sound = true, vibration = true, aimLine = true, tutorialDone = false, dev = false;
 
+  /// The three upgrades on Home also say what they are now and what one more level makes of them.
+  bool upNumbers = false;
+
   /// Which new things of the fight he has been told about already ([Told]), and with which thumb he aims: the button of the
   /// big strike lies under the other one.
   int told = 0;
@@ -894,7 +897,7 @@ class Profile {
         'ladder': ladder.toJson(), 'land': [land, landDay], 'hidden': hidden,
         'week': [weekId, weekStars, weekTaken],
         'all': [allStars, allKills, allHeads, allBosses, longestStreak],
-        'lang': lang, 'sound': sound, 'vibration': vibration, 'aimLine': aimLine, 'tutorial': tutorialDone, 'dev': dev, 'told': told, 'thumb': leftThumb,
+        'lang': lang, 'sound': sound, 'vibration': vibration, 'aimLine': aimLine, 'upNumbers': upNumbers, 'tutorial': tutorialDone, 'dev': dev, 'told': told, 'thumb': leftThumb,
       };
 
   /// A world he won in one run, before there were levels: a star for each of
@@ -1005,6 +1008,7 @@ class Profile {
     p.sound = j['sound'] as bool;
     p.vibration = j['vibration'] as bool;
     p.aimLine = j['aimLine'] as bool;
+    p.upNumbers = j['upNumbers'] as bool? ?? false;
     p.tutorialDone = j['tutorial'] as bool;
     p.told = j['told'] as int? ?? 0;
     p.leftThumb = j['thumb'] as bool? ?? false;

@@ -13,7 +13,7 @@ import 'pages.dart';
 /// Whose list it is.
 enum Side { friends, land, world, lands }
 
-/// Who has the most stars: one list from the first to the last, the first three with their medals. He always sees
+/// Who has the most stars, or has come furthest on the Endless Road: one list from the first to the last, the first three with their medals. He always sees
 /// himself, in the list or below it.
 class LeadersPage extends StatefulWidget {
   const LeadersPage({super.key, this.side, required this.onBack, required this.onWho, required this.onLand, required this.onFriends, required this.onAdd, required this.onMatch});
@@ -31,6 +31,9 @@ class LeadersPage extends StatefulWidget {
 
 class _LeadersPageState extends State<LeadersPage> {
   late Side? _side = widget.side;
+
+  /// By the furthest metres instead of the stars.
+  bool _road = false;
   final _button = GlobalKey();
   bool _copied = false;
 
@@ -87,7 +90,18 @@ class _LeadersPageState extends State<LeadersPage> {
                   ),
                 ),
             ]),
-            const SizedBox(height: 11),
+            const SizedBox(height: 9),
+            // what counts. The countries have only their stars
+            if (side != Side.lands && (side == Side.friends ? o.groups.isNotEmpty : w!.roads != null)) ...[
+              PageTabs<bool>(
+                width: 172,
+                height: 36,
+                now: _road,
+                onTap: (v) => setState(() => _road = v),
+                all: [(false, s.starsLabel, const Pic('ic_star', width: 21, height: 21)), (true, s.roadShort, const Pic('ic_road', width: 23, height: 23))],
+              ),
+              const SizedBox(height: 9),
+            ],
             Expanded(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 780),
@@ -121,29 +135,30 @@ class _LeadersPageState extends State<LeadersPage> {
 
   /// Everybody from the first one on. [top]: the list of a country or of the world, where he is told what is missing to
   /// the next one: in his own line when it can be seen at once, else in a line below the list.
-  Widget _all(App app, List<Ranked> list, Side side, [Top? top]) => LayoutBuilder(builder: (context, box) {
+  Widget _all(App app, List<Ranked> list, Side side, {Top? top, required bool road}) => LayoutBuilder(builder: (context, box) {
         final me = app.online!.me, at = list.indexWhere((f) => f.id == me), seen = at >= 0 && (at + 1) * _Row.high <= box.maxHeight;
         final rows = _Scroll([
           for (final (i, f) in list.indexed)
-            _Row(i + 1, f, name: _name(app, f), flag: side == Side.world, me: i == at, under: i == at && seen && top != null ? _missing(app, top, side) : null, onTap: () => _look(app, f, side == Side.land ? i + 1 : 0)),
+            // a friend who has never walked it has no place
+            _Row(road && f.road == 0 ? 0 : i + 1, f, road: road, name: _name(app, f), flag: side == Side.world, me: i == at, under: i == at && seen && top != null ? _missing(app, top, side, road) : null, onTap: () => _look(app, f, side == Side.land && !road ? i + 1 : 0)),
         ]);
         if (top == null || seen) return Align(alignment: Alignment.topCenter, child: rows);
         final my = _me(app);
         return Column(children: [
           Flexible(child: rows),
           const SizedBox(height: 10),
-          _Row(top.at, my, name: _name(app, my), me: true, under: _missing(app, top, side), alone: true, onTap: () => _look(app, my, side == Side.land ? top.at : 0)),
+          _Row(top.at, my, road: road, name: _name(app, my), me: true, under: _missing(app, top, side, road), alone: true, onTap: () => _look(app, my, side == Side.land && !road ? top.at : 0)),
         ]);
       });
 
-  String _missing(App app, Top top, Side side) {
+  String _missing(App app, Top top, Side side, bool road) {
     final s = app.s, next = top.next;
-    return _me(app).stars == 0 || top.at == 0
-        ? s.firstStar
+    return (road ? app.profile.road : _me(app).stars) == 0 || top.at == 0
+        ? (road ? s.firstRoad : s.firstStar)
         : top.at == 1
             ? s.onTop
             : next != null
-                ? s.pass(s.starsOf(next.$2), next.$1.isEmpty ? s.player : next.$1)
+                ? s.pass(road ? s.metres(next.$2) : s.starsOf(next.$2), next.$1.isEmpty ? s.player : next.$1)
                 : (side == Side.land ? s.placeHere : s.placeWorld);
   }
 
@@ -175,10 +190,10 @@ class _LeadersPageState extends State<LeadersPage> {
       );
 
   Widget _friends(App app, Online o) {
-    final s = app.s, list = o.friends;
+    final s = app.s, list = _road ? o.walkers : o.friends;
     if (o.groups.isEmpty) return _card(s.compete, s.groupHow, AddFriend(onTap: widget.onAdd, height: 50, size: 23, pulse: true));
     return Column(children: [
-      Expanded(child: _all(app, list, Side.friends)),
+      Expanded(child: _all(app, list, Side.friends, road: _road)),
       const SizedBox(height: 11),
       Row(children: [
         Expanded(child: _button2(s.weekAndMonth, widget.onFriends, colors: Look.teal)),
@@ -189,12 +204,12 @@ class _LeadersPageState extends State<LeadersPage> {
   }
 
   Widget _land(App app, World w, Land? land) {
-    final s = app.s, top = w.mine;
+    final s = app.s, road = _road && w.roads != null, top = road ? w.roads!.mine : w.mine;
     if (land == null) return _card(s.whichLand, s.landHow, _button2(s.pickLand, widget.onLand, pulse: true));
     if (top == null) return Center(child: Words(s.moment, size: 17, weight: 600, color: Look.cream));
     final name = s.landName(land);
     return Column(children: [
-      Expanded(child: top.best.isEmpty ? _card(s.firstOnes(name), s.landHow, const SizedBox(), land: land.code) : _all(app, top.best, Side.land, top)),
+      Expanded(child: top.best.isEmpty ? _card(s.firstOnes(name), road ? s.firstRoad : s.landHow, const SizedBox(), land: land.code) : _all(app, top.best, Side.land, top: top, road: road)),
       // a country that is still small: how many are missing, and a way to call them
       if (w.need > 0) ...[
         const SizedBox(height: 11),
@@ -208,9 +223,9 @@ class _LeadersPageState extends State<LeadersPage> {
   }
 
   Widget _world(App app, World w) {
-    final s = app.s;
+    final s = app.s, road = _road && w.roads != null, top = road ? w.roads!.all : w.all;
     return Column(children: [
-      Expanded(child: _all(app, w.all.best, Side.world, app.profile.land.isEmpty ? null : w.all)),
+      Expanded(child: _all(app, top.best, Side.world, top: app.profile.land.isEmpty ? null : top, road: road)),
       if (app.profile.land.isEmpty) ...[const SizedBox(height: 11), SizedBox(width: 420, child: _button2(s.pickLandToEnter, widget.onLand, pulse: true))],
     ]);
   }
@@ -282,13 +297,15 @@ class _Number extends StatelessWidget {
 
 /// Place, picture, name and one number.
 class _Row extends StatelessWidget {
-  const _Row(this.place, this.f, {required this.name, this.flag = false, this.me = false, this.alone = false, this.under, required this.onTap});
+  const _Row(this.place, this.f, {required this.name, required this.road, this.flag = false, this.me = false, this.alone = false, this.under, required this.onTap});
 
   static const double high = 46;
 
   final int place;
   final Ranked f;
   final String name;
+  /// His metres stand there and not his stars.
+  final bool road;
   final bool flag, me;
 
   /// In a frame of its own, below the list.
@@ -315,7 +332,7 @@ class _Row extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Stars(f.stars, size: 21),
+        if (road) Words(f.road == 0 ? '-' : s.metres(f.road), size: 20, big: true) else Stars(f.stars, size: 21),
       ]),
     );
     return Semantics(
