@@ -474,7 +474,11 @@ void main() {
         await show(SheetKind.leaders);
         await tap('سعود المالكي');
         await look('other');
+        for (var i = 0; i < 23; i++) {
+          p.app.profile.medals[i] = 1;
+        }
         await show(SheetKind.profile);
+        await look('profile');
         await t.tap(find.bySemanticsLabel(s.yourName).last);
         await look('profile_name');
         FocusManager.instance.primaryFocus?.unfocus();
