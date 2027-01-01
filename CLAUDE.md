@@ -389,8 +389,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   own Back handling without it.
 - Sound uses Android's game channel, so the volume keys work and the player's own music keeps
   playing.
-- In a browser all sounds share one way to the loudspeaker (`voices_web.dart`; phones use `audioplayers` in `voices_phone.dart`, `sfx.dart` stands over both). `audioplayers` opens
-  one for each player, 73 of them, and a browser gives a page only about 50: 23 failed and those sounds were missing (30 December 2026). Never use `audioplayers` on the web page again.
+- In a browser all sounds share one way to the loudspeaker (`voices_web.dart`, `sfx.dart` stands over it and `voices_phone.dart`). `audioplayers` opened
+  one for each player, 73 of them, and a browser gives a page only about 50: 23 failed and those sounds were missing (30 December 2026).
+- On phones the sounds have a small player of their own (`SoundBank` in `ios/Runner/AppDelegate.swift` and `MainActivity.kt`; the owner, 1 January 2027: "the sound sometimes is not syncing").
+  `audioplayers` asked three times for each sound and first wound back one that still played: 50 to 145 ms late on a Mac, once a whole second. Now one message starts it, 13 to 24 ms in the simulator.
+  Never use `audioplayers` again. Every sound file has to be 32,000 a second, one channel, 16 bit (`test/voices_test.dart`).
 - These numbers are ours, not from the original design: fire-rate caps 3.2 (bow) and 1.9
   (musket), knock-back ×0.2, and the enemy mix.
 - The owner finished the old game quickly and asked for a harder one. Now the bots need about 39

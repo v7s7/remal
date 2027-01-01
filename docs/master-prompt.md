@@ -399,7 +399,7 @@ Bosses and arms are cut-out puppets: one painting is cut into parts along lines,
 
 ## 16. Technology
 
-**Flutter 3.50.4 exactly, Flame ^1.38.2**, Dart. iPhone, iPad, Android, and a web build for tests (`https://v7s7.github.io/remal/`). Packages: `audioplayers`, `crypto`, `http`, `web_socket_channel`, `share_plus`, `shared_preferences`, `sign_in_with_apple`, `google_sign_in_android`, `google_sign_in_ios`, `google_sign_in_platform_interface`, `url_launcher`. Not the package `google_sign_in` itself: its browser part loads a script of Google for everybody. No Firebase, no analytics package, no ad package.
+**Flutter 3.50.4 exactly, Flame ^1.38.2**, Dart. iPhone, iPad, Android, and a web build for tests (`https://v7s7.github.io/remal/`). Packages: `crypto`, `http`, `web_socket_channel`, `share_plus`, `shared_preferences`, `sign_in_with_apple`, `google_sign_in_android`, `google_sign_in_ios`, `google_sign_in_platform_interface`, `url_launcher`. Not the package `google_sign_in` itself: its browser part loads a script of Google for everybody. No Firebase, no analytics package, no ad package.
 
 | Folder | What it holds |
 |---|---|
