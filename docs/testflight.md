@@ -20,6 +20,9 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
+- جديد: «أطول طريق» في المتصدرين. من بين ربعك ودولتك والعالم، من وصل أبعد في الطريق بلا نهاية؟ هل تبي ترجع وتلعب حتى تسبق غيرك؟
+- جديد: السلاح والسرعة والدخل في الشاشة الرئيسية أبسط: الاسم والمستوى والسعر. الأرقام تفتحها من الإعدادات: «أرقام التطوير». هل هي أوضح هكذا؟
+- تم إصلاحه: سرعة الرمي دائمًا برقمين بعد الفاصلة، فلا تبدو أقل بعد الشراء.
 - جديد: طلقاتك ذهبية، وطلقات صديقك فيروزية وباهتة. العبوا «فريق واحد». هل تعرف طلقاتك من أول نظرة؟
 - جديد: السرعة ثابتة عند الكل حتى لو جوال واحد بطيء. هل صار عندك بطء وأنت تلعب مع صديقك؟
 - جديد: «أضف صديقًا» في الغرفة، تحت من ليس من ربعك. هل وصله الطلب ووافق؟
@@ -32,10 +35,6 @@ daily challenge. It works offline and has no ads and no purchases.
 - كل عدو له شكل خاص به. افتح كتاب الأعداء من «عتادي». هل ترى اثنين متشابهين؟
 - بعد المرحلة الثالثة تسألك اللعبة إذا تبي تحفظ تقدمك. هل فهمت لماذا؟ وهل الوقت مناسب؟
 - «المدربون». من «ربعي» اضغط «العب» تحت «المدربون»، وتشوف العشرة على طريق واحد، وكم نقطة تحتاج وما هي الجائزة. هل فهمت كيف تغلب المدرب؟ وإلى أي مدرب وصلت؟
-- كل إطار أو صورة مقفلة زر يأخذك إلى المكان الذي تكسبها فيه. جرّبه من ملفك ومن المتجر. هل وصلت إلى المكان الصحيح؟
-- ثلاث نجوم أسهل في المراحل الأولى. ابدأ من المرحلة الأولى أو أعدها. هل أخذت النجوم بسهولة؟ وهل صارت أسهل من اللازم؟
-- صفحة نهاية المرحلة. النجوم تنزل واحدة بعد الثانية. هل أعجبتك؟ وهل فهمت لماذا ضاعت نجمة؟
-- الأعداء ثلاثة أوزان: خفيف ومتوسط وثقيل. الضربات لا ترجعهم بلا نهاية مثل قبل. هل صارت اللعبة عادلة؟
 - «1 ضد 1» مباشر، في الغرفة نفسها. نفس القوة لكما، والأكثر نقاطًا يفوز. إذا ضربت العدو المرسل لك في الرأس يرجع لصاحبه. آخر 30 ثانية النقاط مضاعفة. سهلة أم صعبة؟
 - جائزة الأونلاين. أول ثلاث ألعاب مع صديقك كل يوم فيها ذهب لكما معًا، فزت أو خسرت، والأولى مضاعفة. وتكبر الجائزة كلما تطوّرت.
 - «قافلتك» في الشاشة الرئيسية تجمع لك ذهبًا وأنت بعيد، وتمتلئ بعد 8 ساعات. هل الكمية مناسبة أم كثيرة أم قليلة؟
@@ -54,6 +53,9 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
+- New: "Longest road" in the leaders. Who came furthest on the Endless Road, among your friends, in your country and in the world? Do you want to play again to pass somebody?
+- New: weapon, fire rate and income on Home are simpler: name, level and price. "Upgrade numbers" in the settings shows the numbers. Is it clearer this way?
+- Fixed: shots a second always show two digits, so the number never looks smaller after you buy.
 - New: your shots are golden, your friend's are teal and pale. Play "One team". Do you know your own shots at once?
 - New: the speed stays the same for all, even when one phone is slow. Was anything slow while you played with a friend?
 - New: "Add a friend" in the room, below whoever is not on your list yet. Did the request arrive?
@@ -66,10 +68,6 @@ daily challenge. It works offline and has no ads and no purchases.
 - Every enemy has a look of his own. Open the enemy book in "My gear". Do two of them look the same?
 - After the third level the game asks if you want to save your progress. Did you understand why? Is it the right moment?
 - "Trainers". In "My friends" tap "PLAY" under "Trainers": all ten stand on one road, with the points you need and the prize. Did you understand how to beat a trainer? How far did you get?
-- Every locked frame or picture is a button that takes you to where you earn it. Try it in your profile and in the shop. Did it lead to the right place?
-- Three stars are easier in the first levels. Start with level 1 or play it again. Did you get the stars easily? Is it too easy now?
-- The page at the end of a level. The stars come down one after the other. Do you like it? Did you understand why a star was missing?
-- Enemies have three weights: light, middle and heavy. Shots no longer push them back without end. Is the game fair now?
 - "1 against 1", live, in the same room. The same strength for both, most points win. A headshot sends an enemy back to whoever sent it. Points are double in the last 30 seconds. Too easy or too hard?
 - The online prize. Your first three games with a friend each day bring gold for both of you, win or lose, and the first one is double. The prize grows with your upgrades.
 - Your caravan on the home screen gathers gold while you are away, and is full after 8 hours. Is the amount good? Too much or too little?
@@ -130,7 +128,8 @@ changes with the owner's yes, see "The name" in `stores.md`.
    outfits, Arabic first, phones that fold, `8.0.0+19` the window of the trainers, a way from every locked prize, a fairer trainer 10,
    `8.0.0+20` the second choice of powers at the start comes by itself, `8.0.0+21` a look of his own for every enemy, an arrow that comes down with a short
    slide, the window for saving after the third level, `8.0.0+22` up to four friends in one room, 2 against 2, the shuffle, less delay, every
-   headshot counts, `8.0.0+23` whose shot is whose, no slow motion from a slow phone, adding a friend in the room, weapon and time of a live duel). The same number stands in `buildNumber`
+   headshot counts, `8.0.0+23` whose shot is whose, no slow motion from a slow phone, adding a friend in the room, weapon and time of a live duel, `8.0.0+24` the longest road in the leaders, the numbers of the upgrades only when switched on, everybody walks
+   forward). The same number stands in `buildNumber`
    (`lib/app/live.dart`); a test compares the two. Apple takes each number once.
 2. `flutter build ipa --release --no-codesign --dart-define=API=https://rimal-lists.rimal2.workers.dev
    --dart-define=ROOMS=wss://rimal-rooms.rimal2.workers.dev`, with the login also `--dart-define=APPLE_LOGIN=true` and the two ids of Google (all in `online.md`,

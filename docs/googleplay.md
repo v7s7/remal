@@ -134,13 +134,13 @@ The words for "Release notes" (at most 500 letters for each language):
 - ar: جديد: كل عدو له شكل خاص به. السهم ينزل بحركة صغيرة من إصبعك، فتصيب القريب منك. صفحة «المدربون» تريك كيف تغلب كل مدرب. كل جائزة مقفلة تأخذك إلى مكانها. وتقدر تحفظ تقدمك بعد المرحلة الثالثة. وأصلحنا تعليق اللعبة بعد اختيار القوة الأولى.
 - en-US: New: every enemy has a look of his own. A small slide of the finger brings the arrow down to an enemy right in front of you. The "Trainers" page shows how to beat each trainer. Every locked prize takes you to where you earn it. Save your progress after the third level. Fixed: the game could hang after choosing the first power.
 
-## With build 23
+## With build 24
 
-The file was built on 1 January 2027. It is not at Google yet: that waits for the owner's yes.
+The file was built on 1 January 2027. It is not at Google yet: the owner drags it into Google's page himself. Build 23 was never sent.
 
-It brings the testers everything of builds 22 and 23. The rules for live rooms are new (`teamRules` 7), so it meets only build 23 on the iPhone and the web page, not build 21.
+It brings the testers everything of builds 22 to 24. The rules for live rooms are those of build 23 (`teamRules` 7), so it meets 23 and 24 on the iPhone and the web page, not build 21.
 
 The words for "Release notes" (at most 500 letters for each language):
 
-- ar: جديد: العبوا ثلاثة أو أربعة في غرفة واحدة، كل واحد لنفسه أو 2 ضد 2. طلقاتك ذهبية وطلقات صديقك فيروزية. لا بطء بسبب جوال صديقك. «أضف صديقًا» من داخل الغرفة. اختاروا السلاح والمدة في اللعب ضد بعض. زر «اخلط» يعطيك بطاقات قوى غيرها. وكل طلقة تصيب الرأس تُحسب. مهم: حدّثوا كلكم لتلتقوا في غرفة واحدة.
-- en-US: New: three or four friends in one room, each for himself or 2 against 2. Your shots are golden, your friend's are teal. No slow motion because of a friend's phone. Add a friend right in the room. Choose the weapon and the time when you play against each other. "Shuffle" brings other power cards. Every shot that hits a head counts. Important: all of you need this update to meet in a room.
+- ar: جديد: «أطول طريق» في المتصدرين: من وصل أبعد من ربعك ودولتك والعالم؟ العبوا ثلاثة أو أربعة في غرفة واحدة، كل واحد لنفسه أو 2 ضد 2. طلقاتك ذهبية وطلقات صديقك فيروزية. «أضف صديقًا» من داخل الغرفة. اختاروا السلاح والمدة في اللعب ضد بعض. زر «اخلط» يعطيك بطاقات قوى غيرها. وكل طلقة تصيب الرأس تُحسب. الشاشة الرئيسية أبسط. مهم: حدّثوا كلكم لتلتقوا في غرفة واحدة.
+- en-US: New: "Longest road" in the leaders: who came furthest? Three or four friends in one room, each for himself or 2 against 2. Your shots are golden, your friend's are teal. Add a friend right in the room. Choose the weapon and the time when you play against each other. "Shuffle" brings other power cards. Every shot that hits a head counts. A simpler home screen. Important: all of you need this update to meet in a room.
