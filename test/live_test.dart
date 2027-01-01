@@ -28,13 +28,19 @@ void main() {
     await p.close();
   });
 
-  testWidgets('what the owner chooses comes to every phone, also in the middle of a run', (t) async {
+  testWidgets('everybody walks forward, whatever a server says; tools can still turn him round in the middle of a run', (t) async {
     final fake = FakeLists()..walk = 'back';
     final p = await Player.open(t, bot: 0.9, online: fake.call, setup: (p) => p
       ..lang = 'en'
       ..reach(6));
-    expect(p.app.back, true, reason: 'asked when the game opens');
-    expect(p.app.store.loadLive()?['walk'], 'back');
+    expect(fake.nows, isNotEmpty, reason: 'asked when the game opens');
+    p.app.newRun(seed: 4);
+    await p.run(12, until: () => p.app.sim!.phase == Phase.running && p.app.sim!.time > 2);
+    expect([p.app.back, p.app.sim!.back, p.app.sim!.fullSpeed], [false, false, groundRun(false)]);
+    p.app.leaveRun();
+    await p.run(0.5);
+
+    p.app.back = true;
     p.app.newRun(seed: 5);
     await p.run(12, until: () => p.app.sim!.phase == Phase.running && p.app.sim!.time > 2);
     final sim = p.app.sim!, was = sim.slid;
@@ -43,14 +49,14 @@ void main() {
     await p.run(1);
     expect(sim.slid, greaterThan(was), reason: 'the ground goes away in front of him');
 
-    // the owner's word arrives while he plays: he turns to the other way softly
-    p.app.tryBack = false;
+    // he turns to the other way softly
+    p.app.back = false;
     await p.run(0.1);
     expect(sim.groundSpeed, lessThan(groundRun(false)), reason: 'not at once');
     if (sim.phase == Phase.running) await p.run(2.5);
     expect(sim.back, false);
     // and the run is saved with its way
-    p.app.tryBack = true;
+    p.app.back = true;
     await p.run(0.1);
     p.app.saveRun();
     if (sim.phase == Phase.running) expect(p.app.store.loadRun(p.app.profile)!.back, true);
@@ -64,7 +70,7 @@ void main() {
     await p.close();
   });
 
-  testWidgets('without a connection the last word stays, and a phone is counted once in a day', (t) async {
+  testWidgets('a phone is counted once in a day, also after a day without a connection', (t) async {
     final fake = FakeLists()..walk = 'back';
     final p = await Player.open(t, online: fake.call);
     final live = p.app.live!;
@@ -72,13 +78,12 @@ void main() {
     await live.ask();
     expect(fake.nows.length, 1, reason: 'not again at once');
     final again = Live(online: live.online, store: p.app.store, today: () => p.app.today, played: false);
-    expect([again.back, again.admin], [true, false], reason: 'it is remembered');
+    expect(again.admin, false);
     await again.ask();
     expect(fake.nows.last, '', reason: 'it was counted today already');
     fake.down = true;
     final third = Live(online: live.online, store: p.app.store, today: () => p.app.today + 1, played: false);
     await third.ask();
-    expect(third.back, true, reason: 'no connection');
     fake.down = false;
     await Live(online: live.online, store: p.app.store, today: () => p.app.today + 1, played: false).ask();
     expect(fake.nows.last, startsWith('d&'), reason: 'a new day, and no new player');
@@ -87,7 +92,7 @@ void main() {
   });
 
   for (final lang in ['ar', 'en']) {
-    testWidgets('the page of the owner in $lang: a code opens it, and one button changes it for all', (t) async {
+    testWidgets('the page of the owner in $lang: a code opens it, and it shows how many play', (t) async {
       final fake = FakeLists()..code = 'ABCDE23456';
       final p = await Player.open(t, online: fake.call, cloud: fake.keep, setup: (p) => p.lang = lang);
       final home = t.state<HomeScreenState>(find.byType(HomeScreen))..show(SheetKind.settings), s = p.app.s;
@@ -108,23 +113,8 @@ void main() {
       await t.tap(find.text(s.enter).last);
       await p.run(0.8);
       expect([p.app.live!.admin, p.app.live!.numbers!.today], [true, 87]);
-
-      await t.tap(find.bySemanticsLabel(s.walkBack));
-      await p.run(0.3);
-      expect([fake.walk, p.app.back], ['ahead', false], reason: 'looking changes nothing');
-      await t.tap(find.text(s.setForAll).last);
-      await p.run(0.5);
-      expect([fake.walk, p.app.back], ['back', true]);
-      expect(find.text(s.isSet), findsOneWidget);
-
-      // on his phone only
-      await t.tap(find.bySemanticsLabel(s.walkAhead));
-      await p.run(0.2);
-      await t.tap(find.text(s.tryIt).last);
-      await p.run(0.6);
-      expect([p.app.sim!.back, p.app.live!.back, fake.walk], [false, true, 'back']);
-      p.app.leaveRun();
-      await p.run(0.5);
+      expect([find.text(s.playersToday).evaluate().length, find.text('87').evaluate().length], everyElement(greaterThan(0)));
+      expect(fake.walk, 'ahead', reason: 'nothing there changes the game for others');
 
       // from now on it stands in the settings
       while (home.mounted && home.back()) {}
@@ -158,7 +148,7 @@ void main() {
       if (owner) {
         await t.tap(find.text('Control').last);
         await p.run(0.8);
-        expect(find.byType(WalkView), findsNWidgets(2), reason: 'without any code');
+        expect(find.text(p.app.s.playersToday), findsWidgets, reason: 'without any code');
       }
       home.back();
       home.back();
@@ -179,7 +169,7 @@ void main() {
         expect(t.takeException(), isNull, reason: '$size $lang door');
         await p.app.live!.manage(code: 'A');
         await p.run(0.5);
-        expect(find.byType(WalkView), findsNWidgets(2));
+        expect(find.text(p.app.s.playersToday), findsWidgets);
         expect(t.takeException(), isNull, reason: '$size $lang');
         await p.close();
       }

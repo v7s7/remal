@@ -29,7 +29,7 @@ void main() {
       way == 'duel' ? p.app.playDuel(seed: 21) : p.app.newRun(seed: 21);
       await p.run(0.2);
       final back = way.endsWith('back'), start = way.startsWith('start'), sim = p.app.sim!..back = back;
-      p.app.tryBack = back;
+      p.app.back = back;
       while (sim.phase == Phase.choosing) {
         sim.choose(sim.offer.first);
       }
@@ -42,7 +42,7 @@ void main() {
           ..aim = 0.1;
         await p.run(2.5);
       }
-      if (way == 'turn') p.app.tryBack = true;
+      if (way == 'turn') p.app.back = true;
       Directory('renders/stroll').createSync(recursive: true);
       final name = 'renders/stroll/${way}_${_era}_$_hero', box = Player.key.currentContext!.findRenderObject()! as RenderRepaintBoundary, raw = File('$name.raw').openSync(mode: FileMode.write);
       for (var f = 0; f < 60 * _seconds; f++) {

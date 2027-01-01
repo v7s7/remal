@@ -305,6 +305,21 @@ void main() {
         checks += 4;
       }
 
+      // the same by the furthest metres: the first ten exactly, and behind them in steps of 25 m
+      void far(Top t, List<_Player> who, _Player me, String why) {
+        final list = [for (final p in who) if (p.p.road > 0) p]..sort((a, b) => b.p.road != a.p.road ? b.p.road - a.p.road : a.id.compareTo(b.id)), above = list.where((p) => p.p.road > me.p.road).length;
+        expect(t.count, list.length, reason: why);
+        expect([for (final b in t.best) (b.id, b.road)], [for (final p in list.take(10)) (p.id, p.p.road)], reason: '$why: the furthest ten');
+        if (me.p.road == 0) {
+          expect([t.at, t.next], [0, null], reason: why);
+        } else if (above < 10) {
+          expect(t.at, above + 1, reason: '$why: place of ${me.n}');
+        } else {
+          expect(t.at, inInclusiveRange(11, above + 1), reason: '$why: place of ${me.n}');
+        }
+        checks += 3;
+      }
+
       for (final p in here()) {
         final x = p.line.world!;
         expect(p.p.ladder.unsent, isFalse);
@@ -317,6 +332,8 @@ void main() {
         expect([x.land, x.stars], [p.land, p.counted], reason: 'day $day: stars of ${p.n}');
         top(x.mine!, of[p.land]!, p, 'day $day, ${p.land}');
         top(x.all, citizens, p, 'day $day, world');
+        far(x.roads!.mine!, of[p.land]!, p, 'day $day, ${p.land}, road');
+        far(x.roads!.all, citizens, p, 'day $day, world, road');
         final enough = of[p.land]!.length >= _team;
         expect(x.need, enough ? 0 : _team);
         if (x.match case final m?) {

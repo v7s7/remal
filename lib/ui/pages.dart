@@ -137,12 +137,12 @@ class _SandPainter extends CustomPainter {
 
 /// Turns between the parts of a page.
 class PageTabs<T> extends StatelessWidget {
-  const PageTabs({super.key, required this.all, required this.now, required this.onTap, this.width = 106, this.fill = false});
+  const PageTabs({super.key, required this.all, required this.now, required this.onTap, this.width = 106, this.height = 44, this.fill = false});
 
   final List<(T, String, Widget?)> all;
   final T now;
   final void Function(T) onTap;
-  final double width;
+  final double width, height;
 
   /// As wide as there is room, instead of [width] each.
   final bool fill;
@@ -166,7 +166,7 @@ class PageTabs<T> extends StatelessWidget {
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 140),
-              height: 44,
+              height: height,
               width: fill ? null : width,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 9),

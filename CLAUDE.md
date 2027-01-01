@@ -246,9 +246,10 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   - **The win streak** («سلسلة الفوز», `rowCharge`, after Candy Crush): new levels won one after the other fill his big strike at the start of the next one, 40, 60, 80, then 100%. A loss or beginning again ends it, and
     the pause screen says so before. Levels he has won before neither count nor hurt. It only helps in levels, never where people are compared.
   Thrown out: energy or waiting before he may play, a wheel or a chest with unknown content, saving a streak for money, and a sign that never goes away.
-- The owner sets for all players at once, while they play, whether the hero walks forward or back (`lib/app/live.dart`, `server/live.js`), and sees how
-  many play. His page stands in his settings; the server decides who is an admin, since 27 December 2026 the two Apple accounts he named (`docs/online.md`, part 7). Both ways of walking
-  have to look right in everything new: `Sim.back`, `groundRun`.
+- **Everybody walks forward** (the owner, 1 January 2027). Before, he could switch all players between forward and back while they play; the card is gone from his page, the app no longer
+  listens, and the server tells older builds `ahead`. The way for such switches stays (`SETTINGS` in `server/live.js`). His page (`lib/app/live.dart`) shows how
+  many play. It stands in his settings; the server decides who is an admin, since 27 December 2026 the two Apple accounts he named (`docs/online.md`, part 7).
+  The rules and the drawing still know the way back (`Sim.back`, `groundRun`, `App.back` for tests and tools): do not break it, but nobody sees it.
 - Pictures for the profile (`lib/core/faces.dart`): 19 for gold in rising steps (100 to 20000), nine for a clear deed (bosses 1, 2 and 7,
   trainers 8 and 10, 100 and 160 stars, 1000 and 2000 m), never by chance, and they change nothing in a run. On the wire and in the save a picture is its place in the list,
   counted from 1, and 0 is his hero's head: new ones only go to the end, and he sees them in the order of `faceOrder`. The art is `assets/images/av_<id>.webp`, 256×256, a bust
@@ -277,6 +278,9 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   Google for everybody who opens the page.
 - The server is online since 25 December 2026, on the free plan of an account that only the game uses. The plan for many
   players is in `docs/online.md`.
+- **Furthest metres in the lists too** (the owner, 1 January 2027: "so the user can continue to compete on the no-end run"): two buttons below the tabs of the leaders, «النجوم» and «أطول طريق», for friends,
+  country and world; the countries have only stars. The server counts nobody with more than 12,000 m (`FAR` in `world.js`; computer players with 100,000 levels come 5,600), and below the tenth a place is counted in
+  steps of 25 m. Like the stars they are not checked: no gold, no medals. An older server sends none, and then the buttons are not there.
 - Lists of countries and world: by stars, online since 26 December 2026 (`WORLD` in `server/wrangler.toml`, see
   `server/README.md`). Stars are not checked, so these lists never bring gold or medals. A new level or another way to win stars
   changes `mostStars` in `server/world.js`.
@@ -448,7 +452,8 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
   faster than 2.35 shots a second skip the reach to the quiver.
 - The pages were chosen by the owner from designs on 26 December 2026: Home with a leather bar (shop, gear, weapons, leaders,
   levels), his picture at the top, a world card and one big Play button. The three quick upgrades (weapon, fire rate, income) stand
-  on Home itself, on the end side, one tap each: the owner wanted them back there, so they have no page. Who holds a button buys on, faster and
+  on Home itself, on the end side, one tap each: the owner wanted them back there, so they have no page. They show name, level and price; what it is now and what the next level brings ("260 › 271")
+  only after he switches on «أرقام التطوير» in the settings (`Profile.upNumbers`; the CEO found them too much, 1 January 2027). Who holds a button buys on, faster and
   faster (`Chunky.hold`). Large prices are short and rounded down (`brief`: "473K", "7.49M"), and when a step is too small to be seen in them, it stands beside the number ("1.23M +342"). The gift, the challenge of
   the day and the missions are a row above the world card. What opens from the bar is a full page (`GamePage`), not a
   panel; `SheetKind.page` says which. Pages lie on each other in `HomeScreenState`, and Back goes one step back.
@@ -481,6 +486,7 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - A friend whose line breaks: 10 seconds, then the other goes on alone against enemies for one, and he can come back into the same run.
 - On an upright phone the keyboard covers the right half of the stage (`Stage.upright`): put text fields on
   the left there.
+- Shots a second always have two digits (1 January 2027: a player read 3.83, bought a level and read 3.8). A number may never look smaller after he has paid; `test/app_test.dart` holds it.
 - Every number a screen shows about strength comes from `Loadout` (`damage`, `fireRate`, `headMul`,
   `goldMul`) through `lib/ui/numbers.dart`, the same code the run uses. Never write a second formula
   for a screen. Damage is shown ten times as large, so a new player starts at 10.

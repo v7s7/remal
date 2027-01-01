@@ -29,7 +29,7 @@ void main() {
         ..told = 255
         ..reach(6));
       p.app
-        ..tryBack = _back
+        ..back = _back
         ..openTogether(mode: _sides ? Play.sides : Play.team)
         ..meet();
       await p.run(1);

@@ -25,6 +25,9 @@ class FakeLists {
   /// world, like the real one before they were switched on.
   List<Map<String, dynamic>>? people;
 
+  /// Like the real one since January 2027: the lists of the road too.
+  bool roads = true;
+
   /// This many make a country a part of the countries.
   int enough = 3;
   Map<String, dynamic>? match;
@@ -35,14 +38,18 @@ class FakeLists {
   Map<String, dynamic>? _world(String me, [String? land]) {
     final all = people;
     if (all == null) return null;
-    Map<String, dynamic> top(Iterable<Map<String, dynamic>> of) {
-      final list = [...of]..sort((a, b) => (b['stars'] as int) - (a['stars'] as int)), at = list.indexWhere((p) => p['id'] == me);
-      return {'at': at + 1, 'count': list.length, 'next': at < 1 ? null : {'name': list[at - 1]['name'], 'need': (list[at - 1]['stars'] as int) - (list[at]['stars'] as int) + 1}, 'top': list.take(50).toList()};
+    Map<String, dynamic> top(Iterable<Map<String, dynamic>> of, [String by = 'stars']) {
+      final list = [...of]..sort((a, b) => (b[by] as int) - (a[by] as int)), at = list.indexWhere((p) => p['id'] == me);
+      return {'at': at + 1, 'count': list.length, 'next': at < 1 ? null : {'name': list[at - 1]['name'], 'need': (list[at - 1][by] as int) - (list[at][by] as int) + 1}, 'top': list.take(50).toList()};
     }
 
     final mine = land ?? all.where((p) => p['id'] == me).firstOrNull?['land'] as String? ?? '', count = {for (final p in all) p['land'] as String: all.where((q) => q['land'] == p['land']).length};
     final lands = [for (final MapEntry(key: l, value: n) in count.entries) if (n >= enough) {'land': l, 'count': n, 'stars': all.where((p) => p['land'] == l).fold(0, (a, p) => a + (p['stars'] as int)) ~/ n}]..sort((a, b) => (b['stars'] as int) - (a['stars'] as int));
-    return {'land': mine, 'mine': mine.isEmpty ? null : top(all.where((p) => p['land'] == mine)), 'all': top(all), 'lands': lands, 'few': mine.isEmpty || count[mine]! >= enough ? null : {'count': count[mine], 'need': enough}, 'match': match};
+    final walkers = all.where((p) => (p['road'] as int) > 0);
+    return {
+      if (roads) 'far': {'mine': mine.isEmpty ? null : top(walkers.where((p) => p['land'] == mine), 'road'), 'all': top(walkers, 'road')},
+      'land': mine, 'mine': mine.isEmpty ? null : top(all.where((p) => p['land'] == mine)), 'all': top(all), 'lands': lands, 'few': mine.isEmpty || count[mine]! >= enough ? null : {'count': count[mine], 'need': enough}, 'match': match,
+    };
   }
 
   /// The accounts: Apple's or Google's word for him, and what is saved.

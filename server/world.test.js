@@ -222,6 +222,77 @@ test('ten in a list, and somebody new is behind them until he is counted', async
   assert.deepEqual([first.mine.at, first.mine.count, first.mine.next, first.mine.top.map((r) => r.id), first.few], [1, 1, null, [q.id], { count: 1, need: 20 }]);
 });
 
+test('the furthest road: places, who is next, and only what somebody can have walked', async () => {
+  const w = new World(), walk = async (p, road) => (await w.sync(p, { road })).world.far, all = [];
+  for (const [name, land, road] of [['بدر', 'bh', 2400], ['فهد', 'sa', 1900], ['سعود', 'bh', 900], ['هند', 'bh', 0], ['غش', 'sa', 99999], ['عزيز', 'bh', 900]]) {
+    const p = w.person(name, land, 10);
+    all.push([p, road]);
+    await walk(p, road);
+  }
+  w.later();
+  const me = all.at(-1)[0], far = await walk(me, 900);
+  assert.deepEqual([far.mine.at, far.mine.count, far.mine.next], [2, 3, { name: 'بدر', need: 1501 }]);
+  assert.deepEqual([far.all.at, far.all.count, far.all.next], [3, 4, { name: 'فهد', need: 1001 }]);
+  assert.deepEqual(far.all.top.map((r) => [r.name, r.road]), [['بدر', 2400], ['فهد', 1900], ['سعود', 900], ['عزيز', 900]]);
+  assert.deepEqual(far.all.top[1].medals, [0, 0, 0]);
+  // a new best counts at once; nobody is above him any more
+  const now = await walk(me, 2401);
+  assert.deepEqual([now.mine.at, now.mine.next, now.mine.top[0].id, now.all.top.length], [1, null, me.id, 4]);
+  // who has not walked, and who sends nonsense, sees the lists and is in none
+  for (const [p, road] of [all[3], all[4]]) {
+    const f = await walk(p, road);
+    assert.deepEqual([f.all.at, f.all.next, f.all.top.some((r) => r.id === p.id)], [0, null, false]);
+  }
+  assert.equal((await w.look('bh')).world.far.mine.count, 3);
+  assert.equal((await w.look()).world.far.mine, null);
+});
+
+test('the furthest road with many: the first ten are exact, and behind them nobody is further ahead than he is', async () => {
+  const w = new World(), people = Array.from({ length: 60 }, (_, i) => [w.person(`p${i}`, i % 3 ? 'bh' : 'sa', 10), 100 + ((i * 7919) % 1501)]);
+  for (const [p, road] of people) await w.sync(p, { road });
+  w.later();
+  for (const [p, road] of people) {
+    const { far } = (await w.sync(p, { road })).world;
+    for (const [list, who] of [[far.all, people], [far.mine, people.filter(([q]) => q.land === p.land)]]) {
+      const order = who.map(([, r]) => r).sort((a, b) => b - a), place = 1 + order.filter((r) => r > road).length;
+      assert.deepEqual(list.top.map((r) => r.road), order.slice(0, 10));
+      assert.equal(list.count, who.length);
+      // places behind the tenth are counted in steps of 25 metres
+      if (place <= 10) assert.equal(list.at, place); else assert.ok(list.at > 10 && list.at <= place && list.at >= 1 + order.filter((r) => r >= road + 25).length, `${list.at} for ${place}`);
+      if (place > 1) {
+        const other = people.find(([q]) => q.name === list.next.name);
+        assert.equal(list.next.need, other[1] - road + 1);
+        assert.ok(list.next.need > 1 && list.next.need < 200);
+      } else assert.equal(list.next, null);
+    }
+  }
+});
+
+test('as far as the tenth: both have the tenth place', async () => {
+  const w = new World(), all = Array.from({ length: 12 }, (_, i) => [w.person(`p${i}`, 'bh', 10), i < 9 ? 2000 - i : 1500]);
+  for (const [p, road] of all) await w.sync(p, { road });
+  w.later();
+  for (const [p, road] of all.slice(9)) {
+    const { at, top, next } = (await w.sync(p, { road })).world.far.mine;
+    assert.deepEqual([at, top.length, next], [10, 10, { name: 'p8', need: 493 }]);
+  }
+});
+
+test('the lists of the server from before the road are no trouble', async () => {
+  const w = new World(), p = w.person('عزيز', 'bh', 10);
+  await w.sync(p);
+  const rows = await w.all('SELECT name, body FROM boards');
+  for (const { name, body } of rows) {
+    const old = JSON.parse(body);
+    delete old.far;
+    await w.raw.prepare('UPDATE boards SET body = ? WHERE name = ?').bind(JSON.stringify(old), name).run();
+  }
+  assert.deepEqual((await w.sync(p)).world.far.all.top.map((r) => r.id), [p.id]);
+  assert.equal((await w.ask(p, '/v1/delete', {})).gone, true);
+  w.later();
+  assert.deepEqual((await w.look('bh')).world.far.all, { at: 0, count: 0, next: null, top: [] });
+});
+
 test('medals of the friends stand in the lists', async () => {
   const w = new World(), [a, b] = await w.team('bh', 2, 50), run = 'A'.repeat(300);
   const me = (p, more) => ({ rules: 1, day: w.day, me: { name: p.name, stars: 50, land: 'bh' }, ...more });
@@ -405,6 +476,7 @@ test('three reports hide a name until the owner has looked', async () => {
   await w.report(people[2], bad);
   assert.deepEqual([await seen(people[0]), await seen(bad)], ['', 'اسم 0'], 'at once, but he himself still sees it');
   assert.equal((await w.sync(people[0])).world.mine.next.name, '');
+  for (const l of Object.values((await w.sync(people[0])).world.far)) assert.equal(l.top.find((r) => r.id === bad.id).name, '', 'the lists of the road too');
   // friends do not see it either
   const me = (p) => ({ rules: 1, day: w.day, name: 'ربع', me: { name: p.name, stars: p.stars, land: 'bh' } });
   const code = (await w.ask(bad, '/v1/groups', me(bad))).groups[0].code;

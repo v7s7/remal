@@ -33,7 +33,7 @@ void main() {
           ..told = 255;
       });
       p.app
-        ..tryBack = _back
+        ..back = _back
         ..newRun(seed: 21);
       final sim = p.app.sim!, aim = double.parse(_aim);
       while (sim.phase == Phase.choosing) {

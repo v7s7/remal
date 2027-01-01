@@ -25,6 +25,7 @@ import 'package:rimal/ui/duel.dart';
 import 'package:rimal/ui/faces.dart';
 import 'package:rimal/ui/gear_tab.dart';
 import 'package:rimal/ui/home_screen.dart';
+import 'package:rimal/ui/sheets.dart';
 import 'package:rimal/ui/kit.dart';
 import 'package:rimal/ui/numbers.dart';
 import 'package:rimal/ui/pages.dart';
@@ -496,10 +497,50 @@ void main() {
     expect([for (final n in [0, 99999, 100000, 473999, 999999, 1000000, 7499999, 76960000, 123456789, 1999999999, 7654321098765, 9223372036854775]) brief(n)], ['0', '99,999', '100K', '473K', '999K', '1.00M', '7.49M', '76.9M', '123M', '1.99B', '7.65T', '9223T']);
   });
 
+  testWidgets('the numbers of the three upgrades are hidden until he switches them on', (t) async {
+    final p = await Player.open(t, setup: (p) => p
+      ..lang = 'en'
+      ..gold = 500);
+    final home = t.state<HomeScreenState>(find.byType(HomeScreen));
+    expect([find.byType(Change).evaluate().length, find.text('Lv 0').evaluate().length], [0, 3]);
+    await t.tap(buyButton('Weapon'));
+    await p.run(0.4);
+    expect(find.text('Lv 1'), findsOneWidget);
+    home.show(SheetKind.settings);
+    await p.run(0.6);
+    await t.tap(find.bySemanticsLabel(p.app.s.upNumbers).last);
+    await p.run(0.3);
+    while (home.back()) {}
+    await p.run(0.6);
+    expect(find.byType(Change), findsNWidgets(3));
+    expect(p.app.store.loadProfile()!.upNumbers, true, reason: 'kept');
+    await p.close();
+  });
+
+  testWidgets('a number never looks smaller after he has paid for a level', (t) async {
+    final p = await Player.open(t);
+    final q = p.app.profile, s = p.app.s;
+    for (final arm in [0, 4, 11]) {
+      for (final (u, stat) in const [(Upgrade.rate, Stat.speed), (Upgrade.weapon, Stat.damage), (Upgrade.income, Stat.gold)]) {
+        var was = -1.0;
+        for (var level = 0; level < 400; level++) {
+          q.levels[u] = level;
+          final text = statText(s, stat, q.loadout(0).wearing(arm: arm, hero: 0, outfit: 0).stat(stat)), now = double.parse(text.replaceAll(RegExp('[^0-9.]'), ''));
+          expect(now, greaterThanOrEqualTo(was), reason: '$u $level: $text');
+          if (stat == Stat.speed) expect(text, matches(RegExp(r'^\d+\.\d\d$')));
+          was = now;
+        }
+        q.levels[u] = 0;
+      }
+    }
+    await p.close();
+  });
+
   testWidgets('the three quick upgrades: one tap buys, too dear does nothing, and there is no last level', (t) async {
     final p = await Player.open(t, setup: (p) => p
       ..lang = 'en'
       ..gold = 12
+      ..upNumbers = true
       ..levels[Upgrade.rate] = 123456);
     final q = p.app.profile;
     expect(find.text('MAX'), findsNothing);

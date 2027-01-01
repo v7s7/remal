@@ -498,8 +498,8 @@ class _Round extends StatelessWidget {
       ));
 }
 
-/// Weapon, fire rate and gold, each with its level, what it is now, what one more
-/// level makes of it, and the button that buys it at once.
+/// Weapon, fire rate and gold, each with its level and the button that buys it at once. What it is now and what one more
+/// level makes of it stands there only when he wants it ([Profile.upNumbers]): most players found it too much.
 class _Upgrades extends StatelessWidget {
   const _Upgrades({required this.onBuy});
 
@@ -525,17 +525,19 @@ class _Upgrades extends StatelessWidget {
         child: Row(children: [
           SizedBox(
             width: 52,
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Pic(pic, width: 38, height: 38),
-              FittedBox(fit: BoxFit.scaleDown, child: Words('${s.level} ${p.level(u)}', size: 12.5, weight: 700, color: Look.brown)),
-            ]),
+            child: !p.upNumbers
+                ? Pic(pic, width: 44, height: 44)
+                : Column(mainAxisAlignment: MainAxisAlignment.center, children: [Pic(pic, width: 38, height: 38), FittedBox(fit: BoxFit.scaleDown, child: Words('${s.level} ${p.level(u)}', size: 12.5, weight: 700, color: Look.brown))]),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               FittedBox(fit: BoxFit.scaleDown, child: Words(s.upgradeName(u), size: 18.5, big: true)),
-              // the number he has now, and the one he gets; it jumps when he buys
-              FittedBox(fit: BoxFit.scaleDown, child: PopIn(key: ValueKey(p.level(u)), from: 1.4, child: Change(stat, now, then, size: 17.5))),
+              // the level, or the number he has now and the one he gets; it jumps when he buys
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: PopIn(key: ValueKey(p.level(u)), from: 1.4, child: p.upNumbers ? Change(stat, now, then, size: 17.5) : Words('${s.level} ${thousands(p.level(u))}', size: 15.5, weight: 700, color: Look.brown)),
+              ),
             ]),
           ),
           const SizedBox(width: 6),

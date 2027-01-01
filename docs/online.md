@@ -212,7 +212,8 @@ without the address of the server shows nothing of it. The frame of the month co
 ### Countries and the world (online since 26 December 2026)
 
 The owner chose it on 26 December 2026: four tabs (friends, my country, the world, the countries) and a match of two countries
-every week. The score is the number of stars. Code: `server/world.js`, switch: `WORLD` in `server/wrangler.toml`.
+every week. The score is the number of stars. Since 1 January 2027 the same lists
+also by the furthest metres on the Endless Road (`far` in the answer, no new table or column). Code: `server/world.js`, switch: `WORLD` in `server/wrangler.toml`.
 
 - **His stars:** three for a level, one for its medal on hard, three a day from the Daily Challenge. The server takes
   at most 280 and three for every day since 25 December 2026, with one day more because a phone may already be in tomorrow.
@@ -235,7 +236,7 @@ every week. The score is the number of stars. Code: `server/world.js`, switch: `
 |---|---|---|
 | a sync, without groups | 5 to 7 | 0, or 1 when he has new stars (as before) |
 | a look without a country | 3 to 4 | 0 |
-| one count of all lists, for every player with a country | about 5 | one for each country with news |
+| one count of all lists, for every player with a country (before the lists of the road; two more questions since then, not measured again) | about 5 | one for each country with news |
 
 All counts together read at most 2 of the 5 million free rows a day. Up to about 2,800 players with a country the lists are
 new every 10 minutes, with 10,000 every 35 minutes, with 100,000 every 6 hours. What ends first is the number of requests, as
@@ -328,7 +329,8 @@ code in the app. Two real phones on two networks have not been tried yet.
 
 He wanted to try two ways of walking on all phones at once, and to see how many play.
 
-- **The setting.** `GET /v1/now` answers how the game is set (`SETTINGS` in `server/live.js`; now only `walk`: `ahead` or `back`). A phone
+- **Decided on 1 January 2027: everybody walks forward.** The card is gone from the page, the app no longer listens to `walk`, and the server knows only `ahead`, for older builds.
+- **The setting.** `GET /v1/now` answers how the game is set (`SETTINGS` in `server/live.js`; now only `walk`, and only `ahead`). A phone
   asks when the game opens, when it comes back, before a run and about every two minutes during one, and keeps the last answer
   (`lib/app/live.dart`). With more than 1,200 phones a day they ask less often, so that this never takes more than a third of
   the free plan. A new setting: one line in `SETTINGS`, one in `Live`, one card on the page.

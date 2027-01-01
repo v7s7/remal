@@ -31,7 +31,7 @@ void main() {
         p.told = id == 'hint' ? 0 : 255;
       });
       p.app
-        ..tryBack = _back
+        ..back = _back
         ..newRun(seed: 21);
       final sim = p.app.sim!;
       while (sim.phase == Phase.choosing) {

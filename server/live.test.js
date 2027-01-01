@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { openD1 } from './d1.js';
 import { handle } from './lists.js';
 import { newCode, out, storing } from './admin.js';
+import { SETTINGS } from './live.js';
 
 const DAY = 86400000, today = 20842;
 function world() {
@@ -43,7 +44,18 @@ test('a code makes one player an admin, once, and only for thirty days', async (
   assert.throws(() => out("x' OR 1=1"));
 });
 
-test('what he sets is there for every phone within 20 seconds', async () => {
+test('everybody walks forward, whatever was set before', async () => {
+  const w = world(), me = w.person(1), code = newCode();
+  await w.sql("INSERT INTO settings (name, value, at, who) VALUES ('walk', 'back', 1, 'x')");
+  assert.deepEqual((await w.ask(null, '/v1/now')).now, { walk: 'ahead' });
+  await w.sql(await storing(code, today));
+  assert.equal((await w.admin(me, { code, set: { walk: 'back' } })).status, 400);
+});
+
+test('what he sets is there for every phone within 20 seconds', async (t) => {
+  // at present there is nothing to choose from: a second way, only for this test
+  SETTINGS.walk.push('back');
+  t.after(() => SETTINGS.walk.pop());
   const w = world(), me = w.person(1), code = newCode();
   assert.deepEqual(await w.ask(null, '/v1/now'), { status: 200, day: today, now: { walk: 'ahead' }, every: 120 });
   await w.sql(await storing(code, today));

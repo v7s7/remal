@@ -41,9 +41,11 @@ String statName(S s, Stat stat) => switch (stat) {
 /// Thousands with commas, and a million and more in few signs.
 String _whole(double v) => v < 1000000 ? thousands(v.round()) : brief(v.round());
 
+/// Always two digits for the speed: with one, and a second only when a step is too small for it, 3.83 became 3.8 when he
+/// bought a level, and he thought he had lost something.
 String statText(S s, Stat stat, double v) => switch (stat) {
       Stat.damage => _whole(v),
-      Stat.speed => v.toStringAsFixed(1),
+      Stat.speed => v.toStringAsFixed(2),
       Stat.head => '×${v.toStringAsFixed(1)}',
       Stat.gold || Stat.xp => '+${_whole(v * 100)}%',
       Stat.calm => '−${(v * 100).round()}%',
@@ -89,13 +91,7 @@ class Change extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context).s, next = then;
-    var a = statText(s, stat, now.stat(stat));
-    var b = next == null ? a : statText(s, stat, next.stat(stat));
-    // a small step in speed needs one more digit to be seen
-    if (a == b && next != null && stat == Stat.speed && (next.stat(stat) - now.stat(stat)).abs() >= 0.005) {
-      a = now.stat(stat).toStringAsFixed(2);
-      b = next.stat(stat).toStringAsFixed(2);
-    }
+    final a = statText(s, stat, now.stat(stat)), b = next == null ? a : statText(s, stat, next.stat(stat));
     Widget number(String t, Color c) => Text(t, textDirection: TextDirection.ltr, style: lalezar(size, color: c));
     if (a == b) {
       // from a million on a step is too small for the three digits of the number: then it stands beside it
@@ -158,10 +154,10 @@ class Totals extends StatelessWidget {
 double _most(Profile p, Stat stat) => [for (final w in weapons) loadoutWith(p, arm: w.id).stat(stat)].reduce(math.max);
 
 /// How far a weapon is from the one in his hand, in the digits he reads: "+12",
-/// "−0.3", or null when it is the same.
+/// "−0.30", or null when it is the same.
 (String, bool better)? _apart(Stat stat, double now, double then) {
-  final digits = stat == Stat.speed ? 1 : 0, by = double.parse(then.toStringAsFixed(digits)) - double.parse(now.toStringAsFixed(digits));
-  return by.abs() < 0.05 ? null : ('${by > 0 ? '+' : '−'}${digits > 0 ? by.abs().toStringAsFixed(digits) : _whole(by.abs())}', by > 0);
+  final digits = stat == Stat.speed ? 2 : 0, by = double.parse(then.toStringAsFixed(digits)) - double.parse(now.toStringAsFixed(digits));
+  return by.abs() < 0.005 ? null : ('${by > 0 ? '+' : '−'}${digits > 0 ? by.abs().toStringAsFixed(digits) : _whole(by.abs())}', by > 0);
 }
 
 /// What a weapon does, in the two numbers that count: damage and speed, each as a

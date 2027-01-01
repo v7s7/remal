@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rimal/core/lands.dart';
 import 'package:rimal/core/art_data.g.dart';
 import 'package:rimal/app/cloud.dart';
 import 'package:rimal/app/share.dart';
@@ -421,10 +422,6 @@ void main() {
         await t.enterText(find.byType(EditableText), 'abcde-23456');
         await tap(s.enter);
         await look('admin_in');
-        await t.tap(find.bySemanticsLabel(s.walkBack));
-        await look('admin_back');
-        await tap(s.setForAll);
-        await look('admin_set');
         await show(SheetKind.account);
         await tap(s.signWith(true));
         await look('account_on');
@@ -461,7 +458,15 @@ void main() {
         await show(SheetKind.leaders);
         await tap(s.friends);
         await look('leaders_friends');
+        await tap(s.roadShort);
+        await look('leaders_friends_road');
         await tap(s.worldTab);
+        await look('leaders_world_road');
+        await t.tap(find.text(s.landName(landOf['bh']!)).first);
+        await p.run(0.4);
+        await look('leaders_land_road');
+        await tap(s.worldTab);
+        await tap(s.starsLabel);
         await look('leaders_world');
         await tap(s.landsTab);
         await look('leaders_lands');
@@ -1825,6 +1830,11 @@ void main() {
               await p.run(0.3);
             }
             await p.shot('quick_${name}_${name0}_$lang');
+            // with the numbers he can switch on in the settings
+            p.app.profile.upNumbers = true;
+            p.app.changed();
+            await p.run(0.5);
+            await p.shot('quick_${name}_${name0}_numbers_$lang');
             await p.close();
           }
         });

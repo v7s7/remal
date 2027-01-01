@@ -83,7 +83,7 @@ class Top {
   /// His place, or 0 while he has no star or has not chosen a country.
   final int at, count;
 
-  /// Who is just above him, and how many stars are missing to pass him.
+  /// Who is just above him, and how many stars or metres are missing to pass him.
   final (String name, int need)? next;
   final List<Ranked> best;
 }
@@ -111,6 +111,8 @@ class World {
         stars = j['stars'] as int?,
         mine = j['mine'] == null ? null : Top(j['mine'] as Map<String, dynamic>),
         all = Top(j['all'] as Map<String, dynamic>),
+        // a server from before 2027 has none
+        roads = switch (j['far']) { {'mine': final Map<String, dynamic>? mine, 'all': final Map<String, dynamic> all} => (mine: mine == null ? null : Top(mine), all: Top(all)), _ => null },
         lands = [
           for (final l in j['lands'] as List)
             if (l case {'land': final String land, 'stars': final int stars} when landOf.containsKey(land)) (land, stars),
@@ -125,6 +127,9 @@ class World {
   final int? stars;
   final Top? mine;
   final Top all;
+
+  /// The same two lists by the furthest metres on the Endless Road.
+  final ({Top? mine, Top all})? roads;
 
   /// The average stars of the best players of every country, from the top.
   final List<(String land, int stars)> lands;
@@ -190,6 +195,9 @@ class Online extends ChangeNotifier {
 
   /// Everybody in his groups once, by stars.
   List<Ranked> get friends => {for (final g in groups) for (final f in g.friends) f.id: f as Ranked}.values.toList()..sort((a, b) => b.stars != a.stars ? b.stars - a.stars : b.road - a.road);
+
+  /// The same by the furthest metres. Who has never walked the road stands at the end.
+  List<Ranked> get walkers => friends..sort((a, b) => b.road != a.road ? b.road - a.road : b.stars - a.stars);
 
   /// He is in a group or plays for a country. Of anybody else the server
   /// knows nothing.
