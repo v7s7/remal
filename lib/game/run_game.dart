@@ -103,6 +103,13 @@ class _Feel {
   EnemyDef? def;
   final Spring lean = Spring(760, 17);
 
+  /// A hit throws him back. Many quick ones together not further than a strong one: before, they added up, and under fast shots he lay
+  /// back so far that his head was two heads away from where it counts.
+  void knock(double v) {
+    final room = (1 - lean.at / 0.13).clamp(0.0, 1.0);
+    lean.speed = math.max(lean.speed, math.min(lean.speed + v * room, 6.3));
+  }
+
   /// His shield gives way to a hit.
   final Spring shield = Spring(900, 22);
 
@@ -149,7 +156,7 @@ class _Feel {
   double press = 0, reach = 0, rockLeft = 0, pressLeft = 0, reachLeft = 0;
 
   void settle(Enemy e, double dt) {
-    final r = Creature.rock(e, walk), p = Creature.press(e), l = reachOf(e), was = rock;
+    final r = Creature.rock(e, walk), p = Sim.press(e), l = reachOf(e), was = rock;
     if (was != null) {
       if ((r - was).abs() > 0.05) rockLeft += was - r;
       if ((p - press).abs() > 0.03) pressLeft += press - p;
@@ -1338,19 +1345,20 @@ class RunGame extends Game {
       final (x, y) = _rainOn(foe, e.who) ?? (e.x, e.y);
       fx.hit(x, y, crit: true);
       fx.headTag(foe.uid, e.value, e.x, sim.enemyBase(foe) + foe.def.h + 30, 1);
-      _feel.putIfAbsent(foe.uid, _Feel.new).lean.push(3.4 * _sways(foe));
+      _feel.putIfAbsent(foe.uid, _Feel.new).knock(3.4 * _sways(foe));
       if (_t - _struckAt > 0.06) app.sfx.play('hit', volume: 0.7);
       _struckAt = _t;
       return;
     }
     final (hx, hy) = _meets(e);
     if (e.head && foe != null) {
-      _headshot(e, foe, hx, hy, his: his);
+      final (sx, sy) = _onHead(foe, hx, hy);
+      _headshot(e, foe, sx, sy, his: his);
     } else {
       fx.hit(hx, hy, crit: e.crit);
       app.sfx.play('hit', volume: 0.4);
     }
-    if (foe != null) _feel.putIfAbsent(foe.uid, _Feel.new).lean.push((e.head ? 5.2 : (e.crit ? 3.4 : 2.0)) * _sways(foe));
+    if (foe != null) _feel.putIfAbsent(foe.uid, _Feel.new).knock((e.head ? 5.2 : (e.crit ? 3.4 : 2.0)) * _sways(foe));
     if (e.id == 'falcon' || e.id == 'hound') {
       app.buzz(1);
       return;
@@ -1363,6 +1371,13 @@ class RunGame extends Game {
     if (his) return;
     if (e.head) _mission(MissionKind.headshots, 1);
     if (sim.streak > 0) _mission(MissionKind.streak, sim.streak);
+  }
+
+  /// A shot may touch a paw or the chest a moment before the head it counts for. The star belongs on the head, as it is painted now.
+  (double, double) _onHead(Enemy foe, double x, double y) {
+    final (hx, hy) = drawnHead(foe);
+    final far = math.sqrt((x - hx) * (x - hx) + (y - hy) * (y - hy)), r = foe.def.headR + (y > hy ? foe.def.crown : 0);
+    return far <= r ? (x, y) : (hx + (x - hx) / far * r, hy + (y - hy) / far * r);
   }
 
   /// The best thing he can do has to feel like it: a star on the head, the number over it, a crack that
@@ -1791,6 +1806,22 @@ class RunGame extends Game {
     c.restore();
   }
 
+  /// How his whole painting is turned about the point between his feet, and how wide and tall it is drawn.
+  (double, double, double) _bearing(Enemy e) {
+    final feel = _feel[e.uid], lean = feel?.lean.at ?? 0;
+    final turn = (_creature(e.def.id) is Golem ? 0 : Creature.rock(e, feel?.walk) + 0.05 * e.lifting + (feel == null ? 0 : feel.rockLeft - feel.stumble + feel.tugs(_t, e))) + 0.62 * lean, press = Sim.press(e) + (feel?.pressLeft ?? 0);
+    return (turn, 1 - 0.9 * lean + 0.6 * press, 1 + 0.55 * lean - press);
+  }
+
+  /// Where the middle of his head is drawn, on the stage like [Sim.headOf]. Both have to be the same place (`test/heads_test.dart`).
+  (double, double) drawnHead(Enemy e) {
+    final (turn, wide, tall) = _bearing(e);
+    final d = e.def, feel = _feel[e.uid], walk = feel?.walk, ex = e.x + (feel?.away ?? 0);
+    final up = sim.enemyBase(e) - sim.groundAt(e.x) + (walk != null && walk.free ? walk.bob - Sim.stepLift(e) : 0) - (d.flies ? 0 : 2);
+    final x = (d.head.$1 - 0.5) * d.w * wide, y = (d.head.$2 - 1) * d.h * tall, co = math.cos(turn), si = math.sin(turn);
+    return (ex + x * co - y * si, sim.groundAt(ex) + up - (x * si + y * co));
+  }
+
   void _drawFoe(Canvas c, Enemy e) {
     final d = e.def, feel = _feel[e.uid], ex = e.x + (feel?.away ?? 0), walk = feel?.walk;
     // whoever takes his own steps also goes up and down with them
@@ -1812,7 +1843,7 @@ class RunGame extends Game {
     // under the sand nothing of him is seen
     if (deep > 0) c.clipRect(Rect.fromLTRB(0, 0, w, ground + 3));
     c.translate(sx(ex), sy(base) + (d.flies ? 0 : 2));
-    final lean = feel?.lean.at ?? 0, body = _asNow(d, broken: e.shield <= 0 && e.maxShield > 0);
+    final body = _asNow(d, broken: e.shield <= 0 && e.maxShield > 0);
     // the sand giant moves his own arms and legs, and holds his boulder himself
     if (body is Golem) {
       body
@@ -1829,7 +1860,7 @@ class RunGame extends Game {
       c.scale(0.42 + 0.58 * smooth(out * 1.25));
     }
     if (flees < 1) c.scale(flees.abs() < 0.12 ? 0.12 * (flees < 0 ? -1 : 1) : flees, 1);
-    final turn = (body is Golem ? 0 : Creature.rock(e, walk) + 0.05 * e.lifting + (feel == null ? 0 : feel.rockLeft - feel.stumble + feel.tugs(_t, e))) + 0.62 * lean, press = Creature.press(e) + (feel?.pressLeft ?? 0), wide = 1 - 0.9 * lean + 0.6 * press, tall = 1 + 0.55 * lean - press;
+    final (turn, wide, tall) = _bearing(e);
     c.rotate(turn);
     c.scale(wide, tall);
     if (walk != null) _pose(e, walk, up, ex, turn, wide, tall, flees < 0 ? -1 : 1, body.rig);

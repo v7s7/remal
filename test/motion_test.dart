@@ -435,14 +435,14 @@ void main() {
       final e = Enemy(d, 500, d.flies ? 60 : 0, 9, 9, 1, 0.37);
       // a jump is fast, but it is one smooth curve
       final hop = d.motion == Motion.hop;
-      var rock = Creature.rock(e), lift = Sim.lift(e), press = Creature.press(e);
+      var rock = Creature.rock(e), lift = Sim.lift(e), press = Sim.press(e);
       for (var i = 0; i < 400; i++) {
         e.step += 1 / 60;
         final r = Creature.rock(e), l = Sim.lift(e);
         expect((r - rock).abs(), lessThan(hop ? 0.035 : 0.02), reason: '${d.id} turns at ${e.step}');
         expect((l - lift).abs(), lessThan(hop ? d.leap * 0.08 : 2), reason: '${d.id} rises at ${e.step}');
-        expect((Creature.press(e) - press).abs(), lessThan(0.03), reason: '${d.id} is pressed at ${e.step}');
-        press = Creature.press(e);
+        expect((Sim.press(e) - press).abs(), lessThan(0.03), reason: '${d.id} is pressed at ${e.step}');
+        press = Sim.press(e);
         rock = r;
         lift = l;
       }
@@ -537,7 +537,7 @@ void main() {
     final e = Enemy(enemies['ibex']!, 500, 0, 9, 9, 1, 0.37)..rush = chargeWarn + chargeRun;
     var press = 0.0, most = 0.0;
     while (e.rush > 0) {
-      final now = Creature.press(e);
+      final now = Sim.press(e);
       expect((now - press).abs(), lessThan(0.03), reason: 'at ${e.rush}');
       most = math.max(most, press = now);
       e.rush -= 1 / 60;

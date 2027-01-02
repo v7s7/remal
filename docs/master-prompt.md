@@ -77,6 +77,7 @@ You are the lead developer, game designer, animator and artist of **Rimal / رم
 **Hits.**
 
 - Headshot: damage × 2, plus what the weapon, the spyglass, the knight and the Marksman power add. A shot that touches a paw first still counts as a headshot when the head is within 16 units behind it. The head is as high as it is painted: helmet, ears and crest count, horns, wings and flags do not, and a ball whose edge touches the top has hit it.
+- A head counts exactly where it is drawn, also while an enemy leaps, dives, crouches or charges: drawing and rules take the tilt of the body from one function.
 - Headshots in a row: each adds 10% to the gold of a kill, at most × 2. A body hit ends the row. One pull of the trigger counts once, whichever of its shots (Twin Shot, scatter gun) hits the head; only the first shot can end the row, and not when another of the same pull hits the head. What a shot does behind the first enemy does not count.
 - Every 10th enemy leaves a chest (15 gold), every 10th headshot in a row a golden chest (40 gold). They open by themselves.
 - **Everybody has a weight:** light (small ones, jumpers, birds), middle (men, animals of the size of a wolf) or heavy (large ones, stone, bronze; a boss even more). A hit pushes a light one far, a middle one a little, a heavy one hardly. But hits only take something from his way as long as he gives way, and that comes back only with his own steps. So however fast the shots come, **nobody ever walks backwards**. The enemy book shows the weight.

@@ -419,19 +419,25 @@ void main() {
       final f = await begin(p, rooms, skill: 0.8), mine = p.app.meeting!.team!;
       rooms.delay = Duration(milliseconds: 40 + 35 * (i % 4));
       // the big strikes of both are seen once each and at once, also when the moment was played again
+      // (but one the friend began and ended while his line was gone is over when the word of it comes: nothing is left to see)
       final odd = <String>[];
+      var unheard = 0;
       bool look() {
         final done = [for (final f in mine.now.fighters) f.strikesDone];
-        if (!p.game.ended && odd.isEmpty && '$done' != '${p.game.strikesShown}') odd.add('${mine.now.time}: $done, seen ${p.game.strikesShown}, away ${mine.now.fighters[1].away}, ${mine.now.fighters.map((f) => f.blow?.kind)}, returns ${mine.returns}');
+        if (!p.game.ended && odd.isEmpty && '$done' != '${p.game.strikesShown}' && '$done' != '${[p.game.strikesShown[0], p.game.strikesShown[1] + unheard]}') odd.add('${mine.now.time}: $done, seen ${p.game.strikesShown}, away ${mine.now.fighters[1].away}, ${mine.now.fighters.map((f) => f.blow?.kind)}, returns ${mine.returns}');
         return p.game.ended;
       }
 
       for (var k = 0; k < 4 && !p.game.ended; k++) {
         await p.run(60, until: look);
         expect(t.takeException(), isNull, reason: 'road ${mine.seed}');
+        final before = f.team.now.fighters[1].strikesDone;
         if (k == 1) rooms.cut('friend');
         await p.run(2);
-        if (k == 1) rooms.mend('friend');
+        if (k == 1) {
+          rooms.mend('friend');
+          unheard = f.team.now.fighters[1].strikesDone - before;
+        }
       }
       expect([mine.broken, f.team.broken, mine.returns > 0], [false, false, true], reason: 'road ${mine.seed}');
       expect(odd, isEmpty, reason: 'road ${mine.seed}');

@@ -1171,7 +1171,66 @@ class Sim {
     return (f.x + mx * c - my * s, groundAt(f.x) + waistY + mx * s + my * c);
   }
 
-  (double, double) headOf(Enemy e) => (e.left + e.def.head.$1 * e.def.w, enemyBase(e) + (1 - e.def.head.$2) * e.def.h);
+  /// These take the steps their own speed asks for, so the drawing leaves out [stepLift] and lets their legs carry them.
+  static const strides = {Motion.walk, Motion.run, Motion.trot, Motion.stomp, Motion.skitter};
+
+  /// Rocking of his whole painting about the point between his feet, in radians: nose up before he falls on somebody, nose down on the
+  /// way. The drawing takes it from here.
+  static double rock(Enemy e) {
+    if (e.def.trick == Trick.swoop) {
+      // nose up while it waits in the air, nose down on its way to him
+      if (e.warning) return 0.16 * _soft((swoopWarn + swoopRun - e.rush) / 0.25);
+      if (e.rush <= 0) return 0;
+      final k = _soft((swoopRun - e.rush) / 0.3);
+      return 0.16 * (1 - k) - 0.42 * k * _soft((e.alt - 46) / 70);
+    }
+    if (e.def.trick == Trick.pounce && e.rush > 0 && !e.warning) return 0.24 * _wave((1 - e.rush / pounceRun) * 0.98);
+    if (e.def.trick == Trick.sling) return 0.05 * exact.sin(e.swinging * math.pi * 6) * _soft(e.swinging * 5);
+    return switch (e.def.motion) {
+      // nose up on the way up, nose down on the way down, level on the ground
+      Motion.bound => 0.05 * _wave(e.step / 0.62 + e.seed),
+      Motion.hop => () {
+          final t = (hopAt(e) - hopRest) / (1 - hopRest);
+          return t <= 0 ? 0.0 : 0.26 * _wave(t);
+        }(),
+      // he leans into his run; the small wobble of each step is the drawing's own
+      Motion.run => -0.05,
+      _ => 0,
+    };
+  }
+
+  /// How much he is pressed together: before a jump, after one, and while he gathers his strength for a charge.
+  static double press(Enemy e) {
+    if (e.warning) {
+      final left = e.rush - e.runTime, t = math.min((e.warnTime - left) / 0.2, left / 0.14);
+      return _soft(t) * (0.08 + 0.012 * exact.sin(e.rush * 38));
+    }
+    if (e.def.motion != Motion.hop) return 0;
+    final t = hopAt(e) / hopRest;
+    return t >= 1 ? 0 : 0.17 * exact.sin(math.pi * t);
+  }
+
+  static double _wave(double t) => exact.sin(2 * math.pi * t);
+  static double _soft(double t) => t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t));
+
+  /// The middle of his head, where it is painted right now: it goes along when he leaps, dives, crouches or lifts his boulder. Before
+  /// 1 January 2027 it stayed where it is in the still picture, up to two heads away from the painted one. Old links keep that.
+  (double, double) headOf(Enemy e) {
+    final d = e.def;
+    if (_oldHits) {
+      final (u, v, _) = headsBefore[d.id] ?? (d.head.$1, d.head.$2, 0);
+      return (e.left + u * d.w, enemyBase(e) + (1 - v) * d.h);
+    }
+    final x = (d.head.$1 - 0.5) * d.w, y = (1 - d.head.$2) * d.h;
+    // the sand giant moves his own arms and legs, and his head stays
+    final puppet = d.id == 'golem', p = puppet ? 0.0 : press(e), turn = puppet ? 0.0 : rock(e) + 0.05 * e.lifting, steps = strides.contains(d.motion);
+    // on the sand he is drawn two units deep, and his own steps carry him up again
+    final base = enemyBase(e) - (steps ? stepLift(e) + 0.7 : (d.flies ? 0 : 2));
+    final px = x * (1 + 0.6 * p), py = y * (1 - p);
+    if (turn == 0) return (e.x + px, base + py);
+    final c = exact.cos(turn), s = exact.sin(turn);
+    return (e.x + px * c + py * s, base + py * c - px * s);
+  }
 
   // ---- choices ----
 
@@ -2427,7 +2486,7 @@ class Sim {
   /// ([EnemyDef.crown]). A ball that only brushes the top of it has hit him too: he sees it touch.
   double? _headOn(Enemy e, double x0, double y0, double x1, double y1) {
     final (hx, hy) = headOf(e);
-    final r = e.def.headR, a = _circle(x0, y0, x1, y1, hx, hy, r);
+    final r = _oldHits ? headsBefore[e.def.id]?.$3 ?? e.def.headR : e.def.headR, a = _circle(x0, y0, x1, y1, hx, hy, r);
     if (_oldHits) return a;
     final b = _circle(x0, y0, x1, y1, hx, hy + e.def.crown + shotEdge, r);
     return a == null || b != null && b < a ? b : a;

@@ -20,6 +20,7 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **Arabic**
 
+- (للنسخة بعد 24) تم إصلاحه: رأس كل عدو يُحسب في مكانه المرسوم، أيضًا وهو يقفز أو ينقضّ. هل أصبت رأسًا ولم يُحسب؟
 - جديد: «أطول طريق» في المتصدرين. من بين ربعك ودولتك والعالم، من وصل أبعد في الطريق بلا نهاية؟ هل تبي ترجع وتلعب حتى تسبق غيرك؟
 - جديد: السلاح والسرعة والدخل في الشاشة الرئيسية أبسط: الاسم والمستوى والسعر. الأرقام تفتحها من الإعدادات: «أرقام التطوير». هل هي أوضح هكذا؟
 - تم إصلاحه: الصوت يطلع مع الطلقة والضربة بالضبط، حتى في الرمي السريع. هل سمعت صوتًا متأخرًا أو ناقصًا؟
@@ -54,6 +55,7 @@ daily challenge. It works offline and has no ads and no purchases.
 
 **English**
 
+- (For the build after 24) Fixed: the head of every enemy counts where you see it, also while he leaps or dives. Did you hit a head that did not count?
 - New: "Longest road" in the leaders. Who came furthest on the Endless Road, among your friends, in your country and in the world? Do you want to play again to pass somebody?
 - New: weapon, fire rate and income on Home are simpler: name, level and price. "Upgrade numbers" in the settings shows the numbers. Is it clearer this way?
 - Fixed: the sound comes exactly with the shot and the hit, also when you shoot fast. Was any sound late or missing?

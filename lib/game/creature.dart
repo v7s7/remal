@@ -6,7 +6,6 @@ import '../core/balance.dart';
 import '../core/sim.dart';
 import 'legs.g.dart';
 import 'rig.dart';
-import 'shapes.dart';
 
 /// Makes one painted picture walk, gallop or flap by bending it on a grid.
 /// Whoever has legs has a skeleton too ([Rig]): every leg is cut out of the
@@ -271,41 +270,10 @@ class Creature {
 
   ImageShader? _whole;
 
-  /// How much it is pressed together: before a jump, after one, and while it
-  /// gathers its strength for a charge.
-  static double press(Enemy e) {
-    if (e.warning) {
-      final left = e.rush - e.runTime, t = math.min((e.warnTime - left) / 0.2, left / 0.14).clamp(0.0, 1.0), k = t * t * (3 - 2 * t);
-      return k * (0.08 + 0.012 * math.sin(e.rush * 38));
-    }
-    if (e.def.motion != Motion.hop) return 0;
-    final t = Sim.hopAt(e) / hopRest;
-    return t >= 1 ? 0 : 0.17 * math.sin(math.pi * t);
-  }
-
-  /// Rocking of the whole body, in radians.
+  /// Rocking of the whole body, in radians. All but his own steps follows the rules ([Sim.rock]), because his head has to be where they
+  /// count it.
   static double rock(Enemy e, [Walk? walk]) {
-    if (e.def.trick == Trick.swoop) {
-      // nose up while it waits in the air, nose down on its way to him
-      if (e.warning) return 0.16;
-      return e.rush > 0 ? -0.42 * smooth((e.alt - 46) / 70) : 0;
-    }
-    if (e.def.trick == Trick.pounce && e.rush > 0 && !e.warning) return 0.24 * _wave((1 - e.rush / pounceRun) * 0.98);
-    if (e.def.trick == Trick.sling) return 0.05 * math.sin(e.swinging * math.pi * 6) * smooth(e.swinging * 5);
-    return walk != null && walk.free ? walk.rock : _walkRock(e);
+    final own = walk != null && walk.free && e.def.trick != Trick.sling && !(e.def.trick == Trick.pounce && e.rush > 0 && !e.warning);
+    return own ? walk.rock : Sim.rock(e);
   }
-
-  static double _walkRock(Enemy e) => switch (e.def.motion) {
-        // nose up on the way up, nose down on the way down, level on the ground
-        Motion.bound => 0.05 * _wave(e.step / 0.62 + e.seed),
-        Motion.stomp => 0.03 * _wave(e.step / (e.def.isBoss ? 1.9 : 1.24)),
-        Motion.run => -0.05 + 0.02 * _wave(e.step / 0.36),
-        Motion.walk => 0.02 * _wave(e.step / 1.0 + e.seed),
-        // nose up while it rises, nose down while it comes down
-        Motion.hop => () {
-            final t = (Sim.hopAt(e) - hopRest) / (1 - hopRest);
-            return t <= 0 ? 0.0 : 0.26 * _wave(t);
-          }(),
-        _ => 0,
-      };
 }

@@ -375,6 +375,6 @@ void main() {
       final mates = [Mate(hero: seed % heroes.length, arm: seed % weapons.length, weapon: 1 + seed), Mate(hero: (seed + 3) % heroes.length, arm: (seed * 5 + 1) % weapons.length, weapon: 12, rate: 9)];
       all = (all * 31 + write(seed, most: seed < 3 ? 150 : 45, mates: mates).$1.print) % 1000000007;
     }
-    expect((teamRules, all), (7, 818649628));
+    expect((teamRules, all), (8, 788399751));
   });
 }
