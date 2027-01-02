@@ -314,7 +314,7 @@ void main() {
             } else {
               walk.go(speed / 240, 1 / 240, 0, 0);
             }
-            final up = walk.free ? walk.bob : Sim.lift(e), turn = Creature.rock(e, walk), press = Creature.press(e);
+            final up = walk.free ? walk.bob : Sim.lift(e), turn = Creature.rock(e, walk), press = Sim.press(e);
             rig.pose([for (var i = 0; i < rig.legs.length; i++) walk.foot(i)], under: up, rise: rise, turn: turn, wide: 1 + 0.6 * press, tall: 1 - press);
             c.translate(0, -up);
             c.rotate(turn);

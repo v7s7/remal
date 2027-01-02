@@ -224,7 +224,7 @@ void main() {
       final (x, y) = s.headOf(e);
       s.shots
         ..clear()
-        ..add(head ? Shot(x - 30, y, 900, 0, 0) : Shot(e.left - 20, s.enemyBase(e) + e.def.h * 0.35, 900, 0, 0));
+        ..add(head ? Shot(x - 30, y, 900, 0, 0) : Shot(e.x - 6, s.enemyBase(e) + e.def.h * 0.35, 900, 0, 0));
       final before = s.headshots;
       for (var i = 0; i < 40 && s.shots.isNotEmpty && e.hp == e.hp && s.headshots == before && !e.dead; i++) {
         s.step(duelStep);

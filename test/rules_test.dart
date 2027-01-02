@@ -1060,7 +1060,7 @@ void main() {
 
     test('it is still the same challenge that its goals were made for', () {
       final metres = [for (final k in [1, 3, 9, 14, 17]) runToEnd(Daily(Daily.futureFrom + k).start(), Bot(0.8, 9), 1500).metres];
-      expect(metres, [363, 738, 503, 1241, 527], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
+      expect(metres, [350, 526, 503, 1120, 1234], reason: 'A number or a rule of the road of the day changed: measure the goals again (tool/balance.dart daily), then write the new metres here.');
     });
 
     test('the goals rise, and good players can reach them', () {

@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rimal/core/balance.dart';
 import 'package:rimal/core/duel.dart';
 import 'package:rimal/core/sim.dart';
+import 'package:rimal/core/levels.dart';
 import 'package:rimal/game/outline.dart';
+
+import 'support/harness.dart';
 
 /// A run without anybody, and he does not shoot by himself.
 Sim quiet({int era = 0, int arm = 0, Map<Power, int> powers = const {}}) {
@@ -106,11 +109,12 @@ void main() {
     });
 
     test('a head behind the one it has gone through does not count', () {
-      final s = quiet(), a = stand(s, 'marine', 420), b = stand(s, 'marine', 520);
-      final (low, high) = headOf(s, a);
+      final s = quiet(), a = stand(s, 'marine', 420), b = stand(s, 'marine', 450);
       s.streak = 2;
       pull(s, a, [30, 20], pierce: 1);
       expect(s.streak, 0);
+      // his steps go up and down, so measure him now
+      final (low, high) = headOf(s, a);
       final all = pull(s, a, [(low + high) / 2], no: 2, pierce: 1);
       expect([for (final v in all) if (v.type == Ev.hit && v.head) v.foe], [a, b]);
       expect(s.streak, 1);
@@ -160,6 +164,94 @@ void main() {
           if (y > high - 1.5 && hx(d) < 0.25) expect(hits.first.head, isTrue, reason: '${d.id} at the top of his head');
         }
       }
+    });
+
+    test('a shot at the middle of his head is a headshot, wherever he leaps, dives, crouches or charges', () {
+      for (final d in enemies.values) {
+        for (var i = 0; i < 16; i++) {
+          final s = quiet(era: 6), e = stand(s, d.id, 560);
+          e.step = i * 0.13;
+          if (d.flies) e.alt = 40 + 10.0 * i;
+          // a charge, a dive or a leap from its warning to its end
+          if (d.charges || d.trick == Trick.swoop || d.trick == Trick.pounce) e.rush = (e.warnTime + e.runTime) * (1 - i / 16);
+          if (d.throws) e.act = windUp * i / 16;
+          if (e.hidden || e.rolled) continue;
+          for (final a in [0.0, -0.35, 0.3, -0.8]) {
+            // steep from above he would hit the boulder a giant holds over his head
+            if (d.throws && a < -0.5) continue;
+            final (x, y) = s.headOf(e);
+            final from = (x - 90 * math.cos(a), y - 90 * math.sin(a));
+            if (from.$2 < s.groundAt(from.$1) + 6) continue;
+            s.shots.add(Shot(from.$1, from.$2, 24000 * math.cos(a), 24000 * math.sin(a), 0)..n = (i + 1) * 64);
+            s
+              ..reload = 0
+              ..step(1 / 240);
+            final hit = s.events.where((v) => v.type == Ev.hit).toList(), jar = s.events.any((v) => v.type == Ev.jar);
+            s.events.clear();
+            // a spice jar hung in the way
+            if (jar) continue;
+            expect(hit, hasLength(1), reason: '${d.id} at $i, $a');
+            expect(hit.first.head, isTrue, reason: '${d.id} at $i, $a');
+          }
+        }
+      }
+    });
+
+    testWidgets('the head that is drawn is the head that counts, in every movement and under quick shots', (t) async {
+      final p = await Player.open(t, ratio: 1, setup: (p) {
+        p.wins.fillRange(0, eras.length, 1);
+        p.era = 6;
+        p.grant(arm: 1, hero: 0);
+        p.reach(6 * levelsPerWorld + 9, step: 4);
+      });
+      p.app.newRun(seed: 21);
+      await p.run(0.2);
+      final sim = p.app.sim!;
+      while (sim.phase == Phase.choosing) {
+        sim.choose(sim.offer.first);
+      }
+      await p.run(5, until: () => sim.phase == Phase.running);
+      for (final quick in [false, true]) {
+        final most = <String, double>{};
+        // ten at a time, each at another moment of his steps
+        final all = enemies.values.toList();
+        for (var n = 0; n < all.length; n += 10) {
+          sim
+            ..foes.clear()
+            ..shots.clear()
+            ..rocks.clear()
+            ..spawnIn = 999
+            ..helpIn = 999
+            ..xp = -999
+            ..aim = 1.1;
+          for (final (i, d) in all.skip(n).take(10).indexed) {
+            sim.foes.add(Enemy(d, 640, d.flies ? 170 : 0, 1e6, 1e6, 5000 + n + i + (quick ? 500 : 0), i / 10)..act = quick ? 99 : 0.2);
+          }
+          await p.run(0.1);
+          for (var f = 0; f < (quick ? 50 : 130); f++) {
+            if (quick && f % 5 == 0) {
+              for (final e in sim.foes.toList()) {
+                final (x, y) = sim.headOf(e);
+                // only this one is hit
+                sim.shots.add(Shot(x - 30, y, 1400, 0, 0)..hit.addAll([for (final o in sim.foes) if (o != e) o.uid]));
+              }
+            }
+            await p.run(1 / 60);
+            for (final e in sim.foes) {
+              if (e.hidden || e.rolled || e.dead) continue;
+              final (x, y) = p.game.drawnHead(e);
+              final (hx, hy) = sim.headOf(e);
+              most[e.def.id] = math.max(most[e.def.id] ?? 0, math.sqrt((x - hx) * (x - hx) + (y - hy) * (y - hy)) / (quick ? e.def.headR : 1));
+            }
+          }
+        }
+        expect(most, hasLength(greaterThan(50)));
+        for (final MapEntry(key: id, value: far) in most.entries) {
+          // his steps rock him a little; under quick shots he leans back, but never so far that the shot flies past his head
+          expect(far, lessThan(quick ? 1.0 : 5.0), reason: '$id${quick ? ' under quick shots, in heads' : ''}');
+        }
+      }
+      await p.close();
     });
 
     test('the helmet of the sentinel counts, what flies above it does not', () {

@@ -565,6 +565,11 @@ The project is used on a Windows PC and a Mac through this GitHub repo.
 - **A head is as high as it is painted** (`crown` in `EnemyDef`): helmets, ears and crests count, horns, wings, flags and tails do not. A ball whose edge touches the top of a head has hit
   it (`shotEdge`), and nobody can be shot through the neck (`_shoulders`). After a new enemy or a new painting: `flutter test tool/heads.dart` (`--dart-define=CLOSE=true` for the heads
   large), then `renders/heads`; red is painted and cannot be hit. None of this counts in a duel by link and on the friends' road, so old links stay good. `test/heads_test.dart` holds it.
+- **The head that counts is the head that is drawn, at every moment** (the owner, 1 January 2027: "some enemies, the headshot is not in the head"). In the still picture most were right, but in a leap, a
+  dive, a pounce or before a charge the whole painting turns or is pressed together, and the rules did not know it: the gazelle's head was two heads away, the big hawk's too. Now both take it from one place
+  (`Sim.rock`, `Sim.press`, `headOf`): never turn or move a whole enemy in the drawing alone. All heads were measured again on the paintings (bear, wolf and lion were too small, those of the birds too low, over
+  the man with the club the air counted). Quick hits add up no longer (`_Feel.knock`): under fast shots he lay back by 23 degrees. The star of a headshot always stands on the head (`_onHead`).
+  Measure it with `flutter test tool/headmove.dart` (walking, acting, hit in the body, in the head, and quickly); `test/heads_test.dart` holds it for everybody. Old links keep the old heads (`headsBefore`).
 - Who runs, charges, dives or leaps goes on when his body is hit (`Enemy.runs`); before, every hit made him stop for a moment. A headshot, the net, the dog or a big strike
   ends a charge, and then he stumbles, slides on for 0.3 s and comes down from a leap (`_halt`, `skid`). `test/runners_test.dart` plays it with all of them.
 - A small clock beside the button of the strike says when his falcon, his net or his dog comes again (`HelperClock`). It is no button: the animal comes by itself, and a run has

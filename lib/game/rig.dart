@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../core/balance.dart';
+import '../core/sim.dart';
 import 'legs.g.dart';
 import 'shapes.dart';
 
@@ -409,7 +410,7 @@ class Walk {
 
   /// Jumpers and gallopers keep the beat of the rules. Everybody else takes the
   /// steps his own speed asks for.
-  late final bool free = const {Motion.walk, Motion.run, Motion.trot, Motion.stomp, Motion.skitter}.contains(_def.motion);
+  late final bool free = Sim.strides.contains(_def.motion);
 
   /// He came [far] units further over the ground in [dt] seconds. [step] and
   /// [seed] are the clock of the rules. [held]: he cannot go on.
